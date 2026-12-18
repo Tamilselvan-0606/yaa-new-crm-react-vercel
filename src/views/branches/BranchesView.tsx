@@ -130,7 +130,7 @@ const rememberSuite = (id: string | undefined, suite: string) => {
 };
 
 
-const BRANCH_TYPES = ['Client Management', 'Sales Management'];
+const BRANCH_TYPES = ['Software', 'Retail'];
 
 export const BranchesView: React.FC = () => {
   const { showToast, currentUser } = useAuth();
@@ -507,17 +507,17 @@ export const BranchesView: React.FC = () => {
   const allowedBranchTypes = useMemo(() => {
     if (selectedSubOrg) {
       const code = Number(selectedSubOrg.subOrganizationType);
-      if (code === 1) return ['Client Management'];
-      if (code === 2) return ['Sales Management'];
+      if (code === 1) return ['Software'];
+      if (code === 2) return ['Retail'];
       if (code === 3) return BRANCH_TYPES;
       const typeStr = (selectedSubOrg.organizationType || '').toLowerCase();
-      if (typeStr.includes('client') && !typeStr.includes('sale')) return ['Client Management'];
-      if (typeStr.includes('sale') && !typeStr.includes('client')) return ['Sales Management'];
+      if (typeStr.includes('software') || (typeStr.includes('client') && !typeStr.includes('sale'))) return ['Software'];
+      if (typeStr.includes('retail') || (typeStr.includes('sale') && !typeStr.includes('client'))) return ['Retail'];
       if (typeStr === 'all') return BRANCH_TYPES;
     }
     // Main organization capabilities
-    if (isClientOnly) return ['Client Management'];
-    if (isSaleOnly) return ['Sales Management'];
+    if (isClientOnly) return ['Software'];
+    if (isSaleOnly) return ['Retail'];
     return BRANCH_TYPES;
   }, [selectedSubOrg, isClientOnly, isSaleOnly]);
 
@@ -528,12 +528,12 @@ export const BranchesView: React.FC = () => {
     setFormErrors({});
     const activeOrgId = currentUser?.organizationId || getStoredOrganizationId() || '';
     const defaultBranchType = isClientOnly
-      ? 'Client Management'
+      ? 'Software'
       : isSaleOnly
-        ? 'Sales Management'
+        ? 'Retail'
         : isSaleManagement
-          ? 'Sales Management'
-          : 'Client Management';
+          ? 'Retail'
+          : 'Software';
 
     setFormData({
       name: '',
@@ -626,7 +626,7 @@ export const BranchesView: React.FC = () => {
     try {
       setSubmitting(true);
       const activeOrgId = currentUser?.organizationId || getStoredOrganizationId();
-      const suiteType = formData.organizationType || (isSaleManagement ? 'Sales Management' : 'Client Management');
+      const suiteType = formData.organizationType || (isSaleManagement ? 'Retail' : 'Software');
 
       if (editingBranch) {
         rememberSuite(editingBranch.id, suiteType);
@@ -646,7 +646,7 @@ export const BranchesView: React.FC = () => {
           stateId: formData.stateId || undefined,
           districtId: formData.districtId || undefined,
           pincode: formData.pincode.trim(),
-          branchType: suiteType === 'Sales Management' ? 2 : 1, // 1 = Client Management, 2 = Sales Management
+          branchType: (suiteType === 'Retail' || suiteType === 'Sales Management') ? 2 : 1, // 1 = Software / Client, 2 = Retail / Sales
           address: formData.address.trim(),
           status: formData.status,
         });
@@ -714,7 +714,7 @@ export const BranchesView: React.FC = () => {
           stateId: formData.stateId || undefined,
           districtId: formData.districtId || undefined,
           pincode: formData.pincode.trim(),
-          branchType: suiteType === 'Sales Management' ? 2 : 1, // 1 = Client Management, 2 = Sales Management
+          branchType: (suiteType === 'Retail' || suiteType === 'Sales Management') ? 2 : 1, // 1 = Software / Client, 2 = Retail / Sales
           address: formData.address.trim(),
           status: formData.status,
           user: {

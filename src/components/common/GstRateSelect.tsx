@@ -1,7 +1,12 @@
 import React, { useMemo } from "react";
 import { CustomSelect, type SelectOption } from "./CustomSelect";
+import {
+  DEFAULT_FALLBACK_GST_RATES,
+  buildTransactionGstRateOptions,
+} from "../../api/platform/taxSettingsHelpers";
+import { useSaleTaxConfig } from "../../hooks/useSaleTaxConfig";
 
-export const STANDARD_GST_RATES = [0, 0.25, 3, 5, 18, 40] as const;
+export const STANDARD_GST_RATES = DEFAULT_FALLBACK_GST_RATES;
 
 interface GstRateSelectProps {
   value: number | string | undefined;
@@ -11,7 +16,7 @@ interface GstRateSelectProps {
   triggerClassName?: string;
 }
 
-/** Standard GST percentage selector (`0%`, `0.25%`, `3%`, `5%`, `18%`, `40%`, plus legacy slab fallback). */
+/** GST percentage selector backed by GET /platform/settings/taxes (`taxRates`). */
 export const GstRateSelect: React.FC<GstRateSelectProps> = ({
   value,
   onChange,
@@ -19,23 +24,14 @@ export const GstRateSelect: React.FC<GstRateSelectProps> = ({
   error = false,
   triggerClassName = "",
 }) => {
+  const { taxRates, isLoaded } = useSaleTaxConfig();
   const numericRate = Number(value ?? 0);
   const displayRate = Number.isFinite(numericRate) ? numericRate : 0;
 
-  const options = useMemo<SelectOption[]>(() => {
-    const base: SelectOption[] = STANDARD_GST_RATES.map((rate) => ({
-      value: String(rate),
-      label: `${rate}%`,
-    }));
-    const hasStandard = STANDARD_GST_RATES.some((r) => r === displayRate);
-    if (!hasStandard) {
-      base.push({
-        value: String(displayRate),
-        label: `${displayRate}% (old slab)`,
-      });
-    }
-    return base;
-  }, [displayRate]);
+  const options = useMemo<SelectOption[]>(
+    () => buildTransactionGstRateOptions(taxRates, displayRate, !isLoaded),
+    [taxRates, displayRate, isLoaded],
+  );
 
   return (
     <CustomSelect

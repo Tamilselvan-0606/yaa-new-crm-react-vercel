@@ -44,6 +44,8 @@ export const TAG_TYPES = [
   'Notification',
   'Dashboard',
   'SalesReport',
+  'Firm',
+  'CashInHand',
 ] as const;
 
 export type TagType = (typeof TAG_TYPES)[number];
@@ -65,10 +67,13 @@ export const PLATFORM_TAG_TYPES = [
   'Activity',
   'Setting',
   'GeneralSetting',
+  'ItemSetting',
   'TaxSetting',
   'TaxRate',
   'NumberingSetting',
   'AccountSetting',
+  'Role',
+  'Staff',
   'ActivityLog',
   'Payment',
   'PlatformQuote',
@@ -88,6 +93,7 @@ export const PLATFORM_TAG_TYPES = [
   'CrmCustomer',
   'CrmProduct',
   'CrmReport',
+  'BankAccount',
 ] as const;
 
 export type PlatformTagType = (typeof PLATFORM_TAG_TYPES)[number];

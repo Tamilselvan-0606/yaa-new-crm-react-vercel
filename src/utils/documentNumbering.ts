@@ -158,6 +158,113 @@ export const getNextEstimationNumber = (
   return getNextSequentialDocNumber(estimations, 'EST-', ['quotationNo', 'referenceNo'], 3);
 };
 
+export interface NumberingPrefixConfig {
+  prefix?: string;
+  nextNumber?: string | number;
+  startingNumber?: number;
+  padWidth?: number;
+  nextFormatted?: string;
+}
+
+export interface ResolveDocumentNumberPreviewOptions {
+  /** Numbering configuration payload returned by GET /settings/numbering */
+  numberingData?: {
+    transactionPrefixes?: Record<string, NumberingPrefixConfig>;
+  } | null;
+  /** Primary key in transactionPrefixes (e.g. 'estimation', 'sale_invoice') */
+  moduleKey: string;
+  /** Optional fallback keys in transactionPrefixes */
+  moduleAliases?: string[];
+  /** Default prefix for the new sequence format (e.g. 'EST-') */
+  defaultPrefix: string;
+  /** Default zero-padding width when falling back (backend default is 4 -> EST-0001) */
+  defaultPadWidth?: number;
+  /** Existing records used as fallback when Settings numbering is unavailable */
+  existingRecords?: Array<any>;
+  /** Ordered field keys to inspect on existingRecords (e.g. ['quotationNo']) */
+  fieldKeys?: string[];
+}
+
+/**
+ * Resolves the next auto-generated S.No. preview for upcoming documents from
+ * Settings -> Numbering & Prefix, falling back strictly to records matching
+ * the configured/default prefix + digits so legacy year-embedded IDs (e.g. EST-2026-0012)
+ * do not override the new sequence format (e.g. EST-0001 / EST-0002).
+ */
+export const resolveDocumentNumberPreview = ({
+  numberingData,
+  moduleKey,
+  moduleAliases = [],
+  defaultPrefix,
+  defaultPadWidth = 4,
+  existingRecords = [],
+  fieldKeys = [],
+}: ResolveDocumentNumberPreviewOptions): string => {
+  const prefixesMap = numberingData?.transactionPrefixes;
+  let cfg: NumberingPrefixConfig | undefined;
+  if (prefixesMap) {
+    for (const key of [moduleKey, ...moduleAliases]) {
+      if (prefixesMap[key]) {
+        cfg = prefixesMap[key];
+        break;
+      }
+    }
+  }
+
+  if (cfg?.nextFormatted && String(cfg.nextFormatted).trim()) {
+    return String(cfg.nextFormatted).trim();
+  }
+
+  if (cfg && typeof cfg.prefix === 'string') {
+    const seq = Number(cfg.nextNumber ?? cfg.startingNumber ?? 1);
+    const width = Math.max(1, Number(cfg.padWidth ?? defaultPadWidth));
+    if (Number.isFinite(seq) && seq >= 1) {
+      return `${cfg.prefix}${String(seq).padStart(width, '0')}`;
+    }
+  }
+
+  const targetPrefix = typeof cfg?.prefix === 'string' ? cfg.prefix : defaultPrefix;
+  const targetPadWidth = Math.max(1, Number(cfg?.padWidth ?? defaultPadWidth));
+
+  let maxNum = 0;
+  let detectedDigits = targetPadWidth;
+
+  for (const record of existingRecords) {
+    let rawVal = '';
+    if (typeof record === 'string') {
+      rawVal = record.trim();
+    } else if (record && typeof record === 'object') {
+      for (const key of fieldKeys) {
+        if (typeof record[key] === 'string' && record[key].trim()) {
+          rawVal = record[key].trim();
+          break;
+        }
+      }
+    }
+    if (!rawVal || !rawVal.startsWith(targetPrefix)) continue;
+
+    // Match only trailing digits directly after targetPrefix so legacy year-scoped IDs are ignored.
+    const suffix = rawVal.slice(targetPrefix.length);
+    if (!/^\d+$/.test(suffix)) continue;
+
+    const num = parseInt(suffix, 10);
+    if (!isNaN(num) && num > maxNum) {
+      maxNum = num;
+      detectedDigits = Math.max(suffix.length, targetPadWidth);
+    }
+  }
+
+  const starting = Number(cfg?.startingNumber ?? 1);
+  const nextSeq =
+    maxNum > 0
+      ? maxNum + 1
+      : Number.isFinite(starting) && starting >= 1
+        ? starting
+        : 1;
+
+  return `${targetPrefix}${String(nextSeq).padStart(detectedDigits, '0')}`;
+};
+
 export const getNextProformaNumber = (
   items: Array<{ proformaNo?: string; referenceNo?: string } | string | null | undefined>
 ): string => {

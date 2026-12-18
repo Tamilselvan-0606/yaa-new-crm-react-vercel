@@ -26,6 +26,7 @@ export interface ApiUser {
   id: string;
   email: string;
   name: string;
+  phone?: string;
   active: boolean;
   isPlatformAdmin?: boolean;
   roleId?: string | null;
@@ -134,5 +135,129 @@ export interface ApiVerifyEmailResponse {
 export interface ApiChangePasswordRequest {
   currentPassword: string;
   newPassword: string;
+}
+
+export interface ApiSubscriptionInfo {
+  planCode: 'TRIAL_PACK' | 'SILVER' | 'DIAMOND' | 'GOLD' | string;
+  planName: string;
+  status: string;
+  trialStartedAt?: string | null;
+  trialEndsAt?: string | null;
+  planActivatedAt?: string | null;
+  daysRemaining?: number;
+  isTrialExpired?: boolean;
+  canPerformActions?: boolean;
+}
+
+export interface ApiTrialSendOtpRequest {
+  phone: string;
+  agreedToTerms: boolean;
+}
+
+export interface ApiTrialSendOtpResponse {
+  success?: boolean;
+  statusCode?: number;
+  message?: string;
+  data?: {
+    otpSent: boolean;
+    identifier: string;
+    expiresInSeconds: number;
+    resendAfterSeconds: number;
+    registered: boolean;
+    flow: 'signup' | 'login';
+  };
+}
+
+export interface ApiTrialVerifyOtpRequest {
+  phone: string;
+  otp: string;
+}
+
+export interface ApiTrialVerifyOtpResponse {
+  success?: boolean;
+  statusCode?: number;
+  message?: string;
+  token?: string;
+  accessToken?: string;
+  tokenType?: string;
+  expiresIn?: number;
+  user?: ApiUser;
+  subscription?: ApiSubscriptionInfo;
+  data?: {
+    verified?: boolean;
+    phone?: string;
+    onboardingToken?: string;
+    expiresInSeconds?: number;
+    registered?: boolean;
+    flow?: 'signup' | 'login';
+    token?: string;
+    accessToken?: string;
+    tokenType?: string;
+    expiresIn?: number;
+    user?: ApiUser;
+    subscription?: ApiSubscriptionInfo;
+  };
+}
+
+export interface ApiTrialCompleteOnboardingRequest {
+  onboardingToken: string;
+  businessName: string;
+  businessPhone?: string;
+  businessGstin?: string;
+  gstin?: string;
+  businessEmail?: string;
+  businessVehicleNumber?: string;
+  vehicleNumber?: string;
+  accountBooksDate?: string;
+  businessType?: string;
+  businessCategory?: string;
+  businessState?: string;
+  businessPincode?: string;
+  businessAddress?: string;
+  signaturePreview?: string;
+  signatureUrl?: string;
+  logo?: string;
+  name?: string;
+  organizationType?: 0 | 1 | 2 | number | string;
+  registrationType?: string;
+  gstNumber?: string;
+  panNumber?: string;
+  contactPerson?: string;
+  phone?: string;
+  email?: string;
+  password?: string;
+  subOrganizationSupport?: boolean;
+  countryId?: string;
+  state?: string;
+  stateId?: string;
+  districtId?: string;
+  city?: string;
+  pincode?: string;
+  address?: string;
+  planCode: 'TRIAL_PACK' | 'SILVER' | 'DIAMOND' | 'GOLD';
+}
+
+export interface ApiTrialCompleteOnboardingResponse {
+  success?: boolean;
+  statusCode?: number;
+  message?: string;
+  data?: {
+    token?: string;
+    accessToken?: string;
+    tokenType?: string;
+    expiresIn?: number;
+    user?: ApiUser;
+    organization?: {
+      id: string;
+      code?: string;
+      name: string;
+      subscriptionPlan?: string;
+      subscriptionStatus?: string;
+      trialStartedAt?: string | null;
+      trialEndsAt?: string | null;
+    };
+    subscription?: ApiSubscriptionInfo;
+    requestedPlanCode?: string;
+  };
 }
 

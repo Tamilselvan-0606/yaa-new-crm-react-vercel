@@ -32,6 +32,8 @@ export interface ApiPaymentIn {
   customerPhone?: string;
   customerCompany?: string;
   paymentType: string;
+  bankAccountId?: string | null;
+  bankAccountName?: string | null;
   receivedAmount: number;
   referenceNo?: string;
   description?: string;
@@ -190,10 +192,12 @@ export interface CreatePaymentInPayload {
   customerPhone?: string;
   customerCompany?: string;
   paymentType: CommercePaymentType | string;
+  bankAccountId?: string | null;
   receivedAmount: number;
   referenceNo?: string;
   description?: string;
   imageAttachment?: string;
+  firmId?: string;
   firmName?: string;
   invoiceNo?: string;
   invoiceId?: string;
@@ -210,10 +214,12 @@ export interface UpdatePaymentInPayload {
   customerPhone?: string;
   customerCompany?: string;
   paymentType?: CommercePaymentType | string;
+  bankAccountId?: string | null;
   receivedAmount?: number;
   referenceNo?: string;
   description?: string;
   imageAttachment?: string;
+  firmId?: string;
   firmName?: string;
   invoiceNo?: string;
   invoiceId?: string;

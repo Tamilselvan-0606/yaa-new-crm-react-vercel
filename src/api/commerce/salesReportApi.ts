@@ -1,4 +1,4 @@
-import { baseClient } from '../baseApi';
+import { baseClient, baseApi } from '../baseApi';
 
 export type SalesReportSummaryPeriod =
   | 'all'
@@ -72,3 +72,30 @@ export const salesReportApi = {
     return request;
   },
 };
+
+export const salesReportEndpoints = baseApi.injectEndpoints({
+  endpoints: (builder) => ({
+    getCommerceSalesReportSummary: builder.query<
+      SalesReportSummaryResponse,
+      SalesReportSummaryParams | void
+    >({
+      query: (params) => {
+        const queryParams: Record<string, any> = {};
+        if (params) {
+          if (params.period) queryParams.period = params.period;
+          if (params.from) queryParams.from = params.from;
+          if (params.to) queryParams.to = params.to;
+          if (params.branchId) queryParams.branchId = params.branchId;
+        }
+        return {
+          url: '/commerce/sales/report-summary',
+          params: Object.keys(queryParams).length > 0 ? queryParams : undefined,
+        };
+      },
+      providesTags: ['SalesReport'],
+    }),
+  }),
+  overrideExisting: false,
+});
+
+export const { useGetCommerceSalesReportSummaryQuery } = salesReportEndpoints;

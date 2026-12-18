@@ -49,6 +49,8 @@ export const mapApiPaymentOutToUi = (apiPout: ApiPaymentOut): PaymentOut => {
     purchaseNo: apiPout.purchaseOrder?.poNo || undefined,
     amount: Number(apiPout.amount || 0),
     paymentMode: (apiPout.paymentType as PaymentOutMode) || 'Bank Transfer',
+    bankAccountId: apiPout.bankAccountId ?? null,
+    bankAccountName: apiPout.bankAccountName ?? null,
     referenceNo: rawRef,
     notes: rawNotes,
     status: (apiPout.status as any) || 'Completed',
@@ -64,21 +66,44 @@ export const mapApiPaymentOutToUi = (apiPout: ApiPaymentOut): PaymentOut => {
 /**
  * Maps UI form data into payload for POST /work/payments-out
  */
+const WORK_PAYMENT_TYPES = ['Cash', 'UPI', 'Card', 'Cheque', 'Bank Transfer', 'Credit'] as const;
+
+const normalizeWorkPaymentType = (raw?: string): { paymentType: string; bankAccountLabel?: string } => {
+  const clean = (raw || '').trim();
+  if (!clean) return { paymentType: 'Cash' };
+  const exact = WORK_PAYMENT_TYPES.find((t) => t.toLowerCase() === clean.toLowerCase());
+  if (exact) return { paymentType: exact };
+  return { paymentType: 'Bank Transfer', bankAccountLabel: clean };
+};
+
 export const mapUiToCreatePaymentOutPayload = (formData: {
   paymentOutManualNo?: string;
   supplierId: string;
   purchaseOrderId?: string;
   paymentMode?: string;
   paymentType?: string;
+  bankAccountId?: string | null;
   amount: number | string;
   referenceNo?: string;
   notes?: string;
 }): CreatePaymentOutPayload => {
+  const rawType = formData.paymentType || formData.paymentMode || 'Cash';
+  const { paymentType, bankAccountLabel } = normalizeWorkPaymentType(rawType);
+  const validBankId =
+    formData.bankAccountId && UUID_REGEX.test(formData.bankAccountId)
+      ? formData.bankAccountId
+      : formData.bankAccountId === null
+        ? null
+        : undefined;
   const payload: CreatePaymentOutPayload = {
     supplierId: ensureValidUuid(formData.supplierId),
-    paymentType: formData.paymentType || formData.paymentMode || 'Bank Transfer',
+    paymentType,
     amount: Math.max(0.01, Number(formData.amount) || 0),
   };
+
+  if (validBankId !== undefined) {
+    payload.bankAccountId = validBankId;
+  }
 
   if (formData.purchaseOrderId && UUID_REGEX.test(formData.purchaseOrderId)) {
     payload.purchaseOrderId = formData.purchaseOrderId;
@@ -94,7 +119,10 @@ export const mapUiToCreatePaymentOutPayload = (formData: {
     payload.referenceNo = ref;
   }
 
-  const notes = formData.notes?.trim();
+  let notes = formData.notes?.trim() || '';
+  if (!validBankId && bankAccountLabel && !notes.toLowerCase().includes(bankAccountLabel.toLowerCase())) {
+    notes = notes ? `${notes} (Bank Account: ${bankAccountLabel})` : `Bank Account: ${bankAccountLabel}`;
+  }
   if (notes) {
     payload.notes = notes;
   }
@@ -111,17 +139,31 @@ export const mapUiToUpdatePaymentOutPayload = (formData: {
   referenceNo?: string;
   paymentType?: string;
   paymentMode?: string;
+  bankAccountId?: string | null;
   notes?: string;
 }): UpdatePaymentOutPayload => {
   const payload: UpdatePaymentOutPayload = {};
+  const validBankId =
+    formData.bankAccountId && UUID_REGEX.test(formData.bankAccountId)
+      ? formData.bankAccountId
+      : formData.bankAccountId === null
+        ? null
+        : undefined;
 
   if (formData.amount !== undefined && formData.amount !== '') {
     payload.amount = Math.max(0.01, Number(formData.amount) || 0);
   }
 
   const pType = formData.paymentType || formData.paymentMode;
+  let bankAccountLabel: string | undefined;
   if (pType) {
-    payload.paymentType = pType;
+    const norm = normalizeWorkPaymentType(pType);
+    payload.paymentType = norm.paymentType;
+    bankAccountLabel = norm.bankAccountLabel;
+  }
+
+  if (validBankId !== undefined) {
+    payload.bankAccountId = validBankId;
   }
 
   const manualNo = formData.paymentOutManualNo?.trim();
@@ -134,7 +176,10 @@ export const mapUiToUpdatePaymentOutPayload = (formData: {
     payload.referenceNo = ref;
   }
 
-  const notes = formData.notes?.trim();
+  let notes = formData.notes?.trim() || '';
+  if (!validBankId && bankAccountLabel && !notes.toLowerCase().includes(bankAccountLabel.toLowerCase())) {
+    notes = notes ? `${notes} (Bank Account: ${bankAccountLabel})` : `Bank Account: ${bankAccountLabel}`;
+  }
   if (notes) {
     payload.notes = notes;
   }
@@ -221,6 +266,9 @@ export const workPaymentOutEndpoints = baseApi.injectEndpoints({
 
         { type: 'SupplierLedger' },
         { type: 'Supplier', id: 'LIST' },
+        'CashInHand',
+        'Dashboard',
+        'SalesReport',
       ],
     }),
 
@@ -250,6 +298,9 @@ export const workPaymentOutEndpoints = baseApi.injectEndpoints({
 
         { type: 'SupplierLedger' },
         { type: 'Supplier', id: 'LIST' },
+        'CashInHand',
+        'Dashboard',
+        'SalesReport',
       ],
     }),
 
@@ -279,6 +330,9 @@ export const workPaymentOutEndpoints = baseApi.injectEndpoints({
 
         { type: 'SupplierLedger' },
         { type: 'Supplier', id: 'LIST' },
+        'CashInHand',
+        'Dashboard',
+        'SalesReport',
       ],
     }),
 
@@ -296,6 +350,9 @@ export const workPaymentOutEndpoints = baseApi.injectEndpoints({
 
         { type: 'SupplierLedger' },
         { type: 'Supplier', id: 'LIST' },
+        'CashInHand',
+        'Dashboard',
+        'SalesReport',
       ],
     }),
   }),

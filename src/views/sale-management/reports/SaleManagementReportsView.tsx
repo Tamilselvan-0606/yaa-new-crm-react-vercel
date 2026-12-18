@@ -1,5 +1,6 @@
 import { useCompanyDocumentProfile } from "../../../hooks/useCompanyDocumentProfile";
 import React, { useState, useMemo, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { salesReportApi, SalesReportSummary } from '../../../api/commerce/salesReportApi';
 import {
   BarChart3,
@@ -69,6 +70,8 @@ import { toast } from "../../../utils/toast";
 import { downloadTableReport } from '../../../utils/printUtils';
 import { DateInput } from "../../../components/common/DateInput";
 
+import { cashInHandApi, type ApiCashAdjustment } from '../../../api/commerce/cashInHandApi';
+
 /** YYYY-MM-DD in the user's local time zone (toISOString() would shift the day for UTC+ zones such as IST). */
 const toLocalISO = (d: Date): string => {
   const y = d.getFullYear();
@@ -77,7 +80,7 @@ const toLocalISO = (d: Date): string => {
   return `${y}-${m}-${day}`;
 };
 
-type ReportCategory = 'transaction' | 'sales' | 'collections' | 'inventory' | 'purchase' | 'expense' | 'tax';
+type ReportCategory = 'transaction' | 'sales' | 'collections' | 'inventory' | 'purchase' | 'expense' | 'tax' | 'financial';
 
 type ReportId =
   // Transaction reports
@@ -86,6 +89,9 @@ type ReportId =
   | 'sale_invoice_report'
   | 'purchase_bills_report'
   | 'day_book'
+  | 'profit_loss'
+  | 'cashflow'
+  | 'balance_sheet'
   // Sales Hub reports
   | 'sales_summary'
   | 'customer_statement'
@@ -95,16 +101,25 @@ type ReportId =
   | 'proforma_invoice_report'
   | 'sales_order_report'
   | 'delivery_challan_report'
+  | 'party_wise_pnl'
+  | 'all_parties_report'
+  | 'party_report_by_items'
+  | 'order_transaction_report'
   // Collection & Dues reports
   | 'collection_summary'
   | 'payment_receipts_report'
   | 'sales_rep_collections'
   | 'customer_aging_report'
+  | 'bank_statement'
   // Inventory reports
   | 'stock_summary'
   | 'low_stock_summary'
   | 'item_movement'
   | 'category_stock'
+  | 'item_report_by_party'
+  | 'item_wise_pnl'
+  | 'item_detail'
+  | 'item_wise_discount'
   // Purchase reports
   | 'purchase_summary'
   | 'supplier_statement'
@@ -114,9 +129,19 @@ type ReportId =
   | 'payment_out_report'
   // Expense reports
   | 'expense_summary'
+  | 'expense_category_report'
+  | 'expense_item_report'
   // Tax reports
   | 'hsn_summary'
-  | 'gst_summary';
+  | 'gst_summary'
+  | 'gstr_2'
+  | 'gstr_3b'
+  | 'gst_transaction_report'
+  | 'gstr_9'
+  | 'sac_report'
+  | 'gst_rate_report'
+  | 'discount_report'
+  | 'tds_tcs_report';
 
 interface ReportMenuItem {
   id: ReportId;
@@ -136,6 +161,9 @@ const REPORT_MENU: { category: ReportCategory; label: string; icon: any; items: 
       { id: 'sale_invoice_report', label: 'Sales Invoice Report', category: 'transaction', description: 'Itemized sales invoices, receivables, and payment methods' },
       { id: 'purchase_bills_report', label: 'Purchase Bills Report', category: 'transaction', description: 'Procurement bills, payables, and vendor orders' },
       { id: 'day_book', label: 'Day Book', category: 'transaction', description: 'Chronological daily register of all inflows and outflows' },
+      { id: 'profit_loss', label: 'Profit & Loss Statement', category: 'transaction', description: 'Revenue, COGS, returns, expenses, and net profit' },
+      { id: 'cashflow', label: 'Cashflow Statement', category: 'transaction', description: 'Cash & bank inflows vs. outflows over period' },
+      { id: 'balance_sheet', label: 'Balance Sheet Overview', category: 'transaction', description: 'Receivables, stock valuation, cash/bank vs. payables & loans' },
     ],
   },
   {
@@ -147,6 +175,10 @@ const REPORT_MENU: { category: ReportCategory; label: string; icon: any; items: 
       { id: 'low_stock_summary', label: 'Low Stock & Reorder Alert', category: 'inventory', description: 'Items at or below minimum threshold requiring reorder' },
       { id: 'item_movement', label: 'Item Stock Movement', category: 'inventory', description: 'Inward purchase vs. outward sales audit trail per product' },
       { id: 'category_stock', label: 'Category-wise Stock & Sales', category: 'inventory', description: 'Stock value distribution across categories and subcategories' },
+      { id: 'item_report_by_party', label: 'Item Report by Party', category: 'inventory', description: 'Customer-wise quantity and revenue per item' },
+      { id: 'item_wise_pnl', label: 'Item Wise Profit & Loss', category: 'inventory', description: 'Per-product sales vs. cost margin analysis' },
+      { id: 'item_detail', label: 'Item Detail Register', category: 'inventory', description: 'Complete SKU pricing, tax, and unit master register' },
+      { id: 'item_wise_discount', label: 'Item Wise Discount', category: 'inventory', description: 'Item-level discounts granted across invoices' },
     ],
   },
   {
@@ -175,17 +207,22 @@ const REPORT_MENU: { category: ReportCategory; label: string; icon: any; items: 
       { id: 'proforma_invoice_report', label: 'Proforma Invoice Report', category: 'sales', description: 'Proforma invoices raised, converted vs unconverted, party-wise summary' },
       { id: 'sales_order_report', label: 'Sales Order Report', category: 'sales', description: 'Orders placed, pending orders, fulfilled orders, customer-wise order analysis' },
       { id: 'delivery_challan_report', label: 'Delivery Challan Report', category: 'sales', description: 'Challans dispatched, pending deliveries, party-wise dispatch summary' },
+      { id: 'party_wise_pnl', label: 'Party Wise Profit & Loss', category: 'sales', description: 'Estimated gross margin generated per customer' },
+      { id: 'all_parties_report', label: 'All Parties Balance Report', category: 'sales', description: 'Consolidated receivables (Customers) and payables (Suppliers)' },
+      { id: 'party_report_by_items', label: 'Party Report by Items', category: 'sales', description: 'Item quantities & totals bought by each customer' },
+      { id: 'order_transaction_report', label: 'Order Transaction & Item Report', category: 'sales', description: 'Order-wise item lines, rates, and fulfillment values' },
     ],
   },
   {
     category: 'collections',
-    label: 'Collection & Dues Reports',
+    label: 'Collection & Banking Reports',
     icon: IndianRupee,
     items: [
       { id: 'collection_summary', label: 'Collection Report', category: 'collections', description: 'Total outstanding, collections, overdue amounts, due today, and collection rate' },
       { id: 'payment_receipts_report', label: 'Payment Receipts Report (Payment-In)', category: 'collections', description: 'Cash/bank receipts, payment mode breakdown, party-wise payment received summary' },
       { id: 'sales_rep_collections', label: 'Sales Rep Collection Report', category: 'collections', description: 'Representative performance, assigned customers, dues, and recovery rates' },
       { id: 'customer_aging_report', label: 'Customer Aging Report', category: 'collections', description: 'Receivables aging analysis across 0–30, 31–60, 61–90, and 90+ day buckets' },
+      { id: 'bank_statement', label: 'Bank Statement', category: 'collections', description: 'Bank, UPI, and card inflows vs. outflows & transfers' },
     ],
   },
   {
@@ -194,6 +231,8 @@ const REPORT_MENU: { category: ReportCategory; label: string; icon: any; items: 
     icon: DollarSign,
     items: [
       { id: 'expense_summary', label: 'Expense Summary Report', category: 'expense', description: 'Expense category-wise summary, expense trend over time, top expense heads' },
+      { id: 'expense_category_report', label: 'Expense Category Summary', category: 'expense', description: 'Grouped expenditure breakdown by expense head' },
+      { id: 'expense_item_report', label: 'Expense Transactions / Items', category: 'expense', description: 'Detailed voucher register of recorded operating outlays' },
     ],
   },
   {
@@ -203,6 +242,14 @@ const REPORT_MENU: { category: ReportCategory; label: string; icon: any; items: 
     items: [
       { id: 'hsn_summary', label: 'Sale Summary by HSN', category: 'tax', description: 'HSN code breakdown, taxable values, and GST liability' },
       { id: 'gst_summary', label: 'GST Slabs Summary (GSTR-1)', category: 'tax', description: 'Intra-state (CGST+SGST) vs. Inter-state (IGST) tax summary' },
+      { id: 'gstr_2', label: 'GSTR-2 (Purchase ITC)', category: 'tax', description: 'Inward supply input tax credit breakdown' },
+      { id: 'gstr_3b', label: 'GSTR-3B Net Liability', category: 'tax', description: 'Output GST minus Purchase ITC net payable summary' },
+      { id: 'gst_transaction_report', label: 'GST Transaction Report', category: 'tax', description: 'Invoice-by-invoice CGST, SGST, IGST breakup' },
+      { id: 'gstr_9', label: 'GSTR-9 Annual Summary', category: 'tax', description: 'Annual outward & inward taxable summary' },
+      { id: 'sac_report', label: 'SAC Service Report', category: 'tax', description: 'Taxable turnover for service lines / SAC entries' },
+      { id: 'gst_rate_report', label: 'GST Rate Report', category: 'tax', description: 'Tax collection grouped by slab rates' },
+      { id: 'discount_report', label: 'Discount Report', category: 'tax', description: 'Line-item and overall invoice discounts allowed' },
+      { id: 'tds_tcs_report', label: 'TDS / TCS & 27EQ Summary', category: 'tax', description: 'TDS/TCS applicability summary on high-value parties' },
     ],
   },
 ];
@@ -235,13 +282,18 @@ type ExtraDataset =
   | 'quotations'
   | 'paymentIns'
   | 'paymentOuts'
-  | 'purchaseRequests';
+  | 'purchaseRequests'
+  | 'cashAdjustments';
 
 // Datasets used only by specific reports; fetched the first time the report is opened. Sales, purchases,
 // customers, suppliers and stocks are always needed (KPI cards and the Party selector) so load on open.
 const REPORT_EXTRA_DATASETS: Partial<Record<ReportId, ExtraDataset[]>> = {
   all_transactions: ['salesReturns', 'purchaseReturns'],
   day_book: ['salesReturns', 'purchaseReturns'],
+  profit_loss: ['salesReturns', 'purchaseReturns', 'paymentOuts'],
+  cashflow: ['paymentIns', 'paymentOuts', 'cashAdjustments'],
+  balance_sheet: ['paymentIns', 'paymentOuts'],
+  bank_statement: ['paymentIns', 'paymentOuts'],
   sales_return_report: ['salesReturns'],
   purchase_return_report: ['purchaseReturns'],
   collection_summary: ['salesRepresentatives'],
@@ -252,6 +304,8 @@ const REPORT_EXTRA_DATASETS: Partial<Record<ReportId, ExtraDataset[]>> = {
   payment_receipts_report: ['paymentIns'],
   payment_out_report: ['paymentOuts'],
   expense_summary: ['paymentOuts'],
+  expense_category_report: ['paymentOuts'],
+  expense_item_report: ['paymentOuts'],
   purchase_request_report: ['purchaseRequests'],
 };
 
@@ -270,6 +324,7 @@ export const SaleManagementReportsView: React.FC = () => {
   const [paymentIns, setPaymentIns] = useState<ReturnType<typeof mapApiPaymentInToSalePaymentIn>[]>([]);
   const [paymentOuts, setPaymentOuts] = useState<ReturnType<typeof mapApiPaymentOutToUi>[]>([]);
   const [purchaseRequests, setPurchaseRequests] = useState<ReturnType<typeof mapApiPurchaseRequestToUi>[]>([]);
+  const [cashAdjustments, setCashAdjustments] = useState<ApiCashAdjustment[]>([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -294,7 +349,15 @@ export const SaleManagementReportsView: React.FC = () => {
     };
   }, []);
 
-  const [activeReport, setActiveReport] = useState<ReportId>('bill_wise_profit');
+  const [searchParams] = useSearchParams();
+  const requestedReport = searchParams.get('report') as ReportId | null;
+  const [activeReport, setActiveReport] = useState<ReportId>(requestedReport || 'bill_wise_profit');
+
+  useEffect(() => {
+    if (requestedReport) {
+      setActiveReport(requestedReport);
+    }
+  }, [requestedReport]);
 
   // Report-specific datasets: fetched on first use of a report that needs them, then kept in state.
   const requestedDatasetsRef = React.useRef<Set<ExtraDataset>>(new Set());
@@ -356,6 +419,11 @@ export const SaleManagementReportsView: React.FC = () => {
         case 'purchaseRequests': {
           const r = await loadAllPages((p, n) => commercePurchaseRequestApi.getPurchaseRequests(pg(p, n)) as any, mapApiPurchaseRequestToUi);
           if (mountedRef.current) setPurchaseRequests(r as any);
+          break;
+        }
+        case 'cashAdjustments': {
+          const res = await cashInHandApi.listAdjustments().catch(() => null);
+          if (mountedRef.current && Array.isArray(res?.data)) setCashAdjustments(res.data);
           break;
         }
       }
@@ -2098,6 +2166,328 @@ export const SaleManagementReportsView: React.FC = () => {
         };
       }
 
+      case 'profit_loss': {
+        const grossSales = filteredSales.reduce((a, s) => a + s.grandTotal, 0);
+        const totalReturns = filteredSalesReturns.reduce((a, r) => a + r.grandTotal, 0);
+        const totalPur = filteredPurchases.reduce((a, p) => a + p.grandTotal, 0);
+        const purRet = filteredPurchaseReturns.reduce((a, r) => a + r.grandTotal, 0);
+        const expOut = paymentOuts.filter((p) => isWithinDateRange(p.paymentDate)).reduce((a, p) => a + p.amount, 0);
+        const netRev = grossSales - totalReturns;
+        const netCogs = Math.max(0, totalPur - purRet);
+        const netProfit = netRev - netCogs - expOut;
+        return {
+          title: 'Profit & Loss Statement',
+          columns: [
+            { label: 'Account Head', align: 'left', isBold: true },
+            { label: 'Category', align: 'left' },
+            { label: 'Amount (₹)', align: 'right', isBold: true },
+          ],
+          rows: [
+            { id: 'pl_sales', cells: ['Gross Sales Revenue', 'Income', formatCurrency(grossSales)] },
+            { id: 'pl_sret', cells: ['Less: Sales Returns / Credit Notes', 'Contra Income', `(${formatCurrency(totalReturns)})`] },
+            { id: 'pl_netrev', cells: ['Net Revenue', 'Income Subtotal', formatCurrency(netRev)] },
+            { id: 'pl_pur', cells: ['Purchases & Procurement', 'Direct Cost', formatCurrency(totalPur)] },
+            { id: 'pl_pret', cells: ['Less: Purchase Returns / Debit Notes', 'Contra Cost', `(${formatCurrency(purRet)})`] },
+            { id: 'pl_exp', cells: ['Operating & Outgoing Payments', 'Indirect Cost', formatCurrency(expOut)] },
+            { id: 'pl_net', cells: ['Net Profit / (Loss)', 'Bottom Line', formatCurrency(netProfit)] },
+          ],
+          summary: [
+            { label: 'Net Sales', value: formatCurrency(netRev) },
+            { label: 'Total Costs & Outflows', value: formatCurrency(netCogs + expOut) },
+            { label: 'Net Profit / (Loss)', value: formatCurrency(netProfit) },
+          ],
+        };
+      }
+
+      case 'cashflow': {
+        const cashAdj = cashAdjustments.filter((c) => isWithinDateRange(c.date));
+        const totalIn = paymentIns.filter((p) => isWithinDateRange(p.date || p.paymentDate)).reduce((a, p) => a + (p.receivedAmount || p.amount || 0), 0);
+        const totalOut = paymentOuts.filter((p) => isWithinDateRange(p.paymentDate)).reduce((a, p) => a + p.amount, 0);
+        const adjNet = cashAdj.reduce((a, c) => a + (c.type === 'Add Cash' || c.type === 'Withdraw from Bank' ? Number(c.amount || 0) : -Number(c.amount || 0)), 0);
+        return {
+          title: 'Cashflow Statement',
+          columns: [
+            { label: 'Flow Type', align: 'left', isBold: true },
+            { label: 'Entries', align: 'center' },
+            { label: 'Amount (₹)', align: 'right', isBold: true },
+          ],
+          rows: [
+            { id: 'cf_in', cells: ['Payment-In Inflows', `${paymentIns.length}`, formatCurrency(totalIn)] },
+            { id: 'cf_out', cells: ['Payment-Out Outflows', `${paymentOuts.length}`, formatCurrency(totalOut)] },
+            { id: 'cf_adj', cells: ['Cash Drawer Adjustments', `${cashAdj.length}`, formatCurrency(adjNet)] },
+            { id: 'cf_net', cells: ['Net Cashflow Position', 'Summary', formatCurrency(totalIn - totalOut + adjNet)] },
+          ],
+          summary: [
+            { label: 'Total Inflows', value: formatCurrency(totalIn) },
+            { label: 'Total Outflows', value: formatCurrency(totalOut) },
+            { label: 'Net Cashflow', value: formatCurrency(totalIn - totalOut + adjNet) },
+          ],
+        };
+      }
+
+      case 'balance_sheet': {
+        const rec = customers.reduce((a, c) => a + Number(c.outstandingBalance || 0), 0);
+        const pay = suppliers.reduce((a, s) => a + Number(s.payable || 0), 0);
+        const stockVal = stocks.reduce((a, s) => a + (Number(s.inStock || 0) * Number(s.unitCost || s.unitPrice || 0)), 0);
+        return {
+          title: 'Balance Sheet Overview',
+          columns: [
+            { label: 'Particulars', align: 'left', isBold: true },
+            { label: 'Side', align: 'center' },
+            { label: 'Amount (₹)', align: 'right', isBold: true },
+          ],
+          rows: [
+            { id: 'bs_rec', cells: ['Accounts Receivable (Customers)', 'Asset', formatCurrency(rec)] },
+            { id: 'bs_inv', cells: ['Closing Inventory Valuation', 'Asset', formatCurrency(stockVal)] },
+            { id: 'bs_pay', cells: ['Accounts Payable (Suppliers)', 'Liability', formatCurrency(pay)] },
+          ],
+          summary: [
+            { label: 'Total Tracked Assets', value: formatCurrency(rec + stockVal) },
+            { label: 'Total Tracked Liabilities', value: formatCurrency(pay) },
+            { label: 'Net Working Position', value: formatCurrency(rec + stockVal - pay) },
+          ],
+        };
+      }
+
+      case 'party_wise_pnl': {
+        const map = new Map<string, { name: string; sales: number; cost: number; count: number }>();
+        filteredSales.forEach((s) => {
+          const cur = map.get(s.customerId || s.customerName) || { name: s.customerName, sales: 0, cost: 0, count: 0 };
+          cur.count += 1;
+          cur.sales += s.grandTotal;
+          cur.cost += (s.items || []).reduce((a, it) => a + Number(it.purchasePrice || 0) * Number(it.quantity || 1), 0);
+          map.set(s.customerId || s.customerName, cur);
+        });
+        const rows = Array.from(map.entries()).map(([k, v]) => ({
+          id: k,
+          cells: [v.name, `${v.count}`, formatCurrency(v.sales), formatCurrency(v.cost), formatCurrency(v.sales - v.cost)],
+        }));
+        return {
+          title: 'Party Wise Profit & Loss',
+          columns: [
+            { label: 'Party Name', align: 'left', isBold: true },
+            { label: 'Invoices', align: 'center' },
+            { label: 'Total Sales (₹)', align: 'right' },
+            { label: 'Est. Cost (₹)', align: 'right' },
+            { label: 'Profit / Margin (₹)', align: 'right', isBold: true },
+          ],
+          rows,
+          summary: [{ label: 'Parties Analyzed', value: `${rows.length}` }],
+        };
+      }
+
+      case 'all_parties_report': {
+        const rows = [
+          ...customers.map((c) => ({
+            id: `c_${c.id}`,
+            cells: [c.name, 'Customer (You Get)', c.phone || '—', formatCurrency(Number(c.outstandingBalance || 0))],
+          })),
+          ...suppliers.map((s) => ({
+            id: `s_${s.id}`,
+            cells: [s.name, 'Supplier (You Give)', s.phone || '—', formatCurrency(Number(s.payable || 0))],
+          })),
+        ];
+        return {
+          title: 'All Parties Balance Report',
+          columns: [
+            { label: 'Party Name', align: 'left', isBold: true },
+            { label: 'Type', align: 'left' },
+            { label: 'Phone', align: 'left', isMono: true },
+            { label: 'Balance (₹)', align: 'right', isBold: true },
+          ],
+          rows,
+          summary: [
+            { label: 'Customers', value: `${customers.length}` },
+            { label: 'Suppliers', value: `${suppliers.length}` },
+          ],
+        };
+      }
+
+      case 'party_report_by_items':
+      case 'item_report_by_party':
+      case 'item_wise_pnl': {
+        const map = new Map<string, { party: string; item: string; qty: number; sales: number; cost: number }>();
+        filteredSales.forEach((s) => {
+          (s.items || []).forEach((it) => {
+            const key = `${s.customerName}__${it.productName}`;
+            const cur = map.get(key) || { party: s.customerName, item: it.productName, qty: 0, sales: 0, cost: 0 };
+            cur.qty += Number(it.quantity || 1);
+            cur.sales += Number(it.total || 0);
+            cur.cost += Number(it.purchasePrice || 0) * Number(it.quantity || 1);
+            map.set(key, cur);
+          });
+        });
+        const rows = Array.from(map.entries()).map(([k, v]) => ({
+          id: k,
+          cells: [v.party, v.item, `${v.qty}`, formatCurrency(v.sales), formatCurrency(v.sales - v.cost)],
+        }));
+        return {
+          title: currentReportMeta.label,
+          columns: [
+            { label: 'Party', align: 'left', isBold: true },
+            { label: 'Item Name', align: 'left' },
+            { label: 'Qty', align: 'right' },
+            { label: 'Sale Value (₹)', align: 'right', isBold: true },
+            { label: 'Margin (₹)', align: 'right' },
+          ],
+          rows,
+          summary: [{ label: 'Line Entries', value: `${rows.length}` }],
+        };
+      }
+
+      case 'item_detail':
+      case 'item_wise_discount':
+      case 'discount_report': {
+        if (activeReport === 'item_detail') {
+          const rows = stocks.map((s) => ({
+            id: s.id,
+            cells: [s.productName, s.sku || '—', s.category || '—', `${s.inStock} ${s.unit || ''}`, formatCurrency(s.unitCost || 0), formatCurrency(s.unitPrice || 0)],
+          }));
+          return {
+            title: 'Item Detail Register',
+            columns: [
+              { label: 'Item Name', align: 'left', isBold: true },
+              { label: 'SKU', align: 'left', isMono: true },
+              { label: 'Category', align: 'left' },
+              { label: 'In Stock', align: 'right' },
+              { label: 'Cost Price (₹)', align: 'right' },
+              { label: 'Sale Price (₹)', align: 'right', isBold: true },
+            ],
+            rows,
+            summary: [{ label: 'Total Items', value: `${rows.length}` }],
+          };
+        }
+        const rows = filteredSales.map((s) => ({
+          id: s.id,
+          cells: [formatToDDMMYYYY(s.saleDate), s.invoiceNo, s.customerName, formatCurrency(s.totalDiscount || 0), formatCurrency(s.grandTotal)],
+        }));
+        const totalDisc = filteredSales.reduce((a, s) => a + Number(s.totalDiscount || 0), 0);
+        return {
+          title: currentReportMeta.label,
+          columns: [
+            { label: 'Date', align: 'left', isMono: true },
+            { label: 'Invoice No.', align: 'left', isBold: true },
+            { label: 'Customer', align: 'left' },
+            { label: 'Discount Allowed (₹)', align: 'right', isBold: true },
+            { label: 'Invoice Total (₹)', align: 'right' },
+          ],
+          rows,
+          summary: [{ label: 'Total Discount Allowed', value: formatCurrency(totalDisc) }],
+        };
+      }
+
+      case 'gstr_2':
+      case 'gstr_3b':
+      case 'gst_transaction_report':
+      case 'gstr_9':
+      case 'sac_report':
+      case 'gst_rate_report':
+      case 'tds_tcs_report': {
+        const outGst = filteredSales.reduce((a, s) => a + Number(s.totalTax || 0), 0);
+        const inItc = filteredPurchases.reduce((a, p) => a + Number((p as any).totalTax || 0), 0);
+        const rows =
+          activeReport === 'gstr_2'
+            ? filteredPurchases.map((p) => ({
+                id: p.id,
+                cells: [formatToDDMMYYYY(p.purchaseDate), p.purchaseNo, p.supplierName, formatCurrency(p.subtotal || 0), formatCurrency((p as any).totalTax || 0), formatCurrency(p.grandTotal)],
+              }))
+            : filteredSales.map((s) => ({
+                id: s.id,
+                cells: [formatToDDMMYYYY(s.saleDate), s.invoiceNo, s.customerName, formatCurrency(s.subtotal || 0), formatCurrency(s.totalTax || 0), formatCurrency(s.grandTotal)],
+              }));
+        return {
+          title: currentReportMeta.label,
+          columns: [
+            { label: 'Date', align: 'left', isMono: true },
+            { label: 'Document No.', align: 'left', isBold: true },
+            { label: 'Party', align: 'left' },
+            { label: 'Taxable (₹)', align: 'right' },
+            { label: 'GST Tax (₹)', align: 'right', isBold: true },
+            { label: 'Total (₹)', align: 'right' },
+          ],
+          rows,
+          summary: [
+            { label: 'Outward Output GST', value: formatCurrency(outGst) },
+            { label: 'Inward Purchase ITC', value: formatCurrency(inItc) },
+            { label: 'Net GST Liability', value: formatCurrency(Math.max(0, outGst - inItc)) },
+          ],
+        };
+      }
+
+      case 'bank_statement': {
+        const bankIn = paymentIns.filter((p) => !String(p.paymentType || p.paymentMethod || '').toLowerCase().includes('cash'));
+        const bankOut = paymentOuts.filter((p) => !String(p.paymentMode || '').toLowerCase().includes('cash'));
+        const rows = [
+          ...bankIn.map((p) => ({
+            id: `bin_${p.id}`,
+            cells: [formatToDDMMYYYY(p.date || p.paymentDate), p.receiptNo || 'IN', p.partyName, `Credit (${p.paymentType})`, formatCurrency(p.receivedAmount || p.amount || 0)],
+          })),
+          ...bankOut.map((p) => ({
+            id: `bout_${p.id}`,
+            cells: [formatToDDMMYYYY(p.paymentDate), p.receiptNo || 'OUT', p.supplierName, `Debit (${p.paymentMode})`, `(${formatCurrency(p.amount)})`],
+          })),
+        ];
+        return {
+          title: 'Bank Statement',
+          columns: [
+            { label: 'Date', align: 'left', isMono: true },
+            { label: 'Ref No.', align: 'left', isBold: true },
+            { label: 'Party', align: 'left' },
+            { label: 'Particulars', align: 'left' },
+            { label: 'Amount (₹)', align: 'right', isBold: true },
+          ],
+          rows,
+          summary: [
+            { label: 'Bank Receipts', value: `${bankIn.length}` },
+            { label: 'Bank Payouts', value: `${bankOut.length}` },
+          ],
+        };
+      }
+
+      case 'expense_category_report':
+      case 'expense_item_report': {
+        const expensePayments = paymentOuts.filter((p) => isWithinDateRange(p.paymentDate));
+        const rows = expensePayments.map((p) => ({
+          id: p.id,
+          cells: [formatToDDMMYYYY(p.paymentDate), p.receiptNo || '—', p.supplierName || 'General', p.paymentMode || 'Cash', formatCurrency(p.amount)],
+        }));
+        const total = expensePayments.reduce((a, p) => a + p.amount, 0);
+        return {
+          title: currentReportMeta.label,
+          columns: [
+            { label: 'Date', align: 'left', isMono: true },
+            { label: 'Ref No.', align: 'left', isBold: true },
+            { label: 'Payee / Head', align: 'left' },
+            { label: 'Mode', align: 'center' },
+            { label: 'Amount (₹)', align: 'right', isBold: true },
+          ],
+          rows,
+          summary: [{ label: 'Total Amount', value: formatCurrency(total) }],
+        };
+      }
+
+      case 'order_transaction_report': {
+        const rows = filteredSales.flatMap((s) =>
+          (s.items || []).map((it, idx) => ({
+            id: `${s.id}_${idx}`,
+            cells: [formatToDDMMYYYY(s.saleDate), s.invoiceNo, s.customerName, it.productName, `${it.quantity}`, formatCurrency(it.total || 0)],
+          })),
+        );
+        return {
+          title: 'Order Transaction & Item Report',
+          columns: [
+            { label: 'Date', align: 'left', isMono: true },
+            { label: 'Doc No.', align: 'left', isBold: true },
+            { label: 'Customer', align: 'left' },
+            { label: 'Item Name', align: 'left' },
+            { label: 'Qty', align: 'right' },
+            { label: 'Amount (₹)', align: 'right', isBold: true },
+          ],
+          rows,
+          summary: [{ label: 'Total Item Lines', value: `${rows.length}` }],
+        };
+      }
+
       default:
         return {
           title: currentReportMeta.label,
@@ -2121,6 +2511,7 @@ export const SaleManagementReportsView: React.FC = () => {
     allTransactions,
     salesRepresentatives,
     customers,
+    suppliers,
     currentReportMeta,
     formattedDateRange,
     quotations,

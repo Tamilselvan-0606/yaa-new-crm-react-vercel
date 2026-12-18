@@ -269,6 +269,9 @@ export const commercePurchaseReturnEndpoints = baseApi.injectEndpoints({
         { type: 'Batch', id: 'LIST' },
 
         { type: 'Product', id: 'LIST' },
+        'CashInHand',
+        'Dashboard',
+        'SalesReport',
       ],
     }),
 
@@ -295,6 +298,9 @@ export const commercePurchaseReturnEndpoints = baseApi.injectEndpoints({
         { type: 'Batch', id: 'LIST' },
 
         { type: 'Product', id: 'LIST' },
+        'CashInHand',
+        'Dashboard',
+        'SalesReport',
       ],
     }),
 
@@ -317,6 +323,9 @@ export const commercePurchaseReturnEndpoints = baseApi.injectEndpoints({
         { type: 'Batch', id: 'LIST' },
 
         { type: 'Product', id: 'LIST' },
+        'CashInHand',
+        'Dashboard',
+        'SalesReport',
       ],
     }),
   }),

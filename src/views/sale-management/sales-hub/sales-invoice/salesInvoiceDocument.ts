@@ -7,6 +7,8 @@ import { isoToDdmmyyyy } from "./salesInvoiceFormat";
 export const mapSaleToDocumentPrintOptions = (
   sale: SaleTransaction,
   companyProfile: CompanyDocumentProfile,
+  firmDisplayName?: string,
+  opts?: { showWholesaleBadge?: boolean },
 ): DocumentPrintOptions => {
   const isGstActive =
     sale.withGst !== false && Number(sale.totalTax || 0) > 0;
@@ -36,6 +38,7 @@ export const mapSaleToDocumentPrintOptions = (
     partyAddress: sale.billingAddress,
     extraMeta: [
       { label: "Invoice ID", value: sale.invoiceNo },
+      ...(firmDisplayName ? [{ label: "Firm", value: firmDisplayName }] : []),
       ...(sale.salesInvoiceManualNo
         ? [{ label: "Invoice No", value: sale.salesInvoiceManualNo }]
         : []),
@@ -75,7 +78,11 @@ export const mapSaleToDocumentPrintOptions = (
       quantity: it.quantity,
       unitPrice: it.unitPrice,
       discountPercent: it.discountPercent,
+      discountAmount: (it as any).apiDiscountAmount,
       taxPercent: isGstActive ? it.taxPercent || 0 : 0,
+      taxAmount: isGstActive ? (it as any).apiTaxAmount : 0,
+      isWholesaleApplied:
+        opts?.showWholesaleBadge !== false && Boolean(it.isWholesaleApplied),
       total: it.total,
     })),
     subtotal: sale.subtotal,

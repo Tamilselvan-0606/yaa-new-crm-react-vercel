@@ -1,8 +1,9 @@
 import { HistoryTimelineView } from "../../../components/common/HistoryTimelineView";
 import { CommonTableHead } from '../../../components/common/CommonTableHead';
+import { ManualDocNumberInput } from '../../../components/common/ManualDocNumberInput';
 import { PartyBalanceBadge } from '../../../components/common/PartyBalanceBadge';
 import { SupplierSearchableSelect, ProductSearchableSelect } from '../../../components/common/paginated-select';
-import { getNextPurchaseReturnNumber } from '../../../utils/documentNumbering';
+import { resolveDocumentNumberPreview } from '../../../utils/documentNumbering';
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -27,6 +28,7 @@ import {
   History,
   Trash2,
   Download,
+  Settings,
 } from 'lucide-react';
 import {
   PurchaseReturn,
@@ -58,7 +60,7 @@ import {
   ensureValidUuid,
   UUID_REGEX,
 } from '../../../api/commerce/purchaseReturnApi';
-import { workPurchaseOrderApi, mapApiPurchaseOrderToUi, stockApi, baseApi } from '../../../api';
+import { workPurchaseOrderApi, mapApiPurchaseOrderToUi, stockApi, baseApi, useGetNumberingSettingsQuery } from '../../../api';
 import { productApi, ApiProduct, isProductActive } from '../../../api/commerce/productApi';
 import { SearchableSelect } from '../../../components/common/SearchableSelect';
 import { FormLabel, FORM_INPUT_CLS, FORM_INPUT_DISABLED_CLS, FORM_SELECT_CLS, FORM_TEXTAREA_CLS, handleNonNegativeKeyDown } from '../utils/formUtils';
@@ -302,11 +304,6 @@ export const PurchaseReturnView: React.FC = () => {
   // Live Commerce API State
   // ---------------------------------------------------------
   const [liveReturns, setLiveReturns] = useState<PurchaseReturn[]>([]);
-
-  // Computed next preview number based on currently loaded purchase returns
-  const computedPreviewNo = useMemo(() => {
-    return getNextPurchaseReturnNumber(liveReturns);
-  }, [liveReturns]);
   const [isApiLoading, setIsApiLoading] = useState(false);
   const [isApiConnected, setIsApiConnected] = useState<boolean | null>(null);
   const [apiErrorMessage, setApiErrorMessage] = useState<string | null>(null);
@@ -341,6 +338,22 @@ export const PurchaseReturnView: React.FC = () => {
 
   // Modals State
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+
+  const { data: firmNumberingRes } = useGetNumberingSettingsQuery(undefined, {
+    skip: !isCreateModalOpen,
+  });
+
+  // Computed next preview number reflecting the new backend / Settings numbering format
+  const computedPreviewNo = useMemo(() => {
+    return resolveDocumentNumberPreview({
+      numberingData: firmNumberingRes?.data,
+      moduleKey: "purchase_return",
+      defaultPrefix: "PR-",
+      defaultPadWidth: 4,
+      existingRecords: liveReturns,
+      fieldKeys: ["returnNo"],
+    });
+  }, [firmNumberingRes, liveReturns]);
   const [editingReturn, setEditingReturn] = useState<PurchaseReturn | null>(null);
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
   const [historyReturn, setHistoryReturn] = useState<PurchaseReturn | null>(null);
@@ -831,8 +844,8 @@ export const PurchaseReturnView: React.FC = () => {
     });
   };
 
-  const handleProductSelect = (index: number, productId: string) => {
-    const foundApi = availableProducts.find((p) => p.id === productId);
+  const handleProductSelect = (index: number, productId: string, selectedProd?: ApiProduct) => {
+    const foundApi = selectedProd || availableProducts.find((p) => p.id === productId);
     const foundOption = productOptions.find((o) => o.value === productId);
 
     const name = foundApi?.productName || (foundApi as any)?.name || foundOption?.label || '';
@@ -1300,6 +1313,7 @@ export const PurchaseReturnView: React.FC = () => {
         }
 
         toast.success(`Purchase return ${newReturn.returnNo} created successfully!`);
+        dispatch(baseApi.util.invalidateTags(['NumberingSetting']));
         void billDraft.finalize();
       }
 
@@ -1936,17 +1950,17 @@ export const PurchaseReturnView: React.FC = () => {
                     <td className="py-4 px-5 border border-slate-200">
                       {pret.items && pret.items.length > 0 ? (
                         <>
-                          <div className="font-medium text-slate-800 text-xs">
+                          <div className="font-medium text-slate-800 text-sm">
                             {pret.items[0]?.productName} ({pret.items[0]?.returnQuantity} qty)
                           </div>
                           {pret.items.length > 1 && (
-                            <span className="text-[#33077C] text-[11px] font-bold mt-0.5 block">
+                            <span className="text-[#33077C] text-xs font-bold mt-0.5 block">
                               +{pret.items.length - 1} more item(s)
                             </span>
                           )}
                         </>
                       ) : (
-                        <span className="text-xs text-slate-400 italic">No line items</span>
+                        <span className="text-sm text-slate-400 italic">No line items</span>
                       )}
                     </td>
 
@@ -2100,6 +2114,20 @@ export const PurchaseReturnView: React.FC = () => {
         headerGradient={true}
         showBackIcon={true}
         hideCloseButton={true}
+        headerRightSlot={
+          <button
+            type="button"
+            onClick={() => {
+              setIsCreateModalOpen(false);
+              setEditingReturn(null);
+              navigate('/settings?tab=transaction');
+            }}
+            className="p-1.5 rounded-xl text-white/80 hover:text-white hover:bg-white/20 transition-all cursor-pointer flex items-center justify-center shrink-0 active:scale-95"
+            title="Transaction Settings"
+          >
+            <Settings className="w-5 h-5 stroke-[2]" />
+          </button>
+        }
         onBack={() => {
           setIsCreateModalOpen(false);
           setEditingReturn(null);
@@ -2139,7 +2167,7 @@ export const PurchaseReturnView: React.FC = () => {
                 type="text"
                 value={editingReturn ? editingReturn.returnNo : computedPreviewNo}
                 readOnly
-                className="w-full h-11 px-4 bg-purple-50/70 border border-purple-200/90 rounded-xl text-xs sm:text-[13px] font-extrabold text-[#33077C] font-mono outline-none cursor-default"
+                className="w-full h-11 px-4 bg-purple-50/70 border border-purple-200/90 rounded-xl text-xs sm:text-[13px] font-extrabold text-[#33077C] outline-none cursor-default"
                 placeholder="Auto-generated on save"
               />
             </div>
@@ -2147,12 +2175,13 @@ export const PurchaseReturnView: React.FC = () => {
             {/* Return No (manual entry) */}
             <div>
               <FormLabel>Return No</FormLabel>
-              <input
-                type="text"
+              <ManualDocNumberInput
+                moduleKey="purchase_return"
                 value={purchaseReturnManualNo}
-                onChange={(e) => setPurchaseReturnManualNo(e.target.value)}
-                className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#33077C] rounded-xl text-xs sm:text-[13px] font-semibold text-slate-800 outline-none transition-colors"
+                onChange={(val) => setPurchaseReturnManualNo(val)}
                 placeholder="Enter Return No"
+                size="md"
+                className="w-full"
               />
             </div>
 
@@ -2192,8 +2221,8 @@ export const PurchaseReturnView: React.FC = () => {
             <div>
               {chosenPurchase ? (
                 <>
-                  <div className="flex items-center justify-between gap-2 mb-1.5 min-h-[18px]">
-                    <FormLabel required className="mb-0">Supplier</FormLabel>
+                  <div className="flex items-center justify-between gap-2 mb-1.5 min-h-[20px]">
+                    <FormLabel required className="mb-0 leading-5 whitespace-nowrap min-w-0 truncate">Supplier</FormLabel>
                     <PartyBalanceBadge supplierId={chosenPurchase.supplierId} />
                   </div>
                   <input
@@ -2285,8 +2314,8 @@ export const PurchaseReturnView: React.FC = () => {
                         <div {...fieldAttr(`items.${idx}.product`)}>
                         <ProductSearchableSelect
                           value={it.productId || ''}
-                          onChange={(val) => {
-                            handleProductSelect(idx, val);
+                          onChange={(val, prod) => {
+                            handleProductSelect(idx, val, prod);
                           }}
                           selectedProduct={
                             it.productId
@@ -2319,7 +2348,7 @@ export const PurchaseReturnView: React.FC = () => {
                             });
                           }}
                           placeholder="Batch No"
-                          className="w-full h-8 px-2 text-center bg-slate-50 border border-slate-200 rounded-lg text-xs font-mono font-semibold text-purple-900 outline-none focus:border-[#4309A2] focus:bg-white"
+                          className="w-full h-8 px-2 text-center bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-purple-900 outline-none focus:border-[#4309A2] focus:bg-white"
                         />
                       </td>
 

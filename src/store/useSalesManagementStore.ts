@@ -1,12 +1,13 @@
-import { useState, useEffect, useCallback } from 'react';
-import { calculateCustomerOutstanding } from '../utils/outstandingBalance';
+import { useState, useEffect, useCallback } from "react";
+import { calculateCustomerOutstanding } from "../utils/outstandingBalance";
+import type { DocumentFirmDetails } from "../api/commerce/firmTypes";
 
 // ==========================================
 // 1. DATA MODELS & INTERFACES
 // ==========================================
 
-export type SaleStatus = 'Draft' | 'Confirmed' | 'Completed' | 'Cancelled';
-export type SalePaymentStatus = 'Paid' | 'Partial' | 'Unpaid' | 'Pending';
+export type SaleStatus = "Draft" | "Confirmed" | "Completed" | "Cancelled";
+export type SalePaymentStatus = "Paid" | "Partial" | "Unpaid" | "Pending";
 
 export interface SaleProductItem {
   id: string;
@@ -15,6 +16,8 @@ export interface SaleProductItem {
   name?: string;
   sku?: string;
   batch?: string;
+  batchId?: string;
+  itemType?: "Product" | "Service";
   quantity: number;
   purchasePrice?: number;
   salesPrice?: number;
@@ -22,10 +25,11 @@ export interface SaleProductItem {
   rate?: number;
   discountPercent?: number;
   discountAmount?: number;
-  discountType?: 'percent' | 'amount';
+  discountType?: "percent" | "amount";
   taxPercent: number;
   total: number;
   /** Backend-calculated line breakdown (BACKEND_CALCULATION_SPEC.md 10.2). */
+  isWholesaleApplied?: boolean;
   grossAmount?: number;
   taxableAmount?: number;
   taxAmount?: number;
@@ -37,9 +41,19 @@ export interface SaleProductItem {
 
 export interface PaymentSplitItem {
   id: string;
-  method: 'Bank Transfer' | 'Cash' | 'UPI' | 'Card' | 'Cheque' | 'Credit' | 'Online Payment' | 'Other';
+  method:
+    | "Bank Transfer"
+    | "Cash"
+    | "UPI"
+    | "Card"
+    | "Cheque"
+    | "Credit"
+    | "Online Payment"
+    | "Other";
   amount: number;
   referenceNo?: string;
+  bankAccountId?: string | null;
+  bankAccountName?: string | null;
 }
 
 export interface SalePaymentRecord {
@@ -47,10 +61,20 @@ export interface SalePaymentRecord {
   invoiceNo: string;
   paymentDate: string;
   paymentTime?: string;
-  method: 'Bank Transfer' | 'Cash' | 'UPI' | 'Card' | 'Cheque' | 'Online Payment' | 'Other' | string;
+  method:
+    | "Bank Transfer"
+    | "Cash"
+    | "UPI"
+    | "Card"
+    | "Cheque"
+    | "Online Payment"
+    | "Other"
+    | string;
+  bankAccountId?: string | null;
+  bankAccountName?: string | null;
   referenceNo?: string;
   amount: number;
-  status: 'Paid' | 'Settled' | 'Partial' | 'Void';
+  status: "Paid" | "Settled" | "Partial" | "Void";
   recordedBy: string;
   notes?: string;
   createdAt: string;
@@ -60,7 +84,7 @@ export interface SaleTransaction {
   id: string;
   invoiceNo: string;
   salesInvoiceManualNo?: string;
-  invoiceStatus?: 'Draft' | 'Generated' | 'Invoiced';
+  invoiceStatus?: "Draft" | "Generated" | "Invoiced";
   referenceNo?: string;
   saleDate: string;
   dueDate: string;
@@ -75,7 +99,7 @@ export interface SaleTransaction {
   items: SaleProductItem[];
   subtotal: number;
   withGst?: boolean;
-  gstType?: 'intra_state' | 'inter_state';
+  gstType?: "intra_state" | "inter_state";
   cgst?: number;
   sgst?: number;
   igst?: number;
@@ -92,11 +116,21 @@ export interface SaleTransaction {
   /** Total value of (non-rejected) sales returns against this invoice. */
   totalReturned?: number;
   roundOff?: number;
-  roundMode?: 'auto' | 'up' | 'down' | 'none';
+  roundMode?: "auto" | "up" | "down" | "none";
   grandTotal: number;
   paidAmount: number;
   balance: number;
-  paymentMethod: 'Cash' | 'UPI' | 'Card' | 'Bank Transfer' | 'Cheque' | 'Credit' | 'Online Payment' | 'Other';
+  paymentMethod:
+    | "Cash"
+    | "UPI"
+    | "Card"
+    | "Bank Transfer"
+    | "Cheque"
+    | "Credit"
+    | "Online Payment"
+    | "Other";
+  bankAccountId?: string | null;
+  bankAccountName?: string | null;
   paymentSplits?: PaymentSplitItem[];
   paymentRecords?: SalePaymentRecord[];
   paymentTerms: string;
@@ -106,10 +140,20 @@ export interface SaleTransaction {
   salesperson: string;
   salesRepresentativeId?: string;
   salesRepresentativeName?: string;
-  assignmentSource?: 'Customer Default' | 'Invoice-specific assignment';
-  collectionStatus?: 'Pending Follow-up' | 'Contacted' | 'Promise to Pay' | 'Overdue' | 'Due Today' | 'Settled' | string;
+  assignmentSource?: "Customer Default" | "Invoice-specific assignment";
+  collectionStatus?:
+    | "Pending Follow-up"
+    | "Contacted"
+    | "Promise to Pay"
+    | "Overdue"
+    | "Due Today"
+    | "Settled"
+    | string;
   nextFollowUpDate?: string;
   notes?: string;
+  firmId?: string;
+  firmName?: string;
+  firmDetails?: DocumentFirmDetails;
   convertedAt?: string;
   createdAt: string;
   updatedAt: string;
@@ -118,7 +162,7 @@ export interface SaleTransaction {
 // ==========================================
 // 1.1 ESTIMATE / QUOTATION DATA MODEL
 // ==========================================
-export type QuotationStatus = 'Open' | 'Converted' | 'Expired' | 'Cancelled';
+export type QuotationStatus = "Open" | "Converted" | "Expired" | "Cancelled";
 
 export interface SaleQuotation {
   id: string;
@@ -138,7 +182,7 @@ export interface SaleQuotation {
   items: SaleProductItem[];
   subtotal: number;
   withGst?: boolean;
-  gstType?: 'intra_state' | 'inter_state';
+  gstType?: "intra_state" | "inter_state";
   cgst?: number;
   sgst?: number;
   igst?: number;
@@ -148,7 +192,7 @@ export interface SaleQuotation {
   balance: number;
   status: QuotationStatus;
   convertedToInvoiceNo?: string;
-  convertedToType?: 'Invoice' | 'Order' | 'Proforma' | string | null;
+  convertedToType?: "Invoice" | "Order" | "Proforma" | string | null;
   convertedToId?: string | null;
   convertedAt?: string | null;
   stateOfSupply?: string;
@@ -157,11 +201,14 @@ export interface SaleQuotation {
   lineDiscountTotal?: number;
   taxableAmount?: number;
   unroundedTotal?: number;
-  roundMode?: 'auto' | 'up' | 'down' | 'none';
+  roundMode?: "auto" | "up" | "down" | "none";
   attachedImageName?: string | null;
   attachedDocName?: string | null;
   notes?: string;
   terms?: string;
+  firmId?: string;
+  firmName?: string;
+  firmDetails?: DocumentFirmDetails;
   createdAt: string;
   updatedAt: string;
 }
@@ -170,12 +217,12 @@ export interface SaleQuotation {
 // 1.2 PAYMENT-IN DATA MODEL
 // ==========================================
 export type PaymentInType =
-  | 'Cash'
-  | 'Cheque'
-  | 'Bank Transfer'
-  | 'UPI'
-  | 'Card'
-  | 'Online Payment'
+  | "Cash"
+  | "Cheque"
+  | "Bank Transfer"
+  | "UPI"
+  | "Card"
+  | "Online Payment"
   | string;
 
 export interface SalePaymentIn {
@@ -190,31 +237,51 @@ export interface SalePaymentIn {
   customerCompany?: string;
   paymentType: PaymentInType;
   paymentMethod?: string; // alias for paymentType
+  bankAccountId?: string | null;
+  bankAccountName?: string | null;
   receivedAmount: number;
   amount?: number; // alias for receivedAmount
   referenceNo?: string;
   description?: string;
   notes?: string; // alias for description
   imageAttachment?: string;
+  firmId?: string;
   firmName?: string;
+  firmDetails?: DocumentFirmDetails;
   invoiceId?: string;
   invoiceNo?: string;
   salesRepresentativeId?: string;
   salesRepresentativeName?: string;
-  status: 'Completed' | 'Pending' | 'Cancelled' | 'Received' | 'Cleared' | 'In Process' | string;
+  status:
+    | "Completed"
+    | "Pending"
+    | "Cancelled"
+    | "Received"
+    | "Cleared"
+    | "In Process"
+    | string;
   createdAt: string;
   updatedAt: string;
 }
 
-export type SalesReturnStatus = 'Requested' | 'Approved' | 'Received' | 'Refunded' | 'Rejected';
-export type RefundStatus = 'Pending' | 'Refunded' | 'Store Credit' | 'Cancelled';
+export type SalesReturnStatus =
+  | "Requested"
+  | "Approved"
+  | "Received"
+  | "Refunded"
+  | "Rejected";
+export type RefundStatus =
+  | "Pending"
+  | "Refunded"
+  | "Store Credit"
+  | "Cancelled";
 export type ReturnReason =
-  | 'Damaged'
-  | 'Defective'
-  | 'Wrong Product'
-  | 'Wrong Quantity'
-  | 'Customer Changed Mind'
-  | 'Other';
+  | "Damaged"
+  | "Defective"
+  | "Wrong Product"
+  | "Wrong Quantity"
+  | "Customer Changed Mind"
+  | "Other";
 
 export interface SalesReturnItem {
   id: string;
@@ -243,19 +310,27 @@ export interface SalesReturn {
   returnDate: string;
   items: SalesReturnItem[];
   returnAmount: number;
-  refundMethod: 'Bank Transfer' | 'UPI' | 'Cash' | 'Store Credit' | 'Original Payment Method';
+  refundMethod:
+    | "Bank Transfer"
+    | "UPI"
+    | "Cash"
+    | "Store Credit"
+    | "Original Payment Method";
   refundAmount: number;
   refundStatus: RefundStatus;
   returnStatus: SalesReturnStatus;
   rejectionReason?: string;
   notes?: string;
+  firmId?: string;
+  firmName?: string;
+  firmDetails?: DocumentFirmDetails;
   createdAt: string;
   updatedAt: string;
 }
 
 // Customer
-export type CustomerStatus = 'Active' | 'Inactive' | 'Blocked';
-export type CustomerType = 'Individual' | 'Business';
+export type CustomerStatus = "Active" | "Inactive" | "Blocked";
+export type CustomerType = "Individual" | "Business";
 
 export interface CustomerActivity {
   id: string;
@@ -308,7 +383,7 @@ export interface SalesCustomer {
   creditUtilizationPercent?: number;
   salesRepresentativeId?: string;
   salesRepresentativeName?: string;
-  salesRepresentativeType?: 'Primary' | 'Temporary';
+  salesRepresentativeType?: "Primary" | "Temporary";
   assignedDate?: string;
   assignmentNotes?: string;
   activities?: CustomerActivity[];
@@ -319,7 +394,7 @@ export interface SalesCustomer {
 // ==========================================
 // 1.3 SALES REPRESENTATIVE DATA MODEL
 // ==========================================
-export type SalesRepresentativeStatus = 'Active' | 'Inactive';
+export type SalesRepresentativeStatus = "Active" | "Inactive";
 
 export interface SalesRepresentative {
   id: string;
@@ -336,14 +411,14 @@ export interface SalesRepresentative {
 // 1.4 COLLECTION MANAGEMENT & FOLLOW-UP DATA MODELS
 // ==========================================
 export type FollowUpOutcome =
-  | 'Customer Contacted'
-  | 'No Response'
-  | 'Promise to Pay'
-  | 'Payment Received'
-  | 'Dispute Raised'
-  | 'Follow-up Required';
+  | "Customer Contacted"
+  | "No Response"
+  | "Promise to Pay"
+  | "Payment Received"
+  | "Dispute Raised"
+  | "Follow-up Required";
 
-export type ContactMethod = 'Phone' | 'WhatsApp' | 'Email' | 'In-Person Visit';
+export type ContactMethod = "Phone" | "WhatsApp" | "Email" | "In-Person Visit";
 
 export interface CollectionFollowUp {
   id: string;
@@ -367,7 +442,7 @@ export interface CollectionFollowUp {
   createdAt: string;
 }
 
-export type PromiseToPayStatus = 'Pending' | 'Honoured' | 'Broken';
+export type PromiseToPayStatus = "Pending" | "Honoured" | "Broken";
 
 export interface PromiseToPay {
   id: string;
@@ -387,7 +462,7 @@ export interface PromiseToPay {
 }
 
 // Supplier
-export type SupplierStatus = 'Active' | 'Inactive' | 'Blocked';
+export type SupplierStatus = "Active" | "Inactive" | "Blocked";
 
 export interface Supplier {
   id: string;
@@ -426,15 +501,15 @@ export interface Supplier {
 }
 
 // Purchase Request
-export type PurchaseRequestPriority = 'Low' | 'Medium' | 'High' | 'Urgent';
+export type PurchaseRequestPriority = "Low" | "Medium" | "High" | "Urgent";
 export type PurchaseRequestStatus =
-  | 'Draft'
-  | 'Submitted'
-  | 'Pending Approval'
-  | 'Approved'
-  | 'Rejected'
-  | 'Purchase Created'
-  | 'Completed';
+  | "Draft"
+  | "Submitted"
+  | "Pending Approval"
+  | "Approved"
+  | "Rejected"
+  | "Purchase Created"
+  | "Completed";
 
 export interface PurchaseRequestItem {
   id: string;
@@ -477,14 +552,14 @@ export interface PurchaseRequest {
 
 // Purchase Order / Purchase Transaction
 export type PurchaseStatus =
-  | 'Pending'
-  | 'Approved'
-  | 'Draft'
-  | 'Ordered'
-  | 'Received'
-  | 'Completed'
-  | 'Cancelled';
-export type PurchasePaymentStatus = 'Paid' | 'Partial' | 'Unpaid' | 'Pending';
+  | "Pending"
+  | "Approved"
+  | "Draft"
+  | "Ordered"
+  | "Received"
+  | "Completed"
+  | "Cancelled";
+export type PurchasePaymentStatus = "Paid" | "Partial" | "Unpaid" | "Pending";
 
 export interface StockBatch {
   id: string;
@@ -496,7 +571,8 @@ export interface StockBatch {
   mfgDate?: string;
   expDate?: string;
   supplierName?: string;
-  status: 'Active' | 'Near Expiry' | 'Expired' | 'Depleted';
+  daysToExpiry?: number | null;
+  status: "Active" | "Near Expiry" | "Expired" | "Depleted";
   receivedDate?: string;
 }
 
@@ -546,7 +622,7 @@ export interface PurchaseOrder {
   tax: number;
   taxAmount?: number;
   withGst?: boolean;
-  gstType?: 'intra_state' | 'inter_state';
+  gstType?: "intra_state" | "inter_state";
   cgst?: number;
   sgst?: number;
   igst?: number;
@@ -557,11 +633,11 @@ export interface PurchaseOrder {
   taxableAmount?: number;
   unroundedTotal?: number;
   roundOff?: number;
-  roundMode?: 'auto' | 'up' | 'down' | 'none';
+  roundMode?: "auto" | "up" | "down" | "none";
   grandTotal: number;
   paidAmount: number;
   balance: number;
-  paymentMethod: 'Cash' | 'UPI' | 'Card' | 'Bank Transfer' | 'Credit' | 'Other';
+  paymentMethod: "Cash" | "UPI" | "Card" | "Bank Transfer" | "Credit" | "Other";
   paymentTerms: string;
   paymentStatus: PurchasePaymentStatus;
   hasManualPayment?: boolean;
@@ -587,6 +663,8 @@ export interface PurchaseOrder {
   remainingSupplierCredit?: number;
   refundStatus?: string;
   notes?: string;
+  bankAccountId?: string | null;
+  bankAccountName?: string | null;
   createdBy?: string;
   organizationId?: string;
   supplier?: { id: string; name: string };
@@ -596,13 +674,13 @@ export interface PurchaseOrder {
 
 // Purchase Return
 export type PurchaseReturnStatus =
-  | 'Requested'
-  | 'Approved'
-  | 'Dispatched'
-  | 'Completed'
-  | 'Returned'
-  | 'Rejected'
-  | 'Cancelled';
+  | "Requested"
+  | "Approved"
+  | "Dispatched"
+  | "Completed"
+  | "Returned"
+  | "Rejected"
+  | "Cancelled";
 
 export interface PurchaseReturnItem {
   id: string;
@@ -613,7 +691,13 @@ export interface PurchaseReturnItem {
   returnQuantity: number;
   unitPrice: number;
   returnAmount: number;
-  reason: 'Damaged' | 'Defective' | 'Wrong Product' | 'Excess Quantity' | 'Quality Issue' | 'Other';
+  reason:
+    | "Damaged"
+    | "Defective"
+    | "Wrong Product"
+    | "Excess Quantity"
+    | "Quality Issue"
+    | "Other";
   remarks?: string;
 }
 
@@ -628,7 +712,7 @@ export interface PurchaseReturn {
   returnDate: string;
   items: PurchaseReturnItem[];
   returnAmount: number;
-  refundStatus: 'Pending' | 'Refunded' | 'Supplier Credit' | 'Adjusted';
+  refundStatus: "Pending" | "Refunded" | "Supplier Credit" | "Adjusted";
   returnStatus: PurchaseReturnStatus;
   notes?: string;
   organizationId?: string;
@@ -638,7 +722,14 @@ export interface PurchaseReturn {
 }
 
 // Payment Out (Payments made to Suppliers / Vendors)
-export type PaymentOutMode = 'Cash' | 'UPI' | 'Card' | 'Bank Transfer' | 'Cheque' | 'Net Banking' | 'Other';
+export type PaymentOutMode =
+  | "Cash"
+  | "UPI"
+  | "Card"
+  | "Bank Transfer"
+  | "Cheque"
+  | "Net Banking"
+  | "Other";
 
 export interface PaymentOut {
   id: string;
@@ -652,10 +743,12 @@ export interface PaymentOut {
   purchaseNo?: string;
   amount: number;
   paymentMode: PaymentOutMode;
+  bankAccountId?: string | null;
+  bankAccountName?: string | null;
   referenceNo?: string;
   receiptImage?: string;
   notes?: string;
-  status: 'Completed' | 'Pending' | 'Failed' | 'Cancelled' | string;
+  status: "Completed" | "Pending" | "Failed" | "Cancelled" | string;
   organizationId?: string;
   paymentType?: string;
   createdBy?: string;
@@ -675,6 +768,7 @@ export interface InventoryStockItem {
   unit: string;
   inStock: number;
   reorderLevel: number;
+  isLowStock?: boolean;
   unitCost: number;
   unitPrice: number;
   lastUpdated: string;
@@ -686,6 +780,29 @@ export interface InventoryStockItem {
   mfgDate?: string;
   expDate?: string;
   itemImage?: string;
+  itemType?: "Product" | "Service" | string;
+  status?: string;
+  description?: string | null;
+  hsnCode?: string | null;
+  sellingPrice?: number;
+  salePrice?: number;
+  salePriceTaxType?: "Included" | "Excluded";
+  discountValue?: number;
+  discountType?: "Percentage" | "Amount" | string;
+  hasWholesale?: boolean;
+  wholesalePrice?: number | null;
+  wholesaleTaxType?: "Included" | "Excluded";
+  minWholesaleQty?: number | null;
+  taxRateId?: string | null;
+  taxRate?: string | null;
+  taxPercent?: number;
+  mrp?: number | null;
+  discOnMrpForSale?: number | null;
+  discOnMrpForWholesale?: number | null;
+  calculateTaxOnMrp?: boolean;
+  baseUnit?: { id: string; name: string; shortCode: string } | null;
+  secondaryUnit?: { id: string; name: string; shortCode: string } | null;
+  computed?: import("../api/commerce/stockTypes").StockComputed;
 }
 
 // ==========================================
@@ -699,7 +816,6 @@ export const INITIAL_SALES_REPRESENTATIVES: SalesRepresentative[] = [];
 export const INITIAL_COLLECTION_FOLLOW_UPS: CollectionFollowUp[] = [];
 
 export const INITIAL_PROMISES_TO_PAY: PromiseToPay[] = [];
-
 
 export const INITIAL_CUSTOMERS: SalesCustomer[] = [];
 
@@ -724,20 +840,20 @@ export const INITIAL_PAYMENTS_OUT: PaymentOut[] = [];
 // ==========================================
 
 const KEYS = {
-  SALES: 'yaa_crm_sales_transactions',
-  SALES_RETURNS: 'yaa_crm_sales_returns',
-  CUSTOMERS: 'yaa_crm_sales_customers',
-  SUPPLIERS: 'yaa_crm_suppliers',
-  PURCHASE_REQUESTS: 'yaa_crm_purchase_requests',
-  PURCHASES: 'yaa_crm_purchase_orders',
-  PURCHASE_RETURNS: 'yaa_crm_purchase_returns',
-  PAYMENTS_OUT: 'yaa_crm_payments_out',
-  STOCKS: 'yaa_crm_inventory_stocks',
-  QUOTATIONS: 'yaa_crm_sale_quotations',
-  PAYMENT_INS: 'yaa_crm_sale_payment_ins',
-  SALES_REPRESENTATIVES: 'yaa_crm_sales_representatives',
-  COLLECTION_FOLLOW_UPS: 'yaa_crm_collection_follow_ups',
-  PROMISES_TO_PAY: 'yaa_crm_promises_to_pay',
+  SALES: "yaa_crm_sales_transactions",
+  SALES_RETURNS: "yaa_crm_sales_returns",
+  CUSTOMERS: "yaa_crm_sales_customers",
+  SUPPLIERS: "yaa_crm_suppliers",
+  PURCHASE_REQUESTS: "yaa_crm_purchase_requests",
+  PURCHASES: "yaa_crm_purchase_orders",
+  PURCHASE_RETURNS: "yaa_crm_purchase_returns",
+  PAYMENTS_OUT: "yaa_crm_payments_out",
+  STOCKS: "yaa_crm_inventory_stocks",
+  QUOTATIONS: "yaa_crm_sale_quotations",
+  PAYMENT_INS: "yaa_crm_sale_payment_ins",
+  SALES_REPRESENTATIVES: "yaa_crm_sales_representatives",
+  COLLECTION_FOLLOW_UPS: "yaa_crm_collection_follow_ups",
+  PROMISES_TO_PAY: "yaa_crm_promises_to_pay",
 };
 
 const INITIAL_PAYMENT_INS: SalePaymentIn[] = [];
@@ -749,9 +865,12 @@ const INITIAL_PAYMENT_INS: SalePaymentIn[] = [];
  * reappearing on screen.) The "storage updated" event is kept so components still refresh each other.
  */
 const memory = new Map<string, unknown>();
-const clone = <T,>(value: T): T => {
-  if (value === undefined || value === null || typeof value !== 'object') return value;
-  return typeof structuredClone === 'function' ? structuredClone(value) : JSON.parse(JSON.stringify(value));
+const clone = <T>(value: T): T => {
+  if (value === undefined || value === null || typeof value !== "object")
+    return value;
+  return typeof structuredClone === "function"
+    ? structuredClone(value)
+    : JSON.parse(JSON.stringify(value));
 };
 
 function getStorage<T>(key: string, initial: T): T {
@@ -760,51 +879,55 @@ function getStorage<T>(key: string, initial: T): T {
 
 function setStorage<T>(key: string, data: T) {
   memory.set(key, clone(data));
-  window.dispatchEvent(new Event('sales_management_storage_updated'));
+  window.dispatchEvent(new Event("sales_management_storage_updated"));
 }
 
 export const useSalesManagementStore = () => {
   const [sales, setSales] = useState<SaleTransaction[]>(() =>
-    getStorage(KEYS.SALES, INITIAL_SALES)
+    getStorage(KEYS.SALES, INITIAL_SALES),
   );
   const [salesReturns, setSalesReturns] = useState<SalesReturn[]>(() =>
-    getStorage(KEYS.SALES_RETURNS, INITIAL_SALES_RETURNS)
+    getStorage(KEYS.SALES_RETURNS, INITIAL_SALES_RETURNS),
   );
   const [customers, setCustomers] = useState<SalesCustomer[]>(() =>
-    getStorage(KEYS.CUSTOMERS, INITIAL_CUSTOMERS)
+    getStorage(KEYS.CUSTOMERS, INITIAL_CUSTOMERS),
   );
   const [suppliers, setSuppliers] = useState<Supplier[]>(() =>
-    getStorage(KEYS.SUPPLIERS, INITIAL_SUPPLIERS)
+    getStorage(KEYS.SUPPLIERS, INITIAL_SUPPLIERS),
   );
-  const [purchaseRequests, setPurchaseRequests] = useState<PurchaseRequest[]>(() =>
-    getStorage(KEYS.PURCHASE_REQUESTS, INITIAL_PURCHASE_REQUESTS)
+  const [purchaseRequests, setPurchaseRequests] = useState<PurchaseRequest[]>(
+    () => getStorage(KEYS.PURCHASE_REQUESTS, INITIAL_PURCHASE_REQUESTS),
   );
   const [purchases, setPurchases] = useState<PurchaseOrder[]>(() =>
-    getStorage(KEYS.PURCHASES, INITIAL_PURCHASES)
+    getStorage(KEYS.PURCHASES, INITIAL_PURCHASES),
   );
   const [purchaseReturns, setPurchaseReturns] = useState<PurchaseReturn[]>(() =>
-    getStorage(KEYS.PURCHASE_RETURNS, INITIAL_PURCHASE_RETURNS)
+    getStorage(KEYS.PURCHASE_RETURNS, INITIAL_PURCHASE_RETURNS),
   );
   const [paymentOuts, setPaymentOuts] = useState<PaymentOut[]>(() =>
-    getStorage(KEYS.PAYMENTS_OUT, INITIAL_PAYMENTS_OUT)
+    getStorage(KEYS.PAYMENTS_OUT, INITIAL_PAYMENTS_OUT),
   );
   const [stocks, setStocks] = useState<InventoryStockItem[]>(() =>
-    getStorage(KEYS.STOCKS, INITIAL_INVENTORY_STOCKS)
+    getStorage(KEYS.STOCKS, INITIAL_INVENTORY_STOCKS),
   );
   const [quotations, setQuotations] = useState<SaleQuotation[]>(() =>
-    getStorage(KEYS.QUOTATIONS, INITIAL_QUOTATIONS)
+    getStorage(KEYS.QUOTATIONS, INITIAL_QUOTATIONS),
   );
   const [paymentIns, setPaymentIns] = useState<SalePaymentIn[]>(() =>
-    getStorage(KEYS.PAYMENT_INS, INITIAL_PAYMENT_INS)
+    getStorage(KEYS.PAYMENT_INS, INITIAL_PAYMENT_INS),
   );
-  const [salesRepresentatives, setSalesRepresentatives] = useState<SalesRepresentative[]>(() =>
-    getStorage(KEYS.SALES_REPRESENTATIVES, INITIAL_SALES_REPRESENTATIVES)
+  const [salesRepresentatives, setSalesRepresentatives] = useState<
+    SalesRepresentative[]
+  >(() =>
+    getStorage(KEYS.SALES_REPRESENTATIVES, INITIAL_SALES_REPRESENTATIVES),
   );
-  const [collectionFollowUps, setCollectionFollowUps] = useState<CollectionFollowUp[]>(() =>
-    getStorage(KEYS.COLLECTION_FOLLOW_UPS, INITIAL_COLLECTION_FOLLOW_UPS)
+  const [collectionFollowUps, setCollectionFollowUps] = useState<
+    CollectionFollowUp[]
+  >(() =>
+    getStorage(KEYS.COLLECTION_FOLLOW_UPS, INITIAL_COLLECTION_FOLLOW_UPS),
   );
   const [promisesToPay, setPromisesToPay] = useState<PromiseToPay[]>(() =>
-    getStorage(KEYS.PROMISES_TO_PAY, INITIAL_PROMISES_TO_PAY)
+    getStorage(KEYS.PROMISES_TO_PAY, INITIAL_PROMISES_TO_PAY),
   );
 
   const reloadAll = () => {
@@ -812,15 +935,23 @@ export const useSalesManagementStore = () => {
     setSalesReturns(getStorage(KEYS.SALES_RETURNS, INITIAL_SALES_RETURNS));
     setCustomers(getStorage(KEYS.CUSTOMERS, INITIAL_CUSTOMERS));
     setSuppliers(getStorage(KEYS.SUPPLIERS, INITIAL_SUPPLIERS));
-    setPurchaseRequests(getStorage(KEYS.PURCHASE_REQUESTS, INITIAL_PURCHASE_REQUESTS));
+    setPurchaseRequests(
+      getStorage(KEYS.PURCHASE_REQUESTS, INITIAL_PURCHASE_REQUESTS),
+    );
     setPurchases(getStorage(KEYS.PURCHASES, INITIAL_PURCHASES));
-    setPurchaseReturns(getStorage(KEYS.PURCHASE_RETURNS, INITIAL_PURCHASE_RETURNS));
+    setPurchaseReturns(
+      getStorage(KEYS.PURCHASE_RETURNS, INITIAL_PURCHASE_RETURNS),
+    );
     setPaymentOuts(getStorage(KEYS.PAYMENTS_OUT, INITIAL_PAYMENTS_OUT));
     setStocks(getStorage(KEYS.STOCKS, INITIAL_INVENTORY_STOCKS));
     setQuotations(getStorage(KEYS.QUOTATIONS, INITIAL_QUOTATIONS));
     setPaymentIns(getStorage(KEYS.PAYMENT_INS, INITIAL_PAYMENT_INS));
-    setSalesRepresentatives(getStorage(KEYS.SALES_REPRESENTATIVES, INITIAL_SALES_REPRESENTATIVES));
-    setCollectionFollowUps(getStorage(KEYS.COLLECTION_FOLLOW_UPS, INITIAL_COLLECTION_FOLLOW_UPS));
+    setSalesRepresentatives(
+      getStorage(KEYS.SALES_REPRESENTATIVES, INITIAL_SALES_REPRESENTATIVES),
+    );
+    setCollectionFollowUps(
+      getStorage(KEYS.COLLECTION_FOLLOW_UPS, INITIAL_COLLECTION_FOLLOW_UPS),
+    );
     setPromisesToPay(getStorage(KEYS.PROMISES_TO_PAY, INITIAL_PROMISES_TO_PAY));
   };
 
@@ -828,11 +959,14 @@ export const useSalesManagementStore = () => {
     const handleUpdate = () => {
       reloadAll();
     };
-    window.addEventListener('sales_management_storage_updated', handleUpdate);
-    window.addEventListener('storage', handleUpdate);
+    window.addEventListener("sales_management_storage_updated", handleUpdate);
+    window.addEventListener("storage", handleUpdate);
     return () => {
-      window.removeEventListener('sales_management_storage_updated', handleUpdate);
-      window.removeEventListener('storage', handleUpdate);
+      window.removeEventListener(
+        "sales_management_storage_updated",
+        handleUpdate,
+      );
+      window.removeEventListener("storage", handleUpdate);
     };
   }, []);
 
@@ -840,7 +974,10 @@ export const useSalesManagementStore = () => {
   // Customer Actions & Real-time Metrics
   // ----------------------------------------
   const getCustomerMetrics = (customerId: string) => {
-    const currentCustomers = getStorage<SalesCustomer[]>(KEYS.CUSTOMERS, INITIAL_CUSTOMERS);
+    const currentCustomers = getStorage<SalesCustomer[]>(
+      KEYS.CUSTOMERS,
+      INITIAL_CUSTOMERS,
+    );
     const customer = currentCustomers.find((c) => c.id === customerId);
     if (!customer) {
       return {
@@ -856,7 +993,12 @@ export const useSalesManagementStore = () => {
         openingBalance: 0,
       };
     }
-    const metrics = calculateCustomerOutstanding(customer, sales as any, salesReturns as any, paymentIns as any);
+    const metrics = calculateCustomerOutstanding(
+      customer,
+      sales as any,
+      salesReturns as any,
+      paymentIns as any,
+    );
     return {
       totalSalesAmount: metrics.totalSalesAmount,
       totalPaidAmount: metrics.totalPaidAmount,
@@ -872,7 +1014,10 @@ export const useSalesManagementStore = () => {
   };
 
   const saveCustomer = (customer: SalesCustomer) => {
-    const current = getStorage<SalesCustomer[]>(KEYS.CUSTOMERS, INITIAL_CUSTOMERS);
+    const current = getStorage<SalesCustomer[]>(
+      KEYS.CUSTOMERS,
+      INITIAL_CUSTOMERS,
+    );
     const exists = current.find((c) => c.id === customer.id);
     let updated: SalesCustomer[];
 
@@ -889,10 +1034,10 @@ export const useSalesManagementStore = () => {
           ...(customer.activities || []),
           {
             id: `act_${Date.now()}`,
-            action: 'Customer Created',
+            action: "Customer Created",
             details: `Customer registered in CRM with opening balance ₹${(customer.openingBalance || 0).toLocaleString()}`,
             date: new Date().toISOString(),
-            user: 'Current User',
+            user: "Current User",
           },
         ],
         createdAt: customer.createdAt || new Date().toISOString(),
@@ -906,7 +1051,10 @@ export const useSalesManagementStore = () => {
   };
 
   const deleteCustomer = (id: string) => {
-    const current = getStorage<SalesCustomer[]>(KEYS.CUSTOMERS, INITIAL_CUSTOMERS);
+    const current = getStorage<SalesCustomer[]>(
+      KEYS.CUSTOMERS,
+      INITIAL_CUSTOMERS,
+    );
     const updated = current.filter((c) => c.id !== id);
     setStorage(KEYS.CUSTOMERS, updated);
     setCustomers(updated);
@@ -914,20 +1062,28 @@ export const useSalesManagementStore = () => {
   };
 
   const updateCustomerStatus = (id: string, status: CustomerStatus) => {
-    const current = getStorage<SalesCustomer[]>(KEYS.CUSTOMERS, INITIAL_CUSTOMERS);
+    const current = getStorage<SalesCustomer[]>(
+      KEYS.CUSTOMERS,
+      INITIAL_CUSTOMERS,
+    );
     const updated = current.map((c) => {
       if (c.id === id) {
         const activities = [
           ...(c.activities || []),
           {
             id: `act_${Date.now()}`,
-            action: 'Status Updated',
+            action: "Status Updated",
             details: `Customer status changed from ${c.status} to ${status}`,
             date: new Date().toISOString(),
-            user: 'Current User',
+            user: "Current User",
           },
         ];
-        return { ...c, status, activities, updatedAt: new Date().toISOString() };
+        return {
+          ...c,
+          status,
+          activities,
+          updatedAt: new Date().toISOString(),
+        };
       }
       return c;
     });
@@ -938,7 +1094,10 @@ export const useSalesManagementStore = () => {
 
   const setCustomersList = useCallback((newCustomers: SalesCustomer[]) => {
     // Preserve existing salesRepresentative fields if newCustomers from API didn't include them
-    const currentCustomers = getStorage<SalesCustomer[]>(KEYS.CUSTOMERS, INITIAL_CUSTOMERS);
+    const currentCustomers = getStorage<SalesCustomer[]>(
+      KEYS.CUSTOMERS,
+      INITIAL_CUSTOMERS,
+    );
     const customerMap = new Map<string, SalesCustomer>();
     currentCustomers.forEach((c) => customerMap.set(c.id, c));
 
@@ -947,9 +1106,12 @@ export const useSalesManagementStore = () => {
       if (!existing) return newC;
       return {
         ...newC,
-        salesRepresentativeId: newC.salesRepresentativeId || existing.salesRepresentativeId,
-        salesRepresentativeName: newC.salesRepresentativeName || existing.salesRepresentativeName,
-        salesRepresentativeType: newC.salesRepresentativeType || existing.salesRepresentativeType,
+        salesRepresentativeId:
+          newC.salesRepresentativeId || existing.salesRepresentativeId,
+        salesRepresentativeName:
+          newC.salesRepresentativeName || existing.salesRepresentativeName,
+        salesRepresentativeType:
+          newC.salesRepresentativeType || existing.salesRepresentativeType,
         assignedDate: newC.assignedDate || existing.assignedDate,
         assignmentNotes: newC.assignmentNotes || existing.assignmentNotes,
       };
@@ -960,8 +1122,16 @@ export const useSalesManagementStore = () => {
     return merged;
   }, []);
 
-  const addCustomerActivity = (customerId: string, action: string, details: string, user: string = 'Current User') => {
-    const current = getStorage<SalesCustomer[]>(KEYS.CUSTOMERS, INITIAL_CUSTOMERS);
+  const addCustomerActivity = (
+    customerId: string,
+    action: string,
+    details: string,
+    user: string = "Current User",
+  ) => {
+    const current = getStorage<SalesCustomer[]>(
+      KEYS.CUSTOMERS,
+      INITIAL_CUSTOMERS,
+    );
     const updated = current.map((c) => {
       if (c.id === customerId) {
         const activities = [
@@ -1000,32 +1170,45 @@ export const useSalesManagementStore = () => {
       category?: string;
       subcategory?: string;
       unit?: string;
-    }
+    },
   ) => {
-    const currentStocks = getStorage<InventoryStockItem[]>(KEYS.STOCKS, INITIAL_INVENTORY_STOCKS);
+    const currentStocks = getStorage<InventoryStockItem[]>(
+      KEYS.STOCKS,
+      INITIAL_INVENTORY_STOCKS,
+    );
     let found = false;
 
     // Determine clean batch identifier - ensure active batch is never blank when inwarding
-    const cleanBatch = (batchNo && batchNo.trim() && batchNo.trim() !== 'SELECT BATCH')
-      ? batchNo.trim()
-      : (quantityDelta > 0 ? `BAT-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Math.floor(100 + Math.random() * 900)}` : '');
+    const cleanBatch =
+      batchNo && batchNo.trim() && batchNo.trim() !== "SELECT BATCH"
+        ? batchNo.trim()
+        : quantityDelta > 0
+          ? `BAT-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-${Math.floor(100 + Math.random() * 900)}`
+          : "";
 
     let updated = currentStocks.map((item) => {
-      if (item.productId === productId || item.id === productId || (batchMeta?.sku && item.sku === batchMeta.sku)) {
+      if (
+        item.productId === productId ||
+        item.id === productId ||
+        (batchMeta?.sku && item.sku === batchMeta.sku)
+      ) {
         found = true;
         let batches = [...(item.batches || [])];
 
         if (cleanBatch) {
-          const bIdx = batches.findIndex((b) => b.batchNo.toLowerCase() === cleanBatch.toLowerCase());
+          const bIdx = batches.findIndex(
+            (b) => b.batchNo.toLowerCase() === cleanBatch.toLowerCase(),
+          );
           if (bIdx >= 0) {
             const currentQty = batches[bIdx].quantity;
             const newQty = Math.max(0, currentQty + quantityDelta);
             batches[bIdx] = {
               ...batches[bIdx],
               quantity: newQty,
-              status: newQty === 0 ? 'Depleted' : 'Active',
+              status: newQty === 0 ? "Depleted" : "Active",
               costPrice: batchMeta?.costPrice ?? batches[bIdx].costPrice,
-              sellingPrice: batchMeta?.sellingPrice ?? batches[bIdx].sellingPrice,
+              sellingPrice:
+                batchMeta?.sellingPrice ?? batches[bIdx].sellingPrice,
               expDate: batchMeta?.expDate ?? batches[bIdx].expDate,
               mfgDate: batchMeta?.mfgDate ?? batches[bIdx].mfgDate,
             };
@@ -1040,7 +1223,7 @@ export const useSalesManagementStore = () => {
               return {
                 ...b,
                 quantity: newQty,
-                status: newQty === 0 ? 'Depleted' : b.status,
+                status: newQty === 0 ? "Depleted" : b.status,
               };
             });
           } else if (quantityDelta > 0) {
@@ -1054,8 +1237,8 @@ export const useSalesManagementStore = () => {
               mfgDate: batchMeta?.mfgDate,
               expDate: batchMeta?.expDate,
               supplierName: batchMeta?.supplierName,
-              status: 'Active',
-              receivedDate: new Date().toISOString().split('T')[0],
+              status: "Active",
+              receivedDate: new Date().toISOString().split("T")[0],
             });
           }
         } else {
@@ -1070,7 +1253,7 @@ export const useSalesManagementStore = () => {
               return {
                 ...b,
                 quantity: newQty,
-                status: newQty === 0 ? 'Depleted' : b.status,
+                status: newQty === 0 ? "Depleted" : b.status,
               };
             });
           } else if (quantityDelta > 0 && batches.length > 0) {
@@ -1081,8 +1264,14 @@ export const useSalesManagementStore = () => {
           }
         }
 
-        const totalBatchQty = batches.reduce((sum, b) => sum + (b.quantity || 0), 0);
-        const newInStock = batches.length > 0 ? totalBatchQty : Math.max(0, item.inStock + quantityDelta);
+        const totalBatchQty = batches.reduce(
+          (sum, b) => sum + (b.quantity || 0),
+          0,
+        );
+        const newInStock =
+          batches.length > 0
+            ? totalBatchQty
+            : Math.max(0, item.inStock + quantityDelta);
 
         return {
           ...item,
@@ -1098,7 +1287,9 @@ export const useSalesManagementStore = () => {
     if (!found && quantityDelta > 0) {
       const fallbackBatch: StockBatch = {
         id: `bat_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
-        batchNo: cleanBatch || `BAT-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-001`,
+        batchNo:
+          cleanBatch ||
+          `BAT-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-001`,
         productId,
         quantity: quantityDelta,
         costPrice: batchMeta?.costPrice ?? 0,
@@ -1106,18 +1297,18 @@ export const useSalesManagementStore = () => {
         mfgDate: batchMeta?.mfgDate,
         expDate: batchMeta?.expDate,
         supplierName: batchMeta?.supplierName,
-        status: 'Active',
-        receivedDate: new Date().toISOString().split('T')[0],
+        status: "Active",
+        receivedDate: new Date().toISOString().split("T")[0],
       };
 
       const newItem: InventoryStockItem = {
         id: productId,
         productId,
-        productName: batchMeta?.productName || 'Product',
-        sku: batchMeta?.sku || '',
-        category: batchMeta?.category || 'General',
-        subcategory: batchMeta?.subcategory || 'General',
-        unit: batchMeta?.unit || 'KG',
+        productName: batchMeta?.productName || "Product",
+        sku: batchMeta?.sku || "",
+        category: batchMeta?.category || "General",
+        subcategory: batchMeta?.subcategory || "General",
+        unit: batchMeta?.unit || "KG",
         inStock: quantityDelta,
         reorderLevel: 10,
         unitCost: batchMeta?.costPrice ?? 0,
@@ -1133,23 +1324,31 @@ export const useSalesManagementStore = () => {
     setStocks(updated);
   };
 
-  const addStockBatch = (productId: string, newBatch: Omit<StockBatch, 'id'>) => {
-    const currentStocks = getStorage<InventoryStockItem[]>(KEYS.STOCKS, INITIAL_INVENTORY_STOCKS);
+  const addStockBatch = (
+    productId: string,
+    newBatch: Omit<StockBatch, "id">,
+  ) => {
+    const currentStocks = getStorage<InventoryStockItem[]>(
+      KEYS.STOCKS,
+      INITIAL_INVENTORY_STOCKS,
+    );
     const updated = currentStocks.map((item) => {
       if (item.productId === productId || item.id === productId) {
         const batches = [...(item.batches || [])];
         const existingIdx = batches.findIndex(
-          (b) => b.batchNo.toLowerCase() === newBatch.batchNo.trim().toLowerCase()
+          (b) =>
+            b.batchNo.toLowerCase() === newBatch.batchNo.trim().toLowerCase(),
         );
         if (existingIdx >= 0) {
           batches[existingIdx] = {
             ...batches[existingIdx],
             quantity: batches[existingIdx].quantity + newBatch.quantity,
             costPrice: newBatch.costPrice || batches[existingIdx].costPrice,
-            sellingPrice: newBatch.sellingPrice || batches[existingIdx].sellingPrice,
+            sellingPrice:
+              newBatch.sellingPrice || batches[existingIdx].sellingPrice,
             expDate: newBatch.expDate || batches[existingIdx].expDate,
             mfgDate: newBatch.mfgDate || batches[existingIdx].mfgDate,
-            status: 'Active',
+            status: "Active",
           };
         } else {
           batches.push({
@@ -1157,8 +1356,9 @@ export const useSalesManagementStore = () => {
             id: `bat_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
             batchNo: newBatch.batchNo.trim(),
             productId: item.productId,
-            status: newBatch.status || 'Active',
-            receivedDate: newBatch.receivedDate || new Date().toISOString().split('T')[0],
+            status: newBatch.status || "Active",
+            receivedDate:
+              newBatch.receivedDate || new Date().toISOString().split("T")[0],
           });
         }
         const totalBatchQty = batches.reduce((sum, b) => sum + b.quantity, 0);
@@ -1176,11 +1376,14 @@ export const useSalesManagementStore = () => {
   };
 
   const updateStockItem = (item: InventoryStockItem) => {
-    const currentStocks = getStorage<InventoryStockItem[]>(KEYS.STOCKS, INITIAL_INVENTORY_STOCKS);
+    const currentStocks = getStorage<InventoryStockItem[]>(
+      KEYS.STOCKS,
+      INITIAL_INVENTORY_STOCKS,
+    );
     const updated = currentStocks.map((s) =>
       s.id === item.id || s.productId === item.productId
         ? { ...item, lastUpdated: new Date().toISOString() }
-        : s
+        : s,
     );
     setStorage(KEYS.STOCKS, updated);
     setStocks(updated);
@@ -1197,32 +1400,41 @@ export const useSalesManagementStore = () => {
     // Invoices always reflect the sales representative assigned to the customer
     let sale = { ...saleInput };
     const cust = customers.find(
-      (c) => c.id === sale.customerId || c.name.toLowerCase() === sale.customerName?.toLowerCase()
+      (c) =>
+        c.id === sale.customerId ||
+        c.name.toLowerCase() === sale.customerName?.toLowerCase(),
     );
 
     if (cust?.salesRepresentativeId) {
       sale.salesRepresentativeId = cust.salesRepresentativeId;
       sale.salesRepresentativeName = cust.salesRepresentativeName;
-      sale.assignmentSource = 'Customer Default';
+      sale.assignmentSource = "Customer Default";
     }
 
     let updated: SaleTransaction[];
     if (exists) {
-      if (exists.saleStatus !== 'Completed' && sale.saleStatus === 'Completed') {
-        sale.items.forEach((item) => adjustStock(item.productId, -item.quantity, item.batch));
+      if (
+        exists.saleStatus !== "Completed" &&
+        sale.saleStatus === "Completed"
+      ) {
+        sale.items.forEach((item) =>
+          adjustStock(item.productId, -item.quantity, item.batch),
+        );
       }
       updated = current.map((s) => (s.id === sale.id ? sale : s));
     } else {
-      if (sale.saleStatus === 'Completed') {
-        sale.items.forEach((item) => adjustStock(item.productId, -item.quantity, item.batch));
+      if (sale.saleStatus === "Completed") {
+        sale.items.forEach((item) =>
+          adjustStock(item.productId, -item.quantity, item.batch),
+        );
       }
       updated = [sale, ...current];
       if (sale.customerId) {
         addCustomerActivity(
           sale.customerId,
-          'Sale Created',
+          "Sale Created",
           `Invoice ${sale.invoiceNo} issued for ₹${sale.grandTotal.toLocaleString()}`,
-          sale.salesperson || 'Sales Rep'
+          sale.salesperson || "Sales Rep",
         );
       }
     }
@@ -1245,32 +1457,43 @@ export const useSalesManagementStore = () => {
     paymentMethod: any,
     notes?: string,
     splits?: PaymentSplitItem[],
-    records?: SalePaymentRecord[]
+    records?: SalePaymentRecord[],
   ) => {
     const current = getStorage<SaleTransaction[]>(KEYS.SALES, INITIAL_SALES);
-    let affectedCustomerId = '';
-    let invNo = '';
+    let affectedCustomerId = "";
+    let invNo = "";
     const updated = current.map((s) => {
       if (s.id === saleId) {
         affectedCustomerId = s.customerId;
         invNo = s.invoiceNo;
-        const newPaid = Math.min(s.grandTotal, (s.paidAmount || 0) + paidAmount);
+        const newPaid = Math.min(
+          s.grandTotal,
+          (s.paidAmount || 0) + paidAmount,
+        );
         const newBalance = Math.max(0, s.grandTotal - newPaid);
         const newPaymentStatus: SalePaymentStatus =
-          newBalance <= 0 ? 'Paid' : newPaid > 0 ? 'Partial' : 'Unpaid';
+          newBalance <= 0 ? "Paid" : newPaid > 0 ? "Partial" : "Unpaid";
         const existingSplits = s.paymentSplits || [];
-        const updatedSplits = splits && splits.length > 0 ? [...existingSplits, ...splits] : existingSplits;
+        const updatedSplits =
+          splits && splits.length > 0
+            ? [...existingSplits, ...splits]
+            : existingSplits;
         const existingRecords = s.paymentRecords || [];
-        const updatedRecords = records && records.length > 0 ? [...existingRecords, ...records] : existingRecords;
+        const updatedRecords =
+          records && records.length > 0
+            ? [...existingRecords, ...records]
+            : existingRecords;
         return {
           ...s,
           paidAmount: newPaid,
           balance: newBalance,
           paymentStatus: newPaymentStatus,
           paymentMethod: paymentMethod || s.paymentMethod,
-          paymentSplits: updatedSplits.length > 0 ? updatedSplits : s.paymentSplits,
-          paymentRecords: updatedRecords.length > 0 ? updatedRecords : s.paymentRecords,
-          notes: notes ? `${s.notes ? s.notes + '\n' : ''}${notes}` : s.notes,
+          paymentSplits:
+            updatedSplits.length > 0 ? updatedSplits : s.paymentSplits,
+          paymentRecords:
+            updatedRecords.length > 0 ? updatedRecords : s.paymentRecords,
+          notes: notes ? `${s.notes ? s.notes + "\n" : ""}${notes}` : s.notes,
           updatedAt: new Date().toISOString(),
         };
       }
@@ -1282,9 +1505,9 @@ export const useSalesManagementStore = () => {
     if (affectedCustomerId) {
       addCustomerActivity(
         affectedCustomerId,
-        'Payment Received',
-        `Payment of ₹${paidAmount.toLocaleString()} received for invoice ${invNo} via ${paymentMethod || 'Payment'}`,
-        'Accounts'
+        "Payment Received",
+        `Payment of ₹${paidAmount.toLocaleString()} received for invoice ${invNo} via ${paymentMethod || "Payment"}`,
+        "Accounts",
       );
     }
 
@@ -1295,25 +1518,38 @@ export const useSalesManagementStore = () => {
   // Sales Return Actions
   // ----------------------------------------
   const saveSalesReturn = (salesReturn: SalesReturn) => {
-    const current = getStorage<SalesReturn[]>(KEYS.SALES_RETURNS, INITIAL_SALES_RETURNS);
+    const current = getStorage<SalesReturn[]>(
+      KEYS.SALES_RETURNS,
+      INITIAL_SALES_RETURNS,
+    );
     const exists = current.find((r) => r.id === salesReturn.id);
     let updated: SalesReturn[];
     if (exists) {
-      if (exists.returnStatus !== 'Refunded' && salesReturn.returnStatus === 'Refunded') {
-        salesReturn.items.forEach((item) => adjustStock(item.productId, item.returnQuantity, item.batch));
+      if (
+        exists.returnStatus !== "Refunded" &&
+        salesReturn.returnStatus === "Refunded"
+      ) {
+        salesReturn.items.forEach((item) =>
+          adjustStock(item.productId, item.returnQuantity, item.batch),
+        );
       }
       updated = current.map((r) => (r.id === salesReturn.id ? salesReturn : r));
     } else {
-      if (salesReturn.returnStatus === 'Refunded' || salesReturn.returnStatus === 'Received') {
-        salesReturn.items.forEach((item) => adjustStock(item.productId, item.returnQuantity, item.batch));
+      if (
+        salesReturn.returnStatus === "Refunded" ||
+        salesReturn.returnStatus === "Received"
+      ) {
+        salesReturn.items.forEach((item) =>
+          adjustStock(item.productId, item.returnQuantity, item.batch),
+        );
       }
       updated = [salesReturn, ...current];
       if (salesReturn.customerId) {
         addCustomerActivity(
           salesReturn.customerId,
-          'Sales Return Created',
+          "Sales Return Created",
           `Return ${salesReturn.returnNo} created for invoice ${salesReturn.invoiceNo} (Amount: ₹${salesReturn.returnAmount.toLocaleString()})`,
-          'Support'
+          "Support",
         );
       }
     }
@@ -1322,13 +1558,22 @@ export const useSalesManagementStore = () => {
     return updated;
   };
 
-  const updateSalesReturnStatus = (id: string, status: SalesReturnStatus, rejectionReason?: string) => {
-    const current = getStorage<SalesReturn[]>(KEYS.SALES_RETURNS, INITIAL_SALES_RETURNS);
+  const updateSalesReturnStatus = (
+    id: string,
+    status: SalesReturnStatus,
+    rejectionReason?: string,
+  ) => {
+    const current = getStorage<SalesReturn[]>(
+      KEYS.SALES_RETURNS,
+      INITIAL_SALES_RETURNS,
+    );
     const target = current.find((r) => r.id === id);
     if (!target) return current;
 
-    if (target.returnStatus !== 'Refunded' && status === 'Refunded') {
-      target.items.forEach((item) => adjustStock(item.productId, item.returnQuantity, item.batch));
+    if (target.returnStatus !== "Refunded" && status === "Refunded") {
+      target.items.forEach((item) =>
+        adjustStock(item.productId, item.returnQuantity, item.batch),
+      );
     }
 
     const updated = current.map((r) =>
@@ -1336,11 +1581,12 @@ export const useSalesManagementStore = () => {
         ? {
             ...r,
             returnStatus: status,
-            refundStatus: status === 'Refunded' ? ('Refunded' as const) : r.refundStatus,
+            refundStatus:
+              status === "Refunded" ? ("Refunded" as const) : r.refundStatus,
             rejectionReason: rejectionReason || r.rejectionReason,
             updatedAt: new Date().toISOString(),
           }
-        : r
+        : r,
     );
     setStorage(KEYS.SALES_RETURNS, updated);
     setSalesReturns(updated);
@@ -1348,9 +1594,9 @@ export const useSalesManagementStore = () => {
     if (target.customerId) {
       addCustomerActivity(
         target.customerId,
-        'Return Status Updated',
+        "Return Status Updated",
         `Sales Return ${target.returnNo} updated to status ${status}`,
-        'Support'
+        "Support",
       );
     }
 
@@ -1363,7 +1609,10 @@ export const useSalesManagementStore = () => {
   };
 
   const deleteSalesReturn = (id: string) => {
-    const current = getStorage<SalesReturn[]>(KEYS.SALES_RETURNS, INITIAL_SALES_RETURNS);
+    const current = getStorage<SalesReturn[]>(
+      KEYS.SALES_RETURNS,
+      INITIAL_SALES_RETURNS,
+    );
     const updated = current.filter((r) => r.id !== id);
     setStorage(KEYS.SALES_RETURNS, updated);
     setSalesReturns(updated);
@@ -1411,7 +1660,10 @@ export const useSalesManagementStore = () => {
   }, []);
 
   const savePurchaseRequest = (pr: PurchaseRequest) => {
-    const current = getStorage<PurchaseRequest[]>(KEYS.PURCHASE_REQUESTS, INITIAL_PURCHASE_REQUESTS);
+    const current = getStorage<PurchaseRequest[]>(
+      KEYS.PURCHASE_REQUESTS,
+      INITIAL_PURCHASE_REQUESTS,
+    );
     const exists = current.find((p) => p.id === pr.id);
     let updated: PurchaseRequest[];
     if (exists) {
@@ -1428,20 +1680,25 @@ export const useSalesManagementStore = () => {
     id: string,
     status: PurchaseRequestStatus,
     rejectionReason?: string,
-    approvedBy?: string
+    approvedBy?: string,
   ) => {
-    const current = getStorage<PurchaseRequest[]>(KEYS.PURCHASE_REQUESTS, INITIAL_PURCHASE_REQUESTS);
+    const current = getStorage<PurchaseRequest[]>(
+      KEYS.PURCHASE_REQUESTS,
+      INITIAL_PURCHASE_REQUESTS,
+    );
     const updated = current.map((pr) =>
       pr.id === id
         ? {
             ...pr,
             status,
             rejectionReason: rejectionReason || pr.rejectionReason,
-            approvedBy: status === 'Approved' ? approvedBy || 'Admin' : pr.approvedBy,
-            approvedAt: status === 'Approved' ? new Date().toISOString() : pr.approvedAt,
+            approvedBy:
+              status === "Approved" ? approvedBy || "Admin" : pr.approvedBy,
+            approvedAt:
+              status === "Approved" ? new Date().toISOString() : pr.approvedAt,
             updatedAt: new Date().toISOString(),
           }
-        : pr
+        : pr,
     );
     setStorage(KEYS.PURCHASE_REQUESTS, updated);
     setPurchaseRequests(updated);
@@ -1449,7 +1706,10 @@ export const useSalesManagementStore = () => {
   };
 
   const deletePurchaseRequest = (id: string) => {
-    const current = getStorage<PurchaseRequest[]>(KEYS.PURCHASE_REQUESTS, INITIAL_PURCHASE_REQUESTS);
+    const current = getStorage<PurchaseRequest[]>(
+      KEYS.PURCHASE_REQUESTS,
+      INITIAL_PURCHASE_REQUESTS,
+    );
     const updated = current.filter((pr) => pr.id !== id);
     setStorage(KEYS.PURCHASE_REQUESTS, updated);
     setPurchaseRequests(updated);
@@ -1466,21 +1726,28 @@ export const useSalesManagementStore = () => {
   }, []);
 
   const savePurchase = (po: PurchaseOrder) => {
-    const current = getStorage<PurchaseOrder[]>(KEYS.PURCHASES, INITIAL_PURCHASES);
+    const current = getStorage<PurchaseOrder[]>(
+      KEYS.PURCHASES,
+      INITIAL_PURCHASES,
+    );
     const exists = current.find((p) => p.id === po.id);
     let updated: PurchaseOrder[];
 
     const isInwardStatus = (status?: string) =>
-      status === 'Completed' || status === 'Received';
+      status === "Completed" || status === "Received";
 
-    const wasAlreadyInwarded = exists && ((exists as any).stockInwarded || isInwardStatus(exists.purchaseStatus));
-    const shouldInward = isInwardStatus(po.purchaseStatus) && !wasAlreadyInwarded;
+    const wasAlreadyInwarded =
+      exists &&
+      ((exists as any).stockInwarded || isInwardStatus(exists.purchaseStatus));
+    const shouldInward =
+      isInwardStatus(po.purchaseStatus) && !wasAlreadyInwarded;
 
     if (shouldInward) {
       po.items.forEach((item) => {
-        const cleanBatch = (item.batch && item.batch.trim() && item.batch !== 'SELECT BATCH')
-          ? item.batch.trim()
-          : ((item as any).batchNo || `BAT-${po.purchaseNo || 'PO'}`);
+        const cleanBatch =
+          item.batch && item.batch.trim() && item.batch !== "SELECT BATCH"
+            ? item.batch.trim()
+            : (item as any).batchNo || `BAT-${po.purchaseNo || "PO"}`;
 
         adjustStock(item.productId, item.quantity, cleanBatch, {
           costPrice: item.purchasePrice,
@@ -1497,13 +1764,23 @@ export const useSalesManagementStore = () => {
     }
 
     if (exists) {
-      updated = current.map((p) => (p.id === po.id ? { ...po, stockInwarded: (po as any).stockInwarded ?? wasAlreadyInwarded } : p));
+      updated = current.map((p) =>
+        p.id === po.id
+          ? {
+              ...po,
+              stockInwarded: (po as any).stockInwarded ?? wasAlreadyInwarded,
+            }
+          : p,
+      );
     } else {
       updated = [po, ...current];
     }
 
     // Update supplier total purchase & payables
-    const currentSuppliers = getStorage<Supplier[]>(KEYS.SUPPLIERS, INITIAL_SUPPLIERS);
+    const currentSuppliers = getStorage<Supplier[]>(
+      KEYS.SUPPLIERS,
+      INITIAL_SUPPLIERS,
+    );
     const updatedSuppliers = currentSuppliers.map((s) => {
       if (s.id === po.supplierId) {
         return {
@@ -1527,24 +1804,30 @@ export const useSalesManagementStore = () => {
     purchaseId: string,
     paidAmount: number,
     paymentMethod: any,
-    notes?: string
+    notes?: string,
   ) => {
-    const current = getStorage<PurchaseOrder[]>(KEYS.PURCHASES, INITIAL_PURCHASES);
-    let targetSupplierId = '';
+    const current = getStorage<PurchaseOrder[]>(
+      KEYS.PURCHASES,
+      INITIAL_PURCHASES,
+    );
+    let targetSupplierId = "";
     const updated = current.map((p) => {
       if (p.id === purchaseId) {
         targetSupplierId = p.supplierId;
-        const newPaid = Math.min(p.grandTotal, (p.paidAmount || 0) + paidAmount);
+        const newPaid = Math.min(
+          p.grandTotal,
+          (p.paidAmount || 0) + paidAmount,
+        );
         const newBalance = Math.max(0, p.grandTotal - newPaid);
         const newPaymentStatus: PurchasePaymentStatus =
-          newBalance <= 0 ? 'Paid' : newPaid > 0 ? 'Partial' : 'Unpaid';
+          newBalance <= 0 ? "Paid" : newPaid > 0 ? "Partial" : "Unpaid";
         return {
           ...p,
           paidAmount: newPaid,
           balance: newBalance,
           paymentStatus: newPaymentStatus,
           paymentMethod: paymentMethod || p.paymentMethod,
-          notes: notes ? `${p.notes ? p.notes + '\n' : ''}${notes}` : p.notes,
+          notes: notes ? `${p.notes ? p.notes + "\n" : ""}${notes}` : p.notes,
           updatedAt: new Date().toISOString(),
         };
       }
@@ -1552,7 +1835,10 @@ export const useSalesManagementStore = () => {
     });
 
     if (targetSupplierId) {
-      const currentSuppliers = getStorage<Supplier[]>(KEYS.SUPPLIERS, INITIAL_SUPPLIERS);
+      const currentSuppliers = getStorage<Supplier[]>(
+        KEYS.SUPPLIERS,
+        INITIAL_SUPPLIERS,
+      );
       const updatedSuppliers = currentSuppliers.map((s) => {
         if (s.id === targetSupplierId) {
           return {
@@ -1573,19 +1859,28 @@ export const useSalesManagementStore = () => {
   };
 
   const deletePurchase = (id: string) => {
-    const current = getStorage<PurchaseOrder[]>(KEYS.PURCHASES, INITIAL_PURCHASES);
+    const current = getStorage<PurchaseOrder[]>(
+      KEYS.PURCHASES,
+      INITIAL_PURCHASES,
+    );
     const updated = current.filter((p) => p.id !== id);
     setStorage(KEYS.PURCHASES, updated);
     setPurchases(updated);
     return updated;
   };
 
-  const updatePurchaseOrderStatus = (id: string, purchaseStatus: PurchaseStatus) => {
-    const current = getStorage<PurchaseOrder[]>(KEYS.PURCHASES, INITIAL_PURCHASES);
+  const updatePurchaseOrderStatus = (
+    id: string,
+    purchaseStatus: PurchaseStatus,
+  ) => {
+    const current = getStorage<PurchaseOrder[]>(
+      KEYS.PURCHASES,
+      INITIAL_PURCHASES,
+    );
     const updated = current.map((p) =>
       p.id === id || p.purchaseNo === id
         ? { ...p, purchaseStatus, updatedAt: new Date().toISOString() }
-        : p
+        : p,
     );
     setStorage(KEYS.PURCHASES, updated);
     setPurchases(updated);
@@ -1602,23 +1897,36 @@ export const useSalesManagementStore = () => {
   }, []);
 
   const savePurchaseReturn = (pret: PurchaseReturn) => {
-    const current = getStorage<PurchaseReturn[]>(KEYS.PURCHASE_RETURNS, INITIAL_PURCHASE_RETURNS);
+    const current = getStorage<PurchaseReturn[]>(
+      KEYS.PURCHASE_RETURNS,
+      INITIAL_PURCHASE_RETURNS,
+    );
     const exists = current.find((r) => r.id === pret.id);
     let updated: PurchaseReturn[];
     const isEnacted = (status?: string) =>
-      status === 'Completed' || status === 'Returned' || status === 'Dispatched';
+      status === "Completed" ||
+      status === "Returned" ||
+      status === "Dispatched";
 
     if (exists) {
       if (!isEnacted(exists.returnStatus) && isEnacted(pret.returnStatus)) {
         pret.items.forEach((item) =>
-          adjustStock(item.productId, -Math.abs(item.returnQuantity), item.batch || (item as any).batchNo)
+          adjustStock(
+            item.productId,
+            -Math.abs(item.returnQuantity),
+            item.batch || (item as any).batchNo,
+          ),
         );
       }
       updated = current.map((r) => (r.id === pret.id ? pret : r));
     } else {
       if (isEnacted(pret.returnStatus)) {
         pret.items.forEach((item) =>
-          adjustStock(item.productId, -Math.abs(item.returnQuantity), item.batch || (item as any).batchNo)
+          adjustStock(
+            item.productId,
+            -Math.abs(item.returnQuantity),
+            item.batch || (item as any).batchNo,
+          ),
         );
       }
       updated = [pret, ...current];
@@ -1629,7 +1937,10 @@ export const useSalesManagementStore = () => {
   };
 
   const deletePurchaseReturn = (id: string) => {
-    const current = getStorage<PurchaseReturn[]>(KEYS.PURCHASE_RETURNS, INITIAL_PURCHASE_RETURNS);
+    const current = getStorage<PurchaseReturn[]>(
+      KEYS.PURCHASE_RETURNS,
+      INITIAL_PURCHASE_RETURNS,
+    );
     const updated = current.filter((r) => r.id !== id);
     setStorage(KEYS.PURCHASE_RETURNS, updated);
     setPurchaseReturns(updated);
@@ -1658,7 +1969,10 @@ export const useSalesManagementStore = () => {
   }, []);
 
   const saveQuotation = (quotation: SaleQuotation) => {
-    const current = getStorage<SaleQuotation[]>(KEYS.QUOTATIONS, INITIAL_QUOTATIONS);
+    const current = getStorage<SaleQuotation[]>(
+      KEYS.QUOTATIONS,
+      INITIAL_QUOTATIONS,
+    );
     const exists = current.find((q) => q.id === quotation.id);
     let updated: SaleQuotation[];
     if (exists) {
@@ -1681,7 +1995,10 @@ export const useSalesManagementStore = () => {
   };
 
   const deleteQuotation = (id: string) => {
-    const current = getStorage<SaleQuotation[]>(KEYS.QUOTATIONS, INITIAL_QUOTATIONS);
+    const current = getStorage<SaleQuotation[]>(
+      KEYS.QUOTATIONS,
+      INITIAL_QUOTATIONS,
+    );
     const updated = current.filter((q) => q.id !== id);
     setStorage(KEYS.QUOTATIONS, updated);
     setQuotations(updated);
@@ -1689,9 +2006,12 @@ export const useSalesManagementStore = () => {
   };
 
   const updateQuotationStatus = (id: string, status: QuotationStatus) => {
-    const current = getStorage<SaleQuotation[]>(KEYS.QUOTATIONS, INITIAL_QUOTATIONS);
+    const current = getStorage<SaleQuotation[]>(
+      KEYS.QUOTATIONS,
+      INITIAL_QUOTATIONS,
+    );
     const updated = current.map((q) =>
-      q.id === id ? { ...q, status, updatedAt: new Date().toISOString() } : q
+      q.id === id ? { ...q, status, updatedAt: new Date().toISOString() } : q,
     );
     setStorage(KEYS.QUOTATIONS, updated);
     setQuotations(updated);
@@ -1699,20 +2019,26 @@ export const useSalesManagementStore = () => {
   };
 
   const convertQuotationToSale = (id: string): SaleTransaction | null => {
-    const currentQuotations = getStorage<SaleQuotation[]>(KEYS.QUOTATIONS, INITIAL_QUOTATIONS);
+    const currentQuotations = getStorage<SaleQuotation[]>(
+      KEYS.QUOTATIONS,
+      INITIAL_QUOTATIONS,
+    );
     const target = currentQuotations.find((q) => q.id === id);
     if (!target) return null;
 
-    const currentSales = getStorage<SaleTransaction[]>(KEYS.SALES, INITIAL_SALES);
+    const currentSales = getStorage<SaleTransaction[]>(
+      KEYS.SALES,
+      INITIAL_SALES,
+    );
     const nextInvoiceNum = currentSales.length + 101;
-    const newInvoiceNo = ''; // the server assigns the invoice number
+    const newInvoiceNo = ""; // the server assigns the invoice number
 
     const newSale: SaleTransaction = {
       id: `sale_${Date.now()}`,
       invoiceNo: newInvoiceNo,
       referenceNo: target.referenceNo || target.quotationNo,
-      saleDate: new Date().toISOString().split('T')[0],
-      dueDate: new Date(Date.now() + 15 * 86400000).toISOString().split('T')[0],
+      saleDate: new Date().toISOString().split("T")[0],
+      dueDate: new Date(Date.now() + 15 * 86400000).toISOString().split("T")[0],
       customerId: target.customerId,
       customerName: target.partyName,
       customerCompany: target.customerCompany,
@@ -1734,13 +2060,13 @@ export const useSalesManagementStore = () => {
       grandTotal: target.amount,
       paidAmount: 0,
       balance: target.amount,
-      paymentMethod: 'Cash',
-      paymentTerms: '15 Days',
-      paymentStatus: 'Unpaid',
-      saleStatus: 'Confirmed',
-      createdBy: 'Current User',
-      salesperson: 'Sales Rep',
-      notes: `Converted from Quotation ${target.quotationNo}. ${target.notes || ''}`,
+      paymentMethod: "Cash",
+      paymentTerms: "15 Days",
+      paymentStatus: "Unpaid",
+      saleStatus: "Confirmed",
+      createdBy: "Current User",
+      salesperson: "Sales Rep",
+      notes: `Converted from Quotation ${target.quotationNo}. ${target.notes || ""}`,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
@@ -1758,11 +2084,11 @@ export const useSalesManagementStore = () => {
       q.id === id
         ? {
             ...q,
-            status: 'Converted' as QuotationStatus,
+            status: "Converted" as QuotationStatus,
             convertedToInvoiceNo: newInvoiceNo,
             updatedAt: new Date().toISOString(),
           }
-        : q
+        : q,
     );
     setStorage(KEYS.QUOTATIONS, updatedQuotations);
     setQuotations(updatedQuotations);
@@ -1774,7 +2100,10 @@ export const useSalesManagementStore = () => {
   // Payment Out Actions
   // ----------------------------------------
   const setPaymentOutsList = useCallback((list: PaymentOut[]) => {
-    const current = getStorage<PaymentOut[]>(KEYS.PAYMENTS_OUT, INITIAL_PAYMENTS_OUT);
+    const current = getStorage<PaymentOut[]>(
+      KEYS.PAYMENTS_OUT,
+      INITIAL_PAYMENTS_OUT,
+    );
     const apiIds = new Set(list.map((p) => p.id));
 
     // Enrich API records with any local purchaseId / purchaseNo / receiptImage metadata
@@ -1785,7 +2114,8 @@ export const useSalesManagementStore = () => {
           (c.purchaseNo &&
             (apiItem.referenceNo === c.purchaseNo ||
               apiItem.notes?.includes(c.purchaseNo)) &&
-            Math.abs(Number(c.amount || 0) - Number(apiItem.amount || 0)) < 0.01)
+            Math.abs(Number(c.amount || 0) - Number(apiItem.amount || 0)) <
+              0.01),
       );
       if (!localMatch) return apiItem;
       return {
@@ -1794,7 +2124,7 @@ export const useSalesManagementStore = () => {
         purchaseNo: apiItem.purchaseNo || localMatch.purchaseNo,
         receiptImage: apiItem.receiptImage || localMatch.receiptImage,
         supplierName:
-          apiItem.supplierName && apiItem.supplierName !== 'Unknown Supplier'
+          apiItem.supplierName && apiItem.supplierName !== "Unknown Supplier"
             ? apiItem.supplierName
             : localMatch.supplierName,
       };
@@ -1803,14 +2133,14 @@ export const useSalesManagementStore = () => {
     // Retain local purchase-bill vouchers (e.g. po_pm_*) that haven't been synced to an API voucher yet
     const unsyncedLocal = current.filter((c) => {
       if (apiIds.has(c.id)) return false;
-      if (!String(c.id).startsWith('po_pm_')) return false;
+      if (!String(c.id).startsWith("po_pm_")) return false;
       const alreadyInApi = enrichedApiList.some(
         (apiItem) =>
-          (c.purchaseNo &&
-            (apiItem.purchaseNo === c.purchaseNo ||
-              apiItem.referenceNo === c.purchaseNo ||
-              apiItem.notes?.includes(c.purchaseNo))) &&
-          Math.abs(Number(apiItem.amount || 0) - Number(c.amount || 0)) < 0.01
+          c.purchaseNo &&
+          (apiItem.purchaseNo === c.purchaseNo ||
+            apiItem.referenceNo === c.purchaseNo ||
+            apiItem.notes?.includes(c.purchaseNo)) &&
+          Math.abs(Number(apiItem.amount || 0) - Number(c.amount || 0)) < 0.01,
       );
       return !alreadyInApi;
     });
@@ -1822,13 +2152,25 @@ export const useSalesManagementStore = () => {
   }, []);
 
   const savePaymentOut = (po: PaymentOut) => {
-    const current = getStorage<PaymentOut[]>(KEYS.PAYMENTS_OUT, INITIAL_PAYMENTS_OUT);
+    const current = getStorage<PaymentOut[]>(
+      KEYS.PAYMENTS_OUT,
+      INITIAL_PAYMENTS_OUT,
+    );
     const exists = current.find((p) => p.id === po.id);
     let updated: PaymentOut[];
     if (exists) {
-      updated = current.map((p) => (p.id === po.id ? { ...po, updatedAt: new Date().toISOString() } : p));
+      updated = current.map((p) =>
+        p.id === po.id ? { ...po, updatedAt: new Date().toISOString() } : p,
+      );
     } else {
-      updated = [{ ...po, createdAt: po.createdAt || new Date().toISOString(), updatedAt: new Date().toISOString() }, ...current];
+      updated = [
+        {
+          ...po,
+          createdAt: po.createdAt || new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        },
+        ...current,
+      ];
     }
     setStorage(KEYS.PAYMENTS_OUT, updated);
     setPaymentOuts(updated);
@@ -1838,7 +2180,10 @@ export const useSalesManagementStore = () => {
       updatePurchasePayment(po.purchaseId, po.amount, po.paymentMode, po.notes);
     } else if (po.supplierId && po.amount > 0) {
       // Direct supplier ledger balance adjustment
-      const currentSuppliers = getStorage<Supplier[]>(KEYS.SUPPLIERS, INITIAL_SUPPLIERS);
+      const currentSuppliers = getStorage<Supplier[]>(
+        KEYS.SUPPLIERS,
+        INITIAL_SUPPLIERS,
+      );
       const updatedSuppliers = currentSuppliers.map((s) => {
         if (s.id === po.supplierId) {
           return {
@@ -1857,7 +2202,10 @@ export const useSalesManagementStore = () => {
   };
 
   const deletePaymentOut = (id: string) => {
-    const current = getStorage<PaymentOut[]>(KEYS.PAYMENTS_OUT, INITIAL_PAYMENTS_OUT);
+    const current = getStorage<PaymentOut[]>(
+      KEYS.PAYMENTS_OUT,
+      INITIAL_PAYMENTS_OUT,
+    );
     const updated = current.filter((p) => p.id !== id);
     setStorage(KEYS.PAYMENTS_OUT, updated);
     setPaymentOuts(updated);
@@ -1868,7 +2216,10 @@ export const useSalesManagementStore = () => {
   // Payment-In Actions
   // ----------------------------------------
   const savePaymentIn = (paymentIn: SalePaymentIn) => {
-    const current = getStorage<SalePaymentIn[]>(KEYS.PAYMENT_INS, INITIAL_PAYMENT_INS);
+    const current = getStorage<SalePaymentIn[]>(
+      KEYS.PAYMENT_INS,
+      INITIAL_PAYMENT_INS,
+    );
     const existsIndex = current.findIndex((p) => p.id === paymentIn.id);
     let updated: SalePaymentIn[];
 
@@ -1885,11 +2236,17 @@ export const useSalesManagementStore = () => {
 
       // Adjust customer balance if amount changed
       if (diffAmount !== 0 && paymentIn.customerId) {
-        const currentCustomers = getStorage<SalesCustomer[]>(KEYS.CUSTOMERS, INITIAL_CUSTOMERS);
+        const currentCustomers = getStorage<SalesCustomer[]>(
+          KEYS.CUSTOMERS,
+          INITIAL_CUSTOMERS,
+        );
         const updatedCustomers = currentCustomers.map((c) => {
           if (c.id === paymentIn.customerId) {
             const newPaid = (c.paidAmount || 0) + diffAmount;
-            const newOutstanding = Math.max(0, (c.outstandingAmount || 0) - diffAmount);
+            const newOutstanding = Math.max(
+              0,
+              (c.outstandingAmount || 0) - diffAmount,
+            );
             return {
               ...c,
               paidAmount: newPaid,
@@ -1912,19 +2269,25 @@ export const useSalesManagementStore = () => {
 
       // Update customer balance & add activity
       if (paymentIn.customerId) {
-        const currentCustomers = getStorage<SalesCustomer[]>(KEYS.CUSTOMERS, INITIAL_CUSTOMERS);
+        const currentCustomers = getStorage<SalesCustomer[]>(
+          KEYS.CUSTOMERS,
+          INITIAL_CUSTOMERS,
+        );
         const updatedCustomers = currentCustomers.map((c) => {
           if (c.id === paymentIn.customerId) {
             const newPaid = (c.paidAmount || 0) + paymentIn.receivedAmount;
-            const newOutstanding = Math.max(0, (c.outstandingAmount || 0) - paymentIn.receivedAmount);
+            const newOutstanding = Math.max(
+              0,
+              (c.outstandingAmount || 0) - paymentIn.receivedAmount,
+            );
             const activities = [
               ...(c.activities || []),
               {
                 id: `act_${Date.now()}`,
-                action: 'Payment-In Received',
+                action: "Payment-In Received",
                 details: `Payment of ₹${paymentIn.receivedAmount.toLocaleString()} received via ${paymentIn.paymentType} (Receipt #${paymentIn.receiptNo})`,
                 date: new Date().toISOString(),
-                user: 'Current User',
+                user: "Current User",
               },
             ];
             return {
@@ -1948,17 +2311,27 @@ export const useSalesManagementStore = () => {
   };
 
   const deletePaymentIn = (id: string) => {
-    const current = getStorage<SalePaymentIn[]>(KEYS.PAYMENT_INS, INITIAL_PAYMENT_INS);
+    const current = getStorage<SalePaymentIn[]>(
+      KEYS.PAYMENT_INS,
+      INITIAL_PAYMENT_INS,
+    );
     const target = current.find((p) => p.id === id);
     if (target && target.customerId) {
       // Revert customer balance
-      const currentCustomers = getStorage<SalesCustomer[]>(KEYS.CUSTOMERS, INITIAL_CUSTOMERS);
+      const currentCustomers = getStorage<SalesCustomer[]>(
+        KEYS.CUSTOMERS,
+        INITIAL_CUSTOMERS,
+      );
       const updatedCustomers = currentCustomers.map((c) => {
         if (c.id === target.customerId) {
           return {
             ...c,
-            paidAmount: Math.max(0, (c.paidAmount || 0) - target.receivedAmount),
-            outstandingAmount: (c.outstandingAmount || 0) + target.receivedAmount,
+            paidAmount: Math.max(
+              0,
+              (c.paidAmount || 0) - target.receivedAmount,
+            ),
+            outstandingAmount:
+              (c.outstandingAmount || 0) + target.receivedAmount,
             updatedAt: new Date().toISOString(),
           };
         }
@@ -1975,9 +2348,14 @@ export const useSalesManagementStore = () => {
   };
 
   const updatePaymentIn = (id: string, updates: Partial<SalePaymentIn>) => {
-    const current = getStorage<SalePaymentIn[]>(KEYS.PAYMENT_INS, INITIAL_PAYMENT_INS);
+    const current = getStorage<SalePaymentIn[]>(
+      KEYS.PAYMENT_INS,
+      INITIAL_PAYMENT_INS,
+    );
     const updated = current.map((p) =>
-      p.id === id ? { ...p, ...updates, updatedAt: new Date().toISOString() } : p
+      p.id === id
+        ? { ...p, ...updates, updatedAt: new Date().toISOString() }
+        : p,
     );
     setStorage(KEYS.PAYMENT_INS, updated);
     setPaymentIns(updated);
@@ -1992,8 +2370,17 @@ export const useSalesManagementStore = () => {
   // ----------------------------------------
   // Sales Representative Actions
   // ----------------------------------------
-  const saveSalesRepresentative = (rep: Partial<SalesRepresentative> & { name: string; mobile: string; status: SalesRepresentativeStatus }) => {
-    const current = getStorage<SalesRepresentative[]>(KEYS.SALES_REPRESENTATIVES, INITIAL_SALES_REPRESENTATIVES);
+  const saveSalesRepresentative = (
+    rep: Partial<SalesRepresentative> & {
+      name: string;
+      mobile: string;
+      status: SalesRepresentativeStatus;
+    },
+  ) => {
+    const current = getStorage<SalesRepresentative[]>(
+      KEYS.SALES_REPRESENTATIVES,
+      INITIAL_SALES_REPRESENTATIVES,
+    );
     const exists = rep.id ? current.find((r) => r.id === rep.id) : null;
     let updated: SalesRepresentative[];
     let savedRecord: SalesRepresentative;
@@ -2008,9 +2395,18 @@ export const useSalesManagementStore = () => {
 
       // If rep name updated, synchronize assigned customers
       if (rep.name && rep.name !== exists.name) {
-        const currentCustomers = getStorage<SalesCustomer[]>(KEYS.CUSTOMERS, INITIAL_CUSTOMERS);
+        const currentCustomers = getStorage<SalesCustomer[]>(
+          KEYS.CUSTOMERS,
+          INITIAL_CUSTOMERS,
+        );
         const updatedCustomers = currentCustomers.map((c) =>
-          c.salesRepresentativeId === rep.id ? { ...c, salesRepresentativeName: rep.name, updatedAt: new Date().toISOString() } : c
+          c.salesRepresentativeId === rep.id
+            ? {
+                ...c,
+                salesRepresentativeName: rep.name,
+                updatedAt: new Date().toISOString(),
+              }
+            : c,
         );
         setStorage(KEYS.CUSTOMERS, updatedCustomers);
         setCustomers(updatedCustomers);
@@ -2020,7 +2416,7 @@ export const useSalesManagementStore = () => {
         id: rep.id || `rep_${Date.now()}`,
         name: rep.name,
         mobile: rep.mobile,
-        email: rep.email || '',
+        email: rep.email || "",
         status: rep.status,
         createdAt: rep.createdAt || new Date().toISOString(),
         updatedAt: new Date().toISOString(),
@@ -2033,27 +2429,46 @@ export const useSalesManagementStore = () => {
   };
 
   const deleteSalesRepresentative = (id: string) => {
-    const current = getStorage<SalesRepresentative[]>(KEYS.SALES_REPRESENTATIVES, INITIAL_SALES_REPRESENTATIVES);
+    const current = getStorage<SalesRepresentative[]>(
+      KEYS.SALES_REPRESENTATIVES,
+      INITIAL_SALES_REPRESENTATIVES,
+    );
     const updated = current.filter((r) => r.id !== id);
     setStorage(KEYS.SALES_REPRESENTATIVES, updated);
     setSalesRepresentatives(updated);
 
     // Unassign customers from this rep
-    const currentCustomers = getStorage<SalesCustomer[]>(KEYS.CUSTOMERS, INITIAL_CUSTOMERS);
+    const currentCustomers = getStorage<SalesCustomer[]>(
+      KEYS.CUSTOMERS,
+      INITIAL_CUSTOMERS,
+    );
     const updatedCustomers = currentCustomers.map((c) =>
       c.salesRepresentativeId === id
-        ? { ...c, salesRepresentativeId: undefined, salesRepresentativeName: undefined, updatedAt: new Date().toISOString() }
-        : c
+        ? {
+            ...c,
+            salesRepresentativeId: undefined,
+            salesRepresentativeName: undefined,
+            updatedAt: new Date().toISOString(),
+          }
+        : c,
     );
     setStorage(KEYS.CUSTOMERS, updatedCustomers);
     setCustomers(updatedCustomers);
 
     // Unassign invoices from this rep
-    const currentSales = getStorage<SaleTransaction[]>(KEYS.SALES, INITIAL_SALES);
+    const currentSales = getStorage<SaleTransaction[]>(
+      KEYS.SALES,
+      INITIAL_SALES,
+    );
     const updatedSales = currentSales.map((s) =>
       s.salesRepresentativeId === id
-        ? { ...s, salesRepresentativeId: undefined, salesRepresentativeName: undefined, updatedAt: new Date().toISOString() }
-        : s
+        ? {
+            ...s,
+            salesRepresentativeId: undefined,
+            salesRepresentativeName: undefined,
+            updatedAt: new Date().toISOString(),
+          }
+        : s,
     );
     setStorage(KEYS.SALES, updatedSales);
     setSales(updatedSales);
@@ -2061,36 +2476,49 @@ export const useSalesManagementStore = () => {
     return updated;
   };
 
-  const setSalesRepresentativesList = useCallback((reps: SalesRepresentative[]) => {
-    setStorage(KEYS.SALES_REPRESENTATIVES, reps);
-    setSalesRepresentatives(reps);
-  }, []);
+  const setSalesRepresentativesList = useCallback(
+    (reps: SalesRepresentative[]) => {
+      setStorage(KEYS.SALES_REPRESENTATIVES, reps);
+      setSalesRepresentatives(reps);
+    },
+    [],
+  );
 
   const assignCustomerSalesRep = (
     customerId: string,
     repId: string,
-    assignmentType: 'Primary' | 'Temporary' = 'Primary',
+    assignmentType: "Primary" | "Temporary" = "Primary",
     effectiveFrom?: string,
     notes?: string,
-    repNameInput?: string
+    repNameInput?: string,
   ) => {
-    const storedReps = getStorage<SalesRepresentative[]>(KEYS.SALES_REPRESENTATIVES, []);
-    const rep = salesRepresentatives.find((r) => r.id === repId) || storedReps.find((r) => r.id === repId);
-    const repName = repNameInput || rep?.name || 'Unassigned';
-    const effectiveDate = effectiveFrom || new Date().toISOString().split('T')[0];
+    const storedReps = getStorage<SalesRepresentative[]>(
+      KEYS.SALES_REPRESENTATIVES,
+      [],
+    );
+    const rep =
+      salesRepresentatives.find((r) => r.id === repId) ||
+      storedReps.find((r) => r.id === repId);
+    const repName = repNameInput || rep?.name || "Unassigned";
+    const effectiveDate =
+      effectiveFrom || new Date().toISOString().split("T")[0];
 
     // 1. Update Customer
-    const currentCustomers = getStorage<SalesCustomer[]>(KEYS.CUSTOMERS, INITIAL_CUSTOMERS);
+    const currentCustomers = getStorage<SalesCustomer[]>(
+      KEYS.CUSTOMERS,
+      INITIAL_CUSTOMERS,
+    );
     const updatedCustomers = currentCustomers.map((c) => {
       if (c.id === customerId) {
         const activities = [
           ...(c.activities || []),
           {
             id: `act_${Date.now()}`,
-            action: 'Sales Rep Assigned',
-            details: `Assigned to ${repName} (${assignmentType} Rep, Effective from ${effectiveDate}). ${notes || ''}`.trim(),
+            action: "Sales Rep Assigned",
+            details:
+              `Assigned to ${repName} (${assignmentType} Rep, Effective from ${effectiveDate}). ${notes || ""}`.trim(),
             date: new Date().toISOString(),
-            user: 'Admin',
+            user: "Admin",
           },
         ];
         return {
@@ -2110,14 +2538,17 @@ export const useSalesManagementStore = () => {
     setCustomers(updatedCustomers);
 
     // 2. Cascade assignment to all invoices for this customer
-    const currentSales = getStorage<SaleTransaction[]>(KEYS.SALES, INITIAL_SALES);
+    const currentSales = getStorage<SaleTransaction[]>(
+      KEYS.SALES,
+      INITIAL_SALES,
+    );
     const updatedSales = currentSales.map((s) => {
       if (s.customerId === customerId) {
         return {
           ...s,
           salesRepresentativeId: repId,
           salesRepresentativeName: repName,
-          assignmentSource: 'Customer Default' as const,
+          assignmentSource: "Customer Default" as const,
           updatedAt: new Date().toISOString(),
         };
       }
@@ -2131,24 +2562,33 @@ export const useSalesManagementStore = () => {
     invoiceId: string,
     repId: string,
     collectionStatus?: string,
-    nextFollowUpDate?: string
+    nextFollowUpDate?: string,
   ) => {
     // Sales rep is assigned against the customer, not against the invoice.
     // Locate the customer for this invoice and assign the sales rep to the customer.
-    const currentSales = getStorage<SaleTransaction[]>(KEYS.SALES, INITIAL_SALES);
+    const currentSales = getStorage<SaleTransaction[]>(
+      KEYS.SALES,
+      INITIAL_SALES,
+    );
     const targetSale = currentSales.find((s) => s.id === invoiceId);
     if (targetSale?.customerId) {
       assignCustomerSalesRep(targetSale.customerId, repId);
     }
 
     if (collectionStatus || nextFollowUpDate !== undefined) {
-      const refreshedSales = getStorage<SaleTransaction[]>(KEYS.SALES, INITIAL_SALES);
+      const refreshedSales = getStorage<SaleTransaction[]>(
+        KEYS.SALES,
+        INITIAL_SALES,
+      );
       const updatedSales = refreshedSales.map((s) => {
         if (s.id === invoiceId) {
           return {
             ...s,
             collectionStatus: collectionStatus || s.collectionStatus,
-            nextFollowUpDate: nextFollowUpDate !== undefined ? nextFollowUpDate : s.nextFollowUpDate,
+            nextFollowUpDate:
+              nextFollowUpDate !== undefined
+                ? nextFollowUpDate
+                : s.nextFollowUpDate,
             updatedAt: new Date().toISOString(),
           };
         }
@@ -2163,9 +2603,15 @@ export const useSalesManagementStore = () => {
   // Collection Follow-Up & Timeline Actions
   // ----------------------------------------
   const addCollectionFollowUp = (
-    followUp: Omit<CollectionFollowUp, 'id' | 'createdAt'> & { id?: string; createdAt?: string }
+    followUp: Omit<CollectionFollowUp, "id" | "createdAt"> & {
+      id?: string;
+      createdAt?: string;
+    },
   ) => {
-    const current = getStorage<CollectionFollowUp[]>(KEYS.COLLECTION_FOLLOW_UPS, INITIAL_COLLECTION_FOLLOW_UPS);
+    const current = getStorage<CollectionFollowUp[]>(
+      KEYS.COLLECTION_FOLLOW_UPS,
+      INITIAL_COLLECTION_FOLLOW_UPS,
+    );
     const newFollowUp: CollectionFollowUp = {
       ...followUp,
       id: followUp.id || `fup_${Date.now()}`,
@@ -2180,8 +2626,9 @@ export const useSalesManagementStore = () => {
       addCustomerActivity(
         followUp.customerId,
         `Follow-up: ${followUp.outcome}`,
-        followUp.notes || `Collection follow-up recorded by ${followUp.createdBy}`,
-        followUp.createdBy || 'Collections'
+        followUp.notes ||
+          `Collection follow-up recorded by ${followUp.createdBy}`,
+        followUp.createdBy || "Collections",
       );
     }
 
@@ -2189,7 +2636,10 @@ export const useSalesManagementStore = () => {
   };
 
   const deleteCollectionFollowUp = (id: string) => {
-    const current = getStorage<CollectionFollowUp[]>(KEYS.COLLECTION_FOLLOW_UPS, INITIAL_COLLECTION_FOLLOW_UPS);
+    const current = getStorage<CollectionFollowUp[]>(
+      KEYS.COLLECTION_FOLLOW_UPS,
+      INITIAL_COLLECTION_FOLLOW_UPS,
+    );
     const updated = current.filter((f) => f.id !== id);
     setStorage(KEYS.COLLECTION_FOLLOW_UPS, updated);
     setCollectionFollowUps(updated);
@@ -2200,9 +2650,15 @@ export const useSalesManagementStore = () => {
   // Promise to Pay Actions
   // ----------------------------------------
   const savePromiseToPay = (
-    ptp: Omit<PromiseToPay, 'id' | 'createdAt' | 'updatedAt'> & { id?: string; createdAt?: string }
+    ptp: Omit<PromiseToPay, "id" | "createdAt" | "updatedAt"> & {
+      id?: string;
+      createdAt?: string;
+    },
   ) => {
-    const current = getStorage<PromiseToPay[]>(KEYS.PROMISES_TO_PAY, INITIAL_PROMISES_TO_PAY);
+    const current = getStorage<PromiseToPay[]>(
+      KEYS.PROMISES_TO_PAY,
+      INITIAL_PROMISES_TO_PAY,
+    );
     const exists = ptp.id ? current.find((p) => p.id === ptp.id) : null;
     let updated: PromiseToPay[];
     let savedRecord: PromiseToPay;
@@ -2218,7 +2674,7 @@ export const useSalesManagementStore = () => {
       savedRecord = {
         ...ptp,
         id: ptp.id || `ptp_${Date.now()}`,
-        status: ptp.status || 'Pending',
+        status: ptp.status || "Pending",
         createdAt: ptp.createdAt || new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       };
@@ -2236,21 +2692,28 @@ export const useSalesManagementStore = () => {
       invoiceNo: ptp.invoiceNo,
       salesRepresentativeId: ptp.salesRepresentativeId,
       salesRepresentativeName: ptp.salesRepresentativeName,
-      followUpDate: new Date().toISOString().split('T')[0],
-      followUpTime: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      notes: `Promise to Pay recorded: ₹${ptp.promisedAmount.toLocaleString()} on ${ptp.promiseDate}. ${ptp.notes || ''}`.trim(),
-      outcome: 'Promise to Pay',
+      followUpDate: new Date().toISOString().split("T")[0],
+      followUpTime: new Date().toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      }),
+      notes:
+        `Promise to Pay recorded: ₹${ptp.promisedAmount.toLocaleString()} on ${ptp.promiseDate}. ${ptp.notes || ""}`.trim(),
+      outcome: "Promise to Pay",
       nextFollowUpDate: ptp.promiseDate,
-      createdBy: ptp.salesRepresentativeName || 'Sales Representative',
+      createdBy: ptp.salesRepresentativeName || "Sales Representative",
     });
 
     return savedRecord;
   };
 
   const updatePromiseToPayStatus = (id: string, status: PromiseToPayStatus) => {
-    const current = getStorage<PromiseToPay[]>(KEYS.PROMISES_TO_PAY, INITIAL_PROMISES_TO_PAY);
+    const current = getStorage<PromiseToPay[]>(
+      KEYS.PROMISES_TO_PAY,
+      INITIAL_PROMISES_TO_PAY,
+    );
     const updated = current.map((p) =>
-      p.id === id ? { ...p, status, updatedAt: new Date().toISOString() } : p
+      p.id === id ? { ...p, status, updatedAt: new Date().toISOString() } : p,
     );
     setStorage(KEYS.PROMISES_TO_PAY, updated);
     setPromisesToPay(updated);
@@ -2273,32 +2736,34 @@ export const useSalesManagementStore = () => {
     salesRepresentativeId?: string;
     salesRepresentativeName?: string;
   }) => {
-    const sale = sales.find((s) => s.id === params.invoiceId || s.invoiceNo === params.invoiceNo);
-    const invoiceId = params.invoiceId || sale?.id || '';
-    const invoiceNo = params.invoiceNo || sale?.invoiceNo || '';
-    const customerId = params.customerId || sale?.customerId || '';
+    const sale = sales.find(
+      (s) => s.id === params.invoiceId || s.invoiceNo === params.invoiceNo,
+    );
+    const invoiceId = params.invoiceId || sale?.id || "";
+    const invoiceNo = params.invoiceNo || sale?.invoiceNo || "";
+    const customerId = params.customerId || sale?.customerId || "";
     const {
       amount,
       paymentDate,
       paymentMethod,
       referenceNo,
       notes,
-      recordedBy = 'Accounts Desk',
+      recordedBy = "Accounts Desk",
       salesRepresentativeId = sale?.salesRepresentativeId,
       salesRepresentativeName = sale?.salesRepresentativeName,
     } = params;
 
     const customer = customers.find((c) => c.id === customerId);
-    const newReceiptNo = ''; // the server assigns the receipt number
+    const newReceiptNo = ""; // the server assigns the receipt number
 
     // 1. Create Payment-In
     const newPaymentIn: SalePaymentIn = {
       id: `payin_${Date.now()}`,
       receiptNo: newReceiptNo,
-      date: paymentDate || new Date().toISOString().split('T')[0],
-      paymentDate: paymentDate || new Date().toISOString().split('T')[0],
+      date: paymentDate || new Date().toISOString().split("T")[0],
+      paymentDate: paymentDate || new Date().toISOString().split("T")[0],
       customerId,
-      partyName: customer?.name || 'Customer',
+      partyName: customer?.name || "Customer",
       customerPhone: customer?.phone,
       customerCompany: customer?.company,
       paymentType: paymentMethod,
@@ -2306,38 +2771,45 @@ export const useSalesManagementStore = () => {
       receivedAmount: amount,
       amount,
       referenceNo,
-      description: notes || `Collection payment received for invoice ${invoiceNo}`,
+      description:
+        notes || `Collection payment received for invoice ${invoiceNo}`,
       notes: notes || `Collection payment received for invoice ${invoiceNo}`,
       invoiceId,
       invoiceNo,
       salesRepresentativeId,
       salesRepresentativeName,
-      status: 'Completed',
+      status: "Completed",
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
-    const currentPaymentIns = getStorage<SalePaymentIn[]>(KEYS.PAYMENT_INS, INITIAL_PAYMENT_INS);
+    const currentPaymentIns = getStorage<SalePaymentIn[]>(
+      KEYS.PAYMENT_INS,
+      INITIAL_PAYMENT_INS,
+    );
     const updatedPaymentIns = [newPaymentIn, ...currentPaymentIns];
     setStorage(KEYS.PAYMENT_INS, updatedPaymentIns);
     setPaymentIns(updatedPaymentIns);
 
     // 2. Update Sale invoice
-    const currentSales = getStorage<SaleTransaction[]>(KEYS.SALES, INITIAL_SALES);
+    const currentSales = getStorage<SaleTransaction[]>(
+      KEYS.SALES,
+      INITIAL_SALES,
+    );
     const updatedSales = currentSales.map((s) => {
       if (s.id === invoiceId || s.invoiceNo === invoiceNo) {
         const newPaid = (s.paidAmount || 0) + amount;
         const newBalance = Math.max(0, (s.grandTotal || 0) - newPaid);
         const newStatus: SalePaymentStatus =
-          newBalance <= 0 ? 'Paid' : newPaid > 0 ? 'Partial' : 'Unpaid';
+          newBalance <= 0 ? "Paid" : newPaid > 0 ? "Partial" : "Unpaid";
 
         const paymentRecord: SalePaymentRecord = {
           id: `local_pay_${Date.now()}`,
           invoiceNo: s.invoiceNo,
-          paymentDate: paymentDate || new Date().toISOString().split('T')[0],
+          paymentDate: paymentDate || new Date().toISOString().split("T")[0],
           method: paymentMethod,
           referenceNo,
           amount,
-          status: 'Paid',
+          status: "Paid",
           recordedBy,
           notes,
           createdAt: new Date().toISOString(),
@@ -2358,7 +2830,10 @@ export const useSalesManagementStore = () => {
     setSales(updatedSales);
 
     // 3. Update Customer balances
-    const currentCustomers = getStorage<SalesCustomer[]>(KEYS.CUSTOMERS, INITIAL_CUSTOMERS);
+    const currentCustomers = getStorage<SalesCustomer[]>(
+      KEYS.CUSTOMERS,
+      INITIAL_CUSTOMERS,
+    );
     const updatedCustomers = currentCustomers.map((c) => {
       if (c.id === customerId) {
         const newPaid = (c.paidAmount || 0) + amount;
@@ -2367,7 +2842,7 @@ export const useSalesManagementStore = () => {
           ...(c.activities || []),
           {
             id: `act_${Date.now()}`,
-            action: 'Payment-In Received',
+            action: "Payment-In Received",
             details: `Payment of ₹${amount.toLocaleString()} received for invoice ${invoiceNo} via ${paymentMethod} (Receipt #${newReceiptNo})`,
             date: new Date().toISOString(),
             user: recordedBy,
@@ -2387,12 +2862,18 @@ export const useSalesManagementStore = () => {
     setCustomers(updatedCustomers);
 
     // 4. Update any pending Promise-to-Pay for this invoice
-    const currentPromises = getStorage<PromiseToPay[]>(KEYS.PROMISES_TO_PAY, INITIAL_PROMISES_TO_PAY);
+    const currentPromises = getStorage<PromiseToPay[]>(
+      KEYS.PROMISES_TO_PAY,
+      INITIAL_PROMISES_TO_PAY,
+    );
     const updatedPromises = currentPromises.map((p) => {
-      if ((p.invoiceId === invoiceId || p.invoiceNo === invoiceNo) && p.status === 'Pending') {
+      if (
+        (p.invoiceId === invoiceId || p.invoiceNo === invoiceNo) &&
+        p.status === "Pending"
+      ) {
         return {
           ...p,
-          status: 'Honoured' as PromiseToPayStatus,
+          status: "Honoured" as PromiseToPayStatus,
           updatedAt: new Date().toISOString(),
         };
       }
@@ -2410,14 +2891,20 @@ export const useSalesManagementStore = () => {
       invoiceNo,
       salesRepresentativeId: customer?.salesRepresentativeId,
       salesRepresentativeName: customer?.salesRepresentativeName,
-      followUpDate: paymentDate || new Date().toISOString().split('T')[0],
-      followUpTime: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      followUpDate: paymentDate || new Date().toISOString().split("T")[0],
+      followUpTime: new Date().toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      }),
       notes: `Payment of ₹${amount.toLocaleString()} received via ${paymentMethod} (Receipt #${newReceiptNo}). Balance updated.`,
-      outcome: 'Payment Received',
+      outcome: "Payment Received",
       createdBy: recordedBy,
       createdAt: new Date().toISOString(),
     };
-    const currentFollowUps = getStorage<CollectionFollowUp[]>(KEYS.COLLECTION_FOLLOW_UPS, INITIAL_COLLECTION_FOLLOW_UPS);
+    const currentFollowUps = getStorage<CollectionFollowUp[]>(
+      KEYS.COLLECTION_FOLLOW_UPS,
+      INITIAL_COLLECTION_FOLLOW_UPS,
+    );
     const updatedFollowUps = [newFollowUp, ...currentFollowUps];
     setStorage(KEYS.COLLECTION_FOLLOW_UPS, updatedFollowUps);
     setCollectionFollowUps(updatedFollowUps);
@@ -2429,40 +2916,60 @@ export const useSalesManagementStore = () => {
   // Performance & Collection Real-time Metrics
   // ----------------------------------------
   const getRepresentativeMetrics = (repId: string) => {
-    const assignedCustomers = customers.filter((c) => c.salesRepresentativeId === repId);
+    const assignedCustomers = customers.filter(
+      (c) => c.salesRepresentativeId === repId,
+    );
     const assignedCustomerIds = new Set(assignedCustomers.map((c) => c.id));
 
     const repSales = sales.filter(
       (s) =>
-        s.saleStatus !== 'Cancelled' &&
-        (assignedCustomerIds.has(s.customerId) || s.salesRepresentativeId === repId)
+        s.saleStatus !== "Cancelled" &&
+        (assignedCustomerIds.has(s.customerId) ||
+          s.salesRepresentativeId === repId),
     );
 
-    const todayStr = '2026-10-08';
+    const todayStr = "2026-10-08";
     const now = new Date();
-    const currentMonthPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const currentMonthPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 
     const totalOutstanding = repSales.reduce((sum, s) => {
-      const bal = s.balance !== undefined ? s.balance : Math.max(0, (s.grandTotal || 0) - (s.paidAmount || 0));
+      const bal =
+        s.balance !== undefined
+          ? s.balance
+          : Math.max(0, (s.grandTotal || 0) - (s.paidAmount || 0));
       return sum + bal;
     }, 0);
 
     const overdueAmount = repSales.reduce((sum, s) => {
-      const bal = s.balance !== undefined ? s.balance : Math.max(0, (s.grandTotal || 0) - (s.paidAmount || 0));
+      const bal =
+        s.balance !== undefined
+          ? s.balance
+          : Math.max(0, (s.grandTotal || 0) - (s.paidAmount || 0));
       const isOverdue = bal > 0 && s.dueDate && s.dueDate < todayStr;
       return isOverdue ? sum + bal : sum;
     }, 0);
 
     const repPayments = paymentIns.filter((p) => {
-      const isCust = p.customerId ? assignedCustomerIds.has(p.customerId) : false;
-      const isThisMonth = p.date ? p.date.startsWith(currentMonthPrefix) : false;
-      return isCust && isThisMonth && p.status !== 'Cancelled';
+      const isCust = p.customerId
+        ? assignedCustomerIds.has(p.customerId)
+        : false;
+      const isThisMonth = p.date
+        ? p.date.startsWith(currentMonthPrefix)
+        : false;
+      return isCust && isThisMonth && p.status !== "Cancelled";
     });
-    const collectedThisMonth = repPayments.reduce((sum, p) => sum + (p.receivedAmount || 0), 0);
+    const collectedThisMonth = repPayments.reduce(
+      (sum, p) => sum + (p.receivedAmount || 0),
+      0,
+    );
 
-    const totalInvoiced = repSales.reduce((sum, s) => sum + (s.grandTotal || 0), 0);
+    const totalInvoiced = repSales.reduce(
+      (sum, s) => sum + (s.grandTotal || 0),
+      0,
+    );
     const totalPaid = repSales.reduce((sum, s) => sum + (s.paidAmount || 0), 0);
-    const collectionRate = totalInvoiced > 0 ? (totalPaid / totalInvoiced) * 100 : 0;
+    const collectionRate =
+      totalInvoiced > 0 ? (totalPaid / totalInvoiced) * 100 : 0;
 
     return {
       assignedCustomersCount: assignedCustomers.length,
@@ -2478,18 +2985,21 @@ export const useSalesManagementStore = () => {
   };
 
   const getCollectionDashboardMetrics = (refDate?: string) => {
-    const todayStr = refDate || '2026-10-08';
+    const todayStr = refDate || "2026-10-08";
     const now = new Date();
-    const currentMonthPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const currentMonthPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 
-    const activeInvoices = sales.filter((s) => s.saleStatus !== 'Cancelled');
+    const activeInvoices = sales.filter((s) => s.saleStatus !== "Cancelled");
 
     let totalOutstanding = 0;
     let overdueAmount = 0;
     let dueToday = 0;
 
     activeInvoices.forEach((s) => {
-      const bal = s.balance !== undefined ? s.balance : Math.max(0, (s.grandTotal || 0) - (s.paidAmount || 0));
+      const bal =
+        s.balance !== undefined
+          ? s.balance
+          : Math.max(0, (s.grandTotal || 0) - (s.paidAmount || 0));
       if (bal > 0) {
         totalOutstanding += bal;
         if (s.dueDate < todayStr) {
@@ -2501,11 +3011,15 @@ export const useSalesManagementStore = () => {
     });
 
     const collectedThisMonth = paymentIns
-      .filter((p) => (p.date ? p.date.startsWith(currentMonthPrefix) : false) && p.status !== 'Cancelled')
+      .filter(
+        (p) =>
+          (p.date ? p.date.startsWith(currentMonthPrefix) : false) &&
+          p.status !== "Cancelled",
+      )
       .reduce((sum, p) => sum + (p.receivedAmount || 0), 0);
 
     const followUpsTodayCount = collectionFollowUps.filter(
-      (f) => f.followUpDate === todayStr || f.nextFollowUpDate === todayStr
+      (f) => f.followUpDate === todayStr || f.nextFollowUpDate === todayStr,
     ).length;
 
     return {

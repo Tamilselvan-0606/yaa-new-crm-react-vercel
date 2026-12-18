@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   checkRequiredText,
   checkRequiredSelection,
+  checkIncludedTaxRateRequirement,
   checkRecordId,
   checkEmail,
   checkNumber,
@@ -28,6 +29,10 @@ import {
   friendlyFieldMessage,
   humanizeFieldPath,
 } from '../src/utils/formValidation';
+import {
+  FRIENDLY_INCLUDED_TAX_RATE_MSG,
+  getApiErrorMessage as getSimpleApiErrorMessage,
+} from '../src/utils/apiErrorMessage';
 
 const UUID = '3f2b8c1e-4a5d-4e6f-8a9b-0c1d2e3f4a5b';
 
@@ -290,5 +295,73 @@ describe('friendly backend field messages', () => {
       },
     };
     assert.equal(getApiErrorMessage(err, 'fallback'), 'Please enter the receipt number.');
+  });
+  it('turns ITEM_SETTINGS_VALIDATION ("Included" tax type requires a tax rate) into a clear With Tax message', () => {
+    const err = {
+      status: 400,
+      message: 'An "Included" tax type requires a tax rate (taxRate: An "Included" tax type requires a tax rate)',
+      response: {
+        status: 400,
+        data: {
+          error: {
+            code: 'ITEM_SETTINGS_VALIDATION',
+            message: 'An "Included" tax type requires a tax rate',
+            fields: [
+              {
+                field: 'taxRate',
+                path: ['taxRate'],
+                message: 'An "Included" tax type requires a tax rate',
+              },
+            ],
+          },
+        },
+      },
+    };
+    assert.deepEqual(extractApiFieldErrors(err), { taxRate: FRIENDLY_INCLUDED_TAX_RATE_MSG });
+    assert.equal(getApiErrorMessage(err, 'fallback'), FRIENDLY_INCLUDED_TAX_RATE_MSG);
+    assert.equal(getSimpleApiErrorMessage(err, 'fallback'), FRIENDLY_INCLUDED_TAX_RATE_MSG);
+    assert.equal(
+      friendlyFieldMessage(['taxRate'], 'An "Included" tax type requires a tax rate'),
+      FRIENDLY_INCLUDED_TAX_RATE_MSG,
+    );
+  });
+  it('checks taxRate requirement cleanly when With Tax (Included) is selected on item prices', () => {
+    assert.equal(
+      checkIncludedTaxRateRequirement({
+        itemWiseTax: true,
+        taxRate: 'None',
+        salePriceTaxType: 'Included',
+        purchasePriceTaxType: 'Excluded',
+      }),
+      'Please select a tax rate in Taxes because Sale Price is set to "With Tax".',
+    );
+    assert.equal(
+      checkIncludedTaxRateRequirement({
+        itemWiseTax: true,
+        taxRate: '',
+        salePriceTaxType: 'Included',
+        hasWholesale: true,
+        wholesaleTaxType: 'Included',
+        purchasePriceTaxType: 'Included',
+      }),
+      'Please select a tax rate in Taxes because Sale Price, Wholesale Price and Purchase Price are set to "With Tax".',
+    );
+    assert.equal(
+      checkIncludedTaxRateRequirement({
+        itemWiseTax: true,
+        taxRate: 'GST @ 5%',
+        salePriceTaxType: 'Included',
+        purchasePriceTaxType: 'Included',
+      }),
+      null,
+    );
+    assert.equal(
+      checkIncludedTaxRateRequirement({
+        itemWiseTax: false,
+        taxRate: 'None',
+        salePriceTaxType: 'Included',
+      }),
+      null,
+    );
   });
 });

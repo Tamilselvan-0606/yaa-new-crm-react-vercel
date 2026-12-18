@@ -2,6 +2,7 @@ import { fetchAllReportRows, runReport } from "../../../utils/reportData";
 import { HistoryTimelineView } from "../../../components/common/HistoryTimelineView";
 import { useCompanyDocumentProfile } from "../../../hooks/useCompanyDocumentProfile";
 import { CommonTableHead } from "../../../components/common/CommonTableHead";
+import { ManualDocNumberInput } from "../../../components/common/ManualDocNumberInput";
 import {
   PartyBalanceBadge,
   extractCustomerOutstanding,
@@ -55,6 +56,7 @@ import {
   Download,
   Phone,
   Printer,
+  Settings,
 } from "lucide-react";
 import {
   useSalesManagementStore,
@@ -82,6 +84,13 @@ import {
   formatSalesReturnShare,
 } from "../../../utils/shareUtils";
 import { SaleActionDropdown } from "../utils/SaleActionDropdown";
+import {
+  FirmSelectField,
+  useActiveFirms,
+  resolveFirmDocumentProfile,
+  resolveRecordFirmDocument,
+  hydrateRecordFirmDetails,
+} from "./FirmSelectField";
 import { toast } from "../../../utils/toast";
 import { useBillDraft } from "../../../hooks/useBillDraft";
 import { DraftSyncIndicator, ResumeDraftBanner } from "../utils/BillDraftUi";
@@ -90,8 +99,9 @@ import {
   loadDraftCustomer,
   loadDraftProducts,
 } from "../../../utils/documentDraftRestore";
-import { getNextSalesReturnNumber } from "../../../utils/documentNumbering";
+import { resolveDocumentNumberPreview } from "../../../utils/documentNumbering";
 import { useAppDispatch } from "../../../hooks/redux";
+import { useMultiFirmEnabled } from "../../../hooks/useMultiFirmEnabled";
 import { baseApi } from "../../../api/baseApi";
 import {
   commerceSalesReturnApi,
@@ -109,6 +119,7 @@ import {
   mapApiInvoiceToSaleTransaction,
 } from "../../../api/commerce/invoiceApi";
 import { productApi } from "../../../api/commerce/productApi";
+import { useGetNumberingSettingsQuery } from "../../../api/platform/numberingApi";
 import {
   FormLabel,
   FORM_INPUT_CLS,
@@ -187,6 +198,8 @@ export interface UnifiedTransactionRecord {
 
 export const SalesReturnView: React.FC = () => {
   const companyProfile = useCompanyDocumentProfile();
+  const multiFirmEnabled = useMultiFirmEnabled();
+  const { firms: activeFirms } = useActiveFirms();
   const location = useLocation();
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
@@ -278,6 +291,8 @@ export const SalesReturnView: React.FC = () => {
   const [selectedInvoiceId, setSelectedInvoiceId] = useState("");
   const [selectedCustomerId, setSelectedCustomerId] = useState("");
   const [partyName, setPartyName] = useState("");
+  const [formFirmId, setFormFirmId] = useState("");
+  const [formFirmName, setFormFirmName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [returnDate, setReturnDate] = useState(
     new Date().toISOString().split("T")[0],
@@ -297,10 +312,23 @@ export const SalesReturnView: React.FC = () => {
     useState<SalesReturnStatus>("Approved");
   const [generalNotes, setGeneralNotes] = useState("");
 
-  // Computed next preview number based on currently loaded sales returns
+  const { data: firmNumberingRes } = useGetNumberingSettingsQuery(
+    multiFirmEnabled && formFirmId ? { firmId: formFirmId } : undefined,
+    { skip: !isCreateModalOpen },
+  );
+
+  // Computed next preview number reflecting the new backend / firm numbering format (e.g. SR-0001)
   const computedPreviewNo = useMemo(() => {
-    return getNextSalesReturnNumber(salesReturns || []);
-  }, [salesReturns]);
+    return resolveDocumentNumberPreview({
+      numberingData: firmNumberingRes?.data,
+      moduleKey: "sales_return",
+      moduleAliases: ["sale_return"],
+      defaultPrefix: "SR-",
+      defaultPadWidth: 4,
+      existingRecords: salesReturns || [],
+      fieldKeys: ["returnNo"],
+    });
+  }, [firmNumberingRes, salesReturns]);
 
   // -------------------------------------------------------------
   // API: Fetch Sales Returns list with current filters and pagination
@@ -642,6 +670,8 @@ export const SalesReturnView: React.FC = () => {
       setSelectedCustomerId(inv.customerId || "");
       setPartyName(inv.customerName);
       setCustomerPhone(inv.customerPhone || "");
+      setFormFirmId(multiFirmEnabled ? inv.firmId || "" : "");
+      setFormFirmName(multiFirmEnabled ? inv.firmName || "" : "");
       setReturnItems(
         inv.items.map((item, idx) => ({
           id: `ret_item_${Date.now()}_${idx}`,
@@ -946,12 +976,16 @@ export const SalesReturnView: React.FC = () => {
   // Open Create Return Modal
   const handleOpenCreateModal = () => {
     setEditingReturn(null);
+    setFormFirmId("");
+    setFormFirmName("");
     const defaultInv = sales[0];
     if (defaultInv) {
       setSelectedInvoiceId(defaultInv.id);
       setSelectedCustomerId(defaultInv.customerId || "");
       setPartyName(defaultInv.customerName);
       setCustomerPhone(defaultInv.customerPhone || "");
+      setFormFirmId(multiFirmEnabled ? defaultInv.firmId || "" : "");
+      setFormFirmName(multiFirmEnabled ? defaultInv.firmName || "" : "");
       setReturnItems(
         defaultInv.items.map((item, idx) => ({
           id: `ret_item_${Date.now()}_${idx}`,
@@ -1167,6 +1201,8 @@ export const SalesReturnView: React.FC = () => {
               : undefined,
           customerName: partyName.trim(),
           customerCompany: matchedCustomer?.company || undefined,
+          firmId: multiFirmEnabled && formFirmId ? formFirmId : undefined,
+          firmName: multiFirmEnabled && formFirmName ? formFirmName : undefined,
           returnDate,
           items: validItems,
           refundMethod,
@@ -1210,6 +1246,7 @@ export const SalesReturnView: React.FC = () => {
             { type: "Stock", id: "LIST" },
             { type: "Customer", id: "LIST" },
             "Dashboard",
+            ...(!editingReturn ? (["NumberingSetting"] as const) : []),
           ]),
         );
 
@@ -1217,6 +1254,58 @@ export const SalesReturnView: React.FC = () => {
         fetchSalesReturns();
       } catch (err: any) {
         console.error("Failed to save sales return:", err);
+        const errCode =
+          err?.response?.data?.error?.code ||
+          err?.data?.error?.code ||
+          err?.error?.code ||
+          err?.code;
+        if (errCode === "RETURN_PRICE_MISMATCH") {
+          const mismatchMsg = getApiErrorMessage(
+            err,
+            "Return unit price must match the price billed on the invoice.",
+          );
+          toast.error(mismatchMsg);
+          const resetItemsFromInvoice = (inv: { items?: any[] } | undefined) => {
+            if (!inv || !Array.isArray(inv.items)) return;
+            setReturnItems((prev) =>
+              prev.map((ri) => {
+                const invLine =
+                  inv.items!.find(
+                    (ii) =>
+                      ii.productId === ri.productId &&
+                      (!ri.batch || !ii.batch || ii.batch === ri.batch),
+                  ) || inv.items!.find((ii) => ii.productId === ri.productId);
+                if (!invLine) return ri;
+                const invoicePrice =
+                  Number(invLine.unitPrice ?? invLine.rate ?? ri.unitPrice) || 0;
+                return {
+                  ...ri,
+                  unitPrice: invoicePrice,
+                  returnAmount:
+                    Math.round(
+                      (Number(ri.returnQuantity) || 0) * invoicePrice * 100,
+                    ) / 100,
+                };
+              }),
+            );
+          };
+          const cachedInv = sales.find((s) => s.id === selectedInvoiceId);
+          if (selectedInvoiceId && UUID_REGEX.test(selectedInvoiceId)) {
+            try {
+              const freshRes =
+                await commerceInvoiceApi.getInvoiceById(selectedInvoiceId);
+              const freshInv = freshRes?.data
+                ? mapApiInvoiceToSaleTransaction(freshRes.data)
+                : cachedInv;
+              resetItemsFromInvoice(freshInv);
+            } catch {
+              resetItemsFromInvoice(cachedInv);
+            }
+          } else {
+            resetItemsFromInvoice(cachedInv);
+          }
+          return;
+        }
         const fe = extractApiFieldErrors(err);
         const mapped: FieldErrors = {};
         if (fe.returnDate) mapped.returnDate = fe.returnDate;
@@ -1260,6 +1349,8 @@ export const SalesReturnView: React.FC = () => {
       setSelectedInvoiceId(tx.originalReturn.saleId || "");
       setSelectedCustomerId(tx.originalReturn.customerId || "");
       setPartyName(tx.originalReturn.customerName);
+      setFormFirmId(tx.originalReturn.firmId || "");
+      setFormFirmName(tx.originalReturn.firmName || "");
       const cust = customers.find(
         (c) =>
           c.id === tx.originalReturn?.customerId ||
@@ -1325,14 +1416,18 @@ export const SalesReturnView: React.FC = () => {
           );
           if (res?.success && res.data) {
             const mapped = mapApiSalesReturnToSalesReturn(res.data);
-            active = {
-              ...tx.originalReturn,
-              ...mapped,
-              salesReturnManualNo:
-                mapped.salesReturnManualNo ||
-                tx.originalReturn.salesReturnManualNo ||
-                "",
-            };
+            active = await hydrateRecordFirmDetails(
+              {
+                ...tx.originalReturn,
+                ...mapped,
+                salesReturnManualNo:
+                  mapped.salesReturnManualNo ||
+                  tx.originalReturn.salesReturnManualNo ||
+                  "",
+              },
+              activeFirms,
+              multiFirmEnabled,
+            );
           }
         } catch (e) {
           console.warn("Could not fetch latest return for preview:", e);
@@ -1342,6 +1437,30 @@ export const SalesReturnView: React.FC = () => {
     }
     setIsViewModalOpen(true);
   };
+
+  const activeFirmObj = useMemo(() => {
+    if (!multiFirmEnabled) return null;
+    if (formFirmId) {
+      return activeFirms.find((f) => f.id === formFirmId) || null;
+    }
+    if (formFirmName) {
+      const target = formFirmName.trim().toLowerCase();
+      return (
+        activeFirms.find((f) => f.name.trim().toLowerCase() === target) || null
+      );
+    }
+    return null;
+  }, [multiFirmEnabled, activeFirms, formFirmId, formFirmName]);
+
+  const activeCompanyProfile = useMemo(
+    () =>
+      resolveFirmDocumentProfile(
+        activeFirmObj,
+        companyProfile,
+        multiFirmEnabled,
+      ),
+    [activeFirmObj, companyProfile, multiFirmEnabled],
+  );
 
   const buildSalesReturnDocumentOptions = (
     txOrReturn: UnifiedTransactionRecord | SalesReturn,
@@ -1380,6 +1499,12 @@ export const SalesReturnView: React.FC = () => {
     const balance = isTx ? txOrReturn.balance : grandTotal;
     const returnStatus =
       origReturn?.returnStatus || (isTx ? txOrReturn.status : "");
+    const { profile: docProfile, firmDisplayName } = resolveRecordFirmDocument(
+      origReturn,
+      activeFirms,
+      companyProfile,
+      multiFirmEnabled,
+    );
 
     return {
       docTypeTitle: "SALES RETURN",
@@ -1387,6 +1512,12 @@ export const SalesReturnView: React.FC = () => {
       docDate: date,
       status: returnStatus as string,
       statusColor: "rose" as const,
+      companyName: docProfile.companyName,
+      companySubtitle: docProfile.companySubtitle,
+      companyAddress: docProfile.companyAddress,
+      companyGstin: docProfile.companyGstin,
+      companyPhone: docProfile.companyPhone,
+      companyEmail: docProfile.companyEmail,
       partyTitle: "Customer Details",
       partyName: pName,
       partyCompany: origReturn?.customerCompany || customer?.company,
@@ -1395,6 +1526,7 @@ export const SalesReturnView: React.FC = () => {
       partyAddress: customer?.billingAddress || customer?.address,
       extraMeta: [
         { label: "Sales Return ID", value: docNo },
+        ...(firmDisplayName ? [{ label: "Firm", value: firmDisplayName }] : []),
         ...(origReturn?.salesReturnManualNo
           ? [
               {
@@ -1442,12 +1574,16 @@ export const SalesReturnView: React.FC = () => {
       const res = await commerceSalesReturnApi.getSalesReturnById(original.id);
       if (res?.success && res.data) {
         const mapped = mapApiSalesReturnToSalesReturn(res.data);
-        const mergedReturn: SalesReturn = {
-          ...original,
-          ...mapped,
-          salesReturnManualNo:
-            mapped.salesReturnManualNo || original.salesReturnManualNo || "",
-        };
+        const mergedReturn = await hydrateRecordFirmDetails(
+          {
+            ...original,
+            ...mapped,
+            salesReturnManualNo:
+              mapped.salesReturnManualNo || original.salesReturnManualNo || "",
+          },
+          activeFirms,
+          multiFirmEnabled,
+        );
         return isTx
           ? { ...txOrReturn, originalReturn: mergedReturn }
           : mergedReturn;
@@ -1455,7 +1591,14 @@ export const SalesReturnView: React.FC = () => {
     } catch (err) {
       console.warn("Could not fetch latest sales return:", err);
     }
-    return txOrReturn;
+    const hydratedOrig = await hydrateRecordFirmDetails(
+      original,
+      activeFirms,
+      multiFirmEnabled,
+    );
+    return isTx
+      ? { ...txOrReturn, originalReturn: hydratedOrig }
+      : hydratedOrig;
   };
 
   // Print Sales Return — loads the latest return from the API (GET /returns/:id) so the print matches server data
@@ -2096,6 +2239,20 @@ export const SalesReturnView: React.FC = () => {
           headerGradient={true}
           showBackIcon={true}
           hideCloseButton={true}
+          headerRightSlot={
+            <button
+              type="button"
+              onClick={() => {
+                setIsCreateModalOpen(false);
+                setEditingReturn(null);
+                navigate('/settings?tab=transaction');
+              }}
+              className="p-1.5 rounded-xl text-white/80 hover:text-white hover:bg-white/20 transition-all cursor-pointer flex items-center justify-center shrink-0 active:scale-95"
+              title="Transaction Settings"
+            >
+              <Settings className="w-5 h-5 stroke-[2]" />
+            </button>
+          }
         >
           {/* Saved draft: resume prompt + autosave status */}
           {!editingReturn &&
@@ -2126,8 +2283,8 @@ export const SalesReturnView: React.FC = () => {
             onSubmit={handleSubmitCreateReturn}
             className="p-4 sm:p-6 space-y-5"
           >
-            {/* Row 1: Select Original Invoice & Party */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-1">
+            {/* Row 1 & Row 2: Original Invoice, Customer Name, Firm, Return Date, Sales Return No., Return No */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pt-1">
               <div>
                 <FormLabel required>Original Invoice</FormLabel>
                 <select
@@ -2147,8 +2304,8 @@ export const SalesReturnView: React.FC = () => {
               </div>
 
               <div>
-                <div className="flex items-center justify-between gap-2 mb-1.5 min-h-[18px]">
-                  <FormLabel required className="mb-0">
+                <div className="flex items-center justify-between gap-2 mb-1.5 min-h-[20px]">
+                  <FormLabel required className="mb-0 leading-5 whitespace-nowrap min-w-0 truncate">
                     Customer Name
                   </FormLabel>
                   {(() => {
@@ -2184,6 +2341,21 @@ export const SalesReturnView: React.FC = () => {
                 <FormError message={retFE.errors.customer} />
               </div>
 
+              {multiFirmEnabled && (
+                <div>
+                  <FirmSelectField
+                    label="Firm"
+                    size="lg"
+                    value={formFirmId}
+                    firmName={formFirmName}
+                    onChange={(firmId, firm) => {
+                      setFormFirmId(firmId);
+                      setFormFirmName(firm?.name || "");
+                    }}
+                  />
+                </div>
+              )}
+
               <div>
                 <FormLabel required>Return Date</FormLabel>
                 <DateInput
@@ -2216,12 +2388,14 @@ export const SalesReturnView: React.FC = () => {
 
               <div>
                 <FormLabel>Return No</FormLabel>
-                <input
-                  type="text"
+                <ManualDocNumberInput
+                  moduleKey="sales_return"
+                  firmId={multiFirmEnabled ? formFirmId : undefined}
                   value={salesReturnManualNo}
-                  onChange={(e) => setSalesReturnManualNo(e.target.value)}
+                  onChange={(val) => setSalesReturnManualNo(val)}
                   placeholder="Enter Return No"
-                  className={FORM_INPUT_CLS}
+                  size="md"
+                  className="w-full"
                 />
               </div>
             </div>
@@ -2459,18 +2633,28 @@ export const SalesReturnView: React.FC = () => {
         >
           <div className="p-6 sm:p-8 space-y-6 bg-white text-slate-800 font-sans">
             <div className="flex justify-between items-start border-b border-slate-200 pb-6">
-              <div>
-                <h2 className="text-2xl font-black text-[#33077C]">
-                  {companyProfile.companyName}
-                </h2>
-                <p className="text-xs text-slate-500 mt-1">
-                  {companyProfile.companyAddress}
-                </p>
-                <p className="text-xs text-slate-500">
-                  GSTIN: {companyProfile.companyGstin} | Phone:{" "}
-                  {companyProfile.companyPhone}
-                </p>
-              </div>
+              {(() => {
+                const previewProfile = resolveRecordFirmDocument(
+                  selectedReturn,
+                  activeFirms,
+                  companyProfile,
+                  multiFirmEnabled,
+                ).profile;
+                return (
+                  <div>
+                    <h2 className="text-2xl font-black text-[#33077C]">
+                      {previewProfile.companyName}
+                    </h2>
+                    <p className="text-xs text-slate-500 mt-1">
+                      {previewProfile.companyAddress}
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      GSTIN: {previewProfile.companyGstin} | Phone:{" "}
+                      {previewProfile.companyPhone}
+                    </p>
+                  </div>
+                );
+              })()}
               <div className="text-right">
                 <span className="inline-block px-3 py-1 rounded-lg bg-rose-100 text-rose-700 font-black text-xs uppercase tracking-wider mb-2">
                   SALES RETURN

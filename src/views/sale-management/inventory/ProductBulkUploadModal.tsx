@@ -4,6 +4,7 @@ import { Modal } from '../../../components/common/Modal';
 import { productApi } from '../../../api/commerce/productApi';
 import type { ProductBulkUploadResult } from '../../../api/commerce/productTypes';
 import { getApiErrorMessage } from '../../../utils/formValidation';
+import { normalizeKnownBackendMessage } from '../../../utils/apiErrorMessage';
 import { toast } from '../../../utils/toast';
 import { downloadProductBulkTemplate } from '../../../utils/productBulkTemplate';
 
@@ -258,7 +259,9 @@ export const ProductBulkUploadModal: React.FC<Props> = ({ isOpen, onClose, onUpl
                         <tr key={i}>
                           <td className="py-2 px-3 text-center font-mono font-bold text-rose-600">#{e.row}</td>
                           <td className="py-2 px-3 text-slate-600">{e.field || '—'}</td>
-                          <td className="py-2 px-3 text-rose-700 font-medium">{e.message}</td>
+                          <td className="py-2 px-3 text-rose-700 font-medium">
+                            {normalizeKnownBackendMessage(e.message, undefined, e.field) || e.message}
+                          </td>
                         </tr>
                       ))}
                     </tbody>

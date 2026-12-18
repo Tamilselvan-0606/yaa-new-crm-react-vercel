@@ -24,6 +24,25 @@ export interface GeneralSettingsData {
   notifInvoices?: boolean;
   notifLowStock?: boolean;
   enableSoundAlerts?: boolean;
+  application?: {
+    gstinNumber?: boolean;
+    stopSaleOnNegativeStock?: boolean;
+    customersPoDetailsOnTransactions?: boolean;
+    eWayBillNo?: boolean;
+  };
+  moreTransactions?: {
+    estimateQuotation?: boolean;
+    proformaInvoice?: boolean;
+    salePurchaseOrder?: boolean;
+    deliveryChallan?: boolean;
+    expenses?: boolean;
+    salesRepresentative?: boolean;
+    collections?: boolean;
+  };
+  multiFirm?: {
+    multiFirmEnabled?: boolean;
+    defaultFirmId?: string | null;
+  };
   updatedAt?: string;
 }
 

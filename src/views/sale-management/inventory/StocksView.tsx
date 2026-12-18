@@ -425,6 +425,7 @@ export const StocksView: React.FC = () => {
           page_no: targetPage,
           page_size: pageSize,
           pagination_required: true,
+          itemType: "Product",
           search: targetSearch.trim() || undefined,
           sortOrder: "desc",
           category: targetCategory !== "All" && targetCategory !== "ALL" ? targetCategory : undefined,
@@ -1048,6 +1049,7 @@ export const StocksView: React.FC = () => {
       page_no: reportPage,
       page_size: reportPageSize,
       pagination_required: true,
+      itemType: "Product",
       search: appliedSearch.trim() || undefined,
       sortOrder: "desc",
       category:

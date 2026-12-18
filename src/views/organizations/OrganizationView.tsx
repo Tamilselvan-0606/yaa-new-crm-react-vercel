@@ -47,30 +47,26 @@ import { useActiveOrgType } from '../../hooks/useActiveOrgType';
 
 import { organizationApi, subOrganizationApi, SubOrganizationApiItem } from '../../api';
 import { OrganizationApiItem } from '../../api/platform/organizationTypes';
-import { subscriptionPlanApi } from '../../api/platform/subscriptionPlanApi';
 import { masterApi } from '../../api/platform/masterApi';
 import { getStoredOrganizationId } from '../../api/config';
 import { extractApiFieldErrors } from '../../utils/formValidation';
 import {
-  alphabetsOnly,  lettersOnly,
+  alphabetsOnly,
   alphanumericUpper,
-  digitsOnly,
+  cleanPincode,
   emailAddress,
-  validGst,
-  phoneNumber,
-  PHONE_MAX_DIGITS,
+  formatPhoneNumber,
+  lettersOnly,
   liveGstError,
   livePanError,
-  liveMobileStartError,
-  validPan,
-  pincodeMatching,
-  strongPassword,
-  cleanPincode,
-  formatPhoneNumber,
+  phoneNumber,
   pickFieldErrors,
+  pincodeMatching,
   required,
-  requiredWhen,
+  strongPassword,
+  validGst,
   validateFields,
+  validPan,
 } from '../../utils/fieldValidators';
 import { useCopyToClipboard } from '../../hooks/useCopyToClipboard';
 import { useRowActionMenu } from '../../hooks/useRowActionMenu';
@@ -78,7 +74,7 @@ import { ORGANIZATION_STATUS_TONES, StatusBadge } from '../../components/common/
 import { ContactCopyButtons } from '../../components/common/ContactCopyButtons';
 import { ReadOnlyField, TextAreaField, TextField } from '../../components/common/FormField';
 import { PhoneField } from '../../components/common/PhoneField';
-import { LocationFields, LocationMeta } from '../../components/common/LocationFields';
+import { LocationFields, type LocationMeta } from '../../components/common/LocationFields';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 
 interface OrganizationItem {
@@ -110,6 +106,7 @@ interface OrganizationItem {
   panNumber?: string;
   registrationType?: string;
   address?: string;
+  signature?: string;
   subOrganizationSupport?: boolean;
   /** Login user of a sub-organization (only known after the detail call). */
   adminName?: string;
@@ -117,14 +114,63 @@ interface OrganizationItem {
   adminRole?: string;
 }
 
+interface OrganizationFormValues {
+  logo: string;
+  name: string;
+  organizationType: string;
+  code: string;
+  gstNumber: string;
+  panNumber: string;
+  contactPerson: string;
+  phone: string;
+  email: string;
+  password: string;
+  subOrganizationSupport: boolean;
+  country: string;
+  countryId: string;
+  state: string;
+  stateId: string;
+  district: string;
+  districtId: string;
+  location: string;
+  cityId: string;
+  pincode: string;
+  signature: string;
+  address: string;
+}
+
+const INITIAL_ORG_FORM_VALUES: OrganizationFormValues = {
+  logo: '',
+  name: '',
+  organizationType: '',
+  code: '',
+  gstNumber: '',
+  panNumber: '',
+  contactPerson: '',
+  phone: '',
+  email: '',
+  password: '',
+  subOrganizationSupport: false,
+  country: '',
+  countryId: '',
+  state: '',
+  stateId: '',
+  district: '',
+  districtId: '',
+  location: '',
+  cityId: '',
+  pincode: '',
+  signature: '',
+  address: '',
+};
+
 const ORGANIZATION_TYPE_OPTIONS = [
-  'All',
-  'Client Management',
-  'Sales Management',
+  'Software',
+  'Retail',
 ];
 
-// Sub-organizations must pick one suite, so "All" is not offered.
-const SUB_ORGANIZATION_TYPE_OPTIONS = ORGANIZATION_TYPE_OPTIONS.filter((o) => o !== 'All');
+// Sub-organizations must pick one suite, matches ORGANIZATION_TYPE_OPTIONS
+const SUB_ORGANIZATION_TYPE_OPTIONS = ORGANIZATION_TYPE_OPTIONS;
 
 // Shows '+919962515246' as '+91 9962515246'. The code is the longest country dial code the number starts with
 // (same matching the phone field uses in the edit form).
@@ -140,34 +186,18 @@ const spacePhoneCode = (value?: string | null, dialCodes: string[] = []): string
 
 export const parseOrganizationTypeNumber = (type: string | number | undefined): number => {
   if (typeof type === 'number') return type;
-  if (!type) return 0;
+  if (!type) return 1;
   const lower = type.toString().trim().toLowerCase();
-  if (lower === '1' || lower === 'client management' || lower === 'client') return 1;
-  if (lower === '2' || lower === 'sales management' || lower === 'sale management' || lower === 'sales') return 2;
-  return 0; // 'All' or other defaults to 0
+  if (lower === '1' || lower === 'software' || lower === 'client management' || lower === 'client') return 1;
+  if (lower === '2' || lower === 'retail' || lower === 'sales management' || lower === 'sale management' || lower === 'sales') return 2;
+  return 1;
 };
 
 export const formatOrganizationTypeName = (type: string | number | undefined): string => {
-  if (type === 1 || type === '1' || type === 'Client Management') return 'Client Management';
-  if (type === 2 || type === '2' || type === 'Sales Management' || type === 'Sale Management') return 'Sales Management';
-  return 'All';
+  if (type === 1 || type === '1' || type === 'Software' || type === 'Client Management') return 'Software';
+  if (type === 2 || type === '2' || type === 'Retail' || type === 'Sales Management' || type === 'Sale Management') return 'Retail';
+  return 'Software';
 };
-
-const REGISTRATION_TYPE_OPTIONS = [
-  'Proprietorship',
-  'Partnership',
-  'LLP',
-  'Pvt Ltd',
-  'Public Ltd',
-];
-
-// Subscription plan options are loaded dynamically from the API
-
-const STATUS_OPTIONS: ('Active' | 'Inactive' | 'Suspend')[] = [
-  'Active',
-  'Inactive',
-  'Suspend',
-];
 
 /** City of a record: the API's city (name or object), falling back to the older `location` field. */
 const cityOf = (r: any): string =>
@@ -199,6 +229,7 @@ const mapApiOrgToItem = (apiOrg: OrganizationApiItem): OrganizationItem => {
     registrationType: apiOrg.registrationType || '',
     address: apiOrg.address || '',
     logo: apiOrg.logo || '',
+    signature: apiOrg.signature || apiOrg.signatureUrl || '',
     subOrganizationSupport: apiOrg.subOrganizationSupport ?? false,
   };
 };
@@ -242,6 +273,7 @@ const mapSubOrgToItem = (sub: SubOrganizationApiItem): OrganizationItem => {
     registrationType: sub.registrationType || '',
     address: sub.address || '',
     logo: sub.logo || '',
+    signature: sub.signature || sub.signatureUrl || '',
     subOrganizationSupport: sub.subOrganizationSupport ?? false,
     adminName: sub.user?.name || '',
     adminEmail: sub.user?.email || '',
@@ -383,7 +415,6 @@ export const OrganizationView: React.FC = () => {
 
   const [organizations, setOrganizations] = useState<OrganizationItem[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [subscriptionPlanOptions, setSubscriptionPlanOptions] = useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
   // Pagination states from server
@@ -492,21 +523,6 @@ export const OrganizationView: React.FC = () => {
   }, [currentPage, pageSize, appliedSearch, appliedStatus, isSubOrgMode, parentOrgContext?.id, isOrgSuperAdmin, isSaleManagement]);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
-
-  // Subscription plans are only needed by the Add / Edit form, so they load when it opens (and are kept after).
-  useEffect(() => {
-    if (!isModalOpen || subscriptionPlanOptions.length > 0) return;
-    subscriptionPlanApi
-      .getSubscriptionPlans({ limit: 100, status: 'Active' })
-      .then((res) => {
-        if (res?.success && Array.isArray(res.data)) {
-          setSubscriptionPlanOptions(res.data.map((p) => p.name));
-        }
-      })
-      .catch(() => {
-        // Leave the dropdown empty; it retries the next time the form opens
-      });
-  }, [isModalOpen]);
   const [apiModalError, setApiModalError] = useState<string | null>(null);
   const [editingOrg, setEditingOrg] = useState<OrganizationItem | null>(null);
   const [viewingOrg, setViewingOrg] = useState<OrganizationItem | null>(null);
@@ -654,132 +670,84 @@ export const OrganizationView: React.FC = () => {
     }
   };
 
-  // Form states
-  const [name, setName] = useState('');
-  const [code, setCode] = useState('');
-  const [country, setCountry] = useState('');
-  const [stateName, setStateName] = useState('');
-  const [district, setDistrict] = useState('');
-  // Master-data ids sent to the API; set when the user picks from the dropdowns.
-  const [countryId, setCountryId] = useState('');
-  const [stateId, setStateId] = useState('');
-  const [districtId, setDistrictId] = useState('');
-  const [cityId, setCityId] = useState('');
-  const [pincode, setPincode] = useState('');
+  // Unified 18-field Form State
+  const [profileValues, setProfileValues] = useState<OrganizationFormValues>(INITIAL_ORG_FORM_VALUES);
+  const [showFormPassword, setShowFormPassword] = useState(false);
   const [locationMeta, setLocationMeta] = useState<LocationMeta>({ stateRequired: true, districtRequired: true });
-  const [organizationType, setOrganizationType] = useState('');
-  const [industry, setIndustry] = useState('');
-  const [location, setLocation] = useState('');
-  const [subscriptionPlan, setSubscriptionPlan] = useState('');
-  const [contactPerson, setContactPerson] = useState('');
-  const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
-  const [whatsapp, setWhatsapp] = useState('');
-  const [logo, setLogo] = useState('');
-  const [gstNumber, setGstNumber] = useState('');
-  const [panNumber, setPanNumber] = useState('');
-  const [registrationType, setRegistrationType] = useState('');
-  const [formStatus, setFormStatus] = useState<string>('');
-  const [address, setAddress] = useState('');
-  const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [subOrganizationSupport, setSubOrganizationSupport] = useState(false);
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
+  const logoInputRef = useRef<HTMLInputElement>(null);
+
+  const updateProfileValues = (patch: Partial<OrganizationFormValues>) =>
+    setProfileValues((prev) => ({ ...prev, ...patch }));
+
+  const handleProfileFieldChange =
+    (field: keyof OrganizationFormValues, clean?: (raw: string) => string, liveError?: (val: string) => string) =>
+    (raw: string) => {
+      const nextValue = clean ? clean(raw) : raw;
+      updateProfileValues({ [field]: nextValue });
+      setFieldError(field, liveError ? liveError(nextValue) : '');
+    };
+
+  const handleImageFileUpload = (
+    e: React.ChangeEvent<HTMLInputElement>,
+    targetField: 'logo' | 'signature',
+    invalidMsg: string
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+      showToast('error', 'Invalid File', invalidMsg);
+      e.target.value = '';
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      showToast('error', 'File Too Large', 'Please upload an image smaller than 2MB.');
+      e.target.value = '';
+      return;
+    }
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      updateProfileValues({ [targetField]: (reader.result as string) || '' });
+      clearFieldError(targetField);
+    };
+    reader.readAsDataURL(file);
+  };
 
   const setFieldError = (field: string, message: string) =>
     setFormErrors((prev) => (prev[field] === message ? prev : { ...prev, [field]: message }));
   /** Clears one field's error as soon as the user edits that field. */
   const clearFieldError = (field: string) => setFormErrors((prev) => (prev[field] ? { ...prev, [field]: '' } : prev));
 
-  /**
-   * onChange handler for a text field: optionally sanitises the raw value, stores it, and sets (or clears)
-   * the field's inline error. `liveError` runs while typing (e.g. "must start with 6-9").
-   */
-  const fieldHandler =
-    (setter: (value: string) => void, field: string, clean?: (raw: string) => string, liveError?: (value: string) => string) =>
-    (raw: string) => {
-      const value = clean ? clean(raw) : raw;
-      setter(value);
-      setFieldError(field, liveError ? liveError(value) : '');
-    };
-  const fileInputRef = useRef<HTMLInputElement>(null);
-
-  const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
-        showToast('error', 'Invalid File', 'Only image files (PNG, JPG, WEBP) are allowed for the logo.');
-        e.target.value = '';
-        return;
-      }
-      if (file.size > 2 * 1024 * 1024) {
-        showToast('error', 'File Too Large', 'Please upload an image smaller than 2MB');
-        return;
-      }
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setLogo(reader.result as string);
-        clearFieldError('logo');
-      };
-      reader.readAsDataURL(file);
-    }
-  };
-
   // Determine allowed sub-organization type options based on parent organization capabilities:
-  // If parent is Client Management -> only 'Client Management'
-  // If parent is Sales Management -> only 'Sales Management'
-  // If parent is All -> both ['Client Management', 'Sales Management']
+  // If parent is Software -> only 'Software'
+  // If parent is Retail -> only 'Retail'
+  // If parent has both -> both ['Software', 'Retail']
   const parentOrgTypeEffective = parentOrgContext?.organizationType;
   const isParentClientOnly =
-    (parentOrgTypeEffective && parentOrgTypeEffective === 'Client Management') ||
+    (parentOrgTypeEffective && (parentOrgTypeEffective === 'Software' || parentOrgTypeEffective === 'Client Management')) ||
     (!parentOrgContext && isClientOnly);
   const isParentSaleOnly =
-    (parentOrgTypeEffective && parentOrgTypeEffective === 'Sales Management') ||
+    (parentOrgTypeEffective && (parentOrgTypeEffective === 'Retail' || parentOrgTypeEffective === 'Sales Management')) ||
     (!parentOrgContext && isSaleOnly);
 
   const allowedSubOrgTypeOptions = isParentClientOnly
-    ? ['Client Management']
+    ? ['Software']
     : isParentSaleOnly
-    ? ['Sales Management']
+    ? ['Retail']
     : SUB_ORGANIZATION_TYPE_OPTIONS;
 
   const handleOpenAddModal = () => {
     setEditingOrg(null);
-    setName('');
-    setCode('');
-    setCountry('');
-    setStateName('');
-    setDistrict('');
-    setCountryId('');
-    setStateId('');
-    setDistrictId('');
-    setCityId('');
-    setPincode('');
-    if (isSubOrgMode) {
-      if (allowedSubOrgTypeOptions.length === 1) {
-        setOrganizationType(allowedSubOrgTypeOptions[0]);
-      } else {
-        setOrganizationType(isSaleManagement ? 'Sales Management' : 'Client Management');
-      }
-    } else {
-      setOrganizationType('');
-    }
-    setIndustry('');
-    setLocation('');
-    setSubscriptionPlan('');
-    setContactPerson('');
-    setEmail('');
-    setPhone('');
-    setWhatsapp('');
-    setLogo('');
-    setGstNumber('');
-    setPanNumber('');
-    setRegistrationType('');
-    setFormStatus('');
-    setAddress('');
-    setPassword('');
-    setShowPassword(false);
-    setSubOrganizationSupport(false);
+    const defaultType = isSubOrgMode
+      ? (allowedSubOrgTypeOptions.length === 1
+        ? allowedSubOrgTypeOptions[0]
+        : (isSaleManagement ? 'Retail' : 'Software'))
+      : '';
+    setProfileValues({
+      ...INITIAL_ORG_FORM_VALUES,
+      organizationType: defaultType,
+    });
+    setShowFormPassword(false);
     setFormErrors({});
     setApiModalError(null);
     setIsModalOpen(true);
@@ -787,97 +755,91 @@ export const OrganizationView: React.FC = () => {
 
   const handleOpenEditModal = (org: OrganizationItem) => {
     setEditingOrg(org);
-    setName(org.name);
-    setCode(org.code);
-    setCountry(org.country || '');
-    setStateName(org.state || '');
-    setDistrict(org.district || '');
-    setCountryId('');
-    setStateId('');
-    setDistrictId('');
-    setCityId('');
-    setPincode(org.pincode || '');
     const resolvedType = formatOrganizationTypeName(org.organizationType);
     // 0 = All is shown as All for organizations; a sub-organization has no "All" choice, so it must be picked again.
-    setOrganizationType(isSubOrgMode && resolvedType === 'All' ? '' : resolvedType);
-    setIndustry(org.industry);
-    setLocation(org.location);
-    setSubscriptionPlan(org.subscriptionPlan || '');
-    setContactPerson(org.contactPerson || '');
-    setEmail(org.email || '');
-    setPhone(org.phone || '');
-    setWhatsapp(org.whatsapp || '');
-    setLogo(org.logo || '');
-    setGstNumber(org.gstNumber || '');
-    setPanNumber(org.panNumber || '');
-    setRegistrationType(org.registrationType || '');
-    setFormStatus(org.status);
-    setAddress(org.address || '');
-    setPassword('');
-    setShowPassword(false);
-    setSubOrganizationSupport(!!org.subOrganizationSupport);
+    setProfileValues({
+      logo: org.logo || '',
+      name: org.name,
+      organizationType: isSubOrgMode && resolvedType === 'All' ? '' : resolvedType,
+      code: org.code,
+      gstNumber: org.gstNumber || '',
+      panNumber: org.panNumber || '',
+      contactPerson: org.contactPerson || '',
+      phone: org.phone || '',
+      email: org.email || '',
+      password: '',
+      subOrganizationSupport: !!org.subOrganizationSupport,
+      country: org.country || '',
+      countryId: '',
+      state: org.state || '',
+      stateId: '',
+      district: org.district || '',
+      districtId: '',
+      location: org.location || '',
+      cityId: '',
+      pincode: org.pincode || '',
+      signature: org.signature || '',
+      address: org.address || '',
+    });
+    setShowFormPassword(false);
     setFormErrors({});
     setApiModalError(null);
     setIsModalOpen(true);
   };
 
-  const entityLabel = isSubOrgMode ? 'Sub Organization' : 'Organization';
+  const entityLabel: 'Organization' | 'Sub Organization' = isSubOrgMode ? 'Sub Organization' : 'Organization';
 
   /** Only the fields the user actually changed, so the PATCH stays minimal. */
   const buildEditPatch = (current: OrganizationItem): Record<string, any> => {
     const t = (v: string) => v.trim();
 
     const next: Record<string, string> = {
-      name: t(name),
-      pincode: t(pincode),
-      industry: t(industry),
-      location: t(location),
-      subscriptionPlan: t(subscriptionPlan),
-      contactPerson: t(contactPerson),
-      email: t(email),
-      phone: t(phone),
-      whatsapp: t(whatsapp),
-      gstNumber: t(gstNumber),
-      panNumber: t(panNumber),
-      registrationType: registrationType || '',
-      address: t(address),
-      logo: logo || '',
+      name: t(profileValues.name),
+      pincode: t(profileValues.pincode),
+      location: t(profileValues.location),
+      contactPerson: t(profileValues.contactPerson),
+      email: t(profileValues.email),
+      phone: t(profileValues.phone),
+      gstNumber: t(profileValues.gstNumber),
+      panNumber: t(profileValues.panNumber),
+      address: t(profileValues.address),
+      logo: profileValues.logo || '',
+      signature: profileValues.signature || '',
     };
     const existing: Record<string, string> = {
       name: current.name,
       pincode: current.pincode || '',
-      industry: current.industry || '',
       location: current.location || '',
-      subscriptionPlan: current.subscriptionPlan || '',
       contactPerson: current.contactPerson || '',
       email: current.email || '',
       phone: current.phone || '',
-      whatsapp: current.whatsapp || '',
       gstNumber: current.gstNumber || '',
       panNumber: current.panNumber || '',
-      registrationType: current.registrationType || '',
       address: current.address || '',
       logo: current.logo || '',
+      signature: current.signature || '',
     };
 
     const patch: Record<string, any> = {};
     Object.keys(next).forEach((key) => {
       if (next[key] !== existing[key]) patch[key] = next[key];
     });
+    if (patch.signature !== undefined) {
+      patch.signatureUrl = patch.signature;
+    }
 
-    if ((organizationType || 'All') !== (current.organizationType || 'All')) {
-      patch.organizationType = parseOrganizationTypeNumber(organizationType);
+    if ((profileValues.organizationType || 'All') !== (current.organizationType || 'All')) {
+      patch.organizationType = parseOrganizationTypeNumber(profileValues.organizationType);
     }
     // Country / State / District go as master ids, only when the user picked a new value.
-    if (countryId && country !== current.country) patch.countryId = countryId;
-    if (stateId && stateName !== current.state) patch.stateId = stateId;
-    if (districtId && district !== current.district) patch.districtId = districtId;
-    if (formStatus !== current.status) {
-      // Sub-organization API only accepts Active | Inactive | Suspended (not "Suspend").
-      patch.status = isSubOrgMode && formStatus === 'Suspend' ? 'Suspended' : formStatus;
+    if (profileValues.countryId && profileValues.country !== current.country) patch.countryId = profileValues.countryId;
+    if (profileValues.stateId && profileValues.state !== current.state) patch.stateId = profileValues.stateId;
+    if (profileValues.districtId && profileValues.district !== current.district) patch.districtId = profileValues.districtId;
+    if (profileValues.cityId && profileValues.location !== current.location) patch.cityId = profileValues.cityId;
+    if (profileValues.subOrganizationSupport !== !!current.subOrganizationSupport) {
+      patch.subOrganizationSupport = profileValues.subOrganizationSupport;
     }
-    if (subOrganizationSupport !== !!current.subOrganizationSupport) patch.subOrganizationSupport = subOrganizationSupport;
-    if (t(password)) patch.password = t(password); // only when a new password is entered
+    if (t(profileValues.password)) patch.password = t(profileValues.password); // only when a new password is entered
     return patch;
   };
 
@@ -885,25 +847,24 @@ export const OrganizationView: React.FC = () => {
   const buildCreateFields = () => {
     const optional = (v: string) => v.trim() || undefined;
     return {
-      name: name.trim(),
-      countryId: optional(countryId),
-      stateId: optional(stateId),
-      districtId: optional(districtId),
-      pincode: optional(pincode),
-      industry: optional(industry),
-      location: optional(location),
-      subscriptionPlan: optional(subscriptionPlan),
-      contactPerson: optional(contactPerson),
-      email: optional(email),
-      phone: optional(phone),
-      whatsapp: optional(whatsapp),
-      gstNumber: optional(gstNumber),
-      panNumber: optional(panNumber),
-      registrationType: optional(registrationType),
-      address: optional(address),
-      password: optional(password),
-      logo: logo || undefined,
-      subOrganizationSupport,
+      name: profileValues.name.trim(),
+      countryId: optional(profileValues.countryId),
+      stateId: optional(profileValues.stateId),
+      districtId: optional(profileValues.districtId),
+      cityId: optional(profileValues.cityId),
+      pincode: optional(profileValues.pincode),
+      location: optional(profileValues.location),
+      contactPerson: optional(profileValues.contactPerson),
+      email: optional(profileValues.email),
+      phone: optional(profileValues.phone),
+      gstNumber: optional(profileValues.gstNumber),
+      panNumber: optional(profileValues.panNumber),
+      address: optional(profileValues.address),
+      password: optional(profileValues.password),
+      logo: profileValues.logo || undefined,
+      signature: profileValues.signature || undefined,
+      signatureUrl: profileValues.signature || undefined,
+      subOrganizationSupport: profileValues.subOrganizationSupport,
     };
   };
 
@@ -911,11 +872,11 @@ export const OrganizationView: React.FC = () => {
     const patch = buildEditPatch(current);
     if (!isSubOrgMode) {
       await organizationApi.updateOrganization(current.id, patch);
-      showToast('success', 'Organization Updated', `${name} has been updated.`);
+      showToast('success', 'Organization Updated', `${profileValues.name} has been updated.`);
       return;
     }
     await subOrganizationApi.updateSubOrganization(current.id, patch, current.parentOrganizationId || resolveParentOrgId());
-    showToast('success', 'Sub-Organization Updated', `${name} has been updated.`);
+    showToast('success', 'Sub-Organization Updated', `${profileValues.name} has been updated.`);
   };
 
   const saveCreate = async () => {
@@ -923,53 +884,42 @@ export const OrganizationView: React.FC = () => {
     if (!isSubOrgMode) {
       await organizationApi.createOrganization({
         ...fields,
-        organizationType: parseOrganizationTypeNumber(organizationType),
-        status: formStatus || 'Active',
+        organizationType: parseOrganizationTypeNumber(profileValues.organizationType),
+        status: 'Active',
       });
-      showToast('success', 'Organization Created', `${name} has been successfully created.`);
+      showToast('success', 'Organization Created', `${profileValues.name} has been successfully created.`);
       return;
     }
 
-    const suiteType = organizationType || 'All';
+    const suiteType = profileValues.organizationType || 'All';
     await subOrganizationApi.createSubOrganization(
-      { ...fields, organizationType: suiteType, status: (formStatus === 'Suspend' ? 'Suspended' : formStatus) as any },
+      { ...fields, organizationType: suiteType, status: 'Active' },
       resolveParentOrgId()
     );
     localStorage.removeItem('organizations_catalog_orgsuperadmin');
     window.dispatchEvent(new CustomEvent('orgChanged', { detail: { organizationType: suiteType } }));
-    window.dispatchEvent(new CustomEvent('subOrgChanged', { detail: { name: name.trim(), organizationType: suiteType } }));
+    window.dispatchEvent(new CustomEvent('subOrgChanged', { detail: { name: profileValues.name.trim(), organizationType: suiteType } }));
     window.dispatchEvent(new CustomEvent('subOrganizationsChanged'));
-    showToast('success', 'Sub-Organization Created', `${name} has been successfully created under ${suiteType}.`);
+    showToast('success', 'Sub-Organization Created', `${profileValues.name} has been successfully created under ${suiteType}.`);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    // Create needs every mandatory field; edit only needs a name, the rest just has to be well-formed.
-    const create = !editingOrg;
+    // Only Organization / Sub Organization Name is required; other fields validate format when provided.
     const errors = validateFields([
-      ['logo', logo, requiredWhen(create, `${entityLabel} Logo is required`)],
-      ['name', name, [required(`${entityLabel} Name is required`)]],
+      ['name', profileValues.name, [required(`${entityLabel} Name is required`)]],
+      ['gstNumber', profileValues.gstNumber, [validGst]],
+      ['panNumber', profileValues.panNumber, [validPan]],
+      ['contactPerson', profileValues.contactPerson, [alphabetsOnly('Contact Person Name')]],
+      ['phone', profileValues.phone, [phoneNumber('Contact Phone')]],
+      ['email', profileValues.email, [emailAddress]],
+      ['password', profileValues.password, [strongPassword]],
       [
-        'organizationType',
-        organizationType,
-        requiredWhen(create, isOrgSuperAdmin ? 'Sub Organization Suite is required' : 'Organization Type is required'),
+        'pincode',
+        profileValues.pincode,
+        [pincodeMatching(locationMeta.pincodeRegex, locationMeta.pincodeFormat)],
       ],
-      ['status', formStatus, requiredWhen(create, 'Status is required')],
-      ['subscriptionPlan', subscriptionPlan, requiredWhen(create, 'Subscription Plan is required')],
-      ['gstNumber', gstNumber, requiredWhen(create, 'GST Number is required', [validGst])],
-      ['panNumber', panNumber, requiredWhen(create, 'PAN Number is required', [validPan])],
-      ['country', country, requiredWhen(create, 'Country is required')],
-      ['state', stateName, requiredWhen(create && locationMeta.stateRequired, 'State is required')],
-      ['district', district, requiredWhen(create && locationMeta.districtRequired, 'District is required')],
-      ['pincode', pincode, requiredWhen(create, 'Pincode is required', [pincodeMatching(locationMeta.pincodeRegex, locationMeta.pincodeFormat)])],
-      ['location', location, requiredWhen(create && (locationMeta.cityRequired ?? true), 'City is required')],
-      ['contactPerson', contactPerson, requiredWhen(create, 'Contact Person Name is required', [alphabetsOnly('Contact Person Name')])],
-      ['phone', phone, requiredWhen(create, 'Contact Phone is required', [phoneNumber('Contact Phone')])],
-      ['whatsapp', whatsapp, [phoneNumber('WhatsApp Number')]],
-      ['email', email, requiredWhen(create, 'Official Email is required', [emailAddress])],
-      ['password', password, requiredWhen(create, 'Password is required', [strongPassword])],
-      ['address', address, requiredWhen(create, 'Address is required')],
     ]);
     setFormErrors(errors);
     if (Object.keys(errors).length > 0) return;
@@ -1049,8 +999,8 @@ export const OrganizationView: React.FC = () => {
             </button>
           )}
 
-          {/* Add Button: In Sub Organization mode, visible only if subOrganizationSupport is enabled */}
-          {(!isSubOrgMode || activeOrgSubSupport === true) && (
+          {/* Add Button: Hidden in Org Admin login; remains in Super Admin (when subOrganizationSupport is enabled in Sub Org mode) */}
+          {!isOrgSuperAdmin && (!isSubOrgMode || activeOrgSubSupport === true) && (
             <Button
               variant="primary"
               size="md"
@@ -1406,41 +1356,52 @@ export const OrganizationView: React.FC = () => {
                 </button>
               </div>
             )}
-            {/* Unified 3-fields-per-row Grid */}
+            {/* Unified 18-field 3-columns-per-row Grid */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {/* Field 1: Logo */}
+              {/* 1. Organization Logo */}
               <div>
                 <label className="text-xs sm:text-[13px] font-medium text-slate-500 block mb-1.5">
-                  {isSubOrgMode ? 'Sub Organization Logo' : 'Organization Logo'} <span className="text-rose-500 font-bold">*</span>
+                  {entityLabel} Logo
                 </label>
                 <div className="flex items-center gap-2.5">
                   <input
                     type="file"
-                    ref={fileInputRef}
-                    onChange={handleLogoUpload}
+                    ref={logoInputRef}
+                    onChange={(e) =>
+                      handleImageFileUpload(e, 'logo', 'Only image files (PNG, JPG, WEBP) are allowed for the logo.')
+                    }
                     accept="image/png,image/jpeg,image/webp"
                     className="hidden"
                   />
-                  <div className={`w-11 h-11 rounded-full bg-slate-100 ${!logo ? (formErrors.logo ? 'border-2 border-red-500' : 'border border-dashed border-slate-300') : 'border-2 border-[#33077C]'} flex items-center justify-center overflow-hidden shrink-0 shadow-2xs`}>
-                    {logo ? (
-                      <img src={logo} alt="Logo" className="w-full h-full object-cover" />
+                  <div
+                    className={`w-11 h-11 rounded-full bg-slate-100 ${
+                      !profileValues.logo
+                        ? formErrors.logo
+                          ? 'border-2 border-red-500'
+                          : 'border border-dashed border-slate-300'
+                        : 'border-2 border-[#33077C]'
+                    } flex items-center justify-center overflow-hidden shrink-0 shadow-2xs`}
+                  >
+                    {profileValues.logo ? (
+                      <img src={profileValues.logo} alt="Logo" className="w-full h-full object-cover" />
                     ) : (
                       <ImageIcon className="w-5 h-5 text-slate-400" />
                     )}
                   </div>
                   <button
                     type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    className={`flex-1 h-11 px-3 bg-white hover:bg-slate-50 text-slate-700 font-semibold rounded-xl text-xs sm:text-[13px] border ${formErrors.logo ? 'border-red-500' : 'border-slate-200 hover:border-slate-300'
-                      } transition-all cursor-pointer flex items-center justify-center gap-2 shadow-2xs`}
+                    onClick={() => logoInputRef.current?.click()}
+                    className={`flex-1 h-11 px-3 bg-white hover:bg-slate-50 text-slate-700 font-semibold rounded-xl text-xs sm:text-[13px] border ${
+                      formErrors.logo ? 'border-red-500' : 'border-slate-200 hover:border-slate-300'
+                    } transition-all cursor-pointer flex items-center justify-center gap-2 shadow-2xs`}
                   >
                     <Upload className="w-3.5 h-3.5 text-[#33077C]" />
-                    <span>{logo ? 'Change' : 'Upload Logo'}</span>
+                    <span>{profileValues.logo ? 'Change' : 'Upload Logo'}</span>
                   </button>
-                  {logo && (
+                  {profileValues.logo && (
                     <button
                       type="button"
-                      onClick={() => setLogo('')}
+                      onClick={() => updateProfileValues({ logo: '' })}
                       title="Remove logo"
                       className="h-11 px-2.5 text-rose-500 hover:text-rose-600 hover:bg-rose-50 border border-rose-100 rounded-xl text-xs font-semibold transition-all cursor-pointer flex items-center justify-center shrink-0"
                     >
@@ -1448,30 +1409,30 @@ export const OrganizationView: React.FC = () => {
                     </button>
                   )}
                 </div>
-                {formErrors.logo && (
-                  <p className="text-[11px] font-medium text-red-500 mt-1">{formErrors.logo}</p>
-                )}
+                {formErrors.logo && <p className="text-[11px] font-medium text-red-500 mt-1">{formErrors.logo}</p>}
               </div>
 
-              {/* Field 2: Name */}
+              {/* 2. Organization Name */}
               <TextField
                 label={`${entityLabel} Name`}
                 required
-                value={name}
+                value={profileValues.name}
                 error={formErrors.name}
-                placeholder="Enter organization name"
-                onValueChange={fieldHandler(setName, 'name')}
+                placeholder={
+                  entityLabel === 'Sub Organization' ? 'Enter sub organization name' : 'Enter organization name'
+                }
+                onValueChange={handleProfileFieldChange('name')}
               />
 
-              {/* Field 4: Organization Type / Suite */}
+              {/* 3. Organization Type */}
               <div>
                 <label className="text-xs sm:text-[13px] font-medium text-slate-500 block mb-1.5">
-                  {isSubOrgMode ? 'Sub Organization Type' : 'Organization Type'} <span className="text-rose-500 font-bold">*</span>
+                  {entityLabel} Type
                 </label>
                 <CustomSelect
-                  value={organizationType}
+                  value={profileValues.organizationType}
                   onChange={(val) => {
-                    setOrganizationType(val);
+                    updateProfileValues({ organizationType: val });
                     clearFieldError('organizationType');
                   }}
                   options={isSubOrgMode ? allowedSubOrgTypeOptions : ORGANIZATION_TYPE_OPTIONS}
@@ -1484,242 +1445,237 @@ export const OrganizationView: React.FC = () => {
                 )}
               </div>
 
-              {/* Field 3: Code */}
-              <ReadOnlyField label={`${entityLabel} Code`} value={code} placeholder="Auto-generated" />
+              {/* 4. Organization Code */}
+              <ReadOnlyField label={`${entityLabel} Code`} value={profileValues.code} placeholder="Auto-generated" />
 
-              {/* Field 6: Company Registration Type */}
-              <div>
-                <label className="text-xs sm:text-[13px] font-medium text-slate-500 block mb-1.5">
-                  Company Registration Type
-                </label>
-                <CustomSelect
-                  value={registrationType}
-                  onChange={(val) => setRegistrationType(val)}
-                  options={REGISTRATION_TYPE_OPTIONS}
-                  placeholder="Select company registration type"
-                  activeColor="brand"
-                />
-              </div>
-
-              {/* Field 9: GST Number */}
+              {/* 5. GST Number */}
               <TextField
                 label="GST Number"
-                required
                 maxLength={15}
                 inputClassName="uppercase"
-                value={gstNumber}
+                value={profileValues.gstNumber}
                 error={formErrors.gstNumber}
                 placeholder="e.g. 33AAAAA0000A1Z5"
-                onValueChange={fieldHandler(setGstNumber, 'gstNumber', (v) => alphanumericUpper(v, 15), liveGstError)}
+                onValueChange={handleProfileFieldChange('gstNumber', (v) => alphanumericUpper(v, 15), liveGstError)}
               />
 
-              {/* Field 10: PAN Number */}
+              {/* 6. PAN Number */}
               <TextField
                 label="PAN Number"
-                required
                 maxLength={10}
                 inputClassName="uppercase"
-                value={panNumber}
+                value={profileValues.panNumber}
                 error={formErrors.panNumber}
                 placeholder="e.g. AAAAA0000A"
-                onValueChange={fieldHandler(setPanNumber, 'panNumber', (v) => alphanumericUpper(v, 10), livePanError)}
+                onValueChange={handleProfileFieldChange('panNumber', (v) => alphanumericUpper(v, 10), livePanError)}
               />
 
-              {/* Field 11: Industry / Domain */}
-              <TextField
-                label="Industry / Domain"
-                value={industry}
-                placeholder="e.g. Information Technology"
-                onValueChange={setIndustry}
-              />
-
-              {/* Field 8: Subscription Plan */}
-              <div>
-                <label className="text-xs sm:text-[13px] font-medium text-slate-500 block mb-1.5">
-                  Subscription Plan <span className="text-rose-500 font-bold">*</span>
-                </label>
-                <CustomSelect
-                  value={subscriptionPlan}
-                  onChange={(val) => {
-                    setSubscriptionPlan(val);
-                    clearFieldError('subscriptionPlan');
-                  }}
-                  options={subscriptionPlanOptions}
-                  placeholder="Select subscription plan"
-                  activeColor="brand"
-                  error={!!formErrors.subscriptionPlan}
-                />
-                {formErrors.subscriptionPlan && (
-                  <p className="text-[11px] font-medium text-red-500 mt-1">{formErrors.subscriptionPlan}</p>
-                )}
-              </div>
-
-              {/* Field 13: Contact Person Name */}
+              {/* 7. Contact Person Name */}
               <TextField
                 label="Contact Person Name"
-                required
-                value={contactPerson}
+                value={profileValues.contactPerson}
                 error={formErrors.contactPerson}
                 placeholder="Enter contact person name"
-                onValueChange={fieldHandler(setContactPerson, 'contactPerson', lettersOnly)}
+                onValueChange={handleProfileFieldChange('contactPerson', lettersOnly)}
               />
 
-              {/* Field 14: Contact Phone */}
+              {/* 8. Contact Phone */}
               <PhoneField
                 label="Contact Phone"
-                required
-                value={phone}
+                value={profileValues.phone}
                 error={formErrors.phone}
                 placeholder="e.g. 9876543210"
-                onChange={fieldHandler(setPhone, 'phone')}
-              />
-
-              {/* Field 15: WhatsApp Number */}
-              <PhoneField
-                label="WhatsApp Number"
-                value={whatsapp}
-                error={formErrors.whatsapp}
-                placeholder="e.g. 9876543210"
-                onChange={fieldHandler(setWhatsapp, 'whatsapp')}
-              />
-
-              {/* Field 16: Official Email */}
-              <TextField
-                label="Official Email"
-                required
-                type="email"
-                value={email}
-                error={formErrors.email}
-                placeholder="e.g. admin@organization.com"
-                onValueChange={fieldHandler(setEmail, 'email')}
-              />
-
-              {/* Field 17: Password */}
-              <div>
-                <label className="text-xs sm:text-[13px] font-medium text-slate-500 block mb-1.5">
-                  Password <span className="text-rose-500 font-bold">*</span>
-                </label>
-                <div className="relative">
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    placeholder={editingOrg ? 'Leave empty to keep unchanged' : '••••••••'}
-                    value={password}
-                    onChange={(e) => {
-                      setPassword(e.target.value);
-                      clearFieldError('password');
-                    }}
-                    className={`w-full h-11 pl-4 pr-10 bg-white rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none transition-all ${formErrors.password
-                      ? 'border border-red-500 focus:border-red-500 focus:ring-4 focus:ring-red-500/10'
-                      : 'border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10'
-                      }`}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors p-1"
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  >
-                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
-                {formErrors.password && (
-                  <p className="text-[11px] font-medium text-red-500 mt-1">{formErrors.password}</p>
-                )}
-              </div>
-
-              {/* Field 7: Status */}
-              <div>
-                <label className="text-xs sm:text-[13px] font-medium text-slate-500 block mb-1.5">
-                  Status <span className="text-rose-500 font-bold">*</span>
-                </label>
-                <CustomSelect
-                  value={formStatus}
-                  onChange={(val) => {
-                    setFormStatus(val as 'Active' | 'Inactive' | 'Suspend');
-                    clearFieldError('status');
-                  }}
-                  options={STATUS_OPTIONS}
-                  placeholder="Select status"
-                  activeColor="brand"
-                  error={!!formErrors.status}
-                />
-                {formErrors.status && (
-                  <p className="text-[11px] font-medium text-red-500 mt-1">{formErrors.status}</p>
-                )}
-              </div>
-
-              {/* Field 19: Sub-Organization Support (Parent Org SuperAdmin only) */}
-              {isSuperAdmin && !isSubOrgMode && (
-                <div>
-                  <label className="text-xs sm:text-[13px] font-medium text-slate-500 block mb-1.5">
-                    Sub-Organization Support
-                  </label>
-                  <div className="h-11 px-3.5 bg-white border border-slate-200 rounded-xl flex items-center justify-between shadow-2xs hover:border-slate-300 transition-all">
-                    <span className="text-xs font-semibold text-slate-600">
-                      {subOrganizationSupport ? 'Enabled' : 'Disabled'}
-                    </span>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={subOrganizationSupport}
-                      onClick={() => setSubOrganizationSupport(!subOrganizationSupport)}
-                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${subOrganizationSupport ? 'bg-[#33077C]' : 'bg-slate-300'
-                        }`}
-                    >
-                      <span
-                        aria-hidden="true"
-                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${subOrganizationSupport ? 'translate-x-5' : 'translate-x-0'
-                          }`}
-                      />
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* Field 5: Country / State / District (master data) */}
-              <LocationFields
-                country={country}
-                state={stateName}
-                district={district}
-                city={location}
-                errors={{ country: formErrors.country, state: formErrors.state, district: formErrors.district, city: formErrors.location }}
-                onMeta={setLocationMeta}
-                onChange={(patch) => {
-                  if (patch.countryId !== undefined) setCountryId(patch.countryId);
-                  if (patch.stateId !== undefined) setStateId(patch.stateId);
-                  if (patch.districtId !== undefined) setDistrictId(patch.districtId);
-                  if (patch.cityId !== undefined) setCityId(patch.cityId);
-                  if (patch.city !== undefined) { setLocation(patch.city); clearFieldError('location'); }
-                  if (patch.country !== undefined) { setCountry(patch.country); clearFieldError('country'); }
-                  if (patch.state !== undefined) { setStateName(patch.state); clearFieldError('state'); }
-                  if (patch.district !== undefined) { setDistrict(patch.district); clearFieldError('district'); }
+                onChange={(val) => {
+                  updateProfileValues({ phone: val });
+                  clearFieldError('phone');
                 }}
               />
 
+              {/* 9. Official Email */}
               <TextField
-                label="Pincode"
-                required
-                inputMode="numeric"
-                maxLength={10}
-                value={pincode}
-                error={formErrors.pincode}
-                placeholder="e.g. 600001"
-                onValueChange={fieldHandler(setPincode, 'pincode', (v) => cleanPincode(v, locationMeta.pincodeRegex))}
+                label="Official Email"
+                type="email"
+                autoComplete="off"
+                value={profileValues.email}
+                error={formErrors.email}
+                placeholder="e.g. admin@organization.com"
+                onValueChange={handleProfileFieldChange('email')}
               />
 
-              {/* Field 18: Address */}
+              {/* 10. Password */}
+              <div>
+                <label className="text-xs sm:text-[13px] font-medium text-slate-500 block mb-1.5">
+                  Password
+                </label>
+                <div className="relative">
+                  <input
+                    type={showFormPassword ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    placeholder={editingOrg ? 'Leave empty to keep unchanged' : '••••••••'}
+                    value={profileValues.password}
+                    onChange={(e) => {
+                      updateProfileValues({ password: e.target.value });
+                      clearFieldError('password');
+                    }}
+                    className={`w-full h-11 pl-4 pr-10 bg-white rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none transition-all ${
+                      formErrors.password
+                        ? 'border border-red-500 focus:border-red-500 focus:ring-4 focus:ring-red-500/10'
+                        : 'border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10'
+                    }`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowFormPassword((prev) => !prev)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors p-1 cursor-pointer"
+                    aria-label={showFormPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showFormPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+                {formErrors.password && <p className="text-[11px] font-medium text-red-500 mt-1">{formErrors.password}</p>}
+              </div>
+
+              {/* 11. Sub-Organization Support */}
+              <div>
+                <label className="text-xs sm:text-[13px] font-medium text-slate-500 block mb-1.5">
+                  Sub-Organization Support
+                </label>
+                <div className="h-11 px-3.5 bg-white border border-slate-200 rounded-xl flex items-center justify-between shadow-2xs hover:border-slate-300 transition-all">
+                  <span className="text-xs font-semibold text-slate-600">
+                    {profileValues.subOrganizationSupport ? 'Enabled' : 'Disabled'}
+                  </span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={profileValues.subOrganizationSupport}
+                    onClick={() => updateProfileValues({ subOrganizationSupport: !profileValues.subOrganizationSupport })}
+                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                      profileValues.subOrganizationSupport ? 'bg-[#33077C]' : 'bg-slate-300'
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${
+                        profileValues.subOrganizationSupport ? 'translate-x-5' : 'translate-x-0'
+                      }`}
+                    />
+                  </button>
+                </div>
+              </div>
+
+              {/* 12–15. Country, State, District, City */}
+              <LocationFields
+                required={false}
+                country={profileValues.country}
+                state={profileValues.state}
+                district={profileValues.district}
+                city={profileValues.location}
+                errors={{
+                  country: formErrors.country,
+                  state: formErrors.state,
+                  district: formErrors.district,
+                  city: formErrors.location,
+                }}
+                onMeta={setLocationMeta}
+                onChange={(patch) => {
+                  const next: Partial<OrganizationFormValues> = {};
+                  if (patch.countryId !== undefined) next.countryId = patch.countryId;
+                  if (patch.stateId !== undefined) next.stateId = patch.stateId;
+                  if (patch.districtId !== undefined) next.districtId = patch.districtId;
+                  if (patch.cityId !== undefined) next.cityId = patch.cityId;
+                  if (patch.city !== undefined) {
+                    next.location = patch.city;
+                    clearFieldError('location');
+                  }
+                  if (patch.country !== undefined) {
+                    next.country = patch.country;
+                    clearFieldError('country');
+                  }
+                  if (patch.state !== undefined) {
+                    next.state = patch.state;
+                    clearFieldError('state');
+                  }
+                  if (patch.district !== undefined) {
+                    next.district = patch.district;
+                    clearFieldError('district');
+                  }
+                  updateProfileValues(next);
+                }}
+              />
+
+              {/* 16. Pincode */}
+              <TextField
+                label="Pincode"
+                inputMode="numeric"
+                maxLength={10}
+                value={profileValues.pincode}
+                error={formErrors.pincode}
+                placeholder="e.g. 600001"
+                onValueChange={handleProfileFieldChange('pincode', (v) => cleanPincode(v, locationMeta.pincodeRegex))}
+              />
+
+              {/* 17. Add Signature */}
+              <div>
+                <label className="text-xs sm:text-[13px] font-medium text-slate-500 block mb-1.5">
+                  Add Signature
+                </label>
+                <div className="flex items-center gap-2.5">
+                  <input
+                    id="org-signature-upload"
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    className="hidden"
+                    onChange={(e) =>
+                      handleImageFileUpload(
+                        e,
+                        'signature',
+                        'Only image files (PNG, JPG, WEBP) are allowed for the signature.'
+                      )
+                    }
+                  />
+                  <div
+                    className={`w-11 h-11 rounded-full bg-slate-100 ${
+                      !profileValues.signature ? 'border border-dashed border-slate-300' : 'border-2 border-[#33077C]'
+                    } flex items-center justify-center overflow-hidden shrink-0 shadow-2xs`}
+                  >
+                    {profileValues.signature ? (
+                      <img src={profileValues.signature} alt="Signature" className="w-full h-full object-cover" />
+                    ) : (
+                      <ImageIcon className="w-5 h-5 text-slate-400" />
+                    )}
+                  </div>
+                  <label
+                    htmlFor="org-signature-upload"
+                    className="flex-1 h-11 px-3 bg-white hover:bg-slate-50 text-slate-700 font-semibold rounded-xl text-xs sm:text-[13px] border border-slate-200 hover:border-slate-300 transition-all cursor-pointer flex items-center justify-center gap-2 shadow-2xs"
+                  >
+                    <Upload className="w-3.5 h-3.5 text-[#33077C]" />
+                    <span>{profileValues.signature ? 'Change' : 'Upload Signature'}</span>
+                  </label>
+                  {profileValues.signature && (
+                    <button
+                      type="button"
+                      onClick={() => updateProfileValues({ signature: '' })}
+                      title="Remove signature"
+                      className="h-11 px-2.5 text-rose-500 hover:text-rose-600 hover:bg-rose-50 border border-rose-100 rounded-xl text-xs font-semibold transition-all cursor-pointer flex items-center justify-center shrink-0"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* 18. Address */}
               <TextAreaField
                 className="md:col-span-3"
                 label="Address"
-                required
-                value={address}
+                value={profileValues.address}
                 error={formErrors.address}
                 placeholder="Enter complete address"
-                onValueChange={fieldHandler(setAddress, 'address')}
+                onValueChange={handleProfileFieldChange('address')}
               />
             </div>
 
-            <div className="pt-4 flex justify-end items-center gap-3 border-t border-slate-100">
+            <div className="pt-4 flex flex-wrap justify-end items-center gap-3 border-t border-slate-100">
               <button
                 type="button"
                 onClick={() => setIsModalOpen(false)}
@@ -1787,7 +1743,7 @@ export const OrganizationView: React.FC = () => {
                       {viewingOrg.code}
                     </span>
                     {viewingOrg.organizationType && (
-                      <span className={`text-xs font-bold px-2.5 py-0.5 rounded-md border ${viewingOrg.organizationType === 'Sales Management'
+                      <span className={`text-xs font-bold px-2.5 py-0.5 rounded-md border ${viewingOrg.organizationType === 'Retail' || viewingOrg.organizationType === 'Sales Management'
                         ? 'bg-purple-50 text-[#33077C] border-purple-200'
                         : 'bg-indigo-50 text-indigo-700 border-indigo-200'
                         }`}>

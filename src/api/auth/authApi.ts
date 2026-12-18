@@ -13,6 +13,12 @@ import {
   ApiVerifyEmailRequest,
   ApiVerifyEmailResponse,
   ApiChangePasswordRequest,
+  ApiTrialSendOtpRequest,
+  ApiTrialSendOtpResponse,
+  ApiTrialVerifyOtpRequest,
+  ApiTrialVerifyOtpResponse,
+  ApiTrialCompleteOnboardingRequest,
+  ApiTrialCompleteOnboardingResponse,
 } from './authTypes';
 
 /**
@@ -64,7 +70,8 @@ authHttpClient.interceptors.request.use(
       config.url?.includes('/refresh') ||
       config.url?.includes('/login') ||
       config.url?.includes('/forgot-password') ||
-      config.url?.includes('/reset-password');
+      config.url?.includes('/reset-password') ||
+      config.url?.includes('/trial/');
 
     if (!isCookieOrPublicAuth) {
       const token = getStoredToken();
@@ -104,7 +111,12 @@ authHttpClient.interceptors.response.use(
     } else if (error.message) {
       message = error.message;
     }
-    return Promise.reject(new Error(message));
+    const customErr: any = new Error(message);
+    customErr.response = error.response;
+    customErr.data = data;
+    customErr.status = error.response?.status;
+    customErr.code = data?.error?.code;
+    return Promise.reject(customErr);
   }
 );
 
@@ -209,5 +221,28 @@ export const authApi = {
   // POST /change-password
   changePassword: async (payload: ApiChangePasswordRequest): Promise<void> => {
     await authHttpClient.post('/change-password', payload);
+  },
+
+  // POST /trial/send-otp
+  sendTrialOtp: async (payload: ApiTrialSendOtpRequest): Promise<ApiTrialSendOtpResponse> => {
+    const res = await authHttpClient.post<ApiTrialSendOtpResponse>('/trial/send-otp', payload);
+    return res.data;
+  },
+
+  // POST /trial/verify-otp
+  verifyTrialOtp: async (payload: ApiTrialVerifyOtpRequest): Promise<ApiTrialVerifyOtpResponse> => {
+    const res = await authHttpClient.post<ApiTrialVerifyOtpResponse>('/trial/verify-otp', payload);
+    return res.data;
+  },
+
+  // POST /trial/complete-onboarding
+  completeTrialOnboarding: async (
+    payload: ApiTrialCompleteOnboardingRequest
+  ): Promise<ApiTrialCompleteOnboardingResponse> => {
+    const res = await authHttpClient.post<ApiTrialCompleteOnboardingResponse>(
+      '/trial/complete-onboarding',
+      payload
+    );
+    return res.data;
   },
 };

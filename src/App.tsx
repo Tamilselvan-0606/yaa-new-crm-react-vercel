@@ -1,10 +1,12 @@
-import React, { useState, Suspense } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { Provider } from 'react-redux';
-import { store } from './store/store';
+import React, { useState, useRef, useEffect, useLayoutEffect, Suspense } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { Provider, useDispatch, useSelector } from 'react-redux';
+import { store, type RootState } from './store/store';
+import { toggleSidebar } from './store/uiSlice';
 import { SnackbarHost } from './utils/toast';
 import { CustomThemeProvider } from './theme/ThemeContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { useMultiFirmEnabled } from './hooks/useMultiFirmEnabled';
 import { Sidebar } from './components/layout/Sidebar';
 import { Header } from './components/layout/Header';
 import { AppLoader } from './components/common/AppLoader';
@@ -63,6 +65,8 @@ import { ExpenseView } from './views/sale-management/purchase/ExpenseView';
 import { SaleManagementReportsView } from './views/sale-management/reports/SaleManagementReportsView';
 import { SalesRepresentativeView } from './views/sale-management/sales-hub/SalesRepresentativeView';
 import { CollectionsView } from './views/sale-management/sales-hub/CollectionsView';
+import { BankAccountsView } from './views/sale-management/cash-bank/BankAccountsView';
+import { CashInHandView } from './views/sale-management/cash-bank/CashInHandView';
 import { PendingDuesView } from './views/pending-dues/PendingDuesView';
 import { SaleManagementAutoCapitalize } from './views/sale-management/utils/textUtils';
 
@@ -79,12 +83,36 @@ const MainLayout: React.FC = () => {
     userRole !== 'SUPER_ADMIN' &&
     userRole !== 'SUPERADMIN';
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const dispatch = useDispatch();
+  const isSidebarCollapsed = useSelector((state: RootState) => state.ui.sidebarCollapsed);
+  const { pathname } = useLocation();
+  const mainRef = useRef<HTMLElement>(null);
+
+  const scrollViewportToTop = () => {
+    if (mainRef.current) {
+      mainRef.current.scrollTop = 0;
+      mainRef.current.scrollLeft = 0;
+    }
+    window.scrollTo(0, 0);
+  };
+
+  useLayoutEffect(() => {
+    scrollViewportToTop();
+  }, [pathname]);
+
+  useEffect(() => {
+    window.addEventListener('crm:sidebar-navigate', scrollViewportToTop);
+    return () => {
+      window.removeEventListener('crm:sidebar-navigate', scrollViewportToTop);
+    };
+  }, []);
 
   // Quick Action Modal States
   const [quickLeadOpen, setQuickLeadOpen] = useState(false);
   const [quickClientOpen, setQuickClientOpen] = useState(false);
   const [quickTaskOpen, setQuickTaskOpen] = useState(false);
   const [quickContentOpen, setQuickContentOpen] = useState(false);
+  const multiFirmEnabled = useMultiFirmEnabled();
 
   if (isLoading) {
     return <AppLoader />;
@@ -100,7 +128,12 @@ const MainLayout: React.FC = () => {
       <SaleManagementAutoCapitalize />
 
       {/* Primary Left Navigation */}
-      <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
+      <Sidebar
+        isOpen={isSidebarOpen}
+        onClose={() => setIsSidebarOpen(false)}
+        collapsed={isSidebarCollapsed}
+        onToggleCollapse={() => dispatch(toggleSidebar())}
+      />
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden print:block print:h-auto print:overflow-visible">
@@ -113,7 +146,12 @@ const MainLayout: React.FC = () => {
         />
 
         {/* Scrollable Viewport */}
-        <main className="flex-1 overflow-y-auto p-3.5 sm:p-5 lg:p-6 w-full max-w-[1600px] mx-auto min-w-0 print:block print:h-auto print:overflow-visible print:p-0 print:m-0 print:max-w-none">
+        <main
+          ref={mainRef}
+          className={`flex-1 overflow-y-auto p-3.5 sm:p-5 lg:p-6 w-full min-w-0 transition-all duration-200 ${
+            isSidebarCollapsed ? 'max-w-none' : 'max-w-[1600px] mx-auto'
+          } print:block print:h-auto print:overflow-visible print:p-0 print:m-0 print:max-w-none`}
+        >
           {isSuperAdmin && !isOrgSuperAdmin ? (
             // ==========================================
             // SUPER ADMIN ROUTES:
@@ -169,7 +207,7 @@ const MainLayout: React.FC = () => {
               />
               <Route
                 path="/sale-management/firms"
-                element={<FirmsView />}
+                element={multiFirmEnabled ? <FirmsView /> : <Navigate to="/sale-management" replace />}
               />
               <Route path="/products" element={<ProductsView />} />
               <Route path="/products/:productId" element={<ProductsView />} />
@@ -342,15 +380,15 @@ const MainLayout: React.FC = () => {
               />
               <Route
                 path="/sale-management/sales/customer-assignments"
-                element={<Navigate to="/sale-management/sales/collections?subView=customer-assignments" replace />}
+                element={<Navigate to="/sale-management/sales/collections" replace />}
               />
               <Route
                 path="/sale-management/sales/invoice-assignments"
-                element={<Navigate to="/sale-management/sales/collections?subView=customer-assignments" replace />}
+                element={<Navigate to="/sale-management/sales/collections" replace />}
               />
               <Route
                 path="/sale-management/sales/follow-ups"
-                element={<Navigate to="/sale-management/sales/collections?subView=follow-ups" replace />}
+                element={<Navigate to="/sale-management/sales/collections" replace />}
               />
               <Route
                 path="/sale-management/sales/report"
@@ -387,6 +425,16 @@ const MainLayout: React.FC = () => {
               <Route
                 path="/sale-management/reports"
                 element={<SaleManagementReportsView />}
+              />
+
+              {/* Sale Management - Cash & Bank Suite */}
+              <Route
+                path="/sale-management/cash-bank/accounts"
+                element={<BankAccountsView />}
+              />
+              <Route
+                path="/sale-management/cash-bank/cash"
+                element={<CashInHandView />}
               />
 
               {/* Legacy Pending Dues -> Redirect to Native Collections Module */}

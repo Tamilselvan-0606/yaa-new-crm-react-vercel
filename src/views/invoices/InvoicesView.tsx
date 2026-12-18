@@ -848,7 +848,7 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({ isProforma = false }
 
   const handleSendViaGmail = (inv: SavedInvoice) => {
     const targetEmail = inv.client.email || 'customer@example.com';
-    const invoicePdfLink = `${window.location.origin}/#/invoices?view=${inv.id}`;
+    const invoicePdfLink = `${window.location.origin}/#/${isProforma ? 'proforma/invoices' : 'invoices'}?view=${inv.id}`;
     const subject = encodeURIComponent(`${isProforma ? 'Proforma Invoice' : 'Invoice'} #${inv.invoiceNumber} from ${inv.company.name}`);
     const body = encodeURIComponent(
       `Dear ${inv.client.name || 'Customer'},\n\n` +
@@ -865,7 +865,7 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({ isProforma = false }
     const rawPhone = (inv.client.phone || '').replace(/[^0-9]/g, '');
     const cleanPhone = rawPhone.length === 10 ? `91${rawPhone}` : rawPhone;
     const recipientName = inv.client.name || 'Customer';
-    const invoicePdfLink = `${window.location.origin}/#/invoices?view=${inv.id}`;
+    const invoicePdfLink = `${window.location.origin}/#/${isProforma ? 'proforma/invoices' : 'invoices'}?view=${inv.id}`;
 
     // Clean, structured message text with direct clickable online PDF invoice link
     const messageText =
@@ -2456,8 +2456,8 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({ isProforma = false }
                 </>
               )}
 
-              {/* Send with Channels (Standard Invoices Super Admin only) */}
-              {!isProforma && isSuperAdmin && (
+              {/* Send with Channels (Invoices & Proforma Invoices for Admin) */}
+              {isSuperAdmin && (
                 <div className="relative">
                   <div className="flex items-center justify-between rounded-xl hover:bg-slate-50 transition-colors group">
                     <button

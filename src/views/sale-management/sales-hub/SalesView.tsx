@@ -1,5 +1,15 @@
-import { attachStockQty, appendZeroStockErrors } from "../../../utils/stockDisplay";
-import { getNextSalesInvoiceNumber } from "../../../utils/documentNumbering";
+import { attachStockQty } from "../../../utils/stockDisplay";
+import {
+  computeNegativeStockLineErrors,
+  computeSaleLineFromStock,
+  fetchSalesPickerStocks,
+  filterAvailableBatchesForSale,
+  isServiceStockItem,
+  mapStockApiItemToSalesPickerProduct,
+  syncMirroredLineDiscounts,
+} from "../../../utils/salesStockPricing";
+import { useStopSaleOnNegativeStock } from "../../../hooks/useStopSaleOnNegativeStock";
+import { resolveDocumentNumberPreview } from "../../../utils/documentNumbering";
 import React, {
   useState,
   useMemo,
@@ -7,9 +17,7 @@ import React, {
   useRef,
   useCallback,
 } from "react";
-import {
-  ArrowLeft,
-} from "lucide-react";
+import { ArrowLeft, Settings } from "lucide-react";
 import {
   useSalesManagementStore,
   SaleTransaction,
@@ -39,7 +47,11 @@ import {
   DocumentPrintOptions,
 } from "../../../utils/printUtils";
 import { useCompanyDocumentProfile } from "../../../hooks/useCompanyDocumentProfile";
+import { useMultiFirmEnabled } from "../../../hooks/useMultiFirmEnabled";
+import { useSaleTaxConfig } from "../../../hooks/useSaleTaxConfig";
 import { SalesGraphModal } from "./SalesGraphModal";
+import { useSyncedItemSettings } from "../../../hooks/useSyncedItemSettings";
+import { resolvePartyWiseItemRate } from "../inventory/mrpPricingUtils";
 import { salesRepresentativeApi } from "../../../api/commerce/salesRepresentativeApi";
 import { collectionApi } from "../../../api/commerce/collectionApi";
 import { useAppDispatch } from "../../../hooks/redux";
@@ -67,6 +79,7 @@ import {
   commerceDeliveryChallanApi,
   commerceProformaApi,
   clientProductApi,
+  useGetNumberingSettingsQuery,
 } from "../../../api";
 import {
   initializeWorkflowIntegrity,
@@ -87,13 +100,14 @@ import {
   FieldErrors,
   checkRequiredDate,
   checkPaymentWithinBalance,
-  validateBatchStock,
   useFieldErrors,
   useRevalidateAfterSubmit,
   useSubmitGuard,
   focusField,
   extractApiFieldErrors,
+  extractApiStockErrorMessages,
   getApiErrorMessage,
+  isStockRejectionApiError,
 } from "../../../utils/formValidation";
 import {
   parseNumericValue,
@@ -140,6 +154,12 @@ import { PaymentReceiptModal } from "./sales-invoice/PaymentReceiptModal";
 import { PaymentHistoryModal } from "./sales-invoice/PaymentHistoryModal";
 import { QuickAssignInvoiceModal } from "./sales-invoice/QuickAssignInvoiceModal";
 import { InvoiceDetailModal } from "./sales-invoice/InvoiceDetailModal";
+import {
+  useActiveFirms,
+  resolveFirmDocumentProfile,
+  resolveRecordFirmDocument,
+  hydrateRecordFirmDetails,
+} from "./FirmSelectField";
 import { RecordPaymentModal } from "./sales-invoice/RecordPaymentModal";
 import { SalesInvoiceListHeader } from "./sales-invoice/SalesInvoiceListHeader";
 import { SalesInvoiceSummaryCards } from "./sales-invoice/SalesInvoiceSummaryCards";
@@ -152,9 +172,27 @@ import { InvoiceFormActionBar } from "./sales-invoice/InvoiceFormActionBar";
 import { InvoiceFormPaymentHistory } from "./sales-invoice/InvoiceFormPaymentHistory";
 import { PaymentTransactionLogsPanel } from "./sales-invoice/PaymentTransactionLogsPanel";
 import { usePaymentTransactionLogs } from "./sales-invoice/usePaymentTransactionLogs";
+import { AddBankAccountModal } from "../../../components/common/AddBankAccountModal";
+import {
+  useOrganizationBanks,
+  resolveBankAccountId,
+  resolvePaymentModeDisplayValue,
+} from "../../../hooks/useOrganizationBanks";
 
 export const SalesView: React.FC = () => {
   const companyProfile = useCompanyDocumentProfile();
+  const multiFirmEnabled = useMultiFirmEnabled();
+  const { enableGst } = useSaleTaxConfig();
+  const { firms: activeFirms } = useActiveFirms();
+  const { bankOptions } = useOrganizationBanks();
+  const [isAddBankModalOpen, setIsAddBankModalOpen] = useState(false);
+  const addBankTargetRef = useRef<((bankName: string) => void) | null>(null);
+  const openAddBankModal = (onSelect: (bankName: string) => void) => {
+    addBankTargetRef.current = onSelect;
+    setIsAddBankModalOpen(true);
+  };
+  const [itemSettings] = useSyncedItemSettings();
+  const { enforceStopSale } = useStopSaleOnNegativeStock();
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const location = useLocation();
@@ -172,11 +210,6 @@ export const SalesView: React.FC = () => {
   } = useSalesManagementStore();
   // Everything displayed comes from component state filled ONLY by API responses.
   const [sales, setSales] = useState<SaleTransaction[]>([]);
-
-  // Computed next preview number based on currently loaded sales invoices
-  const computedPreviewNo = useMemo(() => {
-    return getNextSalesInvoiceNumber(sales);
-  }, [sales]);
   const [stocks, setStocks] = useState<any[]>([]);
   const [salesRepresentatives, setSalesRepresentatives] = useState<any[]>([]);
   const [customerList, setCustomerList] = useState<any[]>([]);
@@ -266,17 +299,33 @@ export const SalesView: React.FC = () => {
     sourceType?: string;
     sourceId?: string;
     sourceNo?: string;
+    sources?: Array<{ id: string; no: string }>;
+    conversionMode?: "single" | "bulk";
   } | null>(null);
+  const [isBulkAttachConversion, setIsBulkAttachConversion] = useState(false);
 
   // Handle conversion navigation from Sale Order, Estimate, Proforma, or Challan
   useEffect(() => {
     const convertData = (location.state as any)?.convertFrom;
     if (convertData) {
+      const normalizedSources: Array<{ id: string; no: string }> | undefined =
+        Array.isArray(convertData.sources) && convertData.sources.length > 0
+          ? convertData.sources.map((s: any) => ({
+              id: s?.id || "",
+              no: s?.no || "",
+            }))
+          : undefined;
+      const mode: "single" | "bulk" =
+        convertData.conversionMode === "bulk" ? "bulk" : "single";
+
       convertSourceRef.current = {
         sourceType: convertData.sourceType || "Estimate",
         sourceId: convertData.sourceId || "",
         sourceNo: convertData.sourceNo || convertData.referenceNo || "",
+        sources: normalizedSources,
+        conversionMode: mode,
       };
+      setIsBulkAttachConversion(mode === "bulk");
 
       const resolvedItems: SaleProductItem[] = (convertData.items || []).map(
         (it: any, idx: number) => {
@@ -284,12 +333,21 @@ export const SalesView: React.FC = () => {
           const uPrice = Number(it.unitPrice ?? it.price ?? 0);
           const pPrice = Number(it.purchasePrice ?? it.cost ?? 0);
           const dPct = Number(it.discountPercent ?? 0);
+          const dAmt = Number(it.discountAmount ?? 0);
           const tPct = Number(it.taxPercent ?? 0);
+          const syncedDisc = syncMirroredLineDiscounts({
+            quantity: qty,
+            unitPrice: uPrice,
+            discountType: it.discountType || (dAmt > 0 && dPct === 0 ? "amount" : "percent"),
+            discountPercent: dPct,
+            discountAmount: dAmt,
+          });
           const lineRes = calculateLineItem(
             {
               quantity: qty,
               unitPrice: uPrice,
-              discountPercent: dPct,
+              discountPercent: syncedDisc.calcDiscountPercent,
+              discountAmount: syncedDisc.calcDiscountAmount,
               taxPercent: tPct,
             },
             {
@@ -307,7 +365,9 @@ export const SalesView: React.FC = () => {
             purchasePrice: pPrice,
             salesPrice: uPrice,
             unitPrice: uPrice,
-            discountPercent: dPct,
+            discountType: syncedDisc.discountType,
+            discountPercent: syncedDisc.discountPercent,
+            discountAmount: syncedDisc.discountAmount,
             taxPercent: tPct,
             total: lineRes.lineTotal,
           };
@@ -334,7 +394,7 @@ export const SalesView: React.FC = () => {
       const initialPaid = Number(
         convertData.paidAmount ?? convertData.advanceAmount ?? 0,
       );
-      const initialMethod = convertData.paymentMethod || "Bank Transfer";
+      const initialMethod = convertData.paymentMethod || "Cash";
 
       setFormData({
         invoiceNo: "",
@@ -345,6 +405,8 @@ export const SalesView: React.FC = () => {
           convertData.dueDate ||
           new Date(Date.now() + 15 * 86400000).toISOString().split("T")[0],
         customerId: convertData.customerId || "",
+        firmId: multiFirmEnabled ? convertData.firmId || "" : "",
+        firmName: multiFirmEnabled ? convertData.firmName || "" : "",
         customerName: convertData.customerName || convertData.partyName || "",
         customerCompany: convertData.customerCompany || "",
         customerPhone: convertData.customerPhone || "",
@@ -385,7 +447,9 @@ export const SalesView: React.FC = () => {
       resetFormErrors();
       setIsFormModalOpen(true);
       toast.info(
-        `Loaded details from ${convertData.sourceType || "document"} ${convertData.sourceNo || ""}. Review payment calculations and confirm invoice.`,
+        normalizedSources && normalizedSources.length > 1
+          ? `Attached ${normalizedSources.length} ${convertData.sourceType === "Challan" ? "Delivery Challans" : "Sale Orders"} (${convertData.sourceNo || ""}). Review calculations and save invoice.`
+          : `Loaded details from ${convertData.sourceType || "document"} ${convertData.sourceNo || ""}. Review payment calculations and confirm invoice.`,
       );
 
       navigate(location.pathname, { replace: true, state: {} });
@@ -474,162 +538,43 @@ export const SalesView: React.FC = () => {
   const [isLoadingProducts, setIsLoadingProducts] = useState(false);
   const productSearchTimerRef = useRef<any>(null);
 
-  // Robust live product loader with multi-source fallback (Commerce products, client products, stocks)
-  const fetchLiveProducts = useCallback(async (searchQuery?: string) => {
-    if (isFetchingProductsRef.current) return;
-    isFetchingProductsRef.current = true;
-    setIsLoadingProducts(true);
-    try {
-      let prods: any[] = [];
-
-      // 1. First attempt: standard pagination_required: true
+  // Single-call billing item loader via GET /commerce/stocks?activeOnly=true
+  const fetchLiveProducts = useCallback(
+    async (searchQuery?: string) => {
+      if (isFetchingProductsRef.current) return;
+      isFetchingProductsRef.current = true;
+      setIsLoadingProducts(true);
       try {
-        const res = await productApi.getProducts({
-          activeOnly: true,
-          page_no: 1,
-          page_size: 100,
-          pagination_required: true,
-          search: searchQuery?.trim() || undefined,
-          sortOrder: "desc",
-        });
-        const raw = unpackProducts(res);
-        if (raw.length > 0) prods = raw;
+        const { raw, items: list } = await fetchSalesPickerStocks(searchQuery);
+        const mappedStocks = raw.map(mapApiStockToInventoryStockItem);
+
+        if (!searchQuery?.trim()) {
+          setProductList(list);
+          setStocks(mappedStocks);
+          setStocksList(mappedStocks);
+        } else if (list.length > 0) {
+          setProductList((prev) => {
+            const map = new Map<string, any>();
+            prev.filter(isProductActive).forEach((p) => map.set(p.id, p));
+            list.forEach((p) => map.set(p.id, p));
+            return Array.from(map.values());
+          });
+          setStocks((prev) => {
+            const map = new Map<string, any>();
+            prev.forEach((s) => map.set(s.productId || s.id, s));
+            mappedStocks.forEach((s) => map.set(s.productId || s.id, s));
+            return Array.from(map.values());
+          });
+        }
       } catch (err) {
-        console.warn(
-          "Product load pagination_required:true error in SalesView:",
-          err,
-        );
+        console.warn("Failed to load sales stocks in SalesView:", err);
+      } finally {
+        setIsLoadingProducts(false);
+        isFetchingProductsRef.current = false;
       }
-
-      // 2. Second attempt: pagination_required: false
-      if (prods.length === 0) {
-        try {
-          const res2 = await productApi.getProducts({
-            activeOnly: true,
-            search: searchQuery?.trim() || undefined,
-            page_size: 100,
-            pagination_required: false,
-          });
-          const raw2 = unpackProducts(res2);
-          if (raw2.length > 0) prods = raw2;
-        } catch (err2) {
-          console.warn(
-            "Product load pagination_required:false error in SalesView:",
-            err2,
-          );
-        }
-      }
-
-      // 3. Third attempt: clientProductApi (platform products)
-      if (prods.length === 0) {
-        try {
-          const cRes = await clientProductApi.getProducts({
-            page: 1,
-            limit: 100,
-            search: searchQuery?.trim() || undefined,
-          });
-          const cItems = unpackProducts(cRes).filter(isProductActive);
-          if (cItems.length > 0) {
-            prods = cItems.map((cp: any) => ({
-              id: cp.id,
-              productId: cp.id,
-              productName: cp.name || cp.productName,
-              productCode: cp.code || cp.sku,
-              salePrice: cp.plans?.[0]?.price || cp.price || 0,
-              unit: "PCS",
-              category: cp.tagline || "General",
-            }));
-          }
-        } catch (cErr) {
-          console.warn(
-            "clientProductApi load fallback error in SalesView:",
-            cErr,
-          );
-        }
-      }
-
-      const activeProds = prods.filter(isProductActive);
-      if (!searchQuery?.trim()) {
-        const list: any[] = [];
-        activeProds.forEach((p: any) => {
-          const pId = p.id || p.productId;
-          if (!pId) return;
-          list.push({
-            id: pId,
-            productId: pId,
-            name: p.productName || p.name || "Unnamed Product",
-            productName: p.productName || p.name || "Unnamed Product",
-            code: p.productCode || p.sku || p.code || pId,
-            sku: p.productCode || p.sku || p.code || pId,
-            price: Number(
-              p.salePrice ?? p.sellingPrice ?? p.price ?? p.unitPrice ?? 0,
-            ),
-            salePrice: Number(
-              p.salePrice ?? p.sellingPrice ?? p.price ?? p.unitPrice ?? 0,
-            ),
-            unitPrice: Number(
-              p.salePrice ?? p.sellingPrice ?? p.price ?? p.unitPrice ?? 0,
-            ),
-            cost: Number(p.purchasePrice ?? p.costPrice ?? 0),
-            unit: p.unit || "PCS",
-            batches: p.batches || p.stockBatches || [],
-            hsnCode: p.hsnCode || "",
-            category: p.category || "General",
-            imageUrl:
-              (p as any).images?.[0] ||
-              (p as any).image ||
-              (p as any).imageUrl ||
-              "",
-            status: p.status || "Active",
-          });
-        });
-        setProductList(list);
-      } else if (activeProds.length > 0) {
-        setProductList((prev) => {
-          const map = new Map<string, any>();
-          prev.filter(isProductActive).forEach((p) => map.set(p.id, p));
-          activeProds.forEach((p: any) => {
-            const pId = p.id || p.productId;
-            if (!pId) return;
-            map.set(pId, {
-              id: pId,
-              productId: pId,
-              name: p.productName || p.name || "Unnamed Product",
-              productName: p.productName || p.name || "Unnamed Product",
-              code: p.productCode || p.sku || p.code || pId,
-              sku: p.productCode || p.sku || p.code || pId,
-              price: Number(
-                p.salePrice ?? p.sellingPrice ?? p.price ?? p.unitPrice ?? 0,
-              ),
-              salePrice: Number(
-                p.salePrice ?? p.sellingPrice ?? p.price ?? p.unitPrice ?? 0,
-              ),
-              unitPrice: Number(
-                p.salePrice ?? p.sellingPrice ?? p.price ?? p.unitPrice ?? 0,
-              ),
-              cost: Number(p.purchasePrice ?? p.costPrice ?? 0),
-              unit: p.unit || "PCS",
-              batches: p.batches || p.stockBatches || [],
-              hsnCode: p.hsnCode || "",
-              category: p.category || "General",
-              imageUrl:
-                (p as any).images?.[0] ||
-                (p as any).image ||
-                (p as any).imageUrl ||
-                "",
-              status: p.status || "Active",
-            });
-          });
-          return Array.from(map.values());
-        });
-      }
-    } catch (err) {
-      console.warn("Failed to search products in SalesView:", err);
-    } finally {
-      setIsLoadingProducts(false);
-      isFetchingProductsRef.current = false;
-    }
-  }, []);
+    },
+    [setStocksList],
+  );
 
   // Load Stocks & Products on demand when Form Modal is opened
   const hasLoadedProductsRef = useRef(false);
@@ -647,14 +592,12 @@ export const SalesView: React.FC = () => {
     if (hasLoadedStockDataRef.current) return;
     hasLoadedStockDataRef.current = true;
     try {
-      const stockRes = await stockApi
-        .getStocks({ pagination_required: false, page_size: 100 })
-        .catch(() => null);
-      const rawStocks = unpackProducts(stockRes);
-      if (rawStocks.length > 0) {
-        const mappedStocks = rawStocks.map(mapApiStockToInventoryStockItem);
+      const { raw, items: list } = await fetchSalesPickerStocks();
+      if (raw.length > 0) {
+        const mappedStocks = raw.map(mapApiStockToInventoryStockItem);
         setStocks(mappedStocks);
         setStocksList(mappedStocks);
+        setProductList(list);
       }
     } catch (err) {
       console.warn("Failed to load stocks for form modal in SalesView:", err);
@@ -952,9 +895,9 @@ export const SalesView: React.FC = () => {
     overallDiscount: 0,
     shippingCharges: 0,
     otherCharges: 0,
-    paymentMethod: "Bank Transfer",
+    paymentMethod: "Cash",
     paymentSplits: [
-      { id: "ps_1", method: "Bank Transfer", amount: 0, referenceNo: "" },
+      { id: "ps_1", method: "Cash", amount: 0, referenceNo: "" },
     ],
     paymentRecords: [],
     paymentTerms: "Net 15 Days",
@@ -964,6 +907,24 @@ export const SalesView: React.FC = () => {
     salesperson: "",
     notes: "",
   });
+
+  const { data: firmNumberingRes } = useGetNumberingSettingsQuery(
+    multiFirmEnabled && formData.firmId ? { firmId: formData.firmId } : undefined,
+    { skip: !isFormModalOpen },
+  );
+
+  // Computed next preview number reflecting the selected Firm's configured numbering prefix
+  const computedPreviewNo = useMemo(() => {
+    return resolveDocumentNumberPreview({
+      numberingData: firmNumberingRes?.data,
+      moduleKey: "sale_invoice",
+      moduleAliases: ["invoice"],
+      defaultPrefix: "INV-",
+      defaultPadWidth: 4,
+      existingRecords: sales,
+      fieldKeys: ["invoiceNo"],
+    });
+  }, [firmNumberingRes, sales]);
 
   // Inline validation state + double-submit protection for the invoice form and its actions
   const invoiceFe = useFieldErrors();
@@ -1096,7 +1057,7 @@ export const SalesView: React.FC = () => {
   const availableProducts = useMemo(() => {
     const map = new Map<string, any>();
 
-    // 1. Live Products from /commerce/products
+    // 1. Items from GET /commerce/stocks?activeOnly=true (full pricing + stock + batches)
     productList.forEach((p: any) => {
       if (!isProductActive(p)) return;
       const pId = String(p.id || p.productId || "");
@@ -1110,23 +1071,22 @@ export const SalesView: React.FC = () => {
         p.batches || p.stockBatches,
       );
       map.set(pId, {
+        ...p,
         id: pId,
         productId: pId,
         name,
         productName: name,
-        price: Number(p.price ?? p.salePrice ?? p.unitPrice ?? 0),
-        salePrice: Number(p.price ?? p.salePrice ?? p.unitPrice ?? 0),
-        unitPrice: Number(p.price ?? p.salePrice ?? p.unitPrice ?? 0),
-        cost: Number(p.cost ?? p.purchasePrice ?? 0),
         sku,
         code: sku,
-        category: p.category || "General",
-        unit: p.unit || "PCS",
-        imageUrl: p.imageUrl || p.image || (p as any).images?.[0] || "",
         batches,
-        stock: p.stock ?? 0,
-        status: p.status || "Active",
       });
+    });
+
+    // Also include any loaded stocks missing from productList
+    (stocks || []).forEach((s: any) => {
+      const pId = String(s.productId || s.id || "");
+      if (!pId || map.has(pId)) return;
+      map.set(pId, mapStockApiItemToSalesPickerProduct(s));
     });
 
     // Also include line items currently on the invoice so their names are retained
@@ -1174,11 +1134,14 @@ export const SalesView: React.FC = () => {
     }
     let cancelled = false;
     stockApi
-      .getStocks({ pagination_required: false, page_size: 100 })
+      .getStocks({ activeOnly: true, pagination_required: false, page_size: 200 })
       .then((res) => {
         if (cancelled) return;
         const raw = unpackProducts(res);
-        if (raw.length > 0) setStocks(raw.map(mapApiStockToInventoryStockItem));
+        if (raw.length > 0) {
+          setStocks(raw.map(mapApiStockToInventoryStockItem));
+          setProductList(raw.map(mapStockApiItemToSalesPickerProduct));
+        }
       })
       .catch(() => {
         /* keep the quantities already shown */
@@ -1211,7 +1174,7 @@ export const SalesView: React.FC = () => {
 
   const handleSelectProduct = (index: number, product: any) => {
     const prodId = product.productId || product.id;
-    handleItemProductChange(index, prodId);
+    handleItemProductChange(index, prodId, product);
     setOpenProductDropdownRow(null);
     setProductSearchQuery("");
   };
@@ -1276,15 +1239,14 @@ export const SalesView: React.FC = () => {
       billingAddress: "",
       shippingAddress: "",
       items: [initialItem],
-      withGst: true,
+      withGst: enableGst,
       gstType: "intra_state",
       overallDiscount: 0,
       shippingCharges: 0,
       otherCharges: 0,
-      paymentMethod: "Bank Transfer",
+      paymentMethod: "Cash",
       paymentSplits: [
-        { id: "ps_1", method: "Bank Transfer", amount: 0, referenceNo: "" },
-        { id: "ps_2", method: "Cash", amount: 0, referenceNo: "" },
+        { id: "ps_1", method: "Cash", amount: 0, referenceNo: "" },
       ],
       paymentTerms: "",
       paidAmount: 0,
@@ -1318,6 +1280,11 @@ export const SalesView: React.FC = () => {
       }
       targetSale = await withSalesReturns(targetSale);
     }
+    targetSale = await hydrateRecordFirmDetails(
+      targetSale,
+      activeFirms,
+      multiFirmEnabled,
+    );
     setSelectedSale(targetSale);
     setIsInvoiceModalOpen(true);
   };
@@ -1341,32 +1308,49 @@ export const SalesView: React.FC = () => {
         console.warn("Could not fetch fresh invoice details for editing:", err);
       }
     }
+    const activeSale = targetSale;
     const existingSplits: PaymentSplitItem[] =
-      sale.paymentSplits && sale.paymentSplits.length > 0
-        ? JSON.parse(JSON.stringify(sale.paymentSplits))
+      activeSale.paymentSplits && activeSale.paymentSplits.length > 0
+        ? JSON.parse(JSON.stringify(activeSale.paymentSplits))
         : [
             {
               id: "ps_1",
-              method: sale.paymentMethod || "Bank Transfer",
-              amount: sale.paidAmount || 0,
+              method: activeSale.paymentMethod || "Cash",
+              amount: activeSale.paidAmount || 0,
               referenceNo: "",
             },
           ];
 
     setFormData({
-      invoiceNo: sale.invoiceNo,
-      salesInvoiceManualNo: sale.salesInvoiceManualNo || "",
-      referenceNo: sale.referenceNo || "",
-      saleDate: sale.saleDate,
-      dueDate: sale.dueDate,
-      customerId: sale.customerId,
-      customerName: sale.customerName,
-      customerCompany: sale.customerCompany || "",
-      customerPhone: sale.customerPhone || "",
-      customerEmail: sale.customerEmail || "",
-      billingAddress: sale.billingAddress,
-      shippingAddress: sale.shippingAddress,
-      items: JSON.parse(JSON.stringify(sale.items)),
+      invoiceNo: activeSale.invoiceNo,
+      salesInvoiceManualNo: activeSale.salesInvoiceManualNo || "",
+      referenceNo: activeSale.referenceNo || "",
+      saleDate: activeSale.saleDate,
+      dueDate: activeSale.dueDate,
+      customerId: activeSale.customerId,
+      customerName: activeSale.customerName,
+      customerCompany: activeSale.customerCompany || "",
+      customerPhone: activeSale.customerPhone || "",
+      customerEmail: activeSale.customerEmail || "",
+      billingAddress: activeSale.billingAddress,
+      shippingAddress: activeSale.shippingAddress,
+      items: JSON.parse(JSON.stringify(activeSale.items)).map((it: any) => {
+        const synced = syncMirroredLineDiscounts({
+          quantity: Number(it.quantity) || 0,
+          unitPrice: Number(it.unitPrice ?? it.salesPrice ?? 0),
+          discountType: it.discountType,
+          discountPercent: it.discountPercent,
+          discountAmount: it.discountAmount,
+        });
+        return {
+          ...it,
+          discountType: synced.discountType,
+          discountPercent: synced.discountPercent,
+          discountAmount: synced.discountAmount,
+          isWholesaleApplied: Boolean(it.isWholesaleApplied),
+          _pricingFromStock: true,
+        };
+      }),
       withGst: sale.withGst !== undefined ? sale.withGst : true,
       gstType: sale.gstType || "intra_state",
       overallDiscount:
@@ -1375,8 +1359,23 @@ export const SalesView: React.FC = () => {
           : sale.totalDiscount || 0,
       shippingCharges: sale.shippingCharges,
       otherCharges: sale.otherCharges,
-      paymentMethod: sale.paymentMethod,
-      paymentSplits: existingSplits,
+      paymentMethod: resolvePaymentModeDisplayValue(
+        sale.paymentMethod,
+        sale.bankAccountId,
+        bankOptions,
+        sale.bankAccountName,
+      ) as any,
+      bankAccountId: sale.bankAccountId ?? null,
+      bankAccountName: sale.bankAccountName ?? null,
+      paymentSplits: existingSplits.map((sp) => ({
+        ...sp,
+        method: resolvePaymentModeDisplayValue(
+          sp.method,
+          sp.bankAccountId,
+          bankOptions,
+          sp.bankAccountName,
+        ) as any,
+      })),
       paymentTerms: sale.paymentTerms,
       paidAmount: sale.paidAmount,
       roundOff: Number((sale as any).roundOff) || 0,
@@ -1385,6 +1384,8 @@ export const SalesView: React.FC = () => {
       saleStatus: sale.saleStatus,
       salesperson: sale.salesperson,
       notes: sale.notes || "",
+      firmId: multiFirmEnabled ? sale.firmId || "" : "",
+      firmName: multiFirmEnabled ? sale.firmName || "" : "",
     });
     setEditingSale(sale);
     setIsFormModalOpen(true);
@@ -1423,7 +1424,21 @@ export const SalesView: React.FC = () => {
       customerEmail: sale.customerEmail || "",
       billingAddress: sale.billingAddress,
       shippingAddress: sale.shippingAddress,
-      items: JSON.parse(JSON.stringify(sale.items)),
+      items: JSON.parse(JSON.stringify(sale.items)).map((it: any) => {
+        const synced = syncMirroredLineDiscounts({
+          quantity: Number(it.quantity) || 0,
+          unitPrice: Number(it.unitPrice ?? it.salesPrice ?? 0),
+          discountType: it.discountType,
+          discountPercent: it.discountPercent,
+          discountAmount: it.discountAmount,
+        });
+        return {
+          ...it,
+          discountType: synced.discountType,
+          discountPercent: synced.discountPercent,
+          discountAmount: synced.discountAmount,
+        };
+      }),
       withGst: sale.withGst !== undefined ? sale.withGst : true,
       gstType: sale.gstType || "intra_state",
       overallDiscount:
@@ -1436,7 +1451,7 @@ export const SalesView: React.FC = () => {
       paymentSplits: [
         {
           id: "ps_1",
-          method: sale.paymentMethod || "Bank Transfer",
+          method: sale.paymentMethod || "Cash",
           amount: 0,
           referenceNo: "",
         },
@@ -1458,11 +1473,58 @@ export const SalesView: React.FC = () => {
   };
 
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
+  const lastSavedSaleRef = useRef<SaleTransaction | null>(null);
+
+  const activeFirmObj = useMemo(() => {
+    if (!multiFirmEnabled) return null;
+    if (formData.firmId) {
+      return activeFirms.find((f) => f.id === formData.firmId) || null;
+    }
+    if (formData.firmName) {
+      const target = formData.firmName.trim().toLowerCase();
+      return (
+        activeFirms.find((f) => f.name.trim().toLowerCase() === target) || null
+      );
+    }
+    return null;
+  }, [multiFirmEnabled, activeFirms, formData.firmId, formData.firmName]);
+
+  const activeCompanyProfile = useMemo(
+    () =>
+      resolveFirmDocumentProfile(
+        activeFirmObj,
+        companyProfile,
+        multiFirmEnabled,
+      ),
+    [activeFirmObj, companyProfile, multiFirmEnabled],
+  );
 
   const mapSaleToDocumentPrintOptions = (
     sale: SaleTransaction,
-  ): DocumentPrintOptions =>
-    mapSaleToDocumentPrintOptionsPure(sale, companyProfile);
+  ): DocumentPrintOptions => {
+    const { profile: docProfile, firmDisplayName } = resolveRecordFirmDocument(
+      sale,
+      activeFirms,
+      companyProfile,
+      multiFirmEnabled,
+    );
+    return mapSaleToDocumentPrintOptionsPure(sale, docProfile, firmDisplayName, {
+      showWholesaleBadge: itemSettings.wholesalePrice,
+    });
+  };
+
+  const selectedSaleFirmResolution = useMemo(
+    () =>
+      selectedSale
+        ? resolveRecordFirmDocument(
+            selectedSale,
+            activeFirms,
+            companyProfile,
+            multiFirmEnabled,
+          )
+        : null,
+    [selectedSale, activeFirms, companyProfile, multiFirmEnabled],
+  );
 
   // Adds the total of the invoice's sales returns (when the invoice response did not carry it).
   const withSalesReturns = async (
@@ -1493,16 +1555,21 @@ export const SalesView: React.FC = () => {
       const res = await commerceInvoiceApi.getInvoiceById(sale.id);
       if (res?.data) {
         const mapped = mapApiInvoiceToSaleTransaction(res.data);
-        return withSalesReturns({
+        const withReturns = await withSalesReturns({
           ...mapped,
           salesInvoiceManualNo:
             mapped.salesInvoiceManualNo || sale.salesInvoiceManualNo || "",
         });
+        return hydrateRecordFirmDetails(
+          withReturns,
+          activeFirms,
+          multiFirmEnabled,
+        );
       }
     } catch (err) {
       console.warn("Could not fetch latest invoice for print/download:", err);
     }
-    return sale;
+    return hydrateRecordFirmDetails(sale, activeFirms, multiFirmEnabled);
   };
 
   const handleDownloadSaleInvoice = async (listSale: SaleTransaction) => {
@@ -1538,20 +1605,47 @@ export const SalesView: React.FC = () => {
     const toastId = `dl-rcpt-${record.id}`;
     toast.loading(`Preparing payment receipt...`, { id: toastId });
     try {
-      const parentSale = sales.find((s) => s.invoiceNo === record.invoiceNo);
+      const matchedSale = sales.find(
+        (s) =>
+          ((record as any).invoiceId && s.id === (record as any).invoiceId) ||
+          (record.invoiceNo && s.invoiceNo === record.invoiceNo),
+      );
+      const hydratedParentSale = matchedSale
+        ? await hydrateRecordFirmDetails(
+            matchedSale,
+            activeFirms,
+            multiFirmEnabled,
+          )
+        : undefined;
+      const { profile: receiptProfile, firmDisplayName } =
+        resolveRecordFirmDocument(
+          hydratedParentSale,
+          activeFirms,
+          companyProfile,
+          multiFirmEnabled,
+        );
       const receiptOptions: DocumentPrintOptions = {
         docTypeTitle: "PAYMENT IN RECEIPT",
         docNo: record.referenceNo || record.id,
         docDate: record.paymentDate,
         status: record.status || "",
         statusColor: "emerald",
+        companyName: receiptProfile.companyName,
+        companySubtitle: receiptProfile.companySubtitle,
+        companyAddress: receiptProfile.companyAddress || undefined,
+        companyGstin: receiptProfile.companyGstin || undefined,
+        companyPhone: receiptProfile.companyPhone || undefined,
+        companyEmail: receiptProfile.companyEmail || undefined,
         partyTitle: "Received From (Customer)",
         partyName:
           (record as any).customerName ||
-          parentSale?.customerName ||
+          matchedSale?.customerName ||
           "",
         extraMeta: [
           { label: "Invoice No", value: record.invoiceNo },
+          ...(firmDisplayName
+            ? [{ label: "Firm", value: firmDisplayName }]
+            : []),
           ...((record as any).paymentMode || record.method
             ? [
                 {
@@ -1605,11 +1699,19 @@ export const SalesView: React.FC = () => {
   const handleToggleWithGst = (enableGst: boolean) => {
     setFormData((prev) => {
       const updatedItems = prev.items.map((it) => {
+        const synced = syncMirroredLineDiscounts({
+          quantity: it.quantity,
+          unitPrice: it.unitPrice,
+          discountType: it.discountType,
+          discountPercent: it.discountPercent,
+          discountAmount: it.discountAmount,
+        });
         const lineRes = calculateLineItem(
           {
             quantity: it.quantity,
             unitPrice: it.unitPrice,
-            discountPercent: it.discountPercent,
+            discountPercent: synced.calcDiscountPercent,
+            discountAmount: synced.calcDiscountAmount,
             taxPercent: it.taxPercent,
           },
           { withGst: enableGst, gstType: prev.gstType },
@@ -1665,52 +1767,54 @@ export const SalesView: React.FC = () => {
     [],
   );
 
-  // Handle URL Query Params / navigation state for creating sale with preselected customer
+  // Handle URL Query Params / navigation state for creating a new sale invoice (with optional preselected customer)
   useEffect(() => {
     const custId = searchParams.get("customerId");
     const shouldCreate = searchParams.get("createSale");
-    if (!custId || shouldCreate !== "true") return;
-
-    const navCustomer = (location.state as any)?.preselectedCustomer;
-    const matched =
-      (navCustomer && navCustomer.id === custId ? navCustomer : null) ||
-      customerList.find((c) => c.id === custId) ||
-      null;
+    if (shouldCreate !== "true") return;
 
     handleOpenCreateModal();
 
-    if (matched) {
-      pendingPreselectCustIdRef.current = null;
-      setCustomerList((prev) =>
-        prev.some((c) => c.id === matched.id) ? prev : [matched, ...prev],
-      );
-      setFormData((prev) => ({
-        ...prev,
-        ...buildCustomerFormPatch(matched, prev.paymentTerms || "Net 15 Days"),
-      }));
-    } else {
-      pendingPreselectCustIdRef.current = custId;
-      if (UUID_REGEX.test(custId)) {
-        customerApi
-          .getCustomerById(custId)
-          .then((res) => {
-            if (!res?.data || pendingPreselectCustIdRef.current !== custId) return;
-            const mapped = mapApiCustomerToSalesCustomer(res.data);
-            pendingPreselectCustIdRef.current = null;
-            setCustomerList((prev) =>
-              prev.some((c) => c.id === mapped.id) ? prev : [mapped, ...prev],
-            );
-            setFormData((prev) => ({
-              ...prev,
-              ...buildCustomerFormPatch(
-                mapped,
-                prev.paymentTerms || "Net 15 Days",
-              ),
-            }));
-          })
-          .catch((err) => {
-            console.warn("Could not prefill customer by ID in SalesView:", err);
-          });
+    if (custId) {
+      const navCustomer = (location.state as any)?.preselectedCustomer;
+      const matched =
+        (navCustomer && navCustomer.id === custId ? navCustomer : null) ||
+        customerList.find((c) => c.id === custId) ||
+        null;
+
+      if (matched) {
+        pendingPreselectCustIdRef.current = null;
+        setCustomerList((prev) =>
+          prev.some((c) => c.id === matched.id) ? prev : [matched, ...prev],
+        );
+        setFormData((prev) => ({
+          ...prev,
+          ...buildCustomerFormPatch(matched, prev.paymentTerms || "Net 15 Days"),
+        }));
+      } else {
+        pendingPreselectCustIdRef.current = custId;
+        if (UUID_REGEX.test(custId)) {
+          customerApi
+            .getCustomerById(custId)
+            .then((res) => {
+              if (!res?.data || pendingPreselectCustIdRef.current !== custId) return;
+              const mapped = mapApiCustomerToSalesCustomer(res.data);
+              pendingPreselectCustIdRef.current = null;
+              setCustomerList((prev) =>
+                prev.some((c) => c.id === mapped.id) ? prev : [mapped, ...prev],
+              );
+              setFormData((prev) => ({
+                ...prev,
+                ...buildCustomerFormPatch(
+                  mapped,
+                  prev.paymentTerms || "Net 15 Days",
+                ),
+              }));
+            })
+            .catch((err) => {
+              console.warn("Could not prefill customer by ID in SalesView:", err);
+            });
+        }
       }
     }
 
@@ -1769,8 +1873,12 @@ export const SalesView: React.FC = () => {
     });
   };
 
-  const handleItemProductChange = (index: number, prodId: string) => {
-    const prod = availableProducts.find((p) => p.id === prodId);
+  const handleItemProductChange = (
+    index: number,
+    prodId: string,
+    explicitProd?: any,
+  ) => {
+    const prod = explicitProd || availableProducts.find((p) => p.id === prodId);
     [
       "product",
       "quantity",
@@ -1790,36 +1898,87 @@ export const SalesView: React.FC = () => {
       if (!usedElsewhere) forgetBatchStock(oldProductId);
     }
     if (prod) void loadBatchStock(prod.id);
+    const partyRate =
+      itemSettings.partyWiseItemRate && prod
+        ? resolvePartyWiseItemRate(sales, {
+            partyId: formData.customerId,
+            partyName: formData.customerName,
+            partyIdField: "customerId",
+            partyNameField: "customerName",
+            dateField: "saleDate",
+            priceField: "unitPrice",
+            productId: prod.id,
+            sku: prod.sku,
+          })
+        : null;
+
     setFormData((prev) => {
       const newItems = [...prev.items];
-      const item = { ...newItems[index] };
+      const item = { ...newItems[index] } as any;
       if (prod) {
+        const validBatches = filterAvailableBatchesForSale(prod.batches);
         const activeBatch =
-          prod.batches?.find((b: any) => b.quantity > 0) || prod.batches?.[0];
+          prod.isBatchTracking !== false && validBatches.length > 0
+            ? validBatches[0]
+            : undefined;
         item.productId = prod.id;
-        item.productName = prod.name;
+        item.productName = prod.name || prod.productName;
         item.sku = prod.sku;
-        item.batch = activeBatch?.batchNo || "";
-        const defaultSalePrice = Number(
-          activeBatch?.sellingPrice ??
-            prod.price ??
-            (prod as any).salePrice ??
-            0,
+        item.itemType = isServiceStockItem(prod) ? "Service" : "Product";
+        item.batch =
+          itemSettings.batchNoEnabled && activeBatch ? activeBatch.batchNo : "";
+        item.batchId =
+          itemSettings.batchNoEnabled &&
+          activeBatch?.id &&
+          UUID_REGEX.test(String(activeBatch.id))
+            ? String(activeBatch.id)
+            : undefined;
+
+        const computedLine = computeSaleLineFromStock(
+          prod,
+          Number(item.quantity) || 0,
+          {
+            chosenBatch: activeBatch,
+            partyRate,
+            itemWiseTaxEnabled: itemSettings.itemWiseTax,
+            itemWiseDiscountEnabled: itemSettings.itemWiseDiscount,
+            wholesaleEnabled: itemSettings.wholesalePrice,
+          },
         );
-        item.salesPrice = defaultSalePrice;
-        item.unitPrice = defaultSalePrice;
-        if (defaultSalePrice === 0) {
+
+        item.salesPrice = computedLine.unitPrice;
+        item.unitPrice = computedLine.unitPrice;
+        item.taxPercent = computedLine.taxPercent;
+        item.isWholesaleApplied = computedLine.isWholesaleApplied;
+        const syncedDisc = syncMirroredLineDiscounts({
+          quantity: Number(item.quantity) || 0,
+          unitPrice: computedLine.unitPrice,
+          discountType: computedLine.discountType,
+          discountPercent: computedLine.discountPercent,
+          discountAmount: computedLine.discountAmount,
+        });
+        item.discountType = syncedDisc.discountType;
+        item.discountPercent = syncedDisc.discountPercent;
+        item.discountAmount = syncedDisc.discountAmount;
+        item._pricingFromStock = !computedLine.isPartyRateApplied;
+        item._isPartyRateApplied = computedLine.isPartyRateApplied;
+
+        if (partyRate !== null) {
+          toast.info(
+            `Applied last customer rate (₹${partyRate.toLocaleString("en-IN")}) for "${item.productName}".`,
+          );
+        } else if (computedLine.unitPrice === 0) {
           toast.warning(
-            `Product "${prod.name}" has no default Sale Price configured.`,
+            `Product "${item.productName}" has no default Sale Price configured.`,
           );
         }
-        // GST is applied only when the user picks a GST rate for the line; a product's own tax rate is not copied onto the line.
-        item.taxPercent = item.taxPercent ?? 0;
+
         const lineRes = calculateLineItem(
           {
             quantity: item.quantity || 1,
             unitPrice: item.unitPrice,
-            discountPercent: item.discountPercent || 0,
+            discountPercent: syncedDisc.calcDiscountPercent,
+            discountAmount: syncedDisc.calcDiscountAmount,
             taxPercent: item.taxPercent,
           },
           { withGst: prev.withGst, gstType: prev.gstType },
@@ -1829,12 +1988,19 @@ export const SalesView: React.FC = () => {
         item.productId = "";
         item.productName = "";
         item.sku = "";
+        item.itemType = undefined;
         item.batch = "";
+        item.batchId = undefined;
         item.purchasePrice = 0;
         item.salesPrice = 0;
         item.unitPrice = 0;
+        item.discountPercent = 0;
+        item.discountAmount = 0;
         item.taxPercent = 0;
         item.total = 0;
+        item.isWholesaleApplied = false;
+        item._pricingFromStock = false;
+        item._isPartyRateApplied = false;
       }
       newItems[index] = item;
       return { ...prev, items: newItems };
@@ -1847,31 +2013,67 @@ export const SalesView: React.FC = () => {
     clearFormError("totals");
     setFormData((prev) => {
       const newItems = [...prev.items];
-      const item = { ...newItems[index] };
+      const item = { ...newItems[index] } as any;
       item.batch = batchNo;
       const prod = availableProducts.find((p) => p.id === item.productId);
-      const selectedBatch = prod?.batches?.find(
-        (b: any) => b.batchNo === batchNo,
-      );
-      if (selectedBatch) {
-        if (selectedBatch.sellingPrice) {
-          item.unitPrice = selectedBatch.sellingPrice;
-          item.salesPrice = selectedBatch.sellingPrice;
-        }
-        if (selectedBatch.costPrice) {
-          item.purchasePrice = selectedBatch.costPrice;
-        }
-        const lineRes = calculateLineItem(
-          {
-            quantity: item.quantity || 1,
-            unitPrice: item.unitPrice || 0,
-            discountPercent: item.discountPercent || 0,
-            taxPercent: item.taxPercent,
-          },
-          { withGst: prev.withGst, gstType: prev.gstType },
-        );
-        item.total = lineRes.lineTotal;
+      const liveProductBatches = getStockBatches(item.productId);
+      const selectedBatch =
+        liveProductBatches.find((b: any) => b.batchNo === batchNo) ||
+        prod?.batches?.find((b: any) => b.batchNo === batchNo);
+      item.batchId =
+        selectedBatch?.id && UUID_REGEX.test(String(selectedBatch.id))
+          ? String(selectedBatch.id)
+          : undefined;
+      if (selectedBatch?.costPrice) {
+        item.purchasePrice = selectedBatch.costPrice;
       }
+      if (prod && !item._isPartyRateApplied) {
+        const computedLine = computeSaleLineFromStock(
+          prod,
+          Number(item.quantity) || 0,
+          {
+            chosenBatch: selectedBatch,
+            itemWiseTaxEnabled: itemSettings.itemWiseTax,
+            itemWiseDiscountEnabled: itemSettings.itemWiseDiscount,
+            wholesaleEnabled: itemSettings.wholesalePrice,
+          },
+        );
+        item.unitPrice = computedLine.unitPrice;
+        item.salesPrice = computedLine.unitPrice;
+        item.isWholesaleApplied = computedLine.isWholesaleApplied;
+        const syncedDisc = syncMirroredLineDiscounts({
+          quantity: Number(item.quantity) || 0,
+          unitPrice: computedLine.unitPrice,
+          discountType: computedLine.discountType,
+          discountPercent: computedLine.discountPercent,
+          discountAmount: computedLine.discountAmount,
+        });
+        item.discountType = syncedDisc.discountType;
+        item.discountPercent = syncedDisc.discountPercent;
+        item.discountAmount = syncedDisc.discountAmount;
+        item._pricingFromStock = true;
+      } else if (selectedBatch?.sellingPrice) {
+        item.unitPrice = selectedBatch.sellingPrice;
+        item.salesPrice = selectedBatch.sellingPrice;
+      }
+      const batchDisc = syncMirroredLineDiscounts({
+        quantity: Number(item.quantity) || 0,
+        unitPrice: item.unitPrice || 0,
+        discountType: item.discountType,
+        discountPercent: item.discountPercent,
+        discountAmount: item.discountAmount,
+      });
+      const lineRes = calculateLineItem(
+        {
+          quantity: item.quantity || 1,
+          unitPrice: item.unitPrice || 0,
+          discountPercent: batchDisc.calcDiscountPercent,
+          discountAmount: batchDisc.calcDiscountAmount,
+          taxPercent: item.taxPercent,
+        },
+        { withGst: prev.withGst, gstType: prev.gstType },
+      );
+      item.total = lineRes.lineTotal;
       newItems[index] = item;
       return { ...prev, items: newItems };
     });
@@ -1891,45 +2093,81 @@ export const SalesView: React.FC = () => {
     clearFormError("totals");
     setFormData((prev) => {
       const newItems = [...prev.items];
-      const item = { ...newItems[index] };
+      const item = { ...newItems[index] } as any;
       const qty = field === "quantity" ? sanitizedVal : item.quantity || 0;
-      const unitPrice =
+      let unitPrice =
         field === "unitPrice" ? sanitizedVal : item.unitPrice || 0;
       const taxPercent =
         field === "taxPercent" ? sanitizedVal : item.taxPercent || 0;
-      const gross = qty * unitPrice;
 
       let discountPercent = item.discountPercent || 0;
       let discountAmount = item.discountAmount || 0;
+      let nextDiscountType: "percent" | "amount" =
+        item.discountType === "amount" ? "amount" : "percent";
+
+      if (field === "quantity" && item._pricingFromStock && !item._isPartyRateApplied && item.productId) {
+        const prod = availableProducts.find((p) => p.id === item.productId);
+        if (prod) {
+          const liveProductBatches = getStockBatches(item.productId);
+          const selectedBatch =
+            liveProductBatches.find((b: any) => b.batchNo === item.batch) ||
+            prod?.batches?.find((b: any) => b.batchNo === item.batch);
+          const computedLine = computeSaleLineFromStock(prod, qty, {
+            chosenBatch: selectedBatch,
+            itemWiseTaxEnabled: itemSettings.itemWiseTax,
+            itemWiseDiscountEnabled: itemSettings.itemWiseDiscount,
+            wholesaleEnabled: itemSettings.wholesalePrice,
+          });
+          unitPrice = computedLine.unitPrice;
+          item.salesPrice = unitPrice;
+          item.isWholesaleApplied = computedLine.isWholesaleApplied;
+          nextDiscountType = computedLine.discountType;
+          discountPercent = computedLine.discountPercent;
+          discountAmount = computedLine.discountAmount;
+        }
+      }
 
       if (field === "discountPercent") {
-        item.discountType = "percent";
+        item._pricingFromStock = false;
+        nextDiscountType = "percent";
         discountPercent = Math.min(100, sanitizedVal);
         discountAmount = 0;
-        item.discountPercent = discountPercent;
-        item.discountAmount = 0;
       } else if (field === "discountAmount") {
-        item.discountType = "amount";
-        discountAmount = Math.min(gross, sanitizedVal);
+        item._pricingFromStock = false;
+        nextDiscountType = "amount";
         discountPercent = 0;
-        item.discountAmount = discountAmount;
-        item.discountPercent = 0;
-      } else if (field === "quantity" || field === "unitPrice") {
-        item[field] = sanitizedVal;
+        discountAmount = sanitizedVal;
+      } else if (field === "unitPrice") {
+        item._pricingFromStock = false;
+        item.isWholesaleApplied = false;
+        item.unitPrice = sanitizedVal;
+      } else if (field === "quantity") {
+        item.quantity = sanitizedVal;
       } else {
-        (item as any)[field] = sanitizedVal;
+        item[field] = sanitizedVal;
       }
+
+      const syncedDisc = syncMirroredLineDiscounts({
+        quantity: qty,
+        unitPrice,
+        discountType: nextDiscountType,
+        discountPercent,
+        discountAmount,
+      });
 
       item.quantity = qty;
       item.unitPrice = unitPrice;
       item.taxPercent = taxPercent;
+      item.discountType = syncedDisc.discountType;
+      item.discountPercent = syncedDisc.discountPercent;
+      item.discountAmount = syncedDisc.discountAmount;
 
       const lineRes = calculateLineItem(
         {
           quantity: qty,
           unitPrice,
-          discountPercent,
-          discountAmount,
+          discountPercent: syncedDisc.calcDiscountPercent,
+          discountAmount: syncedDisc.calcDiscountAmount,
           taxPercent,
         },
         { withGst: prev.withGst, gstType: prev.gstType },
@@ -1987,12 +2225,22 @@ export const SalesView: React.FC = () => {
           );
     const paid = Math.max(0, rawPaid);
     const docTotals = calculateDocumentTotals({
-      items: formData.items.map((it) => ({
-        quantity: it.quantity,
-        unitPrice: it.unitPrice,
-        discountPercent: it.discountPercent,
-        taxPercent: it.taxPercent,
-      })),
+      items: formData.items.map((it) => {
+        const synced = syncMirroredLineDiscounts({
+          quantity: it.quantity,
+          unitPrice: it.unitPrice,
+          discountType: it.discountType,
+          discountPercent: it.discountPercent,
+          discountAmount: it.discountAmount,
+        });
+        return {
+          quantity: it.quantity,
+          unitPrice: it.unitPrice,
+          discountPercent: synced.calcDiscountPercent,
+          discountAmount: synced.calcDiscountAmount,
+          taxPercent: it.taxPercent,
+        };
+      }),
       withGst: formData.withGst,
       gstType: formData.gstType,
       overallDiscount: Number(formData.overallDiscount) || 0,
@@ -2043,7 +2291,7 @@ export const SalesView: React.FC = () => {
             : [
                 {
                   id: "ps_1",
-                  method: prev.paymentMethod || "Bank Transfer",
+                  method: prev.paymentMethod || "Cash",
                   amount: calculatedTotals.grandTotal,
                   referenceNo: "",
                 },
@@ -2058,11 +2306,18 @@ export const SalesView: React.FC = () => {
     0,
     splitRows,
   );
+  const allowedSalesPaymentMethods = useMemo(
+    () => [
+      ...SALES_SPLIT_PAYMENT_METHODS,
+      ...bankOptions.map((b) => b.value),
+    ],
+    [bankOptions],
+  );
   const splitValidation = validateSplit(
     calculatedTotals.grandTotal,
     0,
     splitRows,
-    SALES_SPLIT_PAYMENT_METHODS,
+    allowedSalesPaymentMethods,
   );
 
   // Every time the form opens (or another invoice is edited) it starts in Single mode with one empty entry
@@ -2092,7 +2347,7 @@ export const SalesView: React.FC = () => {
           : [
               {
                 id: "ps_1",
-                method: prev.paymentMethod || "Bank Transfer",
+                method: prev.paymentMethod || "Cash",
                 amount: 0,
                 referenceNo: "",
               },
@@ -2111,7 +2366,7 @@ export const SalesView: React.FC = () => {
         {
           ...newSplitRow(
             makeSplitRowId(),
-            (SALES_SPLIT_PAYMENT_METHODS as string[]).includes(m as string)
+            (allowedSalesPaymentMethods as string[]).includes(m as string)
               ? (m as any)
               : "Cash",
           ),
@@ -2146,6 +2401,15 @@ export const SalesView: React.FC = () => {
       .reduce((acc, o) => acc + (Number(o.quantity) || 0), 0);
   };
 
+  const getProductStockCredit = (it: SaleProductItem): number => {
+    if (!editingSale || !UUID_REGEX.test(editingSale.id)) return 0;
+    if (editingSale.invoiceStatus === "Draft") return 0;
+    const pid = it.productId || resolveProductId(it);
+    return (editingSale.items || [])
+      .filter((o) => o.productId === pid)
+      .reduce((acc, o) => acc + (Number(o.quantity) || 0), 0);
+  };
+
   const getProductStockQty = (productId: string): number | undefined => {
     const matched = availableProducts.find(
       (p: any) => p.productId === productId || p.id === productId,
@@ -2153,22 +2417,36 @@ export const SalesView: React.FC = () => {
     return matched?.stockQty;
   };
 
+  const getLineItemType = (
+    productId: string,
+    it: SaleProductItem,
+  ): string | undefined => {
+    if (it.itemType) return it.itemType;
+    const matched = availableProducts.find(
+      (p: any) => p.productId === productId || p.id === productId,
+    );
+    return matched?.itemType;
+  };
+
   const buildInvoiceValidationContext = (
     checkStock: boolean,
   ): InvoiceValidationContext => ({
     totals: calculatedTotals,
     checkStock,
+    enforceStopSale,
     resolveProductId,
+    getItemType: getLineItemType,
     availableStock: getLineAvailableStock,
     stockCredit: getLineStockCredit,
+    productStockCredit: getProductStockCredit,
     productStockQty: getProductStockQty,
   });
 
   // LIVE stock errors (explicit exception to submit-first): recomputed whenever quantities, products,
-  // batches or the loaded stock change, so the Qty cell reacts immediately. Never a toast.
+  // batches, or the loaded stock / settings change, so the Qty cell reacts immediately. Never a toast.
   const liveStockErrors = useMemo<FieldErrors>(() => {
-    if (!isFormModalOpen) return {};
-    const batchErrs = validateBatchStock(
+    if (!isFormModalOpen || !enforceStopSale) return {};
+    return computeNegativeStockLineErrors(
       formData.items.map((it) =>
         isInvoiceRowBlank(it)
           ? {}
@@ -2176,25 +2454,32 @@ export const SalesView: React.FC = () => {
               id: it.id,
               productId: it.productId || resolveProductId(it),
               productName: it.productName,
+              itemType: it.itemType,
               batch: it.batch,
               quantity: it.quantity,
             },
       ),
       {
-        getAvailable: (_l, i) => getLineAvailableStock(formData.items[i]),
-        credit: (_l, i) => getLineStockCredit(formData.items[i]),
+        enforceStopSale,
+        getItemType: (pid, it) => getLineItemType(pid, it as SaleProductItem),
+        getBatchAvailable: (pid, batchNo) => {
+          const idx = formData.items.findIndex(
+            (row) =>
+              !isInvoiceRowBlank(row) &&
+              (resolveProductId(row) || row.productId) === pid &&
+              (row.batch || "") === batchNo,
+          );
+          return idx >= 0 ? getLineAvailableStock(formData.items[idx]) : null;
+        },
+        getProductStockQty,
+        getBatchCredit: (_l, i) => getLineStockCredit(formData.items[i]),
+        getProductCredit: (_l, i) => getProductStockCredit(formData.items[i]),
       },
     );
-    return appendZeroStockErrors(formData.items, {
-      errors: batchErrs,
-      resolveProductId: (it) =>
-        isInvoiceRowBlank(it) ? undefined : resolveProductId(it),
-      getProductStockQty,
-      getCredit: (_l, i) => getLineStockCredit(formData.items[i]),
-    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     isFormModalOpen,
+    enforceStopSale,
     formData.items,
     editingSale,
     batchStock.version,
@@ -2210,10 +2495,10 @@ export const SalesView: React.FC = () => {
         formData,
         buildInvoiceValidationContext(lastCheckStockRef.current),
       ),
-    [formData, calculatedTotals],
+    [formData, calculatedTotals, enforceStopSale],
   );
 
-  // Maps backend `error.fields` onto the form and shows a friendly toast for system errors.
+  // Maps backend `error.fields` onto the form and shows exact stock/field messages.
   const handleInvoiceSaveError = (err: any, fallback: string) => {
     const raw = extractApiFieldErrors(err);
     const mapped: FieldErrors = {};
@@ -2221,25 +2506,22 @@ export const SalesView: React.FC = () => {
       const mk = mapInvoiceApiErrorKey(k);
       if (!(mk in mapped)) mapped[mk] = v;
     });
-    // A stock rejection from the backend is shown inline on the quantity field in friendly wording.
-    const stockWording = /stock|insufficient|not enough|available|quantity/i;
-    let stockRejected = false;
-    Object.keys(mapped).forEach((k) => {
-      if (/^items.d+.quantity$/.test(k) && stockWording.test(mapped[k])) {
-        mapped[k] =
-          "Not enough stock is available in this batch. Please reduce the quantity.";
-        stockRejected = true;
-      }
-    });
+    const stockRejected =
+      isStockRejectionApiError(err) ||
+      Object.keys(mapped).some((k) => /^items\.\d+\.quantity$/.test(k));
     if (stockRejected) {
       // Stock changed since the form was opened: pull fresh figures for the next check.
       void refreshBatchStock(formData.items.map((it) => it.productId));
+      void fetchLiveProducts();
     }
+    const stockMessages = stockRejected ? extractApiStockErrorMessages(err) : [];
     const keys = Object.keys(mapped);
     if (keys.length > 0) {
       mergeFormErrors(mapped);
       requestAnimationFrame(() => focusField(keys[0]));
-      if (!stockRejected) {
+      if (stockMessages.length > 1) {
+        toast.error(stockMessages.join(" • "));
+      } else if (!stockRejected) {
         toast.error(
           getApiErrorMessage(
             err,
@@ -2247,6 +2529,9 @@ export const SalesView: React.FC = () => {
           ),
         );
       }
+    } else if (stockMessages.length > 0) {
+      mergeFormErrors({ items: stockMessages.join(" • ") });
+      toast.error(stockMessages.join(" • "));
     } else {
       toast.error(getApiErrorMessage(err, fallback));
     }
@@ -2306,11 +2591,133 @@ export const SalesView: React.FC = () => {
       const primaryPaymentMethod =
         formData.paymentSplits[0]?.method ||
         formData.paymentMethod ||
-        "Bank Transfer";
+        "Cash";
 
       const isEdit = Boolean(
         editingSale && editingSale.id && UUID_REGEX.test(editingSale.id),
       );
+
+      // Bulk conversion from Sale Orders / Delivery Challans: call ONLY the respective
+      // `/commerce/orders/bulk-convert` or `/commerce/challans/bulk-convert` API once confirmed,
+      // skipping redundant createInvoice and per-document status PATCH calls.
+      const bulkSrcInfo = !isEdit ? convertSourceRef.current : null;
+      if (
+        bulkSrcInfo?.conversionMode === "bulk" &&
+        (bulkSrcInfo.sourceType === "Order" ||
+          bulkSrcInfo.sourceType === "Challan")
+      ) {
+        const isOrderBulk = bulkSrcInfo.sourceType === "Order";
+        const bulkSources =
+          bulkSrcInfo.sources && bulkSrcInfo.sources.length > 0
+            ? bulkSrcInfo.sources
+            : bulkSrcInfo.sourceId
+              ? [{ id: bulkSrcInfo.sourceId, no: bulkSrcInfo.sourceNo || "" }]
+              : [];
+        const validUuids = bulkSources
+          .map((s) => s.id)
+          .filter((id) => UUID_REGEX.test(id));
+
+        if (validUuids.length === 0) {
+          toast.error(
+            `No valid ${isOrderBulk ? "sale orders" : "delivery challans"} selected to convert.`,
+          );
+          return false;
+        }
+
+        const bulkRes = isOrderBulk
+          ? await commerceSaleOrderApi.bulkConvertOrders({
+              orderIds: validUuids,
+            })
+          : await commerceDeliveryChallanApi.bulkConvertChallans({
+              challanIds: validUuids,
+            });
+
+        const convertedItems = bulkRes?.data?.converted || [];
+        const failedItems = bulkRes?.data?.failed || [];
+
+        if (convertedItems.length === 0 && failedItems.length > 0) {
+          toast.error(
+            failedItems[0]?.message ||
+              `Failed to bulk convert ${isOrderBulk ? "sale orders" : "delivery challans"}.`,
+          );
+          return false;
+        }
+
+        const itemsToRecord =
+          convertedItems.length > 0
+            ? convertedItems
+            : bulkSources.map((s) => ({
+                id: s.id,
+                sourceNo: s.no,
+                invoiceId: undefined,
+                invoiceNo: undefined,
+              }));
+
+        for (const item of itemsToRecord) {
+          if (isOrderBulk) {
+            syncOrderStatusInStorage(
+              item.id || item.sourceNo || "",
+              "Converted",
+              {
+                type: "Invoice",
+                documentNo: item.invoiceNo || "",
+                id: item.invoiceId,
+              },
+            );
+          }
+          recordDocumentConversion({
+            fromType: isOrderBulk ? "Order" : "Challan",
+            fromId: item.id || undefined,
+            fromNo: item.sourceNo || undefined,
+            toType: "Invoice",
+            toId: item.invoiceId || undefined,
+            toNo: item.invoiceNo || undefined,
+            partyName: formData.customerName,
+            customerId: resolvedCustomerId || "",
+            grandTotal,
+          });
+        }
+
+        validItems.forEach((it) => forgetBatchStock(it.productId));
+        dispatch(
+          baseApi.util.invalidateTags([
+            {
+              type: isOrderBulk ? "SaleOrder" : "DeliveryChallan",
+              id: "LIST",
+            },
+            { type: "SalesInvoice", id: "LIST" },
+            { type: "Batch", id: "LIST" },
+            { type: "Stock", id: "LIST" },
+            { type: "Customer", id: "LIST" },
+            "NumberingSetting",
+          ]),
+        );
+
+        convertSourceRef.current = null;
+        setIsBulkAttachConversion(false);
+        setIsFormModalOpen(false);
+        setEditingSale(null);
+        resetFormErrors();
+
+        const convertedCount = convertedItems.length || validUuids.length;
+        const createdInvoiceNos = convertedItems
+          .map((c) => c.invoiceNo)
+          .filter(Boolean)
+          .join(", ");
+        toast.success(
+          createdInvoiceNos
+            ? `Converted ${convertedCount} ${isOrderBulk ? "Sale Order(s)" : "Delivery Challan(s)"} to ${createdInvoiceNos}.`
+            : `Successfully converted ${convertedCount} ${isOrderBulk ? "Sale Order(s)" : "Delivery Challan(s)"} to Sales Invoice(s)!`,
+        );
+        if (failedItems.length > 0) {
+          toast.warning(
+            `${failedItems.length} ${isOrderBulk ? "sale order(s)" : "delivery challan(s)"} could not be converted.`,
+          );
+        }
+
+        await fetchSalesInvoices();
+        return true;
+      }
 
       const salePayload: SaleTransaction = {
         id: isEdit ? editingSale!.id : `sale_${Date.now()}`,
@@ -2322,6 +2729,8 @@ export const SalesView: React.FC = () => {
         saleDate: formData.saleDate,
         dueDate: formData.dueDate,
         customerId: resolvedCustomerId || "",
+        firmId: multiFirmEnabled && formData.firmId ? formData.firmId : undefined,
+        firmName: multiFirmEnabled && formData.firmName ? formData.firmName : undefined,
         customerName: formData.customerName,
         customerCompany: formData.customerCompany || undefined,
         customerPhone: formData.customerPhone || undefined,
@@ -2344,10 +2753,27 @@ export const SalesView: React.FC = () => {
         grandTotal: grandTotal,
         paidAmount: currentPaid,
         balance: balance,
-        paymentMethod: primaryPaymentMethod as any,
-        paymentSplits: formData.paymentSplits.filter(
-          (p) => Number(p.amount) > 0,
-        ),
+        paymentMethod: (resolveBankAccountId(primaryPaymentMethod, bankOptions)
+          ? "Bank Transfer"
+          : normalizeCommercePaymentType(primaryPaymentMethod)) as any,
+        bankAccountId: !isSplitMode
+          ? (resolveBankAccountId(primaryPaymentMethod, bankOptions) ?? null)
+          : null,
+        paymentSplits: formData.paymentSplits
+          .filter((p) => Number(p.amount) > 0)
+          .map((p) => {
+            const splitBankId =
+              p.bankAccountId ||
+              resolveBankAccountId(p.method, bankOptions) ||
+              null;
+            return {
+              ...p,
+              method: (splitBankId
+                ? "Bank Transfer"
+                : normalizeCommercePaymentType(p.method)) as any,
+              ...(splitBankId ? { bankAccountId: splitBankId } : {}),
+            };
+          }),
         paymentRecords:
           editingSale?.paymentRecords || formData.paymentRecords || [],
         paymentTerms: formData.paymentTerms || "Net 15 Days",
@@ -2405,6 +2831,7 @@ export const SalesView: React.FC = () => {
           };
         }
         void billDraft.finalize();
+        dispatch(baseApi.util.invalidateTags(["NumberingSetting"]));
       }
 
       if (
@@ -2448,6 +2875,7 @@ export const SalesView: React.FC = () => {
           baseApi.util.invalidateTags([
             { type: "Stock", id: "LIST" },
             { type: "Product", id: "LIST" },
+            "NumberingSetting",
           ]),
         );
 
@@ -2482,11 +2910,16 @@ export const SalesView: React.FC = () => {
           let splitSaved = 0;
           const splitToRecord = isSplitMode ? activeSplitRows(splitRows) : [];
           try {
+            const singleBankId = resolveBankAccountId(
+              primaryPaymentMethod,
+              bankOptions,
+            );
             const payInPayload: any = {
               date:
                 savedApiSale.saleDate || new Date().toISOString().split("T")[0],
               partyName: savedApiSale.customerName,
               paymentType: normalizeCommercePaymentType(primaryPaymentMethod),
+              ...(singleBankId ? { bankAccountId: singleBankId } : {}),
               receivedAmount: currentPaid,
               invoiceNo: savedApiSale.invoiceNo,
               referenceNo: savedApiSale.referenceNo || savedApiSale.invoiceNo,
@@ -2506,10 +2939,14 @@ export const SalesView: React.FC = () => {
                 const fields = splitRowToPaymentFields(
                   row,
                   savedApiSale.invoiceNo,
+                  bankOptions,
                 );
                 await commercePaymentInApi.createPaymentIn({
                   ...payInPayload,
                   paymentType: normalizeCommercePaymentType(fields.paymentType),
+                  ...(fields.bankAccountId
+                    ? { bankAccountId: fields.bankAccountId }
+                    : {}),
                   receivedAmount: fields.amount,
                   referenceNo: fields.referenceNo || payInPayload.referenceNo,
                   notes: fields.notes,
@@ -2614,41 +3051,45 @@ export const SalesView: React.FC = () => {
           );
         }
 
-        // B. Originating from Sale Order
+        // B. Originating from Sale Order(s)
         if (srcType === "Order" || refNo.startsWith("SO-")) {
-          const orderId = srcId || "";
-          const orderNo = srcInfo?.sourceNo || refNo;
-          if (orderId && UUID_REGEX.test(orderId)) {
-            try {
-              await commerceSaleOrderApi.updateStatus(orderId, "Converted");
-            } catch (soErr) {
-              console.warn("Backend order status update notice:", soErr);
+          const orderSources =
+            srcInfo?.sources && srcInfo.sources.length > 0
+              ? srcInfo.sources
+              : [{ id: srcId || "", no: srcInfo?.sourceNo || refNo }];
+          const invalidationTags: Array<
+            { type: "SaleOrder"; id: string } | { type: "SalesInvoice"; id: string }
+          > = [{ type: "SaleOrder", id: "LIST" }];
+
+          for (const src of orderSources) {
+            const orderId = src.id || "";
+            const orderNo = src.no || "";
+            if (orderId && UUID_REGEX.test(orderId)) {
+              try {
+                await commerceSaleOrderApi.updateStatus(orderId, "Converted");
+              } catch (soErr) {
+                console.warn("Backend order status update notice:", soErr);
+              }
+              invalidationTags.push({ type: "SaleOrder", id: orderId });
             }
+            syncOrderStatusInStorage(orderId || orderNo, "Converted", {
+              type: "Invoice",
+              documentNo: savedApiSale.invoiceNo,
+              id: savedApiSale.id,
+            });
+            recordDocumentConversion({
+              fromType: "Order",
+              fromId: orderId || undefined,
+              fromNo: orderNo || undefined,
+              toType: "Invoice",
+              toId: savedApiSale.id,
+              toNo: savedApiSale.invoiceNo,
+              partyName: savedApiSale.customerName,
+              customerId: savedApiSale.customerId,
+              grandTotal: savedApiSale.grandTotal,
+            });
           }
-          syncOrderStatusInStorage(orderId || orderNo, "Converted", {
-            type: "Invoice",
-            documentNo: savedApiSale.invoiceNo,
-            id: savedApiSale.id,
-          });
-          recordDocumentConversion({
-            fromType: "Order",
-            fromId: orderId || undefined,
-            fromNo: orderNo || undefined,
-            toType: "Invoice",
-            toId: savedApiSale.id,
-            toNo: savedApiSale.invoiceNo,
-            partyName: savedApiSale.customerName,
-            customerId: savedApiSale.customerId,
-            grandTotal: savedApiSale.grandTotal,
-          });
-          dispatch(
-            baseApi.util.invalidateTags([
-              { type: "SaleOrder", id: "LIST" },
-              ...(orderId && UUID_REGEX.test(orderId)
-                ? [{ type: "SaleOrder" as const, id: orderId }]
-                : []),
-            ]),
-          );
+          dispatch(baseApi.util.invalidateTags(invalidationTags));
         }
 
         // C. Originating from Proforma Invoice
@@ -2685,40 +3126,44 @@ export const SalesView: React.FC = () => {
           );
         }
 
-        // D. Originating from Delivery Challan
+        // D. Originating from Delivery Challan(s)
         if (srcType === "Challan" || refNo.startsWith("DC-")) {
-          const challanId = srcId || "";
-          const challanNo = srcInfo?.sourceNo || refNo;
-          // Mark the source delivery challan as Converted in the backend
-          if (challanId && UUID_REGEX.test(challanId)) {
-            try {
-              await commerceDeliveryChallanApi.updateStatus(
-                challanId,
-                "Converted",
-              );
-            } catch (dcErr) {
-              console.warn("Backend challan status update notice:", dcErr);
+          const challanSources =
+            srcInfo?.sources && srcInfo.sources.length > 0
+              ? srcInfo.sources
+              : [{ id: srcId || "", no: srcInfo?.sourceNo || refNo }];
+          const invalidationTags: Array<
+            { type: "DeliveryChallan"; id: string } | { type: "SalesInvoice"; id: string }
+          > = [{ type: "DeliveryChallan", id: "LIST" }];
+
+          for (const src of challanSources) {
+            const challanId = src.id || "";
+            const challanNo = src.no || "";
+            // Mark the source delivery challan as Converted in the backend
+            if (challanId && UUID_REGEX.test(challanId)) {
+              try {
+                await commerceDeliveryChallanApi.updateStatus(
+                  challanId,
+                  "Converted",
+                );
+              } catch (dcErr) {
+                console.warn("Backend challan status update notice:", dcErr);
+              }
+              invalidationTags.push({ type: "DeliveryChallan", id: challanId });
             }
+            recordDocumentConversion({
+              fromType: "Challan",
+              fromId: challanId || undefined,
+              fromNo: challanNo || undefined,
+              toType: "Invoice",
+              toId: savedApiSale.id,
+              toNo: savedApiSale.invoiceNo,
+              partyName: savedApiSale.customerName,
+              customerId: savedApiSale.customerId,
+              grandTotal: savedApiSale.grandTotal,
+            });
           }
-          recordDocumentConversion({
-            fromType: "Challan",
-            fromId: challanId || undefined,
-            fromNo: challanNo || undefined,
-            toType: "Invoice",
-            toId: savedApiSale.id,
-            toNo: savedApiSale.invoiceNo,
-            partyName: savedApiSale.customerName,
-            customerId: savedApiSale.customerId,
-            grandTotal: savedApiSale.grandTotal,
-          });
-          dispatch(
-            baseApi.util.invalidateTags([
-              { type: "DeliveryChallan", id: "LIST" },
-              ...(challanId && UUID_REGEX.test(challanId)
-                ? [{ type: "DeliveryChallan" as const, id: challanId }]
-                : []),
-            ]),
-          );
+          dispatch(baseApi.util.invalidateTags(invalidationTags));
         }
 
         // Clear conversion source ref
@@ -2726,6 +3171,7 @@ export const SalesView: React.FC = () => {
       }
       setIsFormModalOpen(false);
       setEditingSale(null);
+      lastSavedSaleRef.current = savedApiSale;
       setSelectedSale(savedApiSale);
 
       toast.success(
@@ -2786,7 +3232,7 @@ export const SalesView: React.FC = () => {
       const primaryPaymentMethod =
         formData.paymentSplits[0]?.method ||
         formData.paymentMethod ||
-        "Bank Transfer";
+        "Cash";
 
       const isEdit = Boolean(
         editingSale && editingSale.id && UUID_REGEX.test(editingSale.id),
@@ -2802,6 +3248,8 @@ export const SalesView: React.FC = () => {
         saleDate: formData.saleDate,
         dueDate: formData.dueDate,
         customerId: resolvedCustomerId || "",
+        firmId: multiFirmEnabled && formData.firmId ? formData.firmId : undefined,
+        firmName: multiFirmEnabled && formData.firmName ? formData.firmName : undefined,
         customerName: formData.customerName,
         customerCompany: formData.customerCompany || undefined,
         customerPhone: formData.customerPhone || undefined,
@@ -2824,10 +3272,27 @@ export const SalesView: React.FC = () => {
         grandTotal: grandTotal,
         paidAmount: currentPaid,
         balance: balance,
-        paymentMethod: primaryPaymentMethod as any,
-        paymentSplits: formData.paymentSplits.filter(
-          (p) => Number(p.amount) > 0,
-        ),
+        paymentMethod: (resolveBankAccountId(primaryPaymentMethod, bankOptions)
+          ? "Bank Transfer"
+          : normalizeCommercePaymentType(primaryPaymentMethod)) as any,
+        bankAccountId: !isSplitMode
+          ? (resolveBankAccountId(primaryPaymentMethod, bankOptions) ?? null)
+          : null,
+        paymentSplits: formData.paymentSplits
+          .filter((p) => Number(p.amount) > 0)
+          .map((p) => {
+            const splitBankId =
+              p.bankAccountId ||
+              resolveBankAccountId(p.method, bankOptions) ||
+              null;
+            return {
+              ...p,
+              method: (splitBankId
+                ? "Bank Transfer"
+                : normalizeCommercePaymentType(p.method)) as any,
+              ...(splitBankId ? { bankAccountId: splitBankId } : {}),
+            };
+          }),
         paymentRecords: formData.paymentRecords || [],
         paymentTerms: formData.paymentTerms || "Net 15 Days",
         paymentStatus: paymentStatus,
@@ -2875,6 +3340,7 @@ export const SalesView: React.FC = () => {
           };
         }
         void billDraft.finalize();
+        dispatch(baseApi.util.invalidateTags(["NumberingSetting"]));
       }
 
       saveSale(savedApiSale);
@@ -3036,8 +3502,9 @@ export const SalesView: React.FC = () => {
     if (mode === "print") {
       setIsFormModalOpen(false);
       setIsInvoiceModalOpen(true);
-      if (selectedSale) {
-        handlePrintSaleInvoice(selectedSale);
+      const target = lastSavedSaleRef.current || selectedSale;
+      if (target) {
+        handlePrintSaleInvoice(target);
       }
     } else if (mode === "new") {
       handleOpenCreateModal();
@@ -3139,7 +3606,7 @@ export const SalesView: React.FC = () => {
         grandTotal: grandTotal,
         paidAmount: currentPaid,
         balance: balance,
-        paymentMethod: "Bank Transfer",
+        paymentMethod: "Cash",
         paymentSplits: formData.paymentSplits,
         paymentRecords: formData.paymentRecords || [],
         paymentTerms: formData.paymentTerms,
@@ -3163,7 +3630,7 @@ export const SalesView: React.FC = () => {
     setPaymentModalSplits([
       {
         id: `rec_${Date.now()}`,
-        method: "Bank Transfer",
+        method: "Cash",
         amount: balanceDue,
         referenceNo: "",
       },
@@ -3316,7 +3783,7 @@ export const SalesView: React.FC = () => {
       0,
     );
 
-    const primaryMethod = paymentModalSplits[0]?.method || "Bank Transfer";
+    const primaryMethod = paymentModalSplits[0]?.method || "Cash";
     const now = new Date();
     const timeStr = now.toLocaleTimeString("en-US", {
       hour: "2-digit",
@@ -3330,10 +3797,12 @@ export const SalesView: React.FC = () => {
       const isUuidInvoice = UUID_REGEX.test(selectedSale.id);
       const isUuidCust =
         selectedSale.customerId && UUID_REGEX.test(selectedSale.customerId);
+      const modalBankId = resolveBankAccountId(primaryMethod, bankOptions);
       await commercePaymentInApi.createPaymentIn({
         partyName: selectedSale.customerName || "Customer",
         customerId: isUuidCust ? selectedSale.customerId : undefined,
         paymentType: normalizeCommercePaymentType(primaryMethod),
+        ...(modalBankId ? { bankAccountId: modalBankId } : {}),
         receivedAmount: totalAllocated,
         invoiceId: isUuidInvoice ? selectedSale.id : undefined,
         invoiceNo: selectedSale.invoiceNo,
@@ -3652,7 +4121,7 @@ export const SalesView: React.FC = () => {
   // restored on refresh, and marked COMPLETE once the invoice itself is saved.
   const billDraft = useBillDraft({
     module: "salesInvoice",
-    enabled: isFormModalOpen && !editingSale,
+    enabled: isFormModalOpen && !editingSale && !isBulkAttachConversion,
     partyId: formData.customerId,
     overallDiscount: formData.overallDiscount,
     lines: formData.items,
@@ -3672,11 +4141,19 @@ export const SalesView: React.FC = () => {
       const restoredDiscount = Number(restored.draft.overall_discount);
       const rows: SaleProductItem[] = restored.lines.map((l, i) => {
         const prod = productMap.get(l.productId);
+        const synced = syncMirroredLineDiscounts({
+          quantity: l.quantity,
+          unitPrice: l.unitPrice,
+          discountType: "percent",
+          discountPercent: l.discountPercent,
+          discountAmount: 0,
+        });
         const lineRes = calculateLineItem(
           {
             quantity: l.quantity,
             unitPrice: l.unitPrice,
-            discountPercent: l.discountPercent,
+            discountPercent: synced.calcDiscountPercent,
+            discountAmount: synced.calcDiscountAmount,
             taxPercent: l.taxPercent,
           },
           { withGst: formData.withGst, gstType: formData.gstType },
@@ -3690,9 +4167,9 @@ export const SalesView: React.FC = () => {
           quantity: l.quantity,
           unitPrice: l.unitPrice,
           taxPercent: l.taxPercent,
-          discountPercent: l.discountPercent,
-          discountAmount: 0,
-          discountType: "percent",
+          discountPercent: synced.discountPercent,
+          discountAmount: synced.discountAmount,
+          discountType: synced.discountType,
           total: lineRes.lineTotal,
         } as SaleProductItem;
       });
@@ -3754,14 +4231,29 @@ export const SalesView: React.FC = () => {
                 Create, configure, and issue a formal sale transaction.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => setIsFormModalOpen(false)}
-              className="inline-flex items-center justify-center gap-2 h-10 px-4.5 bg-white text-[#33077C] hover:bg-slate-100 rounded-xl text-sm font-bold transition-all cursor-pointer shadow-sm hover:shadow-md hover:scale-[1.02] active:scale-[0.98] shrink-0"
-            >
-              <ArrowLeft className="w-4 h-4 text-[#33077C] stroke-[2.5]" />
-              <span>Back</span>
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => navigate("/settings?tab=general")}
+                title="Settings"
+                aria-label="Settings"
+                className="inline-flex items-center justify-center w-10 h-10 bg-white/15 hover:bg-white/25 text-white border border-white/20 rounded-xl transition-all cursor-pointer active:scale-95 shrink-0"
+              >
+                <Settings className="w-5 h-5 stroke-[2]" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  convertSourceRef.current = null;
+                  setIsBulkAttachConversion(false);
+                  setIsFormModalOpen(false);
+                }}
+                className="inline-flex items-center justify-center gap-2 h-10 px-4.5 bg-white text-[#33077C] hover:bg-slate-100 rounded-xl text-sm font-bold transition-all cursor-pointer shadow-sm hover:shadow-md hover:scale-[1.02] active:scale-[0.98] shrink-0"
+              >
+                <ArrowLeft className="w-4 h-4 text-[#33077C] stroke-[2.5]" />
+                <span>Back</span>
+              </button>
+            </div>
           </div>
 
           {/* Saved draft: resume prompt + autosave status */}
@@ -3867,6 +4359,41 @@ export const SalesView: React.FC = () => {
                 splitValidation={splitValidation}
                 splitShowErrors={splitShowErrors}
                 isActionLoading={isActionLoading}
+                bankOptions={bankOptions}
+                onAddBankSingle={() =>
+                  openAddBankModal((bankName) => {
+                    clearFormError("paymentMethod");
+                    setFormData((prev) => ({
+                      ...prev,
+                      paymentMethod: bankName as any,
+                      paymentSplits:
+                        prev.paymentSplits.length > 0
+                          ? [
+                              {
+                                ...prev.paymentSplits[0],
+                                method: bankName as any,
+                              },
+                            ]
+                          : [
+                              {
+                                id: "ps_1",
+                                method: bankName as any,
+                                amount: prev.paidAmount || 0,
+                                referenceNo: "",
+                              },
+                            ],
+                    }));
+                  })
+                }
+                onAddBankForSplitRow={(rowId) =>
+                  openAddBankModal((bankName) => {
+                    setSplitRows((prev) =>
+                      prev.map((r) =>
+                        r.id === rowId ? { ...r, method: bankName } : r,
+                      ),
+                    );
+                  })
+                }
               />
 
               {/* Bottom Actions Bar (with Cancel and Generate Invoice button ONLY - 3 buttons removed) */}
@@ -3874,7 +4401,11 @@ export const SalesView: React.FC = () => {
                 calculatedTotals={calculatedTotals}
                 isActionLoading={isActionLoading}
                 isSubmitting={saveGuard.isSubmitting}
-                onCancel={() => setIsFormModalOpen(false)}
+                onCancel={() => {
+                  convertSourceRef.current = null;
+                  setIsBulkAttachConversion(false);
+                  setIsFormModalOpen(false);
+                }}
               />
 
 
@@ -3898,6 +4429,7 @@ export const SalesView: React.FC = () => {
             onPrintReport={handlePrintTableReport}
             onOpenSalesGraph={() => setIsSalesGraphModalOpen(true)}
             onAddInvoice={handleOpenCreateModal}
+            onOpenSettings={() => navigate("/settings?tab=general")}
           />
 
           {/* 2. KPI Summary Cards */}
@@ -3953,7 +4485,7 @@ export const SalesView: React.FC = () => {
               });
             }}
             filterSlot={
-              <div className="flex items-center gap-2.5 flex-wrap">
+              <div className="flex items-center gap-2 flex-wrap">
                 <FilterDropdown
                   placeholder="Sale Status : All"
                   value={pendingSaleStatus}
@@ -4024,7 +4556,7 @@ export const SalesView: React.FC = () => {
               </div>
             }
             rightSlot={
-              <div className="flex items-center gap-3 pr-1">
+              <div className="flex items-center gap-3 pr-1 whitespace-nowrap">
                 <span className="text-xs font-semibold text-slate-500">
                   Total Sales :{" "}
                   <span className="text-[#33077C] font-bold">
@@ -4093,6 +4625,8 @@ export const SalesView: React.FC = () => {
         sale={selectedSale}
         isOpen={isInvoiceModalOpen}
         isDownloadingPdf={isDownloadingPdf}
+        companyProfile={selectedSaleFirmResolution?.profile || companyProfile}
+        firmDisplayName={selectedSaleFirmResolution?.firmDisplayName}
         onClose={() => setIsInvoiceModalOpen(false)}
         onNavigate={navigate}
         onPrint={handlePrintSaleInvoice}
@@ -4139,6 +4673,12 @@ export const SalesView: React.FC = () => {
         onDateChange={setPaymentModalDate}
         onNotesChange={setRecordNotes}
         onViewInvoice={() => setIsInvoiceModalOpen(true)}
+        bankOptions={bankOptions}
+        onAddBankForSplit={(idx) =>
+          openAddBankModal((bankName) => {
+            handlePaymentModalSplitChange(idx, "method", bankName);
+          })
+        }
       />
 
       {/* ==========================================
@@ -4186,6 +4726,17 @@ export const SalesView: React.FC = () => {
             hsnCode: newProd.hsnCode || "",
             category: newProd.category || "General",
             imageUrl: (newProd as any).imageUrl || (newProd as any).image || "",
+            itemType: newProd.itemType || "Product",
+            mrp: (newProd as any).mrp ?? null,
+            salePriceTaxType: (newProd as any).salePriceTaxType ?? "Excluded",
+            taxPercent: (newProd as any).taxPercent ?? 0,
+            hasWholesale: (newProd as any).hasWholesale ?? false,
+            wholesalePrice: (newProd as any).wholesalePrice ?? null,
+            wholesaleTaxType: (newProd as any).wholesaleTaxType ?? "Excluded",
+            minWholesaleQty: (newProd as any).minWholesaleQty ?? null,
+            computed: (newProd as any).computed ?? null,
+            isBatchTracking: Boolean((newProd as any).isBatchTracking),
+            stockQty: newProd.itemType === "Service" ? undefined : Number(newProd.openingStock ?? 0),
           };
           setProductList((prev) => [
             mapped,
@@ -4196,7 +4747,7 @@ export const SalesView: React.FC = () => {
           loadProductAndStockData();
           ensureStockData();
           if (activeItemRowIndex !== null) {
-            handleItemProductChange(activeItemRowIndex, pId);
+            handleItemProductChange(activeItemRowIndex, pId, mapped);
           }
           setIsAddItemModalOpen(false);
           setActiveItemRowIndex(null);
@@ -4248,6 +4799,19 @@ export const SalesView: React.FC = () => {
         recordName={deleteTargetSale?.invoiceNo}
         isLoading={isDeletingSale}
         error={deleteSaleError}
+      />
+
+      <AddBankAccountModal
+        isOpen={isAddBankModalOpen}
+        onClose={() => {
+          setIsAddBankModalOpen(false);
+          addBankTargetRef.current = null;
+        }}
+        hasExistingBanks={bankOptions.length > 0}
+        onCreated={(bankName) => {
+          addBankTargetRef.current?.(bankName);
+          addBankTargetRef.current = null;
+        }}
       />
     </>
   );

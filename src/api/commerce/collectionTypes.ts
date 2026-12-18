@@ -87,7 +87,7 @@ export interface CollectionPagination {
 }
 
 export interface CollectionInvoicesParams {
-  tab?: 'all' | 'due-today' | 'overdue' | 'promise-to-pay' | 'collected' | string;
+  tab?: 'all' | 'any' | 'due-today' | 'overdue' | 'promise-to-pay' | 'collected' | string;
   search?: string;
   salesRepresentativeId?: string;
   customerId?: string;
@@ -98,9 +98,13 @@ export interface CollectionInvoicesParams {
   limit?: number;
   pageSize?: number;
   organization_id?: string;
+  organizationId?: string;
   sub_organization_id?: string;
+  subOrganizationId?: string;
   branch_id?: string;
+  branchId?: string;
   product_id?: string;
+  productId?: string;
   date?: string;
   referenceDate?: string;
 }

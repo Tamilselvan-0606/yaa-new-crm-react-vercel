@@ -1,5 +1,6 @@
 import React from "react";
 import { Percent, Tag } from "lucide-react";
+import { useSaleTaxConfig } from "../../../../hooks/useSaleTaxConfig";
 
 interface GstConfigurationBarProps {
   withGst: boolean;
@@ -17,6 +18,10 @@ export const GstConfigurationBar: React.FC<GstConfigurationBarProps> = ({
   onSetGstType,
   documentLabel = "sales invoice",
 }) => {
+  const { enableGst } = useSaleTaxConfig();
+  if (!enableGst && !withGst) {
+    return null;
+  }
   const capitalizedLabel =
     documentLabel.charAt(0).toUpperCase() + documentLabel.slice(1);
   return (

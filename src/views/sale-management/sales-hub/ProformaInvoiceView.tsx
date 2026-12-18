@@ -1,6 +1,18 @@
 import { ProductStockLabel } from "../../../components/common/ProductStockLabel";
-import { attachStockQty, appendZeroStockErrors } from "../../../utils/stockDisplay";
+import { attachStockQty } from "../../../utils/stockDisplay";
+import {
+  computeNegativeStockLineErrors,
+  computeSaleLineFromStock,
+  fetchSalesPickerStocks,
+  filterAvailableBatchesForSale,
+  isServiceStockItem,
+  mapStockApiItemToSalesPickerProduct,
+  syncMirroredLineDiscounts,
+} from "../../../utils/salesStockPricing";
+import { useStopSaleOnNegativeStock } from "../../../hooks/useStopSaleOnNegativeStock";
+import { useSyncedItemSettings } from "../../../hooks/useSyncedItemSettings";
 import { CommonTableHead } from "../../../components/common/CommonTableHead";
+import { ManualDocNumberInput } from "../../../components/common/ManualDocNumberInput";
 import { CustomerSearchableSelect } from "../../../components/common/paginated-select";
 import { DocumentLineageBadges } from "../../../components/common/DocumentLineageBadges";
 import {
@@ -8,7 +20,7 @@ import {
   resolveDocumentConvertedAt,
   resolveConvertedTarget,
 } from "../../../utils/salesDocumentWorkflow";
-import { getNextProformaNumber } from "../../../utils/documentNumbering";
+import { resolveDocumentNumberPreview } from "../../../utils/documentNumbering";
 import React, {
   useState,
   useMemo,
@@ -91,8 +103,19 @@ import {
   printTableReport,
   downloadBusinessDocument,
   DocumentPrintOptions,
+  formatDocumentDiscountCell,
+  formatDocumentTaxCell,
 } from "../../../utils/printUtils";
 import { useCompanyDocumentProfile } from "../../../hooks/useCompanyDocumentProfile";
+import { useMultiFirmEnabled } from "../../../hooks/useMultiFirmEnabled";
+import { useSaleTaxConfig } from "../../../hooks/useSaleTaxConfig";
+import {
+  FirmSelectField,
+  useActiveFirms,
+  resolveFirmDocumentProfile,
+  resolveRecordFirmDocument,
+  hydrateRecordFirmDetails,
+} from "./FirmSelectField";
 import { exportTableToExcel } from "../../../utils/excelExport";
 import { SaleActionDropdown, ActionIconBadge } from "../utils/SaleActionDropdown";
 import {
@@ -108,16 +131,13 @@ import {
   mapApiCustomerToSalesCustomer,
   stockApi,
   mapApiStockToInventoryStockItem,
-  productApi,
   unpackProducts,
-  mapApiProductToProductItem,
-  ProductItemModel,
   ExtendedProformaItem,
   SaleProformaInvoice,
   UUID_REGEX,
   ApiStockBatch,
-  clientProductApi,
   isProductActive,
+  useGetNumberingSettingsQuery,
 } from "../../../api";
 import { useAppDispatch } from "../../../hooks/redux";
 import { baseApi } from "../../../api/baseApi";
@@ -169,13 +189,14 @@ import {
   checkRequiredSelection,
   checkTotalConsistency,
   extractApiFieldErrors,
+  extractApiStockErrorMessages,
   fieldAttr,
   getApiErrorMessage,
+  isStockRejectionApiError,
   isUuid,
   useFieldErrors,
   useRevalidateAfterSubmit,
   useSubmitGuard,
-  validateBatchStock,
   validateLineItems,
 } from "../../../utils/formValidation";
 import { useBatchStock } from "../../../hooks/useBatchStock";
@@ -408,17 +429,6 @@ const STATE_OPTIONS = [
   "Other",
 ];
 
-const TAX_RATE_OPTIONS = [
-  { label: "Select Tax", rate: 0 },
-  { label: "Exempted (0%)", rate: 0 },
-  { label: "GST @ 0%", rate: 0 },
-  { label: "GST @ 0.25%", rate: 0.25 },
-  { label: "GST @ 3%", rate: 3 },
-  { label: "GST @ 5%", rate: 5 },
-  { label: "GST @ 18%", rate: 18 },
-  { label: "GST @ 40%", rate: 40 },
-];
-
 const PERIOD_FILTER_OPTIONS = [
   { label: "All Time", value: "all" },
   { label: "Today", value: "today" },
@@ -494,6 +504,8 @@ export interface ProformaTabItem {
   formData: {
     customerId: string;
     partyName: string;
+    firmId?: string;
+    firmName?: string;
     customerPhone: string;
     customerEmail: string;
     customerCompany: string;
@@ -524,6 +536,9 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
   initialMode = "list",
 }) => {
   const companyProfile = useCompanyDocumentProfile();
+  const multiFirmEnabled = useMultiFirmEnabled();
+  const { enableGst, enablePlaceOfSupply } = useSaleTaxConfig();
+  const { firms: activeFirms } = useActiveFirms();
   const navigate = useNavigate();
   const { saveCustomer, saveSale } = useSalesManagementStore();
 
@@ -541,11 +556,13 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
   // Customers shown in the UI come only from the Commerce customers API
   const customers = liveCustomers;
   const [liveStocks, setLiveStocks] = useState<InventoryStockItem[]>([]);
-  const [liveProducts, setLiveProducts] = useState<ProductItemModel[]>([]);
+  const [liveProducts, setLiveProducts] = useState<any[]>([]);
   const [liveBatches, setLiveBatches] = useState<ApiStockBatch[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const fe = useFieldErrors();
   const { runOnce } = useSubmitGuard();
+  const { enforceStopSale } = useStopSaleOnNegativeStock();
+  const [itemSettings] = useSyncedItemSettings();
 
   // View Mode: 'list' vs 'form'
   const [viewMode, setViewMode] = useState<"list" | "form">(initialMode);
@@ -672,40 +689,6 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
   const [partySearchQuery, setPartySearchQuery] = useState("");
   const partySelectRef = useRef<HTMLDivElement>(null);
   const [showShareFooterMenu, setShowShareFooterMenu] = useState(false);
-
-  // Computed next preview number based on currently loaded proforma invoices
-  const computedPreviewNo = useMemo(() => {
-    return getNextProformaNumber(liveProformas);
-  }, [liveProformas]);
-
-  // Sync preview number to newly opened initial form tab if empty
-  useEffect(() => {
-    if (!editingProforma && computedPreviewNo) {
-      setFormData((prev) => {
-        if (!prev.proformaNo) {
-          return {
-            ...prev,
-            proformaNo: computedPreviewNo,
-          };
-        }
-        return prev;
-      });
-      setTabs((prevTabs) =>
-        prevTabs.map((t) => {
-          if (!t.editingProforma && !t.formData.proformaNo) {
-            return {
-              ...t,
-              formData: {
-                ...t.formData,
-                proformaNo: computedPreviewNo,
-              },
-            };
-          }
-          return t;
-        }),
-      );
-    }
-  }, [computedPreviewNo, editingProforma]);
 
   // Fetch Proforma Invoices from Live Commerce API
   const isFetchingRef = useRef(false);
@@ -888,81 +871,27 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
     isFetchingProductsRef.current = true;
     setIsLoadingProducts(true);
     try {
-      let prods: any[] = [];
-
-      // 1. First attempt: standard pagination_required: true
-      try {
-        const res = await productApi.getProducts({
-          activeOnly: true,
-          page_no: 1,
-          page_size: 100,
-          pagination_required: true,
-          search: searchQuery?.trim() || undefined,
-          sortOrder: "desc",
-        });
-        const raw = unpackProducts(res);
-        if (raw.length > 0) prods = raw;
-      } catch (err) {
-        console.warn("Product load pagination_required:true error:", err);
-      }
-
-      // 2. Second attempt: pagination_required: false
-      if (prods.length === 0) {
-        try {
-          const res2 = await productApi.getProducts({
-            activeOnly: true,
-            search: searchQuery?.trim() || undefined,
-            page_size: 100,
-            pagination_required: false,
-          });
-          const raw2 = unpackProducts(res2);
-          if (raw2.length > 0) prods = raw2;
-        } catch (err2) {
-          console.warn("Product load pagination_required:false error:", err2);
-        }
-      }
-
-      // 3. Third attempt: clientProductApi (platform products)
-      if (prods.length === 0) {
-        try {
-          const cRes = await clientProductApi.getProducts({
-            page: 1,
-            limit: 100,
-            search: searchQuery?.trim() || undefined,
-          });
-          const cItems = unpackProducts(cRes).filter(isProductActive);
-          if (cItems.length > 0) {
-            prods = cItems.map((cp: any) => ({
-              id: cp.id,
-              productId: cp.id,
-              productName: cp.name || cp.productName,
-              productCode: cp.code || cp.sku,
-              salePrice: cp.plans?.[0]?.price || cp.price || 0,
-              unit: "PCS",
-              category: cp.tagline || "General",
-            }));
-          }
-        } catch (cErr) {
-          console.warn("clientProductApi load fallback error:", cErr);
-        }
-      }
-
-      const activeProds = prods.filter(isProductActive);
-      const mapped = activeProds.map((p, idx) =>
-        mapApiProductToProductItem(p, idx),
-      );
+      const { raw, items } = await fetchSalesPickerStocks(searchQuery);
+      const mappedStocks = raw.map(mapApiStockToInventoryStockItem);
       if (!searchQuery?.trim()) {
-        setLiveProducts(mapped);
-      } else if (activeProds.length > 0) {
+        setLiveProducts(items);
+        setLiveStocks(mappedStocks);
+      } else if (items.length > 0) {
         setLiveProducts((prev) => {
-          const map = new Map<string, ProductItemModel>();
+          const map = new Map<string, any>();
           prev.filter(isProductActive).forEach((p) => map.set(p.id, p));
-          mapped.forEach((p) => map.set(p.id, p));
+          items.forEach((p) => map.set(p.id, p));
+          return Array.from(map.values());
+        });
+        setLiveStocks((prev) => {
+          const map = new Map<string, InventoryStockItem>();
+          prev.forEach((s) => map.set(s.productId || s.id, s));
+          mappedStocks.forEach((s) => map.set(s.productId || s.id, s));
           return Array.from(map.values());
         });
       }
     } catch (err) {
-      console.warn("Failed to search products in ProformaInvoiceView:", err);
+      console.warn("Failed to search stocks in ProformaInvoiceView:", err);
     } finally {
       setIsLoadingProducts(false);
       isFetchingProductsRef.current = false;
@@ -1003,12 +932,11 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
   const ensureStocks = useCallback(() => {
     if (stockDataLoadedRef.current) return;
     stockDataLoadedRef.current = true;
-    stockApi
-      .getStocks({ pagination_required: false, page_size: 100 })
-      .then((res) => {
-        const rawStocks = unpackProducts(res);
-        if (rawStocks.length > 0) {
-          setLiveStocks(rawStocks.map(mapApiStockToInventoryStockItem));
+    fetchSalesPickerStocks()
+      .then(({ raw, items }) => {
+        if (raw.length > 0) {
+          setLiveStocks(raw.map(mapApiStockToInventoryStockItem));
+          setLiveProducts(items);
         }
       })
       .catch((err) => {
@@ -1152,58 +1080,40 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
         matchedStock.batches.forEach(addBatch);
       }
 
-      if (resultBatches.length === 0) {
-        const cleanName = (productName || "")
-          .trim()
-          .replace(/[^a-zA-Z0-9]/g, "")
-          .toUpperCase();
-        const prefix = productCodeOrSku || cleanName.substring(0, 4) || "BAT";
-        resultBatches.push({
-          batchNo: `BAT-${prefix}-01`,
-          quantity: matchedStock?.inStock ?? 10,
-        });
-      }
-
       return resultBatches;
     };
 
-    // 1. Live Products from /commerce/products
-    liveProducts.forEach((p) => {
+    // 1. Items from GET /commerce/stocks?activeOnly=true (full pricing + stock + batches)
+    liveProducts.forEach((p: any) => {
       if (!isProductActive(p)) return;
-      const pid = String(p.id || "");
+      const pid = String(p.id || p.productId || "");
       if (pid && !seenIds.has(pid)) {
         seenIds.add(pid);
-        const sku = p.productCode || (p as any).sku || "";
-        const name = p.productName || (p as any).name || "Unnamed Product";
+        const sku = p.sku || p.productCode || "";
+        const name = p.productName || p.name || "Unnamed Product";
         const batches = getBatchesForProduct(
           pid,
           sku,
           name,
-          (p as any).stockBatches || (p as any).batches,
+          p.batches || p.stockBatches,
         );
         list.push({
+          ...p,
           productId: pid,
           id: pid,
           productName: name,
-          sku: sku,
-          unitPrice: Number(
-            p.salePrice ?? (p as any).sellingPrice ?? (p as any).unitPrice ?? 0,
-          ),
-          category: p.category || "",
-          unit: p.unit || "PCS",
-          taxPercent: extractTaxPercent(
-            (p as any).taxRate ?? (p as any).taxPercent,
-          ),
-          hsnCode: p.hsnCode || "",
-          imageUrl:
-            (p as any).images?.[0] ||
-            (p as any).image ||
-            (p as any).imageUrl ||
-            "",
+          name,
+          sku,
           batches,
-          status: p.status || "Active",
         });
       }
+    });
+
+    liveStocks.forEach((s: any) => {
+      const pid = String(s.productId || s.id || "");
+      if (!pid || seenIds.has(pid)) return;
+      seenIds.add(pid);
+      list.push(mapStockApiItemToSalesPickerProduct(s));
     });
 
     return attachStockQty(list, liveStocks).filter((s) => {
@@ -1225,12 +1135,14 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
     ensureBatches();
     let cancelled = false;
     stockApi
-      .getStocks({ pagination_required: false, page_size: 100 })
+      .getStocks({ activeOnly: true, pagination_required: false, page_size: 200 })
       .then((res) => {
         if (cancelled) return;
         const raw = unpackProducts(res);
-        if (raw.length > 0)
+        if (raw.length > 0) {
           setLiveStocks(raw.map(mapApiStockToInventoryStockItem));
+          setLiveProducts(raw.map(mapStockApiItemToSalesPickerProduct));
+        }
       })
       .catch(() => {
         /* keep the quantities already shown */
@@ -1305,6 +1217,8 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
     return {
       customerId: "",
       partyName: "",
+      firmId: "",
+      firmName: "",
       customerPhone: "",
       customerEmail: "",
       customerCompany: "",
@@ -1315,7 +1229,7 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
       date: todayIso,
       validUntil: validUntilIso,
       stateOfSupply: "33-Tamil Nadu",
-      withGst: true,
+      withGst: enableGst,
       gstType: "intra_state" as "intra_state" | "inter_state",
       items: initialRows,
       notes: "",
@@ -1325,6 +1239,24 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
 
   // Initial Form Data
   const [formData, setFormData] = useState(() => createDefaultFormData(1));
+
+  const { data: firmNumberingRes } = useGetNumberingSettingsQuery(
+    multiFirmEnabled && formData.firmId ? { firmId: formData.firmId } : undefined,
+    { skip: viewMode !== "form" },
+  );
+
+  // Computed next preview number reflecting the new backend / firm numbering format (e.g. PI-0001)
+  const computedPreviewNo = useMemo(() => {
+    return resolveDocumentNumberPreview({
+      numberingData: firmNumberingRes?.data,
+      moduleKey: "proforma_invoice",
+      moduleAliases: ["proforma"],
+      defaultPrefix: "PI-",
+      defaultPadWidth: 4,
+      existingRecords: liveProformas,
+      fieldKeys: ["proformaNo"],
+    });
+  }, [firmNumberingRes, liveProformas]);
 
   // Existing document opened with line items: its quantities / batches must display, so load stock data now.
   const formHasLineItems = (formData.items || []).some(
@@ -1372,8 +1304,7 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
 
   // Form Initializer (Opens New Proforma Invoice)
   const handleOpenCreateForm = () => {
-    const nextPreviewNo = computedPreviewNo;
-    const initialData = createDefaultFormData(1, nextPreviewNo);
+    const initialData = createDefaultFormData(1, "");
     const firstTab: ProformaTabItem = {
       id: "tab_1",
       title: "New Proforma Invoice",
@@ -1404,9 +1335,8 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
   const handleAddNewTab = () => {
     const maxNum = tabs.reduce((max, t) => Math.max(max, t.num || 1), 0);
     const nextNum = Math.max(1, maxNum + 1);
-    const nextPreviewNo = computedPreviewNo;
     const newTabId = `tab_${Date.now()}`;
-    const newFormData = createDefaultFormData(nextNum, nextPreviewNo);
+    const newFormData = createDefaultFormData(nextNum, "");
     const newTab: ProformaTabItem = {
       id: newTabId,
       title:
@@ -1568,12 +1498,16 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
         category: it.category || (stockItem as any)?.category || "",
         itemCode: it.itemCode || stockItem?.sku || "",
         total: lineRes.lineTotal,
-      };
+        isWholesaleApplied: Boolean((it as any).isWholesaleApplied),
+        _pricingFromStock: true,
+      } as any;
     });
 
     const editData = {
       customerId: proforma.customerId,
       partyName: proforma.partyName,
+      firmId: proforma.firmId || "",
+      firmName: proforma.firmName || "",
       customerPhone: proforma.customerPhone || "",
       customerEmail: proforma.customerEmail || "",
       customerCompany: proforma.customerCompany || "",
@@ -1628,51 +1562,74 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
   const handleSelectProduct = (index: number, prod: any) => {
     setFormData((prev) => {
       const newItems = [...prev.items];
-      const item = { ...newItems[index] };
+      const item = { ...newItems[index] } as any;
       const prevProductId = item.productId || "";
       item.productId = prod.productId || prod.id || "";
       item.productName = prod.productName || prod.name || "";
       item.sku = prod.sku || prod.productCode || "";
       item.itemCode = prod.sku || prod.productCode || "";
+      item.itemType = isServiceStockItem(prod) ? "Service" : "Product";
       item.category =
         prod.category || (prod as any).categoryName || item.category || "";
-      item.unitPrice = Number(
-        prod.unitPrice ?? prod.salePrice ?? prod.sellingPrice ?? 0,
-      );
       if (prod.unit && prod.unit !== "NONE") {
         item.unit = prod.unit;
       } else if (!item.unit || item.unit === "NONE") {
         item.unit = "PCS";
       }
-      // GST is applied only when the user picks a GST rate for the line. A product's own tax rate is NOT copied onto a proforma line.
       if (prod.hsnCode) {
         item.hsnCode = prod.hsnCode;
       }
       if (item.productId !== prevProductId) {
-        // New product: the old batch belongs to another product.
         item.batch = "";
+        item.batchId = undefined;
         item.isCustomBatch = false;
       }
-      const productBatches = prod.batches || [];
-      if (productBatches.length > 0 && !item.batch) {
-        const firstActive =
-          productBatches.find((b: any) => (b.quantity ?? 0) > 0) ||
-          productBatches[0];
-        item.batch = firstActive?.batchNo || "";
-        if (firstActive?.sellingPrice) {
-          item.unitPrice = Number(firstActive.sellingPrice);
-        }
+      const validBatches = filterAvailableBatchesForSale(prod.batches);
+      const firstActive =
+        prod.isBatchTracking !== false && validBatches.length > 0
+          ? validBatches[0]
+          : undefined;
+      if (firstActive && !item.batch) {
+        item.batch = firstActive.batchNo || "";
+        item.batchId =
+          firstActive.id && UUID_REGEX.test(String(firstActive.id))
+            ? String(firstActive.id)
+            : undefined;
       }
+      const chosenBatch =
+        validBatches.find((b: any) => b.batchNo === item.batch) || firstActive;
+      const computedLine = computeSaleLineFromStock(
+        prod,
+        Number(item.quantity) || 0,
+        {
+          chosenBatch,
+          itemWiseTaxEnabled: itemSettings.itemWiseTax,
+          itemWiseDiscountEnabled: itemSettings.itemWiseDiscount,
+          wholesaleEnabled: itemSettings.wholesalePrice,
+        },
+      );
+      const syncedDisc = syncMirroredLineDiscounts({
+        quantity: Number(item.quantity) || 0,
+        unitPrice: computedLine.unitPrice,
+        discountType: computedLine.discountType,
+        discountPercent: computedLine.discountPercent,
+        discountAmount: computedLine.discountAmount,
+      });
+      item.unitPrice = computedLine.unitPrice;
+      item.discountType = syncedDisc.discountType;
+      item.discountPercent = syncedDisc.discountPercent;
+      item.discountAmount = syncedDisc.discountAmount;
+      item.taxPercent = computedLine.taxPercent;
+      item.isWholesaleApplied = computedLine.isWholesaleApplied;
+      item._pricingFromStock = true;
+
       const isInclusive = priceTaxMode === "With Tax";
-      const useAmt =
-        item.discountType === "amount" ||
-        (Number(item.discountAmount) > 0 && Number(item.discountPercent) === 0);
       const lineRes = calculateLineItem(
         {
           quantity: Number(item.quantity) || 1,
           unitPrice: Number(item.unitPrice) || 0,
-          discountPercent: useAmt ? 0 : Number(item.discountPercent) || 0,
-          discountAmount: useAmt ? Number(item.discountAmount) || 0 : 0,
+          discountPercent: syncedDisc.calcDiscountPercent,
+          discountAmount: syncedDisc.calcDiscountAmount,
           taxPercent: item.taxPercent || 0,
           isTaxInclusive: isInclusive,
         },
@@ -1803,32 +1760,59 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
           item.productName = prod.productName;
           item.sku = prod.sku;
           item.itemCode = prod.sku;
+          (item as any).itemType = isServiceStockItem(prod) ? "Service" : "Product";
           item.category =
             (prod as any).category ||
             (prod as any).categoryName ||
             item.category ||
             "";
-          item.unitPrice = Number(prod.unitPrice) || 0;
           if (prod.unit && prod.unit !== "NONE") {
             item.unit = prod.unit;
           } else if (!item.unit || item.unit === "NONE") {
             item.unit = "PCS";
           }
-          // GST is applied only when the user picks a GST rate for the line. A product's own tax rate is NOT copied onto a proforma line.
           if (prod.hsnCode) {
             item.hsnCode = prod.hsnCode;
           }
           resetBatchOnProductChange();
-          const productBatches = (prod as any).batches || [];
-          if (productBatches.length > 0 && !item.batch) {
-            const firstActive =
-              productBatches.find((b: any) => (b.quantity ?? 0) > 0) ||
-              productBatches[0];
-            item.batch = firstActive?.batchNo || "";
-            if (firstActive?.sellingPrice) {
-              item.unitPrice = Number(firstActive.sellingPrice);
-            }
+          const validBatches = filterAvailableBatchesForSale((prod as any).batches);
+          const firstActive =
+            (prod as any).isBatchTracking !== false && validBatches.length > 0
+              ? validBatches[0]
+              : undefined;
+          if (firstActive && !item.batch) {
+            item.batch = firstActive.batchNo || "";
+            (item as any).batchId =
+              firstActive.id && UUID_REGEX.test(String(firstActive.id))
+                ? String(firstActive.id)
+                : undefined;
           }
+          const chosenBatch =
+            validBatches.find((b: any) => b.batchNo === item.batch) || firstActive;
+          const computedLine = computeSaleLineFromStock(
+            prod,
+            Number(item.quantity) || 0,
+            {
+              chosenBatch,
+              itemWiseTaxEnabled: itemSettings.itemWiseTax,
+              itemWiseDiscountEnabled: itemSettings.itemWiseDiscount,
+              wholesaleEnabled: itemSettings.wholesalePrice,
+            },
+          );
+          const syncedDisc = syncMirroredLineDiscounts({
+            quantity: Number(item.quantity) || 0,
+            unitPrice: computedLine.unitPrice,
+            discountType: computedLine.discountType,
+            discountPercent: computedLine.discountPercent,
+            discountAmount: computedLine.discountAmount,
+          });
+          item.unitPrice = computedLine.unitPrice;
+          item.discountType = syncedDisc.discountType;
+          item.discountPercent = syncedDisc.discountPercent;
+          item.discountAmount = syncedDisc.discountAmount;
+          item.taxPercent = computedLine.taxPercent;
+          (item as any).isWholesaleApplied = computedLine.isWholesaleApplied;
+          (item as any)._pricingFromStock = true;
         }
       } else if (field === "productName") {
         const query = String(value).trim().toLowerCase();
@@ -1845,32 +1829,59 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
           item.productName = matched.productName;
           item.sku = matched.sku;
           item.itemCode = matched.sku;
+          (item as any).itemType = isServiceStockItem(matched) ? "Service" : "Product";
           item.category =
             (matched as any).category ||
             (matched as any).categoryName ||
             item.category ||
             "";
-          item.unitPrice = Number(matched.unitPrice) || 0;
           if (matched.unit && matched.unit !== "NONE") {
             item.unit = matched.unit;
           } else if (!item.unit || item.unit === "NONE") {
             item.unit = "PCS";
           }
-          // GST is applied only when the user picks a GST rate for the line. A product's own tax rate is NOT copied onto a proforma line.
           if (matched.hsnCode) {
             item.hsnCode = matched.hsnCode;
           }
           resetBatchOnProductChange();
-          const productBatches = (matched as any).batches || [];
-          if (productBatches.length > 0 && !item.batch) {
-            const firstActive =
-              productBatches.find((b: any) => (b.quantity ?? 0) > 0) ||
-              productBatches[0];
-            item.batch = firstActive?.batchNo || "";
-            if (firstActive?.sellingPrice) {
-              item.unitPrice = Number(firstActive.sellingPrice);
-            }
+          const validBatches = filterAvailableBatchesForSale((matched as any).batches);
+          const firstActive =
+            (matched as any).isBatchTracking !== false && validBatches.length > 0
+              ? validBatches[0]
+              : undefined;
+          if (firstActive && !item.batch) {
+            item.batch = firstActive.batchNo || "";
+            (item as any).batchId =
+              firstActive.id && UUID_REGEX.test(String(firstActive.id))
+                ? String(firstActive.id)
+                : undefined;
           }
+          const chosenBatch =
+            validBatches.find((b: any) => b.batchNo === item.batch) || firstActive;
+          const computedLine = computeSaleLineFromStock(
+            matched,
+            Number(item.quantity) || 0,
+            {
+              chosenBatch,
+              itemWiseTaxEnabled: itemSettings.itemWiseTax,
+              itemWiseDiscountEnabled: itemSettings.itemWiseDiscount,
+              wholesaleEnabled: itemSettings.wholesalePrice,
+            },
+          );
+          const syncedDisc = syncMirroredLineDiscounts({
+            quantity: Number(item.quantity) || 0,
+            unitPrice: computedLine.unitPrice,
+            discountType: computedLine.discountType,
+            discountPercent: computedLine.discountPercent,
+            discountAmount: computedLine.discountAmount,
+          });
+          item.unitPrice = computedLine.unitPrice;
+          item.discountType = syncedDisc.discountType;
+          item.discountPercent = syncedDisc.discountPercent;
+          item.discountAmount = syncedDisc.discountAmount;
+          item.taxPercent = computedLine.taxPercent;
+          (item as any).isWholesaleApplied = computedLine.isWholesaleApplied;
+          (item as any)._pricingFromStock = true;
         }
       } else if (field === "itemCode" || field === "sku") {
         const query = String(value).trim().toLowerCase();
@@ -1885,32 +1896,59 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
           item.productName = matched.productName;
           item.sku = matched.sku;
           item.itemCode = matched.sku;
+          (item as any).itemType = isServiceStockItem(matched) ? "Service" : "Product";
           item.category =
             (matched as any).category ||
             (matched as any).categoryName ||
             item.category ||
             "";
-          item.unitPrice = Number(matched.unitPrice) || 0;
           if (matched.unit && matched.unit !== "NONE") {
             item.unit = matched.unit;
           } else if (!item.unit || item.unit === "NONE") {
             item.unit = "PCS";
           }
-          // GST is applied only when the user picks a GST rate for the line. A product's own tax rate is NOT copied onto a proforma line.
           if (matched.hsnCode) {
             item.hsnCode = matched.hsnCode;
           }
           resetBatchOnProductChange();
-          const productBatches = (matched as any).batches || [];
-          if (productBatches.length > 0 && !item.batch) {
-            const firstActive =
-              productBatches.find((b: any) => (b.quantity ?? 0) > 0) ||
-              productBatches[0];
-            item.batch = firstActive?.batchNo || "";
-            if (firstActive?.sellingPrice) {
-              item.unitPrice = Number(firstActive.sellingPrice);
-            }
+          const validBatches = filterAvailableBatchesForSale((matched as any).batches);
+          const firstActive =
+            (matched as any).isBatchTracking !== false && validBatches.length > 0
+              ? validBatches[0]
+              : undefined;
+          if (firstActive && !item.batch) {
+            item.batch = firstActive.batchNo || "";
+            (item as any).batchId =
+              firstActive.id && UUID_REGEX.test(String(firstActive.id))
+                ? String(firstActive.id)
+                : undefined;
           }
+          const chosenBatch =
+            validBatches.find((b: any) => b.batchNo === item.batch) || firstActive;
+          const computedLine = computeSaleLineFromStock(
+            matched,
+            Number(item.quantity) || 0,
+            {
+              chosenBatch,
+              itemWiseTaxEnabled: itemSettings.itemWiseTax,
+              itemWiseDiscountEnabled: itemSettings.itemWiseDiscount,
+              wholesaleEnabled: itemSettings.wholesalePrice,
+            },
+          );
+          const syncedDisc = syncMirroredLineDiscounts({
+            quantity: Number(item.quantity) || 0,
+            unitPrice: computedLine.unitPrice,
+            discountType: computedLine.discountType,
+            discountPercent: computedLine.discountPercent,
+            discountAmount: computedLine.discountAmount,
+          });
+          item.unitPrice = computedLine.unitPrice;
+          item.discountType = syncedDisc.discountType;
+          item.discountPercent = syncedDisc.discountPercent;
+          item.discountAmount = syncedDisc.discountAmount;
+          item.taxPercent = computedLine.taxPercent;
+          (item as any).isWholesaleApplied = computedLine.isWholesaleApplied;
+          (item as any)._pricingFromStock = true;
         }
       } else if (field === "batch") {
         item.batch = String(value || "");
@@ -1923,26 +1961,89 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
               (s.productId === item.productId || s.id === item.productId)) ||
             (query && s.productName.toLowerCase() === query),
         );
-        if (matched && (matched as any).batches) {
-          const selectedBatch = (matched as any).batches.find(
-            (b: any) => b.batchNo === value,
+        const hookBatches = item.productId ? batchStock.getBatches(item.productId) : [];
+        const selectedBatch =
+          hookBatches.find((b: any) => b.batchNo === value) ||
+          (matched as any)?.batches?.find((b: any) => b.batchNo === value);
+        (item as any).batchId =
+          selectedBatch?.id && UUID_REGEX.test(String(selectedBatch.id))
+            ? String(selectedBatch.id)
+            : undefined;
+        if (matched) {
+          const computedLine = computeSaleLineFromStock(
+            matched,
+            Number(item.quantity) || 0,
+            {
+              chosenBatch: selectedBatch,
+              itemWiseTaxEnabled: itemSettings.itemWiseTax,
+              itemWiseDiscountEnabled: itemSettings.itemWiseDiscount,
+              wholesaleEnabled: itemSettings.wholesalePrice,
+            },
           );
-          if (selectedBatch && selectedBatch.sellingPrice) {
-            item.unitPrice = Number(selectedBatch.sellingPrice);
-          }
+          const syncedDisc = syncMirroredLineDiscounts({
+            quantity: Number(item.quantity) || 0,
+            unitPrice: computedLine.unitPrice,
+            discountType: computedLine.discountType,
+            discountPercent: computedLine.discountPercent,
+            discountAmount: computedLine.discountAmount,
+          });
+          item.unitPrice = computedLine.unitPrice;
+          item.discountType = syncedDisc.discountType;
+          item.discountPercent = syncedDisc.discountPercent;
+          item.discountAmount = syncedDisc.discountAmount;
+          (item as any).isWholesaleApplied = computedLine.isWholesaleApplied;
+          (item as any)._pricingFromStock = true;
         }
+      } else if (field === "quantity" && (item as any)._pricingFromStock && item.productId) {
+        const matched = availableProducts.find(
+          (s) => s.productId === item.productId || s.id === item.productId,
+        );
+        if (matched) {
+          const hookBatches = batchStock.getBatches(item.productId);
+          const selectedBatch =
+            hookBatches.find((b: any) => b.batchNo === item.batch) ||
+            (matched as any)?.batches?.find((b: any) => b.batchNo === item.batch);
+          const nextQty = Number(value) || 0;
+          const computedLine = computeSaleLineFromStock(
+            matched,
+            nextQty,
+            {
+              chosenBatch: selectedBatch,
+              itemWiseTaxEnabled: itemSettings.itemWiseTax,
+              itemWiseDiscountEnabled: itemSettings.itemWiseDiscount,
+              wholesaleEnabled: itemSettings.wholesalePrice,
+            },
+          );
+          const syncedDisc = syncMirroredLineDiscounts({
+            quantity: nextQty,
+            unitPrice: computedLine.unitPrice,
+            discountType: computedLine.discountType,
+            discountPercent: computedLine.discountPercent,
+            discountAmount: computedLine.discountAmount,
+          });
+          item.unitPrice = computedLine.unitPrice;
+          item.discountType = syncedDisc.discountType;
+          item.discountPercent = syncedDisc.discountPercent;
+          item.discountAmount = syncedDisc.discountAmount;
+          (item as any).isWholesaleApplied = computedLine.isWholesaleApplied;
+        }
+      } else if (field === "unitPrice") {
+        (item as any)._pricingFromStock = false;
+        (item as any).isWholesaleApplied = false;
       }
 
       const isInclusive = priceTaxMode === "With Tax";
       let rawDiscPct = Number(item.discountPercent) || 0;
       let rawDiscAmt = Number(item.discountAmount) || 0;
       if (field === "discountPercent") {
+        (item as any)._pricingFromStock = false;
         item.discountType = "percent";
         rawDiscPct = Math.min(100, Math.max(0, Number(value) || 0));
         rawDiscAmt = 0;
         item.discountPercent = rawDiscPct;
         item.discountAmount = 0;
       } else if (field === "discountAmount") {
+        (item as any)._pricingFromStock = false;
         item.discountType = "amount";
         rawDiscPct = 0;
         rawDiscAmt = Math.max(0, Number(value) || 0);
@@ -1973,13 +2074,25 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
 
       item.quantity = lineRes.quantity;
       item.unitPrice = lineRes.unitPrice;
-      if (item.discountType === "amount") {
-        item.discountPercent = 0;
-        item.discountAmount = lineRes.discountAmount;
-      } else {
-        item.discountPercent = lineRes.discountPercent;
-        item.discountAmount = 0;
-      }
+      const mirrored = syncMirroredLineDiscounts({
+        quantity: lineRes.quantity,
+        unitPrice: lineRes.unitPrice,
+        discountType: item.discountType,
+        discountPercent:
+          item.discountType === "amount"
+            ? lineRes.quantity > 0
+              ? lineRes.discountPercent
+              : Number(item.discountPercent) || 0
+            : rawDiscPct,
+        discountAmount:
+          item.discountType === "amount"
+            ? lineRes.quantity > 0
+              ? lineRes.discountAmount
+              : rawDiscAmt
+            : rawDiscAmt,
+      });
+      item.discountPercent = mirrored.discountPercent;
+      item.discountAmount = mirrored.discountAmount;
       item.taxPercent = lineRes.taxPercent;
       item.taxAmount = lineRes.taxAmount;
       item.total = lineRes.lineTotal;
@@ -2189,29 +2302,34 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
     return matched?.stockQty;
   };
 
+  const getLineItemType = (
+    productId: string,
+    it: { itemType?: string },
+  ): string | undefined => {
+    if (it.itemType) return it.itemType;
+    const matched = availableProducts.find(
+      (pr: any) => pr.productId === productId || pr.id === productId,
+    );
+    return matched?.itemType;
+  };
+
   // Stock validation is used only when converting a Proforma into Sale Order / Delivery Challan / Sales Invoice.
-  // Creating or editing a Proforma Invoice itself allows zero-stock products.
+  // Creating or editing a Proforma Invoice itself allows zero-stock / negative-stock products.
   const computeStockErrors = (
     items: Array<{
       productId?: string;
       productName?: string;
+      itemType?: string;
       batch?: string;
       quantity?: unknown;
     }>,
     resolve?: (it: any) => string | undefined,
   ): FieldErrors => {
-    const errs = validateBatchStock(
-      items.map((it) => ({
-        productId: (resolve ? resolve(it) : undefined) || it.productId,
-        productName: it.productName,
-        batch: it.batch,
-        quantity: it.quantity,
-      })),
-      { getAvailable: (l) => batchStock.getAvailable(l.productId, l.batch) },
-    );
-    return appendZeroStockErrors(items, {
-      errors: errs,
+    return computeNegativeStockLineErrors(items, {
+      enforceStopSale,
       resolveProductId: resolve,
+      getItemType: getLineItemType,
+      getBatchAvailable: (pid, batchNo) => batchStock.getAvailable(pid, batchNo),
       getProductStockQty,
     });
   };
@@ -2309,6 +2427,8 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
         date: formData.date,
         validUntil: formData.validUntil,
         customerId: formData.customerId || "",
+        firmId: multiFirmEnabled && formData.firmId ? formData.firmId : undefined,
+        firmName: multiFirmEnabled && formData.firmName ? formData.firmName : undefined,
         partyName: formData.partyName,
         customerPhone: formData.customerPhone,
         customerEmail: formData.customerEmail,
@@ -2388,6 +2508,7 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
         dispatch(
           baseApi.util.invalidateTags([
             { type: "ProformaInvoice", id: "LIST" },
+            ...(!editingProforma ? (["NumberingSetting"] as const) : []),
           ]),
         );
         // Fresh batch stock for the next form (no stock is changed by the frontend).
@@ -2411,9 +2532,19 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
             );
           } catch (convErr: any) {
             console.warn("API convert notice:", convErr);
-            toast.info(
-              "Proforma saved. Conversion can be finalized from actions menu.",
-            );
+            if (isStockRejectionApiError(convErr)) {
+              const msgs = extractApiStockErrorMessages(convErr);
+              toast.error(
+                msgs.join(" • ") ||
+                  getApiErrorMessage(convErr, "Insufficient stock for conversion."),
+              );
+              void batchStock.refresh(docProductIds);
+              void fetchLiveProducts();
+            } else {
+              toast.info(
+                "Proforma saved. Conversion can be finalized from actions menu.",
+              );
+            }
           }
         }
 
@@ -2587,6 +2718,8 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
             sourceId: proforma.id,
             sourceNo: proforma.proformaNo,
             customerId: proforma.customerId,
+            firmId: multiFirmEnabled ? proforma.firmId || "" : "",
+            firmName: multiFirmEnabled ? proforma.firmName || "" : "",
             customerName: proforma.partyName,
             customerCompany: proforma.customerCompany,
             customerPhone: proforma.customerPhone,
@@ -2682,6 +2815,8 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
           advanceAmount: 0,
           balance: proforma.amount,
           status: "Open",
+          firmId: multiFirmEnabled ? proforma.firmId : undefined,
+          firmName: multiFirmEnabled ? proforma.firmName : undefined,
           notes: `Converted from Proforma Invoice ${proforma.proformaNo}${upstreamQuotationNo ? ` (Origin: ${upstreamQuotationNo})` : ""}`,
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
@@ -2743,6 +2878,7 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
             { type: "ProformaInvoice", id: proforma.id },
             { type: "ProformaInvoice", id: "LIST" },
             { type: "SaleOrder", id: "LIST" },
+            "NumberingSetting",
           ]),
         );
 
@@ -2759,8 +2895,17 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
         );
       } catch (err: any) {
         console.error("API convert to order fallback error:", err);
+        if (isStockRejectionApiError(err)) {
+          const msgs = extractApiStockErrorMessages(err);
+          setConvertStockError(
+            `Proforma ${proforma.proformaNo} cannot be converted: ${msgs.join(" • ")}`,
+          );
+          void batchStock.refresh((proforma.items || []).map((it) => it.productId));
+          void fetchLiveProducts();
+        }
         toast.error(
-          getApiErrorMessage(err, "Failed to convert proforma to sale order"),
+          extractApiStockErrorMessages(err)[0] ||
+            getApiErrorMessage(err, "Failed to convert proforma to sale order"),
         );
       } finally {
         setActiveConvertDropdownId(null);
@@ -2829,6 +2974,8 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
           amount: proforma.amount,
           balance: proforma.balance ?? proforma.amount,
           status: "Open",
+          firmId: multiFirmEnabled ? proforma.firmId : undefined,
+          firmName: multiFirmEnabled ? proforma.firmName : undefined,
           notes: `Converted from Proforma Invoice ${proforma.proformaNo}`,
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
@@ -2872,6 +3019,7 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
             { type: "ProformaInvoice", id: proforma.id },
             { type: "ProformaInvoice", id: "LIST" },
             { type: "DeliveryChallan", id: "LIST" },
+            "NumberingSetting",
           ]),
         );
 
@@ -2900,11 +3048,20 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
         );
       } catch (err: any) {
         console.error("API convert to challan error:", err);
+        if (isStockRejectionApiError(err)) {
+          const msgs = extractApiStockErrorMessages(err);
+          setConvertStockError(
+            `Proforma ${proforma.proformaNo} cannot be converted: ${msgs.join(" • ")}`,
+          );
+          void batchStock.refresh((proforma.items || []).map((it) => it.productId));
+          void fetchLiveProducts();
+        }
         toast.error(
-          getApiErrorMessage(
-            err,
-            "Failed to convert proforma to delivery challan",
-          ),
+          extractApiStockErrorMessages(err)[0] ||
+            getApiErrorMessage(
+              err,
+              "Failed to convert proforma to delivery challan",
+            ),
         );
       } finally {
         setActiveConvertDropdownId(null);
@@ -2936,11 +3093,13 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
     const dupData = {
       customerId: proforma.customerId,
       partyName: proforma.partyName,
+      firmId: proforma.firmId || "",
+      firmName: proforma.firmName || "",
       customerPhone: proforma.customerPhone || "",
       customerEmail: proforma.customerEmail || "",
       customerCompany: proforma.customerCompany || "",
       billingAddress: proforma.billingAddress || "",
-      proformaNo: computedPreviewNo,
+      proformaNo: "",
       proformaInvoiceManualNo: "",
       referenceNo: "",
       date: today,
@@ -3088,11 +3247,41 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
 
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
 
+  const activeFirmObj = useMemo(() => {
+    if (!multiFirmEnabled) return null;
+    if (formData.firmId) {
+      return activeFirms.find((f) => f.id === formData.firmId) || null;
+    }
+    if (formData.firmName) {
+      const target = formData.firmName.trim().toLowerCase();
+      return (
+        activeFirms.find((f) => f.name.trim().toLowerCase() === target) || null
+      );
+    }
+    return null;
+  }, [multiFirmEnabled, activeFirms, formData.firmId, formData.firmName]);
+
+  const activeCompanyProfile = useMemo(
+    () =>
+      resolveFirmDocumentProfile(
+        activeFirmObj,
+        companyProfile,
+        multiFirmEnabled,
+      ),
+    [activeFirmObj, companyProfile, multiFirmEnabled],
+  );
+
   const buildProformaDocumentOptions = (
     proforma: SaleProformaInvoice,
   ): DocumentPrintOptions => {
     const isGstActive =
       proforma.withGst !== false && Number(proforma.taxAmount || 0) > 0;
+    const { profile: docProfile, firmDisplayName } = resolveRecordFirmDocument(
+      proforma,
+      activeFirms,
+      companyProfile,
+      multiFirmEnabled,
+    );
     return {
       docTypeTitle: "PROFORMA INVOICE",
       docNo: proforma.proformaNo,
@@ -3105,12 +3294,12 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
           : proforma.status === "Cancelled"
             ? "rose"
             : "purple",
-      companyName: companyProfile.companyName,
-      companySubtitle: companyProfile.companySubtitle,
-      companyAddress: companyProfile.companyAddress || undefined,
-      companyGstin: companyProfile.companyGstin || undefined,
-      companyPhone: companyProfile.companyPhone || undefined,
-      companyEmail: companyProfile.companyEmail || undefined,
+      companyName: docProfile.companyName,
+      companySubtitle: docProfile.companySubtitle,
+      companyAddress: docProfile.companyAddress || undefined,
+      companyGstin: docProfile.companyGstin || undefined,
+      companyPhone: docProfile.companyPhone || undefined,
+      companyEmail: docProfile.companyEmail || undefined,
       partyTitle: "Billed To",
       partyName: proforma.partyName,
       partyCompany: proforma.customerCompany,
@@ -3119,6 +3308,7 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
       partyAddress: proforma.billingAddress,
       extraMeta: [
         { label: "Proforma ID", value: proforma.proformaNo },
+        ...(firmDisplayName ? [{ label: "Firm", value: firmDisplayName }] : []),
         ...(proforma.proformaInvoiceManualNo
           ? [{ label: "Proforma No", value: proforma.proformaInvoiceManualNo }]
           : []),
@@ -3138,7 +3328,12 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
         quantity: it.quantity,
         unitPrice: it.unitPrice,
         discountPercent: it.discountPercent,
+        discountAmount: (it as any).apiDiscountAmount,
         taxPercent: isGstActive ? it.taxPercent || 0 : 0,
+        taxAmount: isGstActive ? (it as any).apiTaxAmount : 0,
+        isWholesaleApplied:
+          Boolean(itemSettings.wholesalePrice) &&
+          Boolean((it as any).isWholesaleApplied),
         total: it.total,
       })),
       subtotal: proforma.subtotal,
@@ -3170,18 +3365,22 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
       const res = await commerceProformaApi.getProformaById(proforma.id);
       if (res?.success && res.data) {
         const mapped = mapApiProformaToSaleProforma(res.data);
-        return {
-          ...mapped,
-          proformaInvoiceManualNo:
-            mapped.proformaInvoiceManualNo ||
-            proforma.proformaInvoiceManualNo ||
-            "",
-        };
+        return hydrateRecordFirmDetails(
+          {
+            ...mapped,
+            proformaInvoiceManualNo:
+              mapped.proformaInvoiceManualNo ||
+              proforma.proformaInvoiceManualNo ||
+              "",
+          },
+          activeFirms,
+          multiFirmEnabled,
+        );
       }
     } catch (err) {
       console.warn("Could not fetch latest proforma for print/download:", err);
     }
-    return proforma;
+    return hydrateRecordFirmDetails(proforma, activeFirms, multiFirmEnabled);
   };
 
   const handlePrintProforma = async (proforma: SaleProformaInvoice) => {
@@ -3498,6 +3697,15 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
               </p>
             </div>
           </div>
+
+          <button
+            type="button"
+            onClick={() => navigate('/settings?tab=transaction')}
+            className="p-2 text-slate-500 hover:text-[#33077C] hover:bg-purple-50 rounded-xl transition-all cursor-pointer active:scale-95 shrink-0"
+            title="Transaction Settings"
+          >
+            <Settings className="w-5 h-5 stroke-[2]" />
+          </button>
         </div>
 
         {/* Saved draft: resume prompt + autosave status */}
@@ -3609,6 +3817,25 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
                     )}
                   </div>
                 )}
+
+                {multiFirmEnabled && (
+                  <div className="mt-3">
+                    <FirmSelectField
+                      label="Firm"
+                      labelClassName="text-xs font-semibold text-slate-700"
+                      size="lg"
+                      value={formData.firmId}
+                      firmName={formData.firmName}
+                      onChange={(firmId, firm) =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          firmId,
+                          firmName: firm?.name || "",
+                        }))
+                      }
+                    />
+                  </div>
+                )}
               </div>
 
               {/* Right Column: Proforma No, Invoice Date, State of supply, Valid Upto */}
@@ -3620,9 +3847,9 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
                   </span>
                   <div className="w-40 sm:w-48 h-9 px-3 bg-purple-50/70 border border-purple-200/90 rounded-lg flex items-center justify-between text-xs sm:text-[13px] font-extrabold text-[#33077C] font-mono shadow-2xs">
                     <span>
-                      {editingProforma?.proformaNo ||
-                        formData.proformaNo ||
-                        computedPreviewNo}
+                      {editingProforma
+                        ? editingProforma.proformaNo || formData.proformaNo
+                        : computedPreviewNo}
                     </span>
                   </div>
                 </div>
@@ -3631,17 +3858,19 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
                   <span className="font-medium text-slate-600 w-24 sm:w-auto text-right">
                     Proforma No
                   </span>
-                  <input
-                    type="text"
+                  <ManualDocNumberInput
+                    moduleKey="proforma_invoice"
+                    firmId={multiFirmEnabled ? formData.firmId : undefined}
                     value={formData.proformaInvoiceManualNo}
-                    onChange={(e) =>
+                    onChange={(val) =>
                       setFormData({
                         ...formData,
-                        proformaInvoiceManualNo: e.target.value,
+                        proformaInvoiceManualNo: val,
                       })
                     }
-                    placeholder="Enter Proforma No"
-                    className="w-40 sm:w-48 h-9 px-3 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#33077C] rounded-lg text-xs font-semibold text-slate-800 outline-none transition-colors"
+                    placeholder="Proforma No"
+                    size="sm"
+                    className="w-40 sm:w-48"
                   />
                 </div>
 
@@ -3678,28 +3907,30 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
                 <FormError message={fe.errors.date} />
 
                 {/* State of Supply */}
-                <div className="flex items-center gap-4 w-full sm:w-auto justify-end">
-                  <span className="font-medium text-slate-600 w-24 sm:w-auto text-right">
-                    State of supply
-                  </span>
-                  <select
-                    value={formData.stateOfSupply}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        stateOfSupply: e.target.value,
-                        gstType: determineGstType(e.target.value),
-                      })
-                    }
-                    className="w-40 sm:w-48 h-9 px-2.5 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#33077C] rounded-lg text-xs font-semibold text-slate-800 outline-none cursor-pointer transition-colors"
-                  >
-                    {STATE_OPTIONS.map((st) => (
-                      <option key={st} value={st}>
-                        {st.replace(/^[0-9]+-/, "")}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                {enablePlaceOfSupply && (
+                  <div className="flex items-center gap-4 w-full sm:w-auto justify-end">
+                    <span className="font-medium text-slate-600 w-24 sm:w-auto text-right">
+                      State of supply
+                    </span>
+                    <select
+                      value={formData.stateOfSupply}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          stateOfSupply: e.target.value,
+                          gstType: determineGstType(e.target.value),
+                        })
+                      }
+                      className="w-40 sm:w-48 h-9 px-2.5 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#33077C] rounded-lg text-xs font-semibold text-slate-800 outline-none cursor-pointer transition-colors"
+                    >
+                      {STATE_OPTIONS.map((st) => (
+                        <option key={st} value={st}>
+                          {st.replace(/^[0-9]+-/, "")}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
 
                 {/* Valid Upto */}
                 <div className="flex items-center gap-4 w-full sm:w-auto justify-end">
@@ -3990,8 +4221,12 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
                       type="button"
                       onClick={() => {
                         setShowShareFooterMenu(false);
+                        const shareProformaNo =
+                          editingProforma?.proformaNo ||
+                          formData.proformaNo ||
+                          computedPreviewNo;
                         const text = encodeURIComponent(
-                          `Proforma Invoice from YAA Mart\nProforma No: ${formData.proformaNo}\nCustomer: ${formData.partyName}\nAmount: ₹${formCalculations.grandTotal}`,
+                          `Proforma Invoice from YAA Mart\nProforma No: ${shareProformaNo}\nCustomer: ${formData.partyName}\nAmount: ₹${formCalculations.grandTotal}`,
                         );
                         window.open(`https://wa.me/?text=${text}`, "_blank");
                       }}
@@ -4003,8 +4238,12 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
                       type="button"
                       onClick={() => {
                         setShowShareFooterMenu(false);
+                        const shareProformaNo =
+                          editingProforma?.proformaNo ||
+                          formData.proformaNo ||
+                          computedPreviewNo;
                         const subject = encodeURIComponent(
-                          `Proforma Invoice ${formData.proformaNo}`,
+                          `Proforma Invoice ${shareProformaNo}`,
                         );
                         const body = encodeURIComponent(
                           `Dear ${formData.partyName},\n\nEstimated amount: ₹${formCalculations.grandTotal}`,
@@ -4073,27 +4312,9 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
             isOpen={isAddItemModalOpen}
             onClose={() => setIsAddItemModalOpen(false)}
             onProductCreated={(created) => {
-              const effProduct = {
-                id: created.id,
-                productId: created.id,
-                productName: created.productName,
-                sku: created.productCode || (created as any).sku || "",
-                unitPrice: Number(created.salePrice ?? created.unitPrice ?? 0),
-                unit: created.unit || "PCS",
-                category: created.category || "",
-                taxPercent:
-                  created.taxRate && String(created.taxRate).includes("@")
-                    ? Number(
-                        String(created.taxRate).match(/@\s*(\d+)%/)?.[1] || 0,
-                      )
-                    : 0,
-                hsnCode: created.hsnCode || "",
-                imageUrl:
-                  (created as any).imageUrl || (created as any).image || "",
-                batches: created.batches || [],
-              };
+              const effProduct = mapStockApiItemToSalesPickerProduct(created);
               setLiveProducts((prev) => [
-                created,
+                effProduct,
                 ...prev.filter((p) => p.id !== created.id),
               ]);
               dispatch(
@@ -4954,18 +5175,28 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
           <div className="p-6 sm:p-8 space-y-6 bg-white text-slate-800 font-sans">
             {/* Business & Proforma Meta */}
             <div className="flex justify-between items-start border-b border-slate-200 pb-6">
-              <div>
-                <h2 className="text-2xl font-black text-[#33077C]">
-                  {companyProfile.companyName}
-                </h2>
-                <p className="text-xs text-slate-500 mt-1">
-                  {companyProfile.companyAddress}
-                </p>
-                <p className="text-xs text-slate-500">
-                  GSTIN: {companyProfile.companyGstin} | Phone:{" "}
-                  {companyProfile.companyPhone}
-                </p>
-              </div>
+              {(() => {
+                const previewProfile = resolveRecordFirmDocument(
+                  previewProforma,
+                  activeFirms,
+                  companyProfile,
+                  multiFirmEnabled,
+                ).profile;
+                return (
+                  <div>
+                    <h2 className="text-2xl font-black text-[#33077C]">
+                      {previewProfile.companyName}
+                    </h2>
+                    <p className="text-xs text-slate-500 mt-1">
+                      {previewProfile.companyAddress}
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      GSTIN: {previewProfile.companyGstin} | Phone:{" "}
+                      {previewProfile.companyPhone}
+                    </p>
+                  </div>
+                );
+              })()}
               <div className="text-right">
                 <span className="inline-block px-3 py-1 rounded-lg bg-purple-100 text-[#33077C] font-black text-xs uppercase tracking-wider mb-2">
                   PROFORMA INVOICE
@@ -5031,7 +5262,8 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
                     <th className="p-2.5 text-center text-white">Batch No</th>
                     <th className="p-2.5 text-center text-white">Qty</th>
                     <th className="p-2.5 text-right text-white">Unit Price</th>
-                    <th className="p-2.5 text-right text-white">Tax (%)</th>
+                    <th className="p-2.5 text-right text-white">Discount (₹)</th>
+                    <th className="p-2.5 text-right text-white">GST (₹)</th>
                     <th className="p-2.5 text-right text-white">Total (₹)</th>
                   </tr>
                 </thead>
@@ -5041,6 +5273,12 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
                       <td className="p-2.5 text-slate-400">{i + 1}</td>
                       <td className="p-2.5 font-bold text-slate-800">
                         {it.productName}
+                        {itemSettings.wholesalePrice &&
+                          Boolean((it as any).isWholesaleApplied) && (
+                            <span className="ml-1.5 inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
+                              Wholesale
+                            </span>
+                          )}
                       </td>
                       <td className="p-2.5 text-center font-mono font-bold text-[#33077C]">
                         {it.batch || "—"}
@@ -5051,8 +5289,31 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
                       <td className="p-2.5 text-right">
                         ₹{it.unitPrice.toLocaleString("en-IN")}
                       </td>
-                      <td className="p-2.5 text-right">
-                        {it.taxPercent || 0}%
+                      <td className="p-2.5 text-right whitespace-nowrap">
+                        {formatDocumentDiscountCell(
+                          {
+                            discountPercent: it.discountPercent,
+                            discountAmount: (it as any).apiDiscountAmount,
+                          },
+                          "₹",
+                        )}
+                      </td>
+                      <td className="p-2.5 text-right whitespace-nowrap">
+                        {formatDocumentTaxCell(
+                          {
+                            taxPercent:
+                              previewProforma.withGst !== false
+                                ? it.taxPercent || 0
+                                : 0,
+                            taxAmount:
+                              previewProforma.withGst !== false
+                                ? (it as any).apiTaxAmount
+                                : 0,
+                          },
+                          previewProforma.withGst !== false &&
+                            Number(previewProforma.taxAmount || 0) > 0,
+                          "₹",
+                        )}
                       </td>
                       <td className="p-2.5 text-right font-bold">
                         ₹

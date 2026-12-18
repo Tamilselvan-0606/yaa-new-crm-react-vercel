@@ -1,7 +1,9 @@
 import { HistoryTimelineView } from "../../../components/common/HistoryTimelineView";
 import { CommonTableHead } from '../../../components/common/CommonTableHead';
+import { ManualDocNumberInput } from '../../../components/common/ManualDocNumberInput';
 import { SupplierSearchableSelect } from '../../../components/common/paginated-select';
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { PaymentOutSchema, PaymentOutFormData } from '../../../validations';
@@ -44,6 +46,8 @@ import {
   AlertCircle,
   XCircle,
   Download,
+  Settings,
+  Info,
 } from 'lucide-react';
 import {
   PaymentOut,
@@ -60,7 +64,10 @@ import {
   workPurchaseOrderApi,
   mapApiPurchaseOrderToUi,
   UUID_REGEX,
+  baseApi,
+  useGetNumberingSettingsQuery,
 } from '../../../api';
+import { store } from '../../../store/store';
 import { Badge } from '../../../components/common/Badge';
 import { Button } from '../../../components/common/Button';
 import { Modal } from '../../../components/common/Modal';
@@ -69,6 +76,13 @@ import { Pagination } from '../../../components/common/Pagination';
 import { SearchBar } from '../../../components/common/SearchBar';
 import { FilterDropdown } from '../../../components/common/FilterDropdown';
 import { CustomSelect } from '../../../components/common/CustomSelect';
+import { PaymentModeSelect } from '../../../components/common/PaymentModeSelect';
+import { AddBankAccountModal } from '../../../components/common/AddBankAccountModal';
+import {
+  useOrganizationBanks,
+  resolveBankAccountId,
+  resolvePaymentModeDisplayValue,
+} from '../../../hooks/useOrganizationBanks';
 import { exportTableToExcel } from '../../../utils/excelExport';
 import { UniversalShareDropdown, formatPaymentOutShare } from '../../../utils/shareUtils';
 import { printBusinessDocument, printTableReport, downloadBusinessDocument, DocumentPrintOptions } from '../../../utils/printUtils';
@@ -77,7 +91,7 @@ import { IMAGE_FILE_ACCEPT, validateImageFile } from '../utils/imageUpload';
 import { SaleActionDropdown } from '../utils';
 import { toast } from "../../../utils/toast";
 import { fetchAllReportRows, runReport } from "../../../utils/reportData";
-import { getNextPaymentOutNumber } from '../../../utils/documentNumbering';
+import { resolveDocumentNumberPreview } from '../../../utils/documentNumbering';
 
 import { formatDate } from '../utils/dateUtils';
 import { DateInput } from "../../../components/common/DateInput";
@@ -93,6 +107,7 @@ const PERIOD_FILTER_OPTIONS = [
 ];
 
 export const PaymentOutView: React.FC = () => {
+  const navigate = useNavigate();
   // Live Work Payments Out API State
   const [livePayments, setLivePayments] = useState<PaymentOut[]>([]);
   const [isApiLoading, setIsApiLoading] = useState(false);
@@ -118,6 +133,9 @@ export const PaymentOutView: React.FC = () => {
   const [customEndDate, setCustomEndDate] = useState('');
   const [isPeriodOpen, setIsPeriodOpen] = useState(false);
   const [isCustomDateModalOpen, setIsCustomDateModalOpen] = useState(false);
+  const [isSettingsDrawerOpen, setIsSettingsDrawerOpen] = useState(false);
+  const [discountDuringPayments, setDiscountDuringPayments] = useState(false);
+  const [linkPaymentsToInvoices, setLinkPaymentsToInvoices] = useState(false);
   const [pendingPaymentMode, setPendingPaymentMode] = useState('All');
   const [appliedPaymentMode, setAppliedPaymentMode] = useState('All');
   const [pendingSupplier, setPendingSupplier] = useState('All');
@@ -313,6 +331,8 @@ export const PaymentOutView: React.FC = () => {
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
   const [selectedPayment, setSelectedPayment] = useState<PaymentOut | null>(null);
   const [editingPaymentId, setEditingPaymentId] = useState<string | null>(null);
+  const { bankOptions } = useOrganizationBanks();
+  const [isAddBankModalOpen, setIsAddBankModalOpen] = useState(false);
 
   // Delete Modal State
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
@@ -392,7 +412,7 @@ export const PaymentOutView: React.FC = () => {
       supplierId: '',
       purchaseId: '',
       amount: '',
-      paymentMode: 'Bank Transfer',
+      paymentMode: 'Cash',
       referenceNo: '',
       receiptImage: '',
       notes: '',
@@ -414,10 +434,22 @@ export const PaymentOutView: React.FC = () => {
   // Active pool of records: only the payment outs returned by the API
   const activePool = livePayments;
 
-  // Computed next preview number based on currently loaded payment outs
+  const { data: firmNumberingRes } = useGetNumberingSettingsQuery(undefined, {
+    skip: !isFormModalOpen,
+  });
+
+  // Computed next preview number reflecting the new backend / Settings numbering format
   const computedPreviewNo = useMemo(() => {
-    return getNextPaymentOutNumber(livePayments);
-  }, [livePayments]);
+    return resolveDocumentNumberPreview({
+      numberingData: firmNumberingRes?.data,
+      moduleKey: 'payment_out',
+      moduleAliases: ['payment'],
+      defaultPrefix: 'POUT-',
+      defaultPadWidth: 4,
+      existingRecords: livePayments,
+      fieldKeys: ['paymentNo'],
+    });
+  }, [firmNumberingRes, livePayments]);
 
   // Open Edit Payment Modal (Cancelled payments cannot be edited as per Swagger docs)
   // Open detail view with fresh data (GET /payments-out/:id)
@@ -450,7 +482,12 @@ export const PaymentOutView: React.FC = () => {
       supplierId: po.supplierId || '',
       purchaseId: po.purchaseId || '',
       amount: po.amount,
-      paymentMode: po.paymentMode || 'Bank Transfer',
+      paymentMode: resolvePaymentModeDisplayValue(
+        po.paymentMode || 'Bank Transfer',
+        po.bankAccountId,
+        bankOptions,
+        po.bankAccountName,
+      ),
       referenceNo: po.referenceNo || '',
       receiptImage: po.receiptImage || '',
       notes: po.notes || '',
@@ -549,7 +586,7 @@ export const PaymentOutView: React.FC = () => {
       supplierId: '',
       purchaseId: '',
       amount: '',
-      paymentMode: 'Bank Transfer',
+      paymentMode: 'Cash',
       referenceNo: '',
       receiptImage: '',
       notes: '',
@@ -655,9 +692,14 @@ export const PaymentOutView: React.FC = () => {
     try {
       if (editingPaymentId) {
         // PUT /work/payments-out/:id
+        const resolvedUpdateBankId = resolveBankAccountId(
+          data.paymentMode,
+          bankOptions,
+        );
         const updatePayload = mapUiToUpdatePaymentOutPayload({
           paymentType: data.paymentMode,
           paymentMode: data.paymentMode,
+          bankAccountId: resolvedUpdateBankId ?? null,
           amount: numAmount,
           referenceNo: data.referenceNo,
           paymentOutManualNo: data.paymentOutManualNo,
@@ -686,11 +728,16 @@ export const PaymentOutView: React.FC = () => {
         toast.success(`Payment out ${updatedItem.paymentNo} updated successfully!`);
       } else {
         // POST /work/payments-out
+        const resolvedCreateBankId = resolveBankAccountId(
+          data.paymentMode,
+          bankOptions,
+        );
         const createPayload = mapUiToCreatePaymentOutPayload({
           supplierId: supId,
           purchaseOrderId: data.purchaseId,
           paymentType: data.paymentMode,
           paymentMode: data.paymentMode,
+          ...(resolvedCreateBankId ? { bankAccountId: resolvedCreateBankId } : {}),
           amount: numAmount,
           referenceNo: data.referenceNo,
           paymentOutManualNo: data.paymentOutManualNo,
@@ -715,6 +762,7 @@ export const PaymentOutView: React.FC = () => {
 
         hasLoadedFormMasterDataRef.current = false;
         setLivePayments((prev) => [createdItem, ...prev]);
+        store.dispatch(baseApi.util.invalidateTags(['NumberingSetting']));
         toast.success(`Payment ${createdItem.paymentNo} recorded successfully!`);
       }
 
@@ -1211,6 +1259,15 @@ export const PaymentOutView: React.FC = () => {
           >
             Record Payment Out
           </Button>
+
+          <button
+            type="button"
+            onClick={() => setIsSettingsDrawerOpen(true)}
+            className="p-2 text-slate-500 hover:text-[#33077C] hover:bg-purple-50 rounded-xl transition-all cursor-pointer active:scale-95 shrink-0"
+            title="Payment-Out Settings"
+          >
+            <Settings className="w-5 h-5 stroke-[2]" />
+          </button>
         </div>
       </div>
 
@@ -1673,18 +1730,28 @@ export const PaymentOutView: React.FC = () => {
           setEditingPaymentId(null);
         }}
         headerRightSlot={
-          <div className="flex items-center gap-1.5 whitespace-nowrap text-white">
-            <span className="text-xs sm:text-[13px] font-medium text-white/80">
-              Balance Amount :
-            </span>
-            <span className="text-xs sm:text-[13px] font-bold text-white">
-              ₹
-              {(() => {
-                const s = mergedSuppliers.find((sup) => sup.id === watchSupplierId);
-                const bal = s?.payable || 0;
-                return bal.toLocaleString('en-IN', { minimumFractionDigits: 2 });
-              })()}
-            </span>
+          <div className="flex items-center gap-3 whitespace-nowrap text-white">
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs sm:text-[13px] font-medium text-white/80">
+                Balance Amount :
+              </span>
+              <span className="text-xs sm:text-[13px] font-bold text-white">
+                ₹
+                {(() => {
+                  const s = mergedSuppliers.find((sup) => sup.id === watchSupplierId);
+                  const bal = s?.payable || 0;
+                  return bal.toLocaleString('en-IN', { minimumFractionDigits: 2 });
+                })()}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate('/settings?tab=transaction')}
+              className="p-1.5 rounded-xl text-white/80 hover:text-white hover:bg-white/20 transition-all cursor-pointer flex items-center justify-center shrink-0 active:scale-95"
+              title="Transaction Settings"
+            >
+              <Settings className="w-5 h-5 stroke-[2]" />
+            </button>
           </div>
         }
       >
@@ -1755,11 +1822,19 @@ export const PaymentOutView: React.FC = () => {
             {/* Field 3b: Payment Out No (manual entry) */}
             <div>
               <FormLabel>Payment Out No</FormLabel>
-              <input
-                type="text"
-                {...register('paymentOutManualNo')}
-                className={getFormInputCls(!!errors.paymentOutManualNo)}
+              <ManualDocNumberInput
+                moduleKey="payment_out"
+                value={watch('paymentOutManualNo') || ''}
+                onChange={(val) =>
+                  setValue('paymentOutManualNo', val, {
+                    shouldValidate: true,
+                    shouldDirty: true,
+                  })
+                }
+                hasError={!!errors.paymentOutManualNo}
                 placeholder="Enter Payment Out No"
+                size="md"
+                className="w-full"
               />
               <FormError message={errors.paymentOutManualNo?.message} />
             </div>
@@ -1803,19 +1878,15 @@ export const PaymentOutView: React.FC = () => {
                 control={control}
                 name="paymentMode"
                 render={({ field }) => (
-                  <CustomSelect
+                  <PaymentModeSelect
                     value={field.value}
                     onChange={(val) => field.onChange(val as PaymentOutMode)}
-                    placeholder="Select payment mode"
-                    options={[
-                      { value: 'Bank Transfer', label: 'Bank Transfer (NEFT/RTGS/IMPS)' },
-                      { value: 'UPI', label: 'UPI / QR Code' },
-                      { value: 'Cash', label: 'Cash' },
-                      { value: 'Cheque', label: 'Cheque' },
-                      { value: 'Card', label: 'Debit / Credit Card' },
-                      // "Net Banking" and "Other" are rejected by the server ("Payment type is not valid"),
-                      // so they are not offered for new payments. Old records that use them still display.
-                    ]}
+                    baseMethods={['Cash', 'Cheque']}
+                    bankOptions={bankOptions}
+                    onAddBank={() => setIsAddBankModalOpen(true)}
+                    error={Boolean(errors.paymentMode)}
+                    size="lg"
+                    ariaLabel="Payment Mode"
                   />
                 )}
               />
@@ -2155,6 +2226,110 @@ export const PaymentOutView: React.FC = () => {
         recordName={deleteTargetPayment?.paymentNo}
         isLoading={isDeletingPayment}
         error={deletePaymentError}
+      />
+
+      {/* Payment-Out Settings Side Drawer */}
+      {isSettingsDrawerOpen && (
+        <div className="fixed inset-0 z-50 flex justify-end">
+          {/* Backdrop */}
+          <div
+            className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity animate-in fade-in"
+            onClick={() => setIsSettingsDrawerOpen(false)}
+          />
+
+          {/* Drawer Panel */}
+          <div className="relative w-full max-w-sm sm:max-w-md bg-white shadow-2xl h-full flex flex-col z-10 animate-in slide-in-from-right duration-200">
+            {/* Drawer Header */}
+            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200">
+              <h3 className="text-sm sm:text-base font-bold text-slate-900">
+                Payment-Out Settings
+              </h3>
+              <button
+                type="button"
+                onClick={() => setIsSettingsDrawerOpen(false)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Drawer Content */}
+            <div className="flex-1 overflow-y-auto">
+              {/* Category: General Header Bar */}
+              <div className="bg-slate-100/70 px-5 py-2">
+                <span className="text-xs font-semibold text-slate-700">
+                  General
+                </span>
+              </div>
+
+              {/* Items List */}
+              <div className="px-5 py-3 space-y-4">
+                <label className="flex items-center gap-3 cursor-pointer select-none group text-slate-700 hover:text-slate-900">
+                  <input
+                    type="checkbox"
+                    checked={discountDuringPayments}
+                    onChange={(e) => setDiscountDuringPayments(e.target.checked)}
+                    className="w-4 h-4 rounded border-slate-300 text-[#33077C] focus:ring-[#33077C] accent-[#33077C] cursor-pointer"
+                  />
+                  <span className="text-xs sm:text-[13px] font-medium flex items-center gap-1.5 flex-1">
+                    Discount during Payments
+                    <span
+                      title="Enable cash discount or rebate deduction during voucher settlement"
+                      className="inline-flex text-slate-400 hover:text-slate-600 transition-colors cursor-help"
+                    >
+                      <Info className="w-3.5 h-3.5" />
+                    </span>
+                  </span>
+                </label>
+
+                <label className="flex items-center gap-3 cursor-pointer select-none group text-slate-700 hover:text-slate-900">
+                  <input
+                    type="checkbox"
+                    checked={linkPaymentsToInvoices}
+                    onChange={(e) => setLinkPaymentsToInvoices(e.target.checked)}
+                    className="w-4 h-4 rounded border-slate-300 text-[#33077C] focus:ring-[#33077C] accent-[#33077C] cursor-pointer"
+                  />
+                  <span className="text-xs sm:text-[13px] font-medium flex items-center gap-1.5 flex-1">
+                    Link Payments to Invoices
+                    <span
+                      title="Map disbursements against specific outstanding purchase bills"
+                      className="inline-flex text-slate-400 hover:text-slate-600 transition-colors cursor-help"
+                    >
+                      <Info className="w-3.5 h-3.5" />
+                    </span>
+                  </span>
+                </label>
+              </div>
+            </div>
+
+            {/* Drawer Footer with "More Settings" */}
+            <div className="p-4 border-t border-slate-200 bg-slate-50/60 flex items-center justify-center">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsSettingsDrawerOpen(false);
+                  navigate('/settings?tab=transaction');
+                }}
+                className="inline-flex items-center gap-2 text-xs sm:text-[13px] font-bold text-slate-700 hover:text-[#33077C] transition-colors cursor-pointer py-1 px-3"
+              >
+                <Settings className="w-4 h-4 stroke-[2]" />
+                <span>More Settings</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <AddBankAccountModal
+        isOpen={isAddBankModalOpen}
+        onClose={() => setIsAddBankModalOpen(false)}
+        hasExistingBanks={bankOptions.length > 0}
+        onCreated={(displayName) => {
+          setValue('paymentMode', displayName as PaymentOutMode, {
+            shouldValidate: true,
+            shouldDirty: true,
+          });
+        }}
       />
     </div>
   );

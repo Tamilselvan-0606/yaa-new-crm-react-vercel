@@ -34,6 +34,7 @@ export const authEndpoints = baseApi.injectEndpoints({
           'accept': '*/*',
         },
       }),
+      invalidatesTags: ['User'],
     }),
 
     logout: builder.mutation<void, void>({
@@ -54,6 +55,7 @@ export const authEndpoints = baseApi.injectEndpoints({
 
     verifyToken: builder.query<ApiVerifyTokenResponse, void>({
       query: () => '/auth/verify',
+      providesTags: ['User'],
     }),
 
     getCurrentUser: builder.query<ApiMeResponse, void>({
@@ -67,6 +69,7 @@ export const authEndpoints = baseApi.injectEndpoints({
         method: 'POST',
         body,
       }),
+      invalidatesTags: [],
     }),
 
     resetPassword: builder.mutation<void, ApiResetPasswordRequest>({
@@ -75,6 +78,7 @@ export const authEndpoints = baseApi.injectEndpoints({
         method: 'POST',
         body,
       }),
+      invalidatesTags: ['User'],
     }),
 
     requestEmailVerification: builder.mutation<ApiEmailVerificationResponse, void>({
@@ -82,6 +86,7 @@ export const authEndpoints = baseApi.injectEndpoints({
         url: '/auth/request-email-verification',
         method: 'POST',
       }),
+      invalidatesTags: [],
     }),
 
     verifyEmail: builder.mutation<ApiVerifyEmailResponse, ApiVerifyEmailRequest | string>({
@@ -90,6 +95,7 @@ export const authEndpoints = baseApi.injectEndpoints({
         method: 'POST',
         body: typeof payload === 'string' ? { token: payload } : payload,
       }),
+      invalidatesTags: ['User'],
     }),
 
     changePassword: builder.mutation<void, ApiChangePasswordRequest>({
@@ -98,6 +104,7 @@ export const authEndpoints = baseApi.injectEndpoints({
         method: 'POST',
         body,
       }),
+      invalidatesTags: ['User'],
     }),
   }),
   overrideExisting: false,

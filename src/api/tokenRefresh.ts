@@ -24,6 +24,7 @@ const REFRESH_EXEMPT_PATHS = [
   '/auth/forgot-password',
   '/auth/reset-password',
   '/auth/verify-email',
+  '/auth/trial/',
 ];
 
 /** Bare client so the refresh call itself never passes through a 401-retry interceptor. */

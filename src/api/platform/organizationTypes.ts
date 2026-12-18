@@ -32,6 +32,8 @@ export interface OrganizationApiItem {
   whatsapp?: string;
   logo?: string;
   logoUrl?: string;
+  signature?: string;
+  signatureUrl?: string;
   subOrganizationSupport?: boolean;
   branchesCount?: number;
   membersCount?: number;
@@ -107,6 +109,8 @@ export interface CreateOrganizationRequest {
   phone?: string;
   password?: string;
   logo?: string;
+  signature?: string;
+  signatureUrl?: string;
   status?: string;
   subscriptionPlan?: string;
   location?: string;
@@ -148,6 +152,8 @@ export interface UpdateOrganizationRequest {
   phone?: string;
   whatsapp?: string;
   logo?: string;
+  signature?: string;
+  signatureUrl?: string;
   status?: string;
   subOrganizationSupport?: boolean;
   password?: string;

@@ -199,9 +199,9 @@ export const CustomerSearchableSelect: React.FC<CustomerSearchableSelectProps> =
 
   return (
     <div>
-      <div className="flex items-center justify-between gap-2 mb-1.5 min-h-[18px]">
+      <div className="flex items-center justify-between gap-2 mb-1.5 min-h-[20px]">
         {label ? (
-          <label className={labelClassName}>
+          <label className={`${labelClassName} leading-5 whitespace-nowrap min-w-0 truncate`}>
             {label} {required && <span className="text-rose-500 font-bold">*</span>}
           </label>
         ) : (

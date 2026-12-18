@@ -1,6 +1,7 @@
 import { resolveGrossSubtotal } from "../../utils/financialCalculations";
 import { withCalculatedLine, readCalculatedTotals, readDocumentExtras } from "../../utils/apiCalculatedValues";
 import { baseClient, baseApi } from '../baseApi';
+import { extractDocumentFirmFields, DocumentFirmDetails } from './firmApi';
 import { SaleProductItem } from '../../store/useSalesManagementStore';
 import {
   ApiSaleOrder,
@@ -79,6 +80,9 @@ export interface SaleOrderRecord {
   convertedAt?: string | null;
   notes?: string;
   terms?: string;
+  firmId?: string;
+  firmName?: string;
+  firmDetails?: DocumentFirmDetails;
   attachedImageName?: string;
   attachedDocName?: string;
   expectedDeliveryDate?: string;
@@ -112,10 +116,12 @@ export const mapApiSaleOrderItemToSaleProductItem = (
     productName: it.productName || 'Unnamed Item',
     sku: it.sku || undefined,
     batch: it.batch || undefined,
+    batchId: it.batchId || undefined,
     quantity: qty,
     unitPrice: rate,
     discountPercent: discPct,
     taxPercent: taxRate,
+    isWholesaleApplied: Boolean(it.isWholesaleApplied),
     total: lineTotal,
     unit: it.unit || 'PCS',
     discountAmount: discAmt,
@@ -207,6 +213,7 @@ export const mapApiSaleOrderToSaleOrderRecord = (apiO: ApiSaleOrder): SaleOrderR
     attachedImageName: apiO.attachedImageName || undefined,
     attachedDocName: apiO.attachedDocName || undefined,
     expectedDeliveryDate: apiO.expectedDeliveryDate || undefined,
+    ...extractDocumentFirmFields(apiO),
     createdAt: apiO.createdAt || new Date().toISOString(),
     updatedAt: apiO.updatedAt || new Date().toISOString(),
   };
@@ -239,9 +246,13 @@ export const mapSaleOrderRecordToPayload = (
       } else if (it.itemCode && String(it.itemCode).trim()) {
         itemPayload.sku = String(it.itemCode).trim();
       }
+      if (typeof it.isWholesaleApplied === 'boolean') {
+        itemPayload.isWholesaleApplied = it.isWholesaleApplied;
+      }
       const gross = itemPayload.quantity * itemPayload.unitPrice;
-      const resolvedDiscountPercent =
-        typeof it.discountPercent === 'number' && !isNaN(it.discountPercent) && it.discountPercent > 0
+      const resolvedDiscountPercent = it.isWholesaleApplied
+        ? 0
+        : typeof it.discountPercent === 'number' && !isNaN(it.discountPercent) && it.discountPercent > 0
           ? it.discountPercent
           : Number(it.discountAmount) > 0 && gross > 0
             ? Math.min(100, Math.round((Number(it.discountAmount) / gross) * 10000) / 100)
@@ -256,6 +267,9 @@ export const mapSaleOrderRecordToPayload = (
       if (it.batch && String(it.batch).trim()) {
         itemPayload.batch = String(it.batch).trim();
         itemPayload.batchNo = String(it.batch).trim();
+      }
+      if (it.batchId && UUID_REGEX.test(it.batchId)) {
+        itemPayload.batchId = it.batchId;
       }
       return itemPayload;
     }),
@@ -276,6 +290,9 @@ export const mapSaleOrderRecordToPayload = (
   }
   if (order.customerId && UUID_REGEX.test(order.customerId)) {
     payload.customerId = order.customerId;
+  }
+  if (order.firmId && UUID_REGEX.test(order.firmId)) {
+    payload.firmId = order.firmId;
   }
   if (order.customerCompany && order.customerCompany.trim()) {
     payload.customerCompany = order.customerCompany.trim();
@@ -382,7 +399,7 @@ export const commerceSaleOrderEndpoints = baseApi.injectEndpoints({
         method: 'POST',
         body: payload,
       }),
-      invalidatesTags: [{ type: 'SaleOrder', id: 'LIST' }],
+      invalidatesTags: [{ type: 'SaleOrder', id: 'LIST' }, 'Dashboard'],
     }),
 
     updateCommerceSaleOrder: builder.mutation<
@@ -397,6 +414,7 @@ export const commerceSaleOrderEndpoints = baseApi.injectEndpoints({
       invalidatesTags: (_result, _error, { id }) => [
         { type: 'SaleOrder', id },
         { type: 'SaleOrder', id: 'LIST' },
+        'Dashboard',
       ],
     }),
 
@@ -412,6 +430,7 @@ export const commerceSaleOrderEndpoints = baseApi.injectEndpoints({
       invalidatesTags: (_result, _error, { id }) => [
         { type: 'SaleOrder', id },
         { type: 'SaleOrder', id: 'LIST' },
+        'Dashboard',
       ],
     }),
 
@@ -423,6 +442,7 @@ export const commerceSaleOrderEndpoints = baseApi.injectEndpoints({
       invalidatesTags: (_result, _error, id) => [
         { type: 'SaleOrder', id },
         { type: 'SaleOrder', id: 'LIST' },
+        'Dashboard',
       ],
     }),
 
@@ -438,6 +458,7 @@ export const commerceSaleOrderEndpoints = baseApi.injectEndpoints({
       invalidatesTags: (_result, _error, { id }) => [
         { type: 'SaleOrder', id },
         { type: 'SaleOrder', id: 'LIST' },
+        'Dashboard',
       ],
     }),
 
@@ -456,6 +477,8 @@ export const commerceSaleOrderEndpoints = baseApi.injectEndpoints({
         { type: 'DeliveryChallan', id: 'LIST' },
         { type: 'SalesInvoice', id: 'LIST' },
         { type: 'Stock', id: 'LIST' },
+        'Dashboard',
+        'SalesReport',
       ],
     }),
 
@@ -473,6 +496,8 @@ export const commerceSaleOrderEndpoints = baseApi.injectEndpoints({
         { type: 'DeliveryChallan', id: 'LIST' },
         { type: 'SalesInvoice', id: 'LIST' },
         { type: 'Stock', id: 'LIST' },
+        'Dashboard',
+        'SalesReport',
       ],
     }),
   }),

@@ -37,4 +37,17 @@ describe('Stock quantity shown in the product dropdown', () => {
     attachStockQty(items, [{ productId: 'p1', inStock: 3 }]);
     assert.equal((items[0] as any).stockQty, undefined);
   });
+
+  it('propagates isLowStock flags from stock rows onto attached products', () => {
+    const items = [{ productId: 'p1' }, { productId: 'p2' }, { productId: 'p3' }];
+    const out = attachStockQty(items, [
+      { productId: 'p1', inStock: -1, isLowStock: true },
+      { productId: 'p2', inStock: 0, isLowStock: false },
+      { productId: 'p3', inStock: 25 },
+    ]);
+    assert.equal(out[0].isLowStock, true);
+    assert.equal(out[1].isLowStock, false);
+    assert.equal(out[1].stockQty, 0);
+    assert.equal(out[2].isLowStock, undefined);
+  });
 });

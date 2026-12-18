@@ -1,29 +1,96 @@
 import { ApiStockBatch } from './productTypes';
 
+export type StockTaxType = 'Included' | 'Excluded';
+
+export interface StockComputed {
+  taxPercent: number;
+  computedSalePriceFromMrp: number | null;
+  computedWholesalePriceFromMrp: number | null;
+  saleDiscountAmount: number;
+  netSalePrice: number;
+  taxableSaleUnitPrice: number;
+  saleTaxAmount: number;
+  finalSalePriceWithTax: number;
+  taxableWholesaleUnitPrice: number | null;
+  wholesaleTaxAmount: number | null;
+  finalWholesalePriceWithTax: number | null;
+  taxablePurchaseUnitPrice: number;
+  purchaseTaxAmount: number;
+  finalPurchasePriceWithTax: number;
+  mrpTaxBasis: { mrp: number; taxPercent: number; taxAmount: number; taxableBase: number } | null;
+  profitMarginAmount: number;
+  profitMarginPercent: number;
+  openingStockValue: number;
+  warnings: string[];
+}
 
 export interface ApiStockItem {
   id: string;
   productId: string;
+  organizationId?: string;
+  subOrganizationId?: string | null;
+  branchId?: string | null;
+  itemType?: 'Product' | 'Service' | string;
+  status?: string;
   productName: string;
+  name?: string;
   sku: string;
+  productCode?: string;
+  description?: string | null;
+  itemImage?: string | null;
+  hsnCode?: string | null;
+  categoryId?: string | null;
   category: string;
+  subcategoryId?: string | null;
   subcategory?: string;
   unit: string;
+  baseUnitId?: string | null;
+  secondaryUnitId?: string | null;
+  baseUnit?: { id: string; name: string; shortCode: string } | null;
+  secondaryUnit?: { id: string; name: string; shortCode: string } | null;
   inStock: number;
+  currentStock?: number;
+  openingStock?: number;
+  atPrice?: number | null;
+  asOfDate?: string | null;
   reorderLevel: number;
+  minStockAlert?: number;
   unitCost: number;
+  costPrice?: number;
+  purchasePrice?: number;
+  purchasePriceTaxType?: StockTaxType;
   unitPrice: number;
+  sellingPrice?: number;
+  salePrice?: number;
+  salePriceTaxType?: StockTaxType;
+  discountValue?: number;
+  discountType?: 'Percentage' | 'Amount' | string;
+  hasWholesale?: boolean;
+  wholesalePrice?: number | null;
+  wholesaleTaxType?: StockTaxType;
+  minWholesaleQty?: number | null;
+  taxRateId?: string | null;
+  taxRate?: string | null;
+  taxPercent?: number;
+  mrp?: number | null;
+  discOnMrpForSale?: number | null;
+  discOnMrpForWholesale?: number | null;
+  calculateTaxOnMrp?: boolean;
   stockValue?: number;
   isLowStock?: boolean;
   location?: string | null;
   lastUpdated?: string;
   createdAt?: string;
+  updatedAt?: string;
+  deletedAt?: null | string;
   batches?: ApiStockBatch[];
   batchNo?: string;
   initialBatchNo?: string;
   isBatchTracking?: boolean;
   mfgDate?: string;
   expDate?: string;
+  customFieldValues?: Record<string, unknown>;
+  computed?: StockComputed;
   shortage?: number;
   outOfStock?: boolean;
 }
@@ -45,11 +112,21 @@ export interface StockFilterParams {
   pagination_required?: boolean;
   search?: string;
   sortOrder?: 'asc' | 'desc';
+  activeOnly?: boolean;
+  itemType?: 'Product' | 'Service' | 'ALL';
+  status?: string;
   productId?: string;
   category?: string;
+  categoryId?: string;
   subcategory?: string;
+  subcategoryId?: string;
   branchId?: string;
+  branch_id?: string;
+  subOrganizationId?: string;
+  sub_organization_id?: string;
   lowStock?: boolean | string;
+  excludeLowStock?: boolean;
+  inStockOnly?: boolean;
 }
 
 export interface StockMovementReportParams {

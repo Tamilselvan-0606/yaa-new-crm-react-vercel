@@ -1,3 +1,5 @@
+import type { SettingsSuite } from './settingsSuite';
+
 export type ActivityLogStatus = 'Success' | 'Blocked' | 'Failed' | 'All';
 
 export interface ActivityLogItem {
@@ -5,6 +7,10 @@ export interface ActivityLogItem {
   userId?: string;
   userName?: string;
   userEmail?: string;
+  organizationId?: string | null;
+  subOrganizationId?: string | null;
+  branchId?: string | null;
+  suite?: SettingsSuite | string;
   action: string;
   module: string;
   status: 'Success' | 'Blocked' | 'Failed' | string;
@@ -33,6 +39,10 @@ export interface ActivityLogsQueryParams {
   module?: string;
   from?: string;
   to?: string;
+  suite?: SettingsSuite;
+  subOrganizationId?: string;
+  branchId?: string;
+  stripOrganizationHeader?: boolean;
 }
 
 export interface ActivityLogsResponse {

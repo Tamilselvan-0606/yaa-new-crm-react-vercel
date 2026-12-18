@@ -26,6 +26,10 @@ export const FORM_INPUT_DISABLED_CLS =
 export const FORM_SELECT_CLS =
   "w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10 transition-all cursor-pointer";
 
+// Form Select dropdown error state
+export const FORM_SELECT_ERROR_CLS =
+  "w-full h-11 px-4 bg-white border border-rose-400 hover:border-rose-500 rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:border-rose-500 focus:ring-4 focus:ring-rose-500/10 transition-all cursor-pointer";
+
 // Form Textarea class
 export const FORM_TEXTAREA_CLS =
   "w-full px-4 py-4 leading-relaxed bg-white border border-slate-200 hover:border-slate-300 rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10 transition-all resize-none";

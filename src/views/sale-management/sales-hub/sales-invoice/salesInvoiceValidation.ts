@@ -14,10 +14,9 @@ import {
   checkGstSplit,
   checkHasLineItems,
   validateLineItems,
-  validateBatchStock,
 } from "../../../../utils/formValidation";
 import { parseNumericValue } from "../../../../utils/validation";
-import { appendZeroStockErrors } from "../../../../utils/stockDisplay";
+import { computeNegativeStockLineErrors } from "../../../../utils/salesStockPricing";
 
 // -----------------------------------------------------------------------------
 // Invoice form validation (pure, no API calls)
@@ -51,8 +50,12 @@ export interface InvoiceValidationContext {
   };
   /** Stock is only enforced when the invoice actually deducts stock (not for drafts). */
   checkStock: boolean;
+  /** General + Item settings gate: only enforce negative stock when BOTH stopSaleOnNegativeStock & stockMaintenance are on. */
+  enforceStopSale?: boolean;
   /** Resolves a line to a real product record id, or undefined when it cannot be matched. */
   resolveProductId: (item: SaleProductItem) => string | undefined;
+  /** Returns 'Product' | 'Service' for a line's item so Services are never stock-blocked. */
+  getItemType?: (productId: string, item: SaleProductItem) => string | undefined;
   /** Backend stock of the chosen batch, or null/undefined when stock data is not loaded. */
   availableStock: (
     item: SaleProductItem,
@@ -63,7 +66,12 @@ export interface InvoiceValidationContext {
     item: SaleProductItem,
     index: number,
   ) => number | null | undefined;
-  /** Overall product-level stock quantity, used to block 0-stock items even when unbatched. */
+  /** Quantity this same saved invoice already holds for the line's overall product (edit mode). */
+  productStockCredit?: (
+    item: SaleProductItem,
+    index: number,
+  ) => number | null | undefined;
+  /** Overall product-level stock quantity, used when enforceStopSale is on. */
   productStockQty?: (productId: string) => number | null | undefined;
 }
 
@@ -130,38 +138,37 @@ export const validateInvoiceForm = (
       allowZeroPrice: true,
     }),
   );
-  // Batch stock: all rows of the same product + batch are one combined demand on that batch.
-  if (ctx.checkStock) {
-    const stockErrs = validateBatchStock(
-      form.items.map((it) =>
-        isInvoiceRowBlank(it)
-          ? {}
-          : {
-              id: it.id,
-              productId: it.productId || ctx.resolveProductId(it),
-              productName: it.productName,
-              batch: it.batch,
-              quantity: it.quantity,
-            },
-      ),
-      {
-        getAvailable: (_l, i) => ctx.availableStock(form.items[i], i),
-        credit: ctx.stockCredit
-          ? (_l, i) => ctx.stockCredit!(form.items[i], i)
-          : undefined,
+  // Negative/batch stock: only when posting stock (not drafts) AND enforceStopSale is enabled; skips Services & ignores isLowStock.
+  if (ctx.checkStock && ctx.enforceStopSale !== false) {
+    const combinedStockErrs = computeNegativeStockLineErrors(form.items, {
+      enforceStopSale: true,
+      resolveProductId: (it) =>
+        isInvoiceRowBlank(it as SaleProductItem)
+          ? undefined
+          : ctx.resolveProductId(it as SaleProductItem),
+      getItemType: ctx.getItemType
+        ? (pid, it) => ctx.getItemType!(pid, it as SaleProductItem)
+        : undefined,
+      getBatchAvailable: (pid, batchNo) => {
+        const idx = form.items.findIndex(
+          (row) =>
+            !isInvoiceRowBlank(row) &&
+            (ctx.resolveProductId(row) || row.productId) === pid &&
+            (row.batch || "") === batchNo,
+        );
+        if (idx < 0) return null;
+        const avail = ctx.availableStock(form.items[idx], idx);
+        return avail === undefined ? null : avail;
       },
-    );
-    const combinedStockErrs = ctx.productStockQty
-      ? appendZeroStockErrors(form.items, {
-          errors: stockErrs,
-          resolveProductId: (it) =>
-            isInvoiceRowBlank(it) ? undefined : ctx.resolveProductId(it),
-          getProductStockQty: ctx.productStockQty,
-          getCredit: ctx.stockCredit
-            ? (_l, i) => Number(ctx.stockCredit!(form.items[i], i) || 0)
-            : undefined,
-        })
-      : stockErrs;
+      getProductStockQty: ctx.productStockQty,
+      getBatchCredit: ctx.stockCredit
+        ? (it, i) => Number(ctx.stockCredit!(it as SaleProductItem, i) || 0)
+        : undefined,
+      getProductCredit: ctx.productStockCredit
+        ? (it, i) =>
+            Number(ctx.productStockCredit!(it as SaleProductItem, i) || 0)
+        : undefined,
+    });
     Object.entries(combinedStockErrs).forEach(([k, v]) => {
       if (!errors[k]) errors[k] = String(v);
     });

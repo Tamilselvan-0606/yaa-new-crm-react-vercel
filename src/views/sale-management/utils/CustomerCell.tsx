@@ -36,12 +36,12 @@ export const CustomerCell: React.FC<CustomerCellProps> = ({ name, code, phone, c
         )}
         {company && <span className="text-[10px] text-slate-400 font-medium">{company}</span>}
         {code && (
-          <span className="inline-flex items-center mt-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-purple-50 text-[#33077C] border border-purple-200/80">
+          <span className="inline-flex items-center mt-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-purple-50 text-[#33077C] border border-purple-200/80">
             {code}
           </span>
         )}
         {showPhone && (
-          <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-800 text-[11px] font-semibold font-mono tracking-tight">
+          <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-800 text-[11px] font-semibold tracking-tight">
             <Phone className="w-3 h-3 text-[#33077C] shrink-0" />
             {phone}
           </span>

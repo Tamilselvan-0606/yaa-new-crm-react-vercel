@@ -20,6 +20,7 @@ import {
   Clock,
   Receipt,
   ShoppingCart,
+  ArrowLeft,
   ArrowRight,
   Check,
   Loader2,
@@ -27,6 +28,7 @@ import {
   MoreVertical,
   X,
   Printer,
+  TrendingUp,
 } from "lucide-react";
 import { Button } from "../../../components/common/Button";
 import { FilterDropdown } from "../../../components/common/FilterDropdown";
@@ -38,14 +40,18 @@ import {
   salesRepresentativeApi,
   ApiSalesRepresentative,
   ApiRepPortfolio,
+  ApiRepPortfolioCustomer,
   SalesRepListSummary,
   UpdateSalesRepPayload,
 } from "../../../api/commerce/salesRepresentativeApi";
 import {
   collectionApi,
-  CollectionFollowUpItem,
   CollectionHistoryItem,
+  CustomerAssignmentItem,
 } from "../../../api/commerce/collectionApi";
+import { customerApi, mapApiCustomerToSalesCustomer } from "../../../api/commerce/customerApi";
+import { commerceInvoiceApi, mapApiInvoiceToSaleTransaction } from "../../../api/commerce/invoiceApi";
+import type { SalesCustomer, SaleTransaction } from "../../../store/useSalesManagementStore";
 import { SalesRepresentativeSchema, SalesRepFormData } from "../../../schemas";
 import { Modal } from "../../../components/common/Modal";
 import { DeleteConfirmationModal } from "../../../components/common/DeleteConfirmationModal";
@@ -80,6 +86,18 @@ const generatePassword = () => {
     { length: 12 },
     () => chars[Math.floor(Math.random() * chars.length)],
   ).join("");
+};
+
+const isUuidLike = (val?: string | null) =>
+  !!val && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val.trim());
+
+const formatReceiptLabel = (receiptNo?: string | null, id?: string | null) => {
+  const raw = (receiptNo || id || "").trim();
+  if (!raw) return "—";
+  if (isUuidLike(raw)) {
+    return `PAY-${raw.slice(0, 6).toUpperCase()}`;
+  }
+  return raw;
 };
 
 // ─── helper ──────────────────────────────────────────────────────────────────
@@ -118,18 +136,22 @@ export const SalesRepresentativeView: React.FC = () => {
   const [portfolio, setPortfolio] = useState<ApiRepPortfolio | null>(null);
   const [isPortfolioLoading, setIsPortfolioLoading] = useState(false);
   const [activeRepTab, setActiveRepTab] = useState<
-    "customers" | "invoices" | "follow-ups" | "history"
+    "customers" | "history"
   >("customers");
 
-  // portfolio follow-ups / history (from collection API for richer data)
-  const [repFollowUps, setRepFollowUps] = useState<CollectionFollowUpItem[]>(
-    [],
-  );
+  // collection history (from collection API)
   const [repHistory, setRepHistory] = useState<CollectionHistoryItem[]>([]);
+
+  // live customer + assignment + invoice data for automatic deduplicated rep performance
+  const [liveCustomers, setLiveCustomers] = useState<SalesCustomer[]>([]);
+  const [liveAssignments, setLiveAssignments] = useState<CustomerAssignmentItem[]>([]);
+  const [liveInvoices, setLiveInvoices] = useState<SaleTransaction[]>([]);
+  const [hasLivePerfData, setHasLivePerfData] = useState(false);
 
   // ── form / modal state ───────────────────────────────────────────────────
   const [isFormModalOpen, setIsFormModalOpen] = useState(false);
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
+  const [selectedCustomerDetail, setSelectedCustomerDetail] = useState<ApiRepPortfolioCustomer | null>(null);
   const [editingRep, setEditingRep] = useState<ApiSalesRepresentative | null>(
     null,
   );
@@ -448,6 +470,56 @@ export const SalesRepresentativeView: React.FC = () => {
       if (appliedStatus === "ALL" && !appliedSearch) {
         allRepsCacheRef.current = repList;
       }
+
+      // Fetch Customer-to-Rep links and Invoices in parallel so representative performance
+      // (Assigned Customers, Total Invoices, Total Outstanding, Total Collected, Collection Rate)
+      // stays synchronized with Customer assignments and Collections payments without double counting.
+      Promise.allSettled([
+        fetchAllReportRows(async (page, size) => {
+          const r = await customerApi.getCustomers({
+            pagination_required: true,
+            page_no: page,
+            page_size: size,
+          });
+          return {
+            items: r?.success && Array.isArray(r.data) ? r.data.map(mapApiCustomerToSalesCustomer) : [],
+            totalRecords: r?.pagination?.totalRecords,
+            totalPages: r?.pagination?.totalPages,
+            hasNextPage: r?.pagination?.hasNextPage,
+          };
+        }, 200),
+        collectionApi.getCustomerAssignments({ limit: 200 }),
+        fetchAllReportRows(async (page, size) => {
+          const r = await commerceInvoiceApi.getInvoices({
+            pagination_required: true,
+            page_no: page,
+            page_size: size,
+          });
+          return {
+            items: r?.success && Array.isArray(r.data) ? r.data.map(mapApiInvoiceToSaleTransaction) : [],
+            totalRecords: r?.pagination?.totalRecords,
+            totalPages: r?.pagination?.totalPages,
+            hasNextPage: r?.pagination?.hasNextPage,
+          };
+        }, 200),
+      ]).then(([custRes, assignRes, invRes]) => {
+        if (currentReqId !== requestIdRef.current) return;
+        let loaded = false;
+        if (custRes.status === "fulfilled") {
+          setLiveCustomers(custRes.value);
+          loaded = true;
+        }
+        if (assignRes.status === "fulfilled" && assignRes.value?.success && Array.isArray(assignRes.value.data)) {
+          setLiveAssignments(assignRes.value.data);
+        }
+        if (invRes.status === "fulfilled") {
+          setLiveInvoices(invRes.value);
+          loaded = loaded && true;
+        } else {
+          loaded = false;
+        }
+        if (loaded) setHasLivePerfData(true);
+      }).catch(() => {});
     } catch (err: any) {
       const msg =
         err?.response?.data?.error?.message ||
@@ -485,28 +557,20 @@ export const SalesRepresentativeView: React.FC = () => {
   const loadPortfolio = useCallback(async (rep: ApiSalesRepresentative) => {
     setIsPortfolioLoading(true);
     setPortfolio(null);
-    setRepFollowUps([]);
     setRepHistory([]);
     try {
       // Primary: portfolio endpoint
       const res = await salesRepresentativeApi.getPortfolio(rep.id);
       if (res.success) setPortfolio(res.data);
 
-      // Secondary: richer follow-ups from collection API
-      const fuRes = await collectionApi.getFollowUps({
-        salesRepresentativeId: rep.id,
-        limit: 50,
-      });
-      if (fuRes.success) setRepFollowUps(fuRes.data ?? []);
-
       // Secondary: collection history
       const histRes = await collectionApi.getCollectionHistory({
         salesRepresentativeId: rep.id,
-        limit: 50,
+        limit: 100,
       });
       if (histRes.success) setRepHistory(histRes.data ?? []);
     } catch {
-      // If portfolio endpoint 404, show empty state gracefully
+      // If portfolio endpoint 404, show empty state gracefully using live computed metrics
     } finally {
       setIsPortfolioLoading(false);
     }
@@ -514,9 +578,12 @@ export const SalesRepresentativeView: React.FC = () => {
 
   const openDetailModal = (rep: ApiSalesRepresentative) => {
     setSelectedRep(rep);
+    setSelectedCustomerDetail(null);
     setActiveRepTab("customers");
     setIsDetailModalOpen(true);
     loadPortfolio(rep);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    document.querySelector("main")?.scrollTo({ top: 0, behavior: "smooth" });
     salesRepresentativeApi
       .getById(rep.id)
       .then((res) => {
@@ -758,18 +825,9 @@ export const SalesRepresentativeView: React.FC = () => {
       return;
     }
     try {
-      const cleanMobile =
-        normalizeMobileForSave(rep.mobile) || rep.mobile?.trim() || "";
-      const updatePayload: UpdateSalesRepPayload = {
-        name: rep.name.trim(),
-        email: rep.email?.trim() || "",
-        mobile: cleanMobile,
-        designation: rep.designation?.trim() || "",
-        status: newStatus,
-      };
-      const res = await salesRepresentativeApi.update(
+      const res = await salesRepresentativeApi.patch(
         rep.id,
-        updatePayload,
+        { status: newStatus },
         rep.organizationId || undefined,
       );
       if (res.success || (res as any).statusCode === 200 || res.data) {
@@ -837,36 +895,207 @@ export const SalesRepresentativeView: React.FC = () => {
     }
   });
 
-  // ── computed map of assigned customers and metrics per rep ─────────────────
-  // Per-rep metrics come straight from the API representative record (no local calculation)
+  // ── computed map of assigned customers and performance metrics per rep ──────
+  // Automatically aggregates the existing Customer -> Sales Representative relationship and
+  // actual non-cancelled invoices/payments without double counting. Falls back to backend rep
+  // summary metrics if live customers/invoices are still loading.
   const repMetricsMap = useMemo(() => {
     const map = new Map<
       string,
       {
-        assignedCustomers: any[];
-        assignedInvoices: any[];
+        assignedCustomers: Array<SalesCustomer & { invoiceCount: number; totalAmount: number; outstandingBalance: number }>;
+        assignedInvoices: SaleTransaction[];
         customersCount: number;
         invoicesCount: number;
+        totalInvoiceAmount: number;
         totalOutstanding: number;
         totalCollected: number;
         collectionRatePercent: number;
       }
     >();
 
+    // Seed an entry for each rep
     reps.forEach((rep) => {
+      const apiOutstanding = Number(rep.totalOutstandingAmount || 0);
+      const apiCollected = Number(rep.totalCollectedAmount || 0);
+      const apiTotal = apiOutstanding + apiCollected;
       map.set(rep.id, {
         assignedCustomers: [],
         assignedInvoices: [],
         customersCount: Number(rep.assignedCustomersCount || 0),
         invoicesCount: Number(rep.assignedInvoicesCount || 0),
-        totalOutstanding: Number(rep.totalOutstandingAmount || 0),
-        totalCollected: Number(rep.totalCollectedAmount || 0),
+        totalInvoiceAmount: apiTotal,
+        totalOutstanding: apiOutstanding,
+        totalCollected: apiCollected,
         collectionRatePercent: Number(rep.collectionRatePercent || 0),
       });
     });
 
+    if (!hasLivePerfData) {
+      return map;
+    }
+
+    // 1. Build deduplicated customer -> rep map (from customerAssignments & customers)
+    const assignmentByCustId = new Map<string, CustomerAssignmentItem>();
+    liveAssignments.forEach((ca) => {
+      if (ca?.id) assignmentByCustId.set(ca.id, ca);
+    });
+
+    const uniqueCustomersById = new Map<string, SalesCustomer & { resolvedRepId?: string }>();
+    liveCustomers.forEach((c) => {
+      if (!c?.id) return;
+      const ca = assignmentByCustId.get(c.id);
+      const resolvedRepId =
+        c.salesRepresentativeId ||
+        ca?.salesRepresentative?.id ||
+        undefined;
+      uniqueCustomersById.set(c.id, { ...c, resolvedRepId });
+    });
+
+    // Also include any assigned customers returned only via assignments API
+    liveAssignments.forEach((ca) => {
+      if (!ca?.id || uniqueCustomersById.has(ca.id)) return;
+      uniqueCustomersById.set(ca.id, {
+        id: ca.id,
+        customerCode: ca.customerCode || "",
+        name: ca.customerName || "Customer",
+        company: ca.company || "",
+        customerType: "Business",
+        phone: ca.phone || "",
+        email: "",
+        status: (ca.status as any) || "Active",
+        totalSales: 0,
+        paidAmount: 0,
+        outstandingAmount: Number(ca.totalOutstanding || 0),
+        salesRepresentativeId: ca.salesRepresentative?.id,
+        salesRepresentativeName: ca.salesRepresentative?.name,
+        resolvedRepId: ca.salesRepresentative?.id,
+        activities: [],
+        createdAt: "",
+        updatedAt: "",
+      } as SalesCustomer & { resolvedRepId?: string });
+    });
+
+    // 2. Deduplicate non-cancelled invoices and attribute each to at most one rep
+    const uniqueInvoicesByKey = new Map<string, SaleTransaction>();
+    liveInvoices.forEach((inv) => {
+      const isCancelled =
+        inv.saleStatus === "Cancelled" || (inv as any).status === "Cancelled";
+      if (isCancelled) return;
+      const key = (inv.id || inv.invoiceNo || "").trim();
+      if (!key || uniqueInvoicesByKey.has(key)) return;
+      uniqueInvoicesByKey.set(key, inv);
+    });
+
+    const repByName = new Map<string, string>();
+    reps.forEach((r) => {
+      if (r.name?.trim()) repByName.set(r.name.trim().toLowerCase(), r.id);
+    });
+
+    // Reset live accumulators for all reps
+    const accMap = new Map<
+      string,
+      {
+        customerMap: Map<string, SalesCustomer>;
+        invoices: SaleTransaction[];
+        invStatsByCust: Map<string, { count: number; total: number; outstanding: number }>;
+        totalInvoiceAmount: number;
+        totalCollected: number;
+        totalOutstanding: number;
+      }
+    >();
+    reps.forEach((r) => {
+      accMap.set(r.id, {
+        customerMap: new Map(),
+        invoices: [],
+        invStatsByCust: new Map(),
+        totalInvoiceAmount: 0,
+        totalCollected: 0,
+        totalOutstanding: 0,
+      });
+    });
+
+    uniqueCustomersById.forEach((cust) => {
+      if (cust.resolvedRepId && accMap.has(cust.resolvedRepId)) {
+        accMap.get(cust.resolvedRepId)!.customerMap.set(cust.id, cust);
+      }
+    });
+
+    uniqueInvoicesByKey.forEach((inv) => {
+      // Priority 1: Historical / invoice-level representative association
+      let attributedRepId = inv.salesRepresentativeId || "";
+      // Priority 2: Customer-to-representative relationship
+      if (!attributedRepId && inv.customerId && uniqueCustomersById.has(inv.customerId)) {
+        attributedRepId = uniqueCustomersById.get(inv.customerId)!.resolvedRepId || "";
+      }
+      // Priority 3: Name fallback if ID missing
+      if (!attributedRepId) {
+        const rawName = (inv.salesRepresentativeName || inv.salesperson || "").trim().toLowerCase();
+        if (rawName && repByName.has(rawName)) {
+          attributedRepId = repByName.get(rawName)!;
+        }
+      }
+
+      if (!attributedRepId || !accMap.has(attributedRepId)) return;
+      const bucket = accMap.get(attributedRepId)!;
+
+      const grandTotal = Math.max(0, Number(inv.grandTotal || 0));
+      const balance =
+        inv.balance !== undefined && inv.balance !== null
+          ? Math.max(0, Number(inv.balance))
+          : Math.max(0, grandTotal - Number(inv.paidAmount || 0));
+      const paid = Math.max(
+        0,
+        inv.paidAmount !== undefined && inv.paidAmount !== null
+          ? Number(inv.paidAmount)
+          : Math.max(0, grandTotal - balance),
+      );
+
+      bucket.invoices.push(inv);
+      bucket.totalInvoiceAmount += grandTotal;
+      bucket.totalCollected += paid;
+      bucket.totalOutstanding += balance;
+
+      if (inv.customerId) {
+        const prev = bucket.invStatsByCust.get(inv.customerId) || { count: 0, total: 0, outstanding: 0 };
+        bucket.invStatsByCust.set(inv.customerId, {
+          count: prev.count + 1,
+          total: prev.total + grandTotal,
+          outstanding: prev.outstanding + balance,
+        });
+      }
+    });
+
+    accMap.forEach((bucket, repId) => {
+      const assignedCustomers = Array.from(bucket.customerMap.values()).map((c) => {
+        const st = bucket.invStatsByCust.get(c.id);
+        return {
+          ...c,
+          invoiceCount: st?.count ?? 0,
+          totalAmount: st?.total ?? 0,
+          outstandingBalance: st ? st.outstanding : Number(c.outstandingAmount || 0),
+        };
+      });
+
+      const rate =
+        bucket.totalInvoiceAmount > 0
+          ? Math.min(100, (bucket.totalCollected / bucket.totalInvoiceAmount) * 100)
+          : 0;
+
+      map.set(repId, {
+        assignedCustomers,
+        assignedInvoices: bucket.invoices,
+        customersCount: assignedCustomers.length,
+        invoicesCount: bucket.invoices.length,
+        totalInvoiceAmount: bucket.totalInvoiceAmount,
+        totalOutstanding: bucket.totalOutstanding,
+        totalCollected: bucket.totalCollected,
+        collectionRatePercent: rate,
+      });
+    });
+
     return map;
-  }, [reps]);
+  }, [reps, hasLivePerfData, liveCustomers, liveAssignments, liveInvoices]);
 
   const pagedReps = useMemo(() => {
     if (reps.length > pageSize) {
@@ -879,12 +1108,177 @@ export const SalesRepresentativeView: React.FC = () => {
   // ── derived portfolio values ──────────────────────────────────────────────
   const selectedRepMetrics = selectedRep ? repMetricsMap.get(selectedRep.id) : null;
   const summary = portfolio?.summary ?? null;
-  const portfolioCustomers = portfolio?.customers ?? [];
-  const portfolioInvoices = portfolio?.invoices ?? [];
-  const followUps =
-    repFollowUps.length > 0 ? repFollowUps : (portfolio?.followUps ?? []);
-  const history =
-    repHistory.length > 0 ? repHistory : (portfolio?.collectionHistory ?? []);
+
+  const portfolioCustomers = useMemo(() => {
+    const liveList = selectedRepMetrics?.assignedCustomers ?? [];
+    const apiList = portfolio?.customers ?? [];
+    if (liveList.length === 0) return apiList;
+    const apiById = new Map<string, ApiRepPortfolioCustomer>(apiList.map((c) => [c.id, c]));
+    return liveList.map((c) => {
+      const apiMatch = apiById.get(c.id);
+      return {
+        id: c.id,
+        customerCode: c.customerCode,
+        name: c.name,
+        company: c.company,
+        phone: c.phone,
+        email: c.email,
+        totalInvoicesCount: c.invoiceCount || apiMatch?.totalInvoicesCount || 0,
+        totalAmount: c.totalAmount,
+        outstandingBalance: c.invoiceCount > 0 ? c.outstandingBalance : (apiMatch?.outstandingBalance ?? c.outstandingBalance),
+      };
+    });
+  }, [selectedRepMetrics, portfolio?.customers]);
+
+  const portfolioInvoices = useMemo(() => {
+    const liveList = selectedRepMetrics?.assignedInvoices ?? [];
+    const apiList = portfolio?.invoices ?? [];
+    const mergedMap = new Map<string, any>();
+
+    apiList.forEach((inv) => {
+      const key = inv.invoiceNo || inv.id;
+      mergedMap.set(key, inv);
+    });
+    liveList.forEach((s) => {
+      const key = s.invoiceNo || s.id;
+      const grandTotal = Number(s.grandTotal || 0);
+      const balance = s.balance !== undefined ? Number(s.balance) : Math.max(0, grandTotal - Number(s.paidAmount || 0));
+      const paidAmount = Number(s.paidAmount ?? Math.max(0, grandTotal - balance));
+      const pStatus: 'Paid' | 'Partial' | 'Unpaid' =
+        balance <= 0 ? 'Paid' : paidAmount > 0 ? 'Partial' : 'Unpaid';
+      mergedMap.set(key, {
+        id: s.id,
+        invoiceNo: s.invoiceNo,
+        invoiceDate: s.saleDate,
+        dueDate: s.dueDate,
+        grandTotal,
+        paidAmount,
+        balance,
+        paymentStatus: pStatus,
+        customerId: s.customerId,
+        customerName: s.customerName,
+      });
+    });
+
+    return Array.from(mergedMap.values());
+  }, [selectedRepMetrics, portfolio?.invoices]);
+
+  const selectedCustomerSummary = useMemo(() => {
+    if (!selectedCustomerDetail) {
+      return {
+        invoices: [] as any[],
+        totalInvoices: 0,
+        totalAmount: 0,
+        paidAmount: 0,
+        outstandingAmount: 0,
+      };
+    }
+
+    const custId = selectedCustomerDetail.id;
+    const custNameKey = (selectedCustomerDetail.name || "").trim().toLowerCase();
+    const matchedMap = new Map<string, any>();
+
+    const matchesCustomer = (cId?: string, cName?: string) => {
+      if (custId && cId && cId === custId) return true;
+      if (custNameKey && cName && cName.trim().toLowerCase() === custNameKey) return true;
+      return false;
+    };
+
+    portfolioInvoices.forEach((inv) => {
+      const invCustId = inv.customerId || inv.customer?.id;
+      const invCustName = inv.customerName || inv.customer?.name;
+      if (matchesCustomer(invCustId, invCustName)) {
+        const key = inv.invoiceNo || inv.id;
+        matchedMap.set(key, inv);
+      }
+    });
+
+    liveInvoices.forEach((s) => {
+      if (matchesCustomer(s.customerId, s.customerName)) {
+        const key = s.invoiceNo || s.id;
+        if (!matchedMap.has(key)) {
+          const grandTotal = Number(s.grandTotal || 0);
+          const balance = s.balance !== undefined ? Number(s.balance) : Math.max(0, grandTotal - Number(s.paidAmount || 0));
+          const paidAmount = Number(s.paidAmount ?? Math.max(0, grandTotal - balance));
+          const pStatus: "Paid" | "Partial" | "Unpaid" =
+            balance <= 0 ? "Paid" : paidAmount > 0 ? "Partial" : "Unpaid";
+          matchedMap.set(key, {
+            id: s.id,
+            invoiceNo: s.invoiceNo,
+            invoiceDate: s.saleDate,
+            dueDate: s.dueDate,
+            grandTotal,
+            paidAmount,
+            balance,
+            paymentStatus: pStatus,
+            customerId: s.customerId,
+            customerName: s.customerName,
+          });
+        }
+      }
+    });
+
+    const invoices = Array.from(matchedMap.values());
+    if (invoices.length === 0) {
+      return {
+        invoices: [],
+        totalInvoices: selectedCustomerDetail.totalInvoicesCount ?? 0,
+        totalAmount: Number(selectedCustomerDetail.totalAmount ?? 0),
+        paidAmount: Math.max(
+          0,
+          Number(selectedCustomerDetail.totalAmount ?? 0) - Number(selectedCustomerDetail.outstandingBalance ?? 0),
+        ),
+        outstandingAmount: Number(selectedCustomerDetail.outstandingBalance ?? 0),
+      };
+    }
+
+    let totalAmount = 0;
+    let paidAmount = 0;
+    let outstandingAmount = 0;
+    invoices.forEach((inv) => {
+      const total = Number(inv.grandTotal || 0);
+      const balance = Number(inv.balance ?? Math.max(0, total - Number(inv.paidAmount || 0)));
+      const paid = Number(inv.paidAmount ?? Math.max(0, total - balance));
+      totalAmount += total;
+      paidAmount += paid;
+      outstandingAmount += balance;
+    });
+
+    return {
+      invoices,
+      totalInvoices: invoices.length,
+      totalAmount,
+      paidAmount,
+      outstandingAmount,
+    };
+  }, [selectedCustomerDetail, portfolioInvoices, liveInvoices]);
+
+  const history = useMemo(() => {
+    if (repHistory.length > 0) return repHistory;
+    if (portfolio?.collectionHistory && portfolio.collectionHistory.length > 0) {
+      return portfolio.collectionHistory;
+    }
+    // Fallback: extract recorded payment transactions directly from this rep's invoices
+    const derived: CollectionHistoryItem[] = [];
+    (selectedRepMetrics?.assignedInvoices ?? []).forEach((inv) => {
+      (inv.paymentRecords ?? []).forEach((pr) => {
+        derived.push({
+          id: pr.id,
+          receiptNo: pr.id ? `PAY-${pr.id.slice(0, 6).toUpperCase()}` : undefined,
+          invoiceNo: inv.invoiceNo,
+          customer: { id: inv.customerId, name: inv.customerName },
+          partyName: inv.customerName,
+          paymentDate: pr.paymentDate,
+          paymentMethod: pr.method || 'Cash',
+          referenceNo: pr.referenceNo,
+          receivedAmount: Number(pr.amount || 0),
+          status: pr.status || 'Completed',
+          notes: pr.notes,
+        });
+      });
+    });
+    return derived;
+  }, [repHistory, portfolio?.collectionHistory, selectedRepMetrics]);
 
   // ── Overall KPI Summary Metrics ──
   const kpis = useMemo(() => {
@@ -899,7 +1293,7 @@ export const SalesRepresentativeView: React.FC = () => {
       totalCollected += metrics ? metrics.totalCollected : (Number(r.totalCollectedAmount) || 0);
     });
 
-    if (apiSummary) {
+    if (!hasLivePerfData && apiSummary) {
       return {
         totalCount: apiSummary.totalCount ?? totalCount,
         activeCount: apiSummary.activeCount ?? activeCount,
@@ -914,7 +1308,7 @@ export const SalesRepresentativeView: React.FC = () => {
       totalOutstanding,
       totalCollected,
     };
-  }, [reps, totalRecords, repMetricsMap, apiSummary]);
+  }, [reps, totalRecords, repMetricsMap, apiSummary, hasLivePerfData]);
 
   // ── Report: every page of the same sales-representative list API, same filters / merge / sort ──
   const fetchRepReportPages = (status?: "Active" | "Inactive") =>
@@ -989,22 +1383,26 @@ export const SalesRepresentativeView: React.FC = () => {
   };
 
   // Same per-rep metrics and KPI totals as the on-screen list, computed for the report rows
-  const getReportRepMetrics = (r: ApiSalesRepresentative) => ({
-    customersCount: Number(r.assignedCustomersCount || 0),
-    invoicesCount: Number(r.assignedInvoicesCount || 0),
-    totalOutstanding: Number(r.totalOutstandingAmount || 0),
-    totalCollected: Number(r.totalCollectedAmount || 0),
-    collectionRatePercent: Number(r.collectionRatePercent || 0),
-  });
+  const getReportRepMetrics = (r: ApiSalesRepresentative) => {
+    const live = repMetricsMap.get(r.id);
+    if (live && hasLivePerfData) return live;
+    return {
+      customersCount: Number(r.assignedCustomersCount || 0),
+      invoicesCount: Number(r.assignedInvoicesCount || 0),
+      totalOutstanding: Number(r.totalOutstandingAmount || 0),
+      totalCollected: Number(r.totalCollectedAmount || 0),
+      collectionRatePercent: Number(r.collectionRatePercent || 0),
+    };
+  };
   const getReportKpis = (list: ApiSalesRepresentative[]) => {
     const totalOutstanding = list.reduce((acc, r) => acc + getReportRepMetrics(r).totalOutstanding, 0);
     const totalCollected = list.reduce((acc, r) => acc + getReportRepMetrics(r).totalCollected, 0);
     const activeCount = list.filter((r) => r.status === "Active").length;
     return {
       totalCount: list.length,
-      activeCount: apiSummary?.activeCount ?? activeCount,
-      totalOutstanding: apiSummary?.totalOutstanding ?? totalOutstanding,
-      totalCollected: apiSummary?.totalCollected ?? totalCollected,
+      activeCount,
+      totalOutstanding,
+      totalCollected,
     };
   };
 
@@ -1159,6 +1557,8 @@ export const SalesRepresentativeView: React.FC = () => {
   // ─────────────────────────────────────────────────────────────────────────
   return (
     <div className="space-y-5 pb-16 font-sans">
+      {(!isDetailModalOpen || !selectedRep) && (
+        <>
       {/* ── 1. Top Header Card ── */}
       <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-[220px] flex-1">
@@ -1354,17 +1754,17 @@ export const SalesRepresentativeView: React.FC = () => {
       {/* ── 4. Main Data Table ── */}
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
         <div className="overflow-x-auto min-h-[360px]">
-          <table className="w-full text-left border-collapse text-sm">
+          <table className="w-full text-left border-collapse border border-slate-200 text-sm">
             <CommonTableHead
               columns={[
-                { label: "REPRESENTATIVE", align: "left", minWidth: "200px" },
-                { label: "CUSTOMERS", align: "center", minWidth: "100px" },
-                { label: "INVOICES", align: "center", minWidth: "100px" },
+                { label: "REPRESENTATIVE", align: "left", minWidth: "145px" },
+                { label: "CONTACT INFO", align: "left", minWidth: "175px" },
+                { label: "ASSIGNED\nCUSTOMERS", align: "center", minWidth: "95px", wrap: true },
+                { label: "TOTAL\nINVOICES", align: "center", minWidth: "85px", wrap: true },
                 { label: "OUTSTANDING", align: "right", minWidth: "120px" },
-                { label: "COLLECTED", align: "right", minWidth: "120px" },
-                { label: "COLLECTION RATE", align: "center", minWidth: "120px" },
-                { label: "STATUS", align: "center", minWidth: "110px" },
-                { label: "ACTION", align: "center", minWidth: "120px" },
+                { label: "COLLECTION", align: "right", minWidth: "115px" },
+                { label: "STATUS", align: "center", minWidth: "95px" },
+                { label: "ACTIONS", align: "center", minWidth: "75px" },
               ]}
             />
             <tbody className="divide-y divide-slate-100 font-sans">
@@ -1385,7 +1785,7 @@ export const SalesRepresentativeView: React.FC = () => {
                       {listError}
                     </p>
                     <button
-                      onClick={loadReps}
+                      onClick={() => loadReps()}
                       className="mt-3 text-xs text-[#33077C] underline font-semibold cursor-pointer"
                     >
                       Retry
@@ -1413,7 +1813,6 @@ export const SalesRepresentativeView: React.FC = () => {
                   const invCount = metrics ? metrics.invoicesCount : (rep.assignedInvoicesCount ?? 0);
                   const outstanding = metrics ? metrics.totalOutstanding : (rep.totalOutstandingAmount ?? 0);
                   const collected = metrics ? metrics.totalCollected : (rep.totalCollectedAmount ?? 0);
-                  const rate = metrics ? metrics.collectionRatePercent : (rep.collectionRatePercent ?? 0);
 
                   return (
                     <tr
@@ -1421,130 +1820,124 @@ export const SalesRepresentativeView: React.FC = () => {
                       onClick={() => openDetailModal(rep)}
                       className="hover:bg-purple-50/30 transition-colors cursor-pointer group border-b border-slate-100"
                     >
-                      {/* Name & Contacts */}
-                      <td className="py-3.5 px-4 font-semibold text-slate-900 group-hover:text-[#33077C] transition-colors align-middle">
-                        <div className="flex items-center gap-2.5">
-                          <div className="w-9 h-9 rounded-xl bg-[#33077C]/10 text-[#33077C] flex items-center justify-center font-bold text-xs shrink-0 border border-[#33077C]/20">
-                            {rep.name.charAt(0).toUpperCase()}
-                          </div>
-                          <div>
-                            <span className="block font-bold text-slate-900 text-xs sm:text-[13px]">
-                              {rep.name}
-                            </span>
-                            {rep.mobile && (
-                              <div>
-                                <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-800 text-[11px] font-semibold font-mono tracking-tight"><Phone className="w-3 h-3 text-[#33077C] shrink-0" />{rep.mobile}</span>
-                              </div>
-                            )}
-                            {rep.designation && (
-                              <span className="text-[11px] text-slate-500 font-normal block mt-0.5">
-                                {rep.designation}
-                              </span>
-                            )}
-                          </div>
+                      {/* 1. Representative Name */}
+                      <td className="py-3.5 px-3 font-semibold text-slate-900 group-hover:text-[#33077C] transition-colors align-middle border border-slate-200">
+                        <span className="font-semibold text-slate-900 text-sm">
+                          {rep.name}
+                        </span>
+                      </td>
+
+                      {/* 2. Contact Info */}
+                      <td className="py-3.5 px-3 align-middle border border-slate-200">
+                        <div className="space-y-1 text-xs">
+                          {rep.mobile && (
+                            <div className="flex items-center gap-1.5 text-slate-700 font-semibold whitespace-nowrap">
+                              <Phone className="w-3 h-3 text-[#33077C] shrink-0" />
+                              <span>{rep.mobile}</span>
+                            </div>
+                          )}
+                          {rep.email && (
+                            <div className="flex items-center gap-1.5 text-slate-500 font-medium">
+                              <Mail className="w-3 h-3 text-slate-400 shrink-0" />
+                              <span className="truncate max-w-[175px]">{rep.email}</span>
+                            </div>
+                          )}
+                          {!rep.mobile && !rep.email && (
+                            <span className="text-slate-400 text-xs">—</span>
+                          )}
                         </div>
                       </td>
 
-                      {/* Customers count */}
-                      <td className="py-3.5 px-4 text-center align-middle">
-                        <span className={`inline-flex items-center justify-center min-w-[28px] h-6 px-2 rounded-full text-xs font-bold ${
+                      {/* 4. Assigned Customers */}
+                      <td className="py-3.5 px-3 text-center align-middle border border-slate-200">
+                        <span className={`inline-flex items-center justify-center min-w-[28px] h-6 px-2.5 rounded-full text-xs sm:text-[13px] font-bold ${
                           custCount > 0 ? "bg-purple-100 text-[#33077C] border border-purple-200" : "bg-slate-100 text-slate-700"
                         }`}>
                           {custCount}
                         </span>
                       </td>
 
-                      {/* Invoices count */}
-                      <td className="py-3.5 px-4 text-center align-middle">
-                        <span className={`inline-flex items-center justify-center min-w-[28px] h-6 px-2 rounded-full text-xs font-bold ${
+                      {/* 6. Total Invoices */}
+                      <td className="py-3.5 px-3 text-center align-middle border border-slate-200">
+                        <span className={`inline-flex items-center justify-center min-w-[28px] h-6 px-2.5 rounded-full text-xs sm:text-[13px] font-bold ${
                           invCount > 0 ? "bg-purple-50 text-[#33077C] border border-purple-200" : "bg-slate-100 text-slate-700"
                         }`}>
                           {invCount}
                         </span>
                       </td>
 
-                      {/* Outstanding */}
-                      <td className="py-3.5 px-4 text-right font-mono align-middle">
+                      {/* 7. Total Outstanding */}
+                      <td className="py-3.5 px-3.5 text-right align-middle whitespace-nowrap border border-slate-200">
                         {outstanding > 0 ? (
-                          <span className="font-bold text-rose-600 bg-rose-50 px-2 py-0.5 rounded border border-rose-200 text-xs">
+                          <span className="font-bold text-rose-600 bg-rose-50 px-2.5 py-0.5 rounded border border-rose-200 text-xs sm:text-[13px]">
                             ₹{fmt(outstanding)}
                           </span>
                         ) : (
-                          <span className="text-xs font-medium text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                          <span className="text-xs sm:text-[13px] font-medium text-emerald-600 bg-emerald-50 px-2.5 py-0.5 rounded border border-emerald-200">
                             ₹0.00
                           </span>
                         )}
                       </td>
 
-                      {/* Collected */}
-                      <td className="py-3.5 px-4 text-right font-mono align-middle">
-                        <span className="font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 text-xs">
+                      {/* 8. Total Collected */}
+                      <td className="py-3.5 px-3.5 text-right align-middle whitespace-nowrap border border-slate-200">
+                        <span className="font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded border border-emerald-200 text-xs sm:text-[13px]">
                           ₹{fmt(collected)}
                         </span>
                       </td>
 
-                      {/* Collection Rate */}
-                      <td className="py-3.5 px-4 text-center align-middle">
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-purple-50 text-[#33077C] border border-purple-200">
-                          {rate.toFixed(1)}%
-                        </span>
+                      {/* 9. Status */}
+                      <td className="py-3.5 px-3 text-center align-middle border border-slate-200">
+                        {rep.status === "Active" ? (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />{" "}
+                            Active
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600 border border-slate-200">
+                            <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />{" "}
+                            Inactive
+                          </span>
+                        )}
                       </td>
 
-                    {/* Status */}
-                    <td className="py-3.5 px-4 text-center align-middle">
-                      {rep.status === "Active" ? (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />{" "}
-                          Active
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600 border border-slate-200">
-                          <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />{" "}
-                          Inactive
-                        </span>
-                      )}
-                    </td>
-
-                    {/* Actions */}
-                    <td
-                      className="py-3.5 px-4 text-center whitespace-nowrap align-middle"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <div className="inline-flex items-center justify-center gap-1">
-                        
-
-                        {/* 3-Dots Floating Menu Button */}
-                        <SaleActionDropdown
-                          items={[
-                            {
-                              label: 'View',
-                              variant: 'view',
-                              onClick: () => openDetailModal(rep),
-                            },
-                            {
-                              label: 'Edit',
-                              variant: 'edit',
-                              onClick: () => openEditModal(rep),
-                            },
-                            {
-                              label: rep.status === 'Active' ? 'Set as Inactive' : 'Set as Active',
-                              variant: rep.status === 'Active' ? 'deactivate' : 'activate',
-                              onClick: () => handleToggleStatus(rep, rep.status === 'Active' ? 'Inactive' : 'Active'),
-                            },
-                            {
-                              label: 'Delete Representative',
-                              variant: 'delete',
-                              onClick: () => {
-                                setDeleteTargetRep(rep);
-                                setDeleteRepError(null);
-                                setIsDeleteModalOpen(true);
+                      {/* 10. Actions */}
+                      <td
+                        className="py-3.5 px-3 text-center whitespace-nowrap align-middle border border-slate-200"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <div className="inline-flex items-center justify-center gap-1">
+                          <SaleActionDropdown
+                            items={[
+                              {
+                                label: 'View Details',
+                                variant: 'view',
+                                onClick: () => openDetailModal(rep),
                               },
-                            },
-                          ]}
-                        />
-                      </div>
-                    </td>
-                  </tr>
+                              {
+                                label: 'Edit',
+                                variant: 'edit',
+                                onClick: () => openEditModal(rep),
+                              },
+                              {
+                                label: rep.status === 'Active' ? 'Set as Inactive' : 'Set as Active',
+                                variant: rep.status === 'Active' ? 'deactivate' : 'activate',
+                                onClick: () => handleToggleStatus(rep, rep.status === 'Active' ? 'Inactive' : 'Active'),
+                              },
+                              {
+                                label: 'Delete Representative',
+                                variant: 'delete',
+                                onClick: () => {
+                                  setDeleteTargetRep(rep);
+                                  setDeleteRepError(null);
+                                  setIsDeleteModalOpen(true);
+                                },
+                              },
+                            ]}
+                          />
+                        </div>
+                      </td>
+                    </tr>
                 );
               })
             )}
@@ -1567,6 +1960,8 @@ export const SalesRepresentativeView: React.FC = () => {
             setCurrentPage(1);
           }}
         />
+      )}
+        </>
       )}
 
       {/* Delete Confirmation Modal */}
@@ -1717,34 +2112,58 @@ export const SalesRepresentativeView: React.FC = () => {
       </Modal>
 
       {/* ================================================================ */}
-      {/* DETAIL / PORTFOLIO MODAL                                          */}
+      {/* DETAIL / PORTFOLIO PAGE (keeps Sidebar & Top Header visible)         */}
       {/* ================================================================ */}
-      {selectedRep && (
-        <Modal
-          isOpen={isDetailModalOpen}
-          onClose={() => setIsDetailModalOpen(false)}
-          title={`Sales Representative: ${selectedRep.name}`}
-          subtitle={`${selectedRep.mobile}${selectedRep.email ? ` - ${selectedRep.email}` : ""}${selectedRep.designation ? ` - ${selectedRep.designation}` : ""}`}
-          maxWidth="4xl"
-          headerGradient={true}
-          showBackIcon={true}
-          hideCloseButton={true}
-          onBack={() => setIsDetailModalOpen(false)}
-        >
-          <div className="space-y-6 p-0.5 sm:p-2 text-xs">
+      {isDetailModalOpen && selectedRep && (
+        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden animate-in fade-in duration-150">
+          {/* Header Banner */}
+          <div
+            className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 px-4 sm:px-6 py-4 text-white"
+            style={{ background: "#33077C" }}
+          >
+            <div className="flex items-center gap-3 min-w-0 flex-1">
+              <button
+                type="button"
+                onClick={() => setIsDetailModalOpen(false)}
+                className="p-1.5 -ml-1 rounded-xl text-white hover:bg-white/20 active:scale-95 transition-all cursor-pointer flex items-center justify-center shrink-0"
+                title="Back to Representatives"
+              >
+                <ArrowLeft className="w-5 h-5 stroke-[2.5]" />
+              </button>
+              <div className="min-w-0 flex-1">
+                <h2 className="text-lg sm:text-xl font-bold tracking-tight truncate text-white">
+                  {`Sales Representative: ${selectedRep.name}`}
+                </h2>
+                <p className="text-xs sm:text-sm mt-0.5 text-white/90 font-medium truncate">
+                  {`${selectedRep.mobile}${selectedRep.email ? ` • ${selectedRep.email}` : ""}${selectedRep.designation ? ` • ${selectedRep.designation}` : ""}`}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsDetailModalOpen(false)}
+              className="h-9 px-3.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs sm:text-[13px] font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Back to Representatives</span>
+            </button>
+          </div>
+
+          <div className="p-5 sm:p-6">
+          <div className="space-y-6 text-sm">
             {/* Top Bar */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl bg-slate-50 border border-slate-200">
-              <div className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-xl bg-[#33077C] text-white font-bold text-base flex items-center justify-center">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 sm:p-5 rounded-xl bg-slate-50 border border-slate-200">
+              <div className="flex items-center gap-3.5">
+                <div className="w-12 h-12 rounded-xl bg-[#33077C] text-white font-bold text-base flex items-center justify-center shrink-0">
                   {selectedRep.name.charAt(0).toUpperCase()}
                 </div>
                 <div>
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-base font-bold text-slate-900">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="text-lg sm:text-xl font-bold text-slate-900">
                       {selectedRep.name}
                     </h3>
                     <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                      className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
                         selectedRep.status === "Active"
                           ? "bg-emerald-100 text-emerald-800"
                           : "bg-slate-200 text-slate-700"
@@ -1753,24 +2172,24 @@ export const SalesRepresentativeView: React.FC = () => {
                       {selectedRep.status}
                     </span>
                   </div>
-                  <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500 mt-1">
-                    <span className="flex items-center gap-1">
+                  <div className="flex flex-wrap items-center gap-3 text-xs sm:text-sm text-slate-500 mt-1">
+                    <span className="flex items-center gap-1.5">
                       <Phone className="w-3.5 h-3.5 text-slate-400" />
                       {selectedRep.mobile}
                     </span>
                     {selectedRep.email && (
-                      <span className="flex items-center gap-1">
+                      <span className="flex items-center gap-1.5">
                         <Mail className="w-3.5 h-3.5 text-slate-400" />
                         {selectedRep.email}
                       </span>
                     )}
                     {selectedRep.designation && (
-                      <span className="text-slate-400 italic">
+                      <span className="text-slate-500 italic">
                         {selectedRep.designation}
                       </span>
                     )}
                     {selectedRep.hasLogin && (
-                      <span className="px-2 py-0.5 rounded bg-purple-50 text-[#33077C] text-[10px] font-bold border border-purple-200">
+                      <span className="px-2.5 py-0.5 rounded bg-purple-50 text-[#33077C] text-xs font-bold border border-purple-200">
                         Has Login
                       </span>
                     )}
@@ -1787,146 +2206,178 @@ export const SalesRepresentativeView: React.FC = () => {
               </div>
             ) : (
               <>
-                {/* ── 4 KPI Cards ── */}
+                {/* ── 6 Performance KPI Cards (Sales & Collection Performance) ── */}
                 <div>
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2.5">
-                    Collection Performance Summary
+                  <h4 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-500 mb-3">
+                    Sales &amp; Collection Performance
                   </h4>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                    <div className="p-3.5 rounded-xl bg-purple-50/60 border border-purple-200/80">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-bold text-[#33077C] uppercase tracking-wider">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <div className="p-4 sm:p-5 rounded-2xl bg-purple-50/60 border border-purple-200/80 flex items-center justify-between gap-3 shadow-2xs">
+                      <div>
+                        <span className="text-xs font-bold text-[#33077C] uppercase tracking-wider block">
                           Assigned Customers
                         </span>
-                        <Users className="w-4 h-4 text-[#33077C]" />
+                        <p className="text-2xl font-extrabold text-slate-900 mt-1">
+                          {portfolioCustomers.length || (summary?.totalAssignedCustomers ?? selectedRepMetrics?.customersCount ?? selectedRep.assignedCustomersCount ?? 0)}
+                        </p>
                       </div>
-                      <p className="text-2xl font-bold text-slate-900 mt-2">
-                        {portfolioCustomers.length > 0
-                          ? portfolioCustomers.length
-                          : (summary?.totalAssignedCustomers ??
-                            selectedRepMetrics?.customersCount ??
-                            selectedRep.assignedCustomersCount ??
-                            0)}
-                      </p>
-                      <p className="text-[11px] text-slate-500 mt-0.5">
-                        Active accounts
-                      </p>
+                      <div className="w-10 h-10 rounded-xl bg-white text-[#33077C] border border-purple-200/70 flex items-center justify-center shrink-0 shadow-2xs">
+                        <Users className="w-5 h-5" />
+                      </div>
                     </div>
 
-                    <div className="p-3.5 rounded-xl bg-amber-50/60 border border-amber-200/80">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-bold text-amber-800 uppercase tracking-wider">
-                          Total Outstanding
+                    <div className="p-4 sm:p-5 rounded-2xl bg-indigo-50/60 border border-indigo-200/80 flex items-center justify-between gap-3 shadow-2xs">
+                      <div>
+                        <span className="text-xs font-bold text-indigo-800 uppercase tracking-wider block">
+                          Total Invoices
                         </span>
-                        <IndianRupee className="w-4 h-4 text-amber-700" />
+                        <p className="text-2xl font-extrabold text-slate-900 mt-1">
+                          {portfolioInvoices.length || (summary?.totalAssignedInvoices ?? selectedRepMetrics?.invoicesCount ?? selectedRep.assignedInvoicesCount ?? 0)}
+                        </p>
                       </div>
-                      <p className="text-2xl font-bold text-slate-900 mt-2">
-                        ₹
-                        {(
-                          selectedRepMetrics?.totalOutstanding ??
-                          summary?.totalOutstandingAmount ??
-                          selectedRep.totalOutstandingAmount ??
-                          0
-                        ).toLocaleString("en-IN", { maximumFractionDigits: 0 })}
-                      </p>
-                      <p className="text-[11px] text-slate-500 mt-0.5">
-                        Assigned dues
-                      </p>
+                      <div className="w-10 h-10 rounded-xl bg-white text-indigo-700 border border-indigo-200/70 flex items-center justify-center shrink-0 shadow-2xs">
+                        <ShoppingCart className="w-5 h-5" />
+                      </div>
                     </div>
 
-                    <div className="p-3.5 rounded-xl bg-rose-50/60 border border-rose-200/80">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-bold text-rose-800 uppercase tracking-wider">
-                          Pending Follow-ups
+                    <div className="p-4 sm:p-5 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3 shadow-2xs">
+                      <div>
+                        <span className="text-xs font-bold text-slate-600 uppercase tracking-wider block">
+                          Total Invoiced
                         </span>
-                        <Clock className="w-4 h-4 text-rose-600" />
+                        <p className="text-2xl font-extrabold text-slate-900 mt-1">
+                          ₹{fmt(
+                            selectedRepMetrics?.totalInvoiceAmount ??
+                            ((selectedRepMetrics?.totalCollected ?? 0) + (selectedRepMetrics?.totalOutstanding ?? 0))
+                          )}
+                        </p>
                       </div>
-                      <p className="text-2xl font-bold text-rose-600 mt-2">
-                        {summary?.pendingFollowUpsCount ?? followUps.length}
-                      </p>
-                      <p className="text-[11px] text-rose-700/80 mt-0.5">
-                        Requires follow-up
-                      </p>
+                      <div className="w-10 h-10 rounded-xl bg-white text-slate-700 border border-slate-200 flex items-center justify-center shrink-0 shadow-2xs">
+                        <Receipt className="w-5 h-5" />
+                      </div>
                     </div>
 
-                    <div className="p-3.5 rounded-xl bg-emerald-50/60 border border-emerald-200/80">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-bold text-emerald-800 uppercase tracking-wider">
+                    <div className="p-4 sm:p-5 rounded-2xl bg-emerald-50/60 border border-emerald-200/80 flex items-center justify-between gap-3 shadow-2xs">
+                      <div>
+                        <span className="text-xs font-bold text-emerald-800 uppercase tracking-wider block">
                           Total Collected
                         </span>
-                        <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                        <p className="text-2xl font-extrabold text-emerald-700 mt-1">
+                          ₹{fmt(
+                            selectedRepMetrics?.totalCollected ??
+                            summary?.totalCollectedAmount ??
+                            selectedRep.totalCollectedAmount ??
+                            0
+                          )}
+                        </p>
                       </div>
-                      <p className="text-2xl font-bold text-emerald-700 mt-2">
-                        ₹
-                        {(
-                          selectedRepMetrics?.totalCollected ??
-                          summary?.totalCollectedAmount ??
-                          selectedRep.totalCollectedAmount ??
-                          0
-                        ).toLocaleString("en-IN", { maximumFractionDigits: 0 })}
-                      </p>
-                      <p className="text-[11px] text-emerald-700/80 mt-0.5">
-                        Rate:{" "}
-                        {(
-                          selectedRepMetrics?.collectionRatePercent ??
-                          summary?.collectionRatePercent ??
-                          selectedRep.collectionRatePercent ??
-                          0
-                        ).toFixed(1)}
-                        %
-                      </p>
+                      <div className="w-10 h-10 rounded-xl bg-white text-emerald-600 border border-emerald-200/70 flex items-center justify-center shrink-0 shadow-2xs">
+                        <CheckCircle2 className="w-5 h-5" />
+                      </div>
+                    </div>
+
+                    <div className="p-4 sm:p-5 rounded-2xl bg-rose-50/60 border border-rose-200/80 flex items-center justify-between gap-3 shadow-2xs">
+                      <div>
+                        <span className="text-xs font-bold text-rose-800 uppercase tracking-wider block">
+                          Total Outstanding
+                        </span>
+                        <p className="text-2xl font-extrabold text-rose-600 mt-1">
+                          ₹{fmt(
+                            selectedRepMetrics?.totalOutstanding ??
+                            summary?.totalOutstandingAmount ??
+                            selectedRep.totalOutstandingAmount ??
+                            0
+                          )}
+                        </p>
+                      </div>
+                      <div className="w-10 h-10 rounded-xl bg-white text-rose-600 border border-rose-200/70 flex items-center justify-center shrink-0 shadow-2xs">
+                        <IndianRupee className="w-5 h-5" />
+                      </div>
+                    </div>
+
+                    <div className="p-4 sm:p-5 rounded-2xl bg-purple-50/60 border border-purple-200/80 flex items-center justify-between gap-3 shadow-2xs">
+                      <div className="flex-1 min-w-0">
+                        <span className="text-xs font-bold text-[#33077C] uppercase tracking-wider block">
+                          Collection Rate
+                        </span>
+                        <p className="text-2xl font-extrabold text-[#33077C] mt-1">
+                          {(
+                            selectedRepMetrics?.collectionRatePercent ??
+                            summary?.collectionRatePercent ??
+                            selectedRep.collectionRatePercent ??
+                            0
+                          ).toFixed(1)}%
+                        </p>
+                        <div className="mt-2 h-1.5 w-full rounded-full bg-purple-200/70 overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-[#33077C] transition-all duration-300"
+                            style={{
+                              width: `${Math.min(
+                                100,
+                                Math.max(
+                                  0,
+                                  selectedRepMetrics?.collectionRatePercent ??
+                                    summary?.collectionRatePercent ??
+                                    selectedRep.collectionRatePercent ??
+                                    0
+                                )
+                              )}%`,
+                            }}
+                          />
+                        </div>
+                      </div>
+                      <div className="w-10 h-10 rounded-xl bg-white text-[#33077C] border border-purple-200/70 flex items-center justify-center shrink-0 shadow-2xs">
+                        <TrendingUp className="w-5 h-5" />
+                      </div>
                     </div>
                   </div>
                 </div>
 
                 {/* ── Tab Navigation ── */}
                 <div className="space-y-4">
-                  <div className="flex border-b border-slate-200 gap-2 overflow-x-auto">
+                  <div className="flex flex-wrap items-center gap-2.5">
                     {(
                       [
                         {
                           key: "customers",
                           icon: Users,
-                          label: `Customers (${portfolioCustomers.length})`,
-                        },
-                        {
-                          key: "invoices",
-                          icon: ShoppingCart,
-                          label: `Invoices (${portfolioInvoices.length})`,
-                        },
-                        {
-                          key: "follow-ups",
-                          icon: Clock,
-                          label: `Follow-ups (${followUps.length})`,
+                          label: `Assigned Customers (${portfolioCustomers.length})`,
                         },
                         {
                           key: "history",
                           icon: Receipt,
-                          label: `Collection History (${history.length})`,
+                          label: `Collection Performance (${history.length})`,
                         },
                       ] as const
-                    ).map(({ key, icon: Icon, label }) => (
-                      <button
-                        key={key}
-                        type="button"
-                        onClick={() => setActiveRepTab(key)}
-                        className={`pb-3 px-3 font-bold text-xs border-b-2 flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
-                          activeRepTab === key
-                            ? "border-[#33077C] text-[#33077C]"
-                            : "border-transparent text-slate-500 hover:text-slate-800"
-                        }`}
-                      >
-                        <Icon className="w-4 h-4" />
-                        <span>{label}</span>
-                      </button>
-                    ))}
+                    ).map(({ key, icon: Icon, label }) => {
+                      const isActive = activeRepTab === key;
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          onClick={() => setActiveRepTab(key)}
+                          className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap ${
+                            isActive
+                              ? "bg-[#33077C] text-white shadow-sm"
+                              : "bg-white text-slate-700 border border-slate-200 hover:border-slate-300 shadow-2xs"
+                          }`}
+                        >
+                          {isActive ? (
+                            <Check className="w-3.5 h-3.5 stroke-[3] text-white shrink-0" />
+                          ) : (
+                            <Icon className="w-4 h-4 text-slate-500 shrink-0" />
+                          )}
+                          <span>{label}</span>
+                        </button>
+                      );
+                    })}
                   </div>
 
-                  {/* TAB 1: CUSTOMERS */}
+                  {/* TAB 1: ASSIGNED CUSTOMERS */}
                   {activeRepTab === "customers" && (
                     <div>
                       <div className="flex items-center justify-between mb-2.5">
-                        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                        <h4 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-700">
                           Assigned Customers ({portfolioCustomers.length})
                         </h4>
                         <button
@@ -1935,35 +2386,31 @@ export const SalesRepresentativeView: React.FC = () => {
                             setIsDetailModalOpen(false);
                             navigate("/sale-management/sales/customer");
                           }}
-                          className="text-xs font-semibold text-[#33077C] hover:underline flex items-center gap-1 cursor-pointer"
+                          className="text-xs sm:text-sm font-semibold text-[#33077C] hover:underline flex items-center gap-1 cursor-pointer"
                         >
-                          <span>Manage Customers</span>
+                          <span>View Customer Directory</span>
                           <ArrowRight className="w-3.5 h-3.5" />
                         </button>
                       </div>
-                      <div className="rounded-xl border border-slate-200 overflow-x-auto">
-                        <table className="w-full min-w-[520px] text-left border-collapse text-xs">
-                          <thead>
-                            <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase text-[10px] tracking-wider">
-                              <th className="py-2.5 px-3">Customer</th>
-                              <th className="py-2.5 px-3">Phone</th>
-                              <th className="py-2.5 px-3 text-center">
-                                Invoices
-                              </th>
-                              <th className="py-2.5 px-3 text-right">
-                                Outstanding
-                              </th>
-                              <th className="py-2.5 px-3">Type</th>
-                            </tr>
-                          </thead>
+                      <div className="rounded-2xl border border-slate-200/90 overflow-x-auto bg-white shadow-xs">
+                        <table className="w-full min-w-[680px] text-left border-collapse border border-slate-200 text-sm">
+                          <CommonTableHead
+                            columns={[
+                              { label: "CUSTOMER", align: "left", minWidth: "180px" },
+                              { label: "PHONE", align: "left", minWidth: "135px" },
+                              { label: "EMAIL", align: "left", minWidth: "190px" },
+                              { label: "INVOICES", align: "center", minWidth: "100px" },
+                              { label: "OUTSTANDING", align: "right", minWidth: "135px" },
+                            ]}
+                          />
                           <tbody className="divide-y divide-slate-100">
                             {portfolioCustomers.length === 0 ? (
                               <tr>
                                 <td
                                   colSpan={5}
-                                  className="text-center py-8 text-slate-400"
+                                  className="text-center py-12 text-slate-400"
                                 >
-                                  <Users className="w-6 h-6 mx-auto mb-1 text-slate-300" />
+                                  <Users className="w-7 h-7 mx-auto mb-1.5 text-slate-300" />
                                   <p className="font-semibold text-slate-500">
                                     No Customers Assigned Yet
                                   </p>
@@ -1973,48 +2420,45 @@ export const SalesRepresentativeView: React.FC = () => {
                               portfolioCustomers.map((cust) => (
                                 <tr
                                   key={cust.id}
-                                  className="hover:bg-slate-50/70 transition-colors"
+                                  className="hover:bg-purple-50/35 transition-colors"
                                 >
-                                  <td className="py-2.5 px-3 font-semibold text-slate-900">
-                                    <div>{cust.name}</div>
+                                  <td className="py-3.5 px-4 border border-slate-200 font-semibold text-slate-900">
+                                    <button
+                                      type="button"
+                                      onClick={() => setSelectedCustomerDetail(cust)}
+                                      className="inline-block font-bold text-[#33077C] hover:text-[#4309A2] underline decoration-[#33077C]/45 underline-offset-2 hover:decoration-[#33077C] transition-colors cursor-pointer text-left"
+                                      title="View customer invoices summary"
+                                    >
+                                      {cust.name}
+                                    </button>
                                     {cust.company && (
-                                      <div className="text-[11px] text-slate-500 font-normal">
+                                      <div className="text-xs text-slate-500 font-normal mt-0.5">
                                         {cust.company}
                                       </div>
                                     )}
                                   </td>
-                                  <td className="py-2.5 px-3 text-slate-600 font-medium">
+                                  <td className="py-3.5 px-4 border border-slate-200 text-slate-600 font-medium whitespace-nowrap">
                                     {cust.phone || "—"}
                                   </td>
-                                  <td className="py-2.5 px-3 text-center">
-                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 text-[#33077C] border border-purple-200">
+                                  <td className="py-3.5 px-4 border border-slate-200 text-slate-600 font-medium">
+                                    {cust.email || "—"}
+                                  </td>
+                                  <td className="py-3.5 px-4 border border-slate-200 text-center">
+                                    <span className="inline-flex items-center justify-center min-w-[28px] h-6 px-2.5 rounded-full text-xs sm:text-[13px] font-bold bg-purple-50 text-[#33077C] border border-purple-200">
                                       {cust.totalInvoicesCount ?? 0}
                                     </span>
                                   </td>
-                                  <td className="py-2.5 px-3 text-right">
+                                  <td className="py-3.5 px-4 border border-slate-200 text-right whitespace-nowrap">
                                     {(cust.outstandingBalance ?? 0) > 0 ? (
-                                      <span className="font-bold text-slate-900">
+                                      <span className="font-bold text-rose-600">
                                         ₹{fmt(cust.outstandingBalance!)}
                                       </span>
                                     ) : (
-                                      <span className="text-slate-400">
+                                      <span className="text-emerald-600 font-semibold">
                                         ₹0.00
                                       </span>
                                     )}
                                   </td>
-                                  <td className="py-2.5 px-3">
-                                    <span
-                                      className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                                        cust.salesRepresentativeType ===
-                                        "Primary"
-                                          ? "bg-purple-50 text-[#33077C]"
-                                          : "bg-slate-100 text-slate-600"
-                                      }`}
-                                    >
-                                      {cust.salesRepresentativeType ||
-                                        "Primary"}
-                                    </span>
-                                  </td>
                                 </tr>
                               ))
                             )}
@@ -2024,280 +2468,104 @@ export const SalesRepresentativeView: React.FC = () => {
                     </div>
                   )}
 
-                  {/* TAB 2: INVOICES */}
-                  {activeRepTab === "invoices" && (
-                    <div>
-                      <div className="flex items-center justify-between mb-2.5">
-                        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">
-                          Assigned Invoices ({portfolioInvoices.length})
-                        </h4>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setIsDetailModalOpen(false);
-                            navigate("/sale-management/sales/sale");
-                          }}
-                          className="text-xs font-semibold text-[#33077C] hover:underline flex items-center gap-1 cursor-pointer"
-                        >
-                          <span>Manage Invoices</span>
-                          <ArrowRight className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                      <div className="rounded-xl border border-slate-200 overflow-x-auto">
-                        <table className="w-full min-w-[520px] text-left border-collapse text-xs">
-                          <thead>
-                            <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase text-[10px] tracking-wider">
-                              <th className="py-2.5 px-3">Invoice</th>
-                              <th className="py-2.5 px-3">Customer</th>
-                              <th className="py-2.5 px-3">Date</th>
-                              <th className="py-2.5 px-3">Due Date</th>
-                              <th className="py-2.5 px-3 text-right">Total</th>
-                              <th className="py-2.5 px-3 text-right">
-                                Balance
-                              </th>
-                              <th className="py-2.5 px-3 text-center">
-                                Status
-                              </th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-100">
-                            {portfolioInvoices.length === 0 ? (
-                              <tr>
-                                <td
-                                  colSpan={7}
-                                  className="text-center py-8 text-slate-400"
-                                >
-                                  <ShoppingCart className="w-6 h-6 mx-auto mb-1 text-slate-300" />
-                                  <p className="font-semibold text-slate-500">
-                                    No Invoices Assigned
-                                  </p>
-                                </td>
-                              </tr>
-                            ) : (
-                              portfolioInvoices.map((inv) => (
-                                <tr
-                                  key={inv.id}
-                                  className="hover:bg-slate-50/70 transition-colors"
-                                >
-                                  <td className="py-2.5 px-3 font-bold text-[#33077C] font-mono">
-                                    {inv.invoiceNo}
-                                  </td>
-                                  <td className="py-2.5 px-3 font-medium text-slate-800">
-                                    {inv.customerName}
-                                  </td>
-                                  <td className="py-2.5 px-3 text-slate-600">
-                                    {formatDate(inv.invoiceDate)}
-                                  </td>
-                                  <td className="py-2.5 px-3 text-slate-600">
-                                    {inv.dueDate || "—"}
-                                  </td>
-                                  <td className="py-2.5 px-3 text-right font-medium text-slate-900">
-                                    ₹{fmt(inv.grandTotal)}
-                                  </td>
-                                  <td className="py-2.5 px-3 text-right font-bold text-rose-600">
-                                    ₹{fmt(inv.balance)}
-                                  </td>
-                                  <td className="py-2.5 px-3 text-center">
-                                    <span
-                                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                                        inv.paymentStatus === "Paid"
-                                          ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                                          : inv.paymentStatus === "Partial"
-                                            ? "bg-amber-50 text-amber-700 border border-amber-200"
-                                            : "bg-rose-50 text-rose-700 border border-rose-200"
-                                      }`}
-                                    >
-                                      {inv.paymentStatus}
-                                    </span>
-                                  </td>
-                                </tr>
-                              ))
-                            )}
-                          </tbody>
-                        </table>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* TAB 3: FOLLOW-UPS */}
-                  {activeRepTab === "follow-ups" && (
-                    <div>
-                      <div className="flex items-center justify-between mb-2.5">
-                        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">
-                          Collection Follow-ups ({followUps.length})
-                        </h4>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setIsDetailModalOpen(false);
-                            navigate(
-                              "/sale-management/sales/collections?subView=follow-ups",
-                            );
-                          }}
-                          className="text-xs font-semibold text-[#33077C] hover:underline flex items-center gap-1 cursor-pointer"
-                        >
-                          <span>Open Follow-ups Hub</span>
-                          <ArrowRight className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                      <div className="rounded-xl border border-slate-200 overflow-x-auto">
-                        <table className="w-full min-w-[520px] text-left border-collapse text-xs">
-                          <thead>
-                            <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase text-[10px] tracking-wider">
-                              <th className="py-2.5 px-3">Date</th>
-                              <th className="py-2.5 px-3">Customer</th>
-                              <th className="py-2.5 px-3">Invoice</th>
-                              <th className="py-2.5 px-3">Method</th>
-                              <th className="py-2.5 px-3">Outcome</th>
-                              <th className="py-2.5 px-3">Notes</th>
-                              <th className="py-2.5 px-3">Next Follow-up</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-100">
-                            {followUps.length === 0 ? (
-                              <tr>
-                                <td
-                                  colSpan={7}
-                                  className="text-center py-8 text-slate-400"
-                                >
-                                  <Clock className="w-6 h-6 mx-auto mb-1 text-slate-300" />
-                                  <p className="font-semibold text-slate-500">
-                                    No Follow-ups Logged Yet
-                                  </p>
-                                </td>
-                              </tr>
-                            ) : (
-                              followUps.map((f) => (
-                                <tr
-                                  key={f.id}
-                                  className="hover:bg-slate-50/70 transition-colors"
-                                >
-                                  <td className="py-2.5 px-3 text-slate-600 font-mono">
-                                    {f.followUpDate}
-                                  </td>
-                                  <td className="py-2.5 px-3 font-bold text-slate-900">
-                                    {f.customerName}
-                                  </td>
-                                  <td className="py-2.5 px-3 font-mono text-[#33077C]">
-                                    {f.invoiceNo || "—"}
-                                  </td>
-                                  <td className="py-2.5 px-3">
-                                    <span className="inline-flex items-center px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-medium">
-                                      {f.contactMethod}
-                                    </span>
-                                  </td>
-                                  <td className="py-2.5 px-3">
-                                    <span
-                                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                                        f.outcome === "Promise to Pay" ||
-                                        f.outcome === "Payment Received"
-                                          ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                                          : f.outcome === "Dispute Raised"
-                                            ? "bg-rose-50 text-rose-700 border border-rose-200"
-                                            : "bg-purple-50 text-[#33077C] border border-purple-200"
-                                      }`}
-                                    >
-                                      {f.outcome}
-                                    </span>
-                                  </td>
-                                  <td
-                                    className="py-2.5 px-3 text-slate-600 max-w-xs truncate"
-                                    title={f.notes}
-                                  >
-                                    {f.notes || "—"}
-                                  </td>
-                                  <td className="py-2.5 px-3 font-semibold text-purple-700">
-                                    {f.nextFollowUpDate || "—"}
-                                  </td>
-                                </tr>
-                              ))
-                            )}
-                          </tbody>
-                        </table>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* TAB 4: COLLECTION HISTORY */}
+                  {/* TAB 2: COLLECTION PERFORMANCE (HISTORY) */}
                   {activeRepTab === "history" && (
                     <div>
                       <div className="flex items-center justify-between mb-2.5">
-                        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">
-                          Collection History ({history.length})
+                        <h4 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-700">
+                          Payments Collected ({history.length})
                         </h4>
                         <button
                           type="button"
                           onClick={() => {
                             setIsDetailModalOpen(false);
-                            navigate(
-                              "/sale-management/sales/collections?subView=collection-history",
-                            );
+                            navigate("/sale-management/sales/collections");
                           }}
-                          className="text-xs font-semibold text-[#33077C] hover:underline flex items-center gap-1 cursor-pointer"
+                          className="text-xs sm:text-sm font-semibold text-[#33077C] hover:underline flex items-center gap-1 cursor-pointer"
                         >
-                          <span>View Full History</span>
+                          <span>Open Collections</span>
                           <ArrowRight className="w-3.5 h-3.5" />
                         </button>
                       </div>
-                      <div className="rounded-xl border border-slate-200 overflow-x-auto">
-                        <table className="w-full min-w-[520px] text-left border-collapse text-xs">
-                          <thead>
-                            <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase text-[10px] tracking-wider">
-                              <th className="py-2.5 px-3">Receipt ID</th>
-                              <th className="py-2.5 px-3">Date</th>
-                              <th className="py-2.5 px-3">Customer</th>
-                              <th className="py-2.5 px-3">Invoice</th>
-                              <th className="py-2.5 px-3">Mode</th>
-                              <th className="py-2.5 px-3">Ref / Txn No</th>
-                              <th className="py-2.5 px-3 text-right">
-                                Amount Collected
-                              </th>
-                            </tr>
-                          </thead>
+                      <div className="rounded-2xl border border-slate-200/90 overflow-x-auto bg-white shadow-xs">
+                        <table className="w-full min-w-[780px] text-left border-collapse border border-slate-200 text-sm">
+                          <CommonTableHead
+                            columns={[
+                              { label: "RECEIPT ID", align: "left", minWidth: "145px" },
+                              { label: "DATE", align: "left", minWidth: "110px" },
+                              { label: "CUSTOMER", align: "left", minWidth: "150px" },
+                              { label: "INVOICE", align: "left", minWidth: "130px" },
+                              { label: "MODE", align: "left", minWidth: "120px" },
+                              { label: "REF / TXN NO", align: "left", minWidth: "160px" },
+                              { label: "AMOUNT COLLECTED", align: "right", minWidth: "145px" },
+                            ]}
+                          />
                           <tbody className="divide-y divide-slate-100">
                             {history.length === 0 ? (
                               <tr>
                                 <td
                                   colSpan={7}
-                                  className="text-center py-8 text-slate-400"
+                                  className="text-center py-12 text-slate-400"
                                 >
-                                  <Receipt className="w-6 h-6 mx-auto mb-1 text-slate-300" />
+                                  <Receipt className="w-7 h-7 mx-auto mb-1.5 text-slate-300" />
                                   <p className="font-semibold text-slate-500">
                                     No Payments Recorded Yet
                                   </p>
                                 </td>
                               </tr>
                             ) : (
-                              history.map((p) => (
-                                <tr
-                                  key={p.id}
-                                  className="hover:bg-slate-50/70 transition-colors"
-                                >
-                                  <td className="py-2.5 px-3 font-mono font-bold text-[#33077C]">
-                                    {p.receiptNo || p.id}
-                                  </td>
-                                  <td className="py-2.5 px-3 text-slate-600">
-                                    {formatDate(p.paymentDate)}
-                                  </td>
-                                  <td className="py-2.5 px-3 font-medium text-slate-900">
-                                    {p.customerName}
-                                  </td>
-                                  <td className="py-2.5 px-3 font-mono text-slate-600">
-                                    {p.invoiceNo || "—"}
-                                  </td>
-                                  <td className="py-2.5 px-3">
-                                    <span className="px-2 py-0.5 rounded bg-slate-100 font-medium text-slate-700">
-                                      {p.paymentMethod}
-                                    </span>
-                                  </td>
-                                  <td className="py-2.5 px-3 font-mono text-slate-500">
-                                    {p.referenceNo || "—"}
-                                  </td>
-                                  <td className="py-2.5 px-3 text-right font-bold text-emerald-600">
-                                    ₹{fmt(p.receivedAmount)}
-                                  </td>
-                                </tr>
-                              ))
+                              history.map((p) => {
+                                const receiptLabel = formatReceiptLabel(p.receiptNo, p.id);
+                                const rawReceipt = (p.receiptNo || p.id || "").trim();
+                                const refText =
+                                  p.referenceNo && p.referenceNo.trim() !== rawReceipt
+                                    ? p.referenceNo.trim()
+                                    : "";
+                                return (
+                                  <tr
+                                    key={p.id}
+                                    className="hover:bg-purple-50/35 transition-colors"
+                                  >
+                                    <td
+                                      className="py-3.5 px-4 border border-slate-200 font-bold text-[#33077C]"
+                                      title={rawReceipt || undefined}
+                                    >
+                                      <span className="inline-block max-w-[170px] truncate align-middle">
+                                        {receiptLabel}
+                                      </span>
+                                    </td>
+                                    <td className="py-3.5 px-4 border border-slate-200 text-slate-600 whitespace-nowrap">
+                                      {formatDate(p.paymentDate)}
+                                    </td>
+                                    <td className="py-3.5 px-4 border border-slate-200 font-semibold text-slate-900 whitespace-nowrap">
+                                      {p.customerName || p.partyName || p.customer?.name || "—"}
+                                    </td>
+                                    <td className="py-3.5 px-4 border border-slate-200 text-slate-700 font-medium whitespace-nowrap">
+                                      {p.invoiceNo || p.invoiceNumber || "—"}
+                                    </td>
+                                    <td className="py-3.5 px-4 border border-slate-200 whitespace-nowrap">
+                                      <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-slate-100 text-xs sm:text-[13px] font-semibold text-slate-700 border border-slate-200/80">
+                                        {p.paymentMethod || p.paymentType || "—"}
+                                      </span>
+                                    </td>
+                                    <td
+                                      className="py-3.5 px-4 border border-slate-200 text-slate-500"
+                                      title={refText || undefined}
+                                    >
+                                      {refText ? (
+                                        <span className="inline-block max-w-[180px] truncate align-middle">
+                                          {refText}
+                                        </span>
+                                      ) : (
+                                        "—"
+                                      )}
+                                    </td>
+                                    <td className="py-3.5 px-4 border border-slate-200 text-right font-bold text-emerald-600 whitespace-nowrap">
+                                      ₹{fmt(Number(p.receivedAmount || p.amount || 0))}
+                                    </td>
+                                  </tr>
+                                );
+                              })
                             )}
                           </tbody>
                         </table>
@@ -2307,6 +2575,219 @@ export const SalesRepresentativeView: React.FC = () => {
                 </div>
               </>
             )}
+
+            {/* Footer */}
+            <div className="pt-4 flex justify-end border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setIsDetailModalOpen(false)}
+                className="h-10 px-5 rounded-xl border border-slate-200 hover:border-slate-300 text-xs sm:text-[13px] font-bold text-slate-600 hover:bg-slate-50 hover:text-slate-800 transition-all cursor-pointer shadow-2xs flex items-center gap-2"
+              >
+                <ArrowLeft className="w-4 h-4 text-slate-500" />
+                <span>Back to Representatives</span>
+              </button>
+            </div>
+          </div>
+          </div>
+        </div>
+      )}
+      {selectedCustomerDetail && (
+        <Modal
+          isOpen={Boolean(selectedCustomerDetail)}
+          onClose={() => setSelectedCustomerDetail(null)}
+          title={`Customer Invoices: ${selectedCustomerDetail.name}`}
+          subtitle={[selectedCustomerDetail.phone, selectedCustomerDetail.email, selectedCustomerDetail.company]
+            .filter(Boolean)
+            .join(" - ") || "Assigned customer invoice summary"}
+          maxWidth="4xl"
+          headerGradient={true}
+          showBackIcon={true}
+          hideCloseButton={true}
+          onBack={() => setSelectedCustomerDetail(null)}
+        >
+          <div className="space-y-6 p-1 sm:p-2 pb-4 text-[13px]">
+            {/* Customer Summary KPI Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+              <div className="p-4 rounded-2xl bg-purple-50/60 border border-purple-200/80 flex items-center justify-between gap-3 shadow-2xs">
+                <div>
+                  <span className="text-[11px] font-bold text-[#33077C] uppercase tracking-wider block">
+                    Invoices Generated
+                  </span>
+                  <p className="text-2xl font-extrabold text-slate-900 mt-1">
+                    {selectedCustomerSummary.totalInvoices}
+                  </p>
+                </div>
+                <div className="w-10 h-10 rounded-xl bg-white text-[#33077C] border border-purple-200/70 flex items-center justify-center shrink-0 shadow-2xs">
+                  <ShoppingCart className="w-5 h-5" />
+                </div>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3 shadow-2xs">
+                <div>
+                  <span className="text-[11px] font-bold text-slate-600 uppercase tracking-wider block">
+                    Total Amount
+                  </span>
+                  <p className="text-xl font-extrabold text-slate-900 mt-1">
+                    ₹{fmt(selectedCustomerSummary.totalAmount)}
+                  </p>
+                </div>
+                <div className="w-10 h-10 rounded-xl bg-white text-slate-700 border border-slate-200 flex items-center justify-center shrink-0 shadow-2xs">
+                  <Receipt className="w-5 h-5" />
+                </div>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-emerald-50/60 border border-emerald-200/80 flex items-center justify-between gap-3 shadow-2xs">
+                <div>
+                  <span className="text-[11px] font-bold text-emerald-800 uppercase tracking-wider block">
+                    Paid Amount
+                  </span>
+                  <p className="text-xl font-extrabold text-emerald-700 mt-1">
+                    ₹{fmt(selectedCustomerSummary.paidAmount)}
+                  </p>
+                </div>
+                <div className="w-10 h-10 rounded-xl bg-white text-emerald-600 border border-emerald-200/70 flex items-center justify-center shrink-0 shadow-2xs">
+                  <CheckCircle2 className="w-5 h-5" />
+                </div>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-rose-50/60 border border-rose-200/80 flex items-center justify-between gap-3 shadow-2xs">
+                <div>
+                  <span className="text-[11px] font-bold text-rose-800 uppercase tracking-wider block">
+                    Outstanding
+                  </span>
+                  <p className="text-xl font-extrabold text-rose-600 mt-1">
+                    ₹{fmt(selectedCustomerSummary.outstandingAmount)}
+                  </p>
+                </div>
+                <div className="w-10 h-10 rounded-xl bg-white text-rose-600 border border-rose-200/70 flex items-center justify-center shrink-0 shadow-2xs">
+                  <IndianRupee className="w-5 h-5" />
+                </div>
+              </div>
+            </div>
+
+            {/* Customer Invoices List */}
+            <div>
+              <div className="flex items-center justify-between mb-2.5">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                  Generated Invoices ({selectedCustomerSummary.invoices.length})
+                </h4>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedCustomerDetail(null);
+                    setIsDetailModalOpen(false);
+                    navigate("/sale-management/sales/collections");
+                  }}
+                  className="text-xs font-semibold text-[#33077C] hover:underline flex items-center gap-1 cursor-pointer"
+                >
+                  <span>Open Collections</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <div className="rounded-2xl border border-slate-200/90 overflow-x-auto bg-white shadow-xs">
+                <table className="w-full min-w-[740px] text-left border-collapse border border-slate-200 text-sm">
+                  <CommonTableHead
+                    columns={[
+                      { label: "INVOICE NO", align: "left", minWidth: "135px" },
+                      { label: "INVOICE DATE", align: "left", minWidth: "115px" },
+                      { label: "DUE DATE", align: "left", minWidth: "115px" },
+                      { label: "TOTAL AMOUNT", align: "right", minWidth: "130px" },
+                      { label: "PAID AMOUNT", align: "right", minWidth: "125px" },
+                      { label: "OUTSTANDING", align: "right", minWidth: "125px" },
+                      { label: "STATUS", align: "center", minWidth: "130px" },
+                    ]}
+                  />
+                  <tbody className="divide-y divide-slate-100">
+                    {selectedCustomerSummary.invoices.length === 0 ? (
+                      <tr>
+                        <td colSpan={7} className="text-center py-12 text-slate-400">
+                          <Receipt className="w-7 h-7 mx-auto mb-1.5 text-slate-300" />
+                          <p className="font-semibold text-slate-500">
+                            No Invoices Generated Yet
+                          </p>
+                        </td>
+                      </tr>
+                    ) : (
+                      selectedCustomerSummary.invoices.map((inv) => {
+                        const totalAmt = Number(inv.grandTotal || 0);
+                        const balanceAmt = Number(
+                          inv.balance ?? Math.max(0, totalAmt - Number(inv.paidAmount || 0)),
+                        );
+                        const paidAmt = Number(
+                          inv.paidAmount ?? Math.max(0, totalAmt - balanceAmt),
+                        );
+                        const payStatus =
+                          inv.paymentStatus ||
+                          (balanceAmt <= 0 ? "Paid" : paidAmt > 0 ? "Partial" : "Unpaid");
+                        return (
+                          <tr
+                            key={inv.id || inv.invoiceNo}
+                            className="hover:bg-purple-50/35 transition-colors"
+                          >
+                            <td className="py-3.5 px-4 border border-slate-200 font-bold text-[#33077C] whitespace-nowrap">
+                              {inv.invoiceNo}
+                            </td>
+                            <td className="py-3.5 px-4 border border-slate-200 text-slate-600 whitespace-nowrap">
+                              {formatDate(inv.invoiceDate)}
+                            </td>
+                            <td className="py-3.5 px-4 border border-slate-200 text-slate-600 whitespace-nowrap">
+                              {formatDate(inv.dueDate, "—")}
+                            </td>
+                            <td className="py-3.5 px-4 border border-slate-200 text-right font-semibold text-slate-900 whitespace-nowrap">
+                              ₹{fmt(totalAmt)}
+                            </td>
+                            <td className="py-3.5 px-4 border border-slate-200 text-right font-semibold text-emerald-700 whitespace-nowrap">
+                              ₹{fmt(paidAmt)}
+                            </td>
+                            <td className="py-3.5 px-4 border border-slate-200 text-right whitespace-nowrap">
+                              <span
+                                className={`font-bold ${
+                                  balanceAmt > 0 ? "text-rose-600" : "text-emerald-600"
+                                }`}
+                              >
+                                ₹{fmt(balanceAmt)}
+                              </span>
+                            </td>
+                            <td className="py-3.5 px-4 border border-slate-200 text-center whitespace-nowrap">
+                              <span
+                                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold ${
+                                  payStatus === "Paid"
+                                    ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                    : payStatus === "Partial"
+                                      ? "bg-amber-50 text-amber-700 border border-amber-200"
+                                      : "bg-rose-50 text-rose-700 border border-rose-200"
+                                }`}
+                              >
+                                <span
+                                  className={`w-1.5 h-1.5 rounded-full ${
+                                    payStatus === "Paid"
+                                      ? "bg-emerald-500"
+                                      : payStatus === "Partial"
+                                        ? "bg-amber-500"
+                                        : "bg-rose-500"
+                                  }`}
+                                />
+                                {payStatus === "Partial" ? "Partially Paid" : payStatus}
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div className="pt-2 flex justify-end items-center gap-3 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setSelectedCustomerDetail(null)}
+                className="h-10 px-5 rounded-xl bg-[#33077C] hover:bg-[#4309A2] text-white text-xs sm:text-[13px] font-bold shadow-sm transition-all cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
           </div>
         </Modal>
       )}

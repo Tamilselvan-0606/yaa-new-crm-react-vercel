@@ -28,8 +28,10 @@ export interface ApiSalesInvoiceItem {
   productName: string;
   sku?: string | null;
   batch?: string | null;
+  batchId?: string | null;
   quantity: number;
   unitPrice: number;
+  isWholesaleApplied?: boolean;
   discountPercent?: number;
   taxPercent?: number;
   discountAmount?: number;
@@ -62,6 +64,8 @@ export interface ApiInvoicePaymentItem {
   customerPhone?: string;
   customerCompany?: string;
   paymentType?: string;
+  bankAccountId?: string | null;
+  bankAccountName?: string | null;
   receivedAmount?: number;
   amount?: number;
   referenceNo?: string;
@@ -116,6 +120,8 @@ export interface ApiSalesInvoice {
   shippingCharges?: number;
   otherCharges?: number;
   paymentMethod?: string;
+  bankAccountId?: string | null;
+  bankAccountName?: string | null;
   paymentSplits?: PaymentSplitItem[];
   paymentTerms?: string | null;
   saleStatus?: SaleStatus | string;
@@ -258,8 +264,10 @@ export interface CommerceCreateInvoiceItemPayload {
   productName?: string;
   sku?: string;
   batch?: string;
+  batchId?: string;
   quantity: number;
   unitPrice: number;
+  isWholesaleApplied?: boolean;
   discountPercent?: number;
   taxPercent?: number;
 }
@@ -275,6 +283,7 @@ export interface CreateInvoicePayload {
   saleDate: string;
   dueDate?: string;
   customerId?: string;
+  firmId?: string;
   customerName?: string;
   customerCompany?: string;
   customerPhone?: string;
@@ -289,6 +298,7 @@ export interface CreateInvoicePayload {
   shippingCharges?: number;
   otherCharges?: number;
   paymentMethod?: string;
+  bankAccountId?: string | null;
   paymentSplits?: PaymentSplitItem[];
   paymentTerms?: string;
   saleStatus?: SaleStatus;

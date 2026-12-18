@@ -2,13 +2,17 @@ export interface TaxRateItem {
   id: string;
   name: string;
   rate: number;
+  cgst?: number;
+  sgst?: number;
+  igst?: number;
+  label?: string;
   isDefault?: boolean;
   active?: boolean;
   createdAt?: string;
   updatedAt?: string;
 }
 
-export interface TaxSettingsData {
+export interface TaxComplianceFlags {
   enableGst: boolean;
   enableHsnSac: boolean;
   reverseCharge: boolean;
@@ -16,6 +20,17 @@ export interface TaxSettingsData {
   compositeScheme: boolean;
   enableTcs: boolean;
   enableTds: boolean;
+}
+
+export interface TaxSettingsData {
+  compliance?: Partial<TaxComplianceFlags>;
+  enableGst?: boolean;
+  enableHsnSac?: boolean;
+  reverseCharge?: boolean;
+  enablePlaceOfSupply?: boolean;
+  compositeScheme?: boolean;
+  enableTcs?: boolean;
+  enableTds?: boolean;
   taxRates?: TaxRateItem[];
   updatedAt?: string;
 }

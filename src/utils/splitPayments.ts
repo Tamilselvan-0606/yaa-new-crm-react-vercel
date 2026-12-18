@@ -9,13 +9,20 @@ import {
   isValidPaymentReference,
   PAYMENT_REFERENCE_ERROR_MESSAGE,
 } from './validation';
+import {
+  resolveBankAccountId,
+  type OrganizationBankOption,
+} from '../hooks/useOrganizationBanks';
 
-export type SplitPaymentMethod = 'Cash' | 'Bank Transfer' | 'UPI' | 'Cheque' | 'Card' | 'Other' | 'Online Payment';
+export type SplitPaymentMethod = 'Cash' | 'Bank Transfer' | 'UPI' | 'Cheque' | 'Card' | 'Other' | 'Online Payment' | (string & {});
+
+/** Standard server-accepted payment methods (before appending dynamic Bank Accounts). */
+export const STANDARD_PAYMENT_METHODS: string[] = ['Cash', 'Bank Transfer', 'UPI', 'Cheque', 'Card', 'Other', 'Online Payment'];
 
 /** Purchase bills (Payments Out). */
-export const SPLIT_PAYMENT_METHODS: SplitPaymentMethod[] = ['Cash', 'Bank Transfer', 'UPI', 'Cheque', 'Card'];
-/** Sales invoices: the six types Payments In accepts. */
-export const SALES_SPLIT_PAYMENT_METHODS: SplitPaymentMethod[] = ['Cash', 'Bank Transfer', 'UPI', 'Cheque', 'Card', 'Online Payment'];
+export const SPLIT_PAYMENT_METHODS: SplitPaymentMethod[] = ['Cash', 'Cheque'];
+/** Sales invoices & Payments In (bank accounts + standard non-UPI/non-card modes). */
+export const SALES_SPLIT_PAYMENT_METHODS: SplitPaymentMethod[] = ['Cash', 'Cheque', 'Online Payment'];
 
 export interface SplitPaymentRow {
   id: string;
@@ -26,6 +33,7 @@ export interface SplitPaymentRow {
   reference: string;
   /** Bank / account details (Bank Transfer, Cheque). */
   bankDetails: string;
+  bankAccountId?: string | null;
 }
 
 export const round2 = (n: number): number => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
@@ -53,10 +61,12 @@ export const splitFieldLabels = (
       return { reference: 'Card approval / reference', bankDetails: null };
     case 'Other':
       return { reference: 'Reference', bankDetails: null };
+    case 'Cash':
+      return { reference: null, bankDetails: null };
     case 'Online Payment':
       return { reference: 'Transaction reference', bankDetails: null };
     default:
-      return { reference: null, bankDetails: null };
+      return { reference: 'Transaction reference', bankDetails: null };
   }
 };
 
@@ -126,14 +136,27 @@ export const validateSplit = (
   return { ok: Object.keys(rowErrors).length === 0 && !totalError, rowErrors, totalError };
 };
 
-/** The fields Payments Out accepts for one row (the contract has no bank, account or date field, so those go in notes). */
-export const splitRowToPaymentFields = (row: SplitPaymentRow, billNo: string) => {
+/** The fields Payments Out accepts for one row (and maps a chosen organization bank option to `bankAccountId`). */
+export const splitRowToPaymentFields = (
+  row: SplitPaymentRow,
+  billNo: string,
+  bankOptions: OrganizationBankOption[] = [],
+) => {
   const labels = splitFieldLabels(row.method);
   const ref = labels.reference ? row.reference.trim() : '';
   const bank = labels.bankDetails ? row.bankDetails.trim() : '';
-  const notes = [`Payment for ${billNo} (${row.method})`, bank ? `${labels.bankDetails}: ${bank}` : ''].filter(Boolean).join('. ');
+  const resolvedBankId =
+    row.bankAccountId || resolveBankAccountId(row.method, bankOptions);
+  const isStandard = STANDARD_PAYMENT_METHODS.includes(row.method);
+  const paymentType = isStandard ? row.method : 'Bank Transfer';
+  const notes = [
+    `Payment for ${billNo} (${row.method})`,
+    !isStandard && !resolvedBankId ? `Bank Account: ${row.method}` : '',
+    bank ? `${labels.bankDetails}: ${bank}` : '',
+  ].filter(Boolean).join('. ');
   return {
-    paymentType: row.method,
+    paymentType,
+    ...(resolvedBankId ? { bankAccountId: resolvedBankId } : {}),
     amount: rowAmount(row),
     referenceNo: ref || undefined,
     notes,

@@ -114,6 +114,11 @@ describe('Quotation Payload Sanitization', () => {
 });
 
 import { mapSaleProformaToPayload } from '../src/api/commerce/proformaApi';
+import { mapSaleTransactionToInvoicePayload } from '../src/api/commerce/invoiceApi';
+import { mapSaleOrderRecordToPayload } from '../src/api/commerce/saleOrderApi';
+import { mapDeliveryChallanRecordToPayload } from '../src/api/commerce/deliveryChallanApi';
+import { mapSalePaymentInToApiPayload } from '../src/api/commerce/paymentInApi';
+import { mapSalesReturnToApiPayload } from '../src/api/commerce/salesReturnApi';
 
 describe('Proforma Payload Sanitization', () => {
   it('mapSaleProformaToPayload omits proformaNo when isCreate=true to prevent 409 DUPLICATE_DOCUMENT_NO', () => {
@@ -139,6 +144,76 @@ describe('Proforma Payload Sanitization', () => {
     // Edit mode: isCreate = false
     const editPayload = mapSaleProformaToPayload(proforma as any, false);
     assert.equal(editPayload.proformaNo, 'PRO-2026-0001');
+  });
+});
+
+describe('Sales Hub Firm ID Payload Mapping', () => {
+  const FIRM_UUID = '58ba53c1-8e05-494b-a31e-2e3269889c45';
+  const PROD_UUID = 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11';
+
+  it('includes valid firmId UUID across all 7 Sales Hub payload mappers and omits when empty/invalid', () => {
+    const invWithFirm = mapSaleTransactionToInvoicePayload({
+      customerName: 'Acme Corp',
+      saleDate: '2026-12-15',
+      firmId: FIRM_UUID,
+      items: [{ id: '1', productId: PROD_UUID, productName: 'Item', quantity: 1, purchasePrice: 0, salesPrice: 100, unitPrice: 100, discountPercent: 0, taxPercent: 0, total: 100 }],
+    });
+    assert.equal(invWithFirm.firmId, FIRM_UUID);
+
+    const invWithoutFirm = mapSaleTransactionToInvoicePayload({
+      customerName: 'Acme Corp',
+      saleDate: '2026-12-15',
+      firmId: '',
+      items: [{ id: '1', productId: PROD_UUID, productName: 'Item', quantity: 1, purchasePrice: 0, salesPrice: 100, unitPrice: 100, discountPercent: 0, taxPercent: 0, total: 100 }],
+    });
+    assert.equal('firmId' in invWithoutFirm, false);
+
+    const quotPayload = mapSaleQuotationToPayload({
+      partyName: 'Acme Corp',
+      firmId: FIRM_UUID,
+      items: [{ productId: PROD_UUID, productName: 'Item', quantity: 1, unitPrice: 100 }],
+    } as any, true);
+    assert.equal(quotPayload.firmId, FIRM_UUID);
+
+    const proPayload = mapSaleProformaToPayload({
+      partyName: 'Acme Corp',
+      firmId: FIRM_UUID,
+      items: [{ productId: PROD_UUID, productName: 'Item', quantity: 1, unitPrice: 100 }],
+    } as any, true);
+    assert.equal(proPayload.firmId, FIRM_UUID);
+
+    const orderPayload = mapSaleOrderRecordToPayload({
+      partyName: 'Acme Corp',
+      firmId: FIRM_UUID,
+      items: [{ productId: PROD_UUID, productName: 'Item', quantity: 1, unitPrice: 100 }],
+    } as any, true);
+    assert.equal(orderPayload.firmId, FIRM_UUID);
+
+    const challanPayload = mapDeliveryChallanRecordToPayload({
+      partyName: 'Acme Corp',
+      firmId: FIRM_UUID,
+      items: [{ productId: PROD_UUID, productName: 'Item', quantity: 1, unitPrice: 100 }],
+    } as any, true);
+    assert.equal(challanPayload.firmId, FIRM_UUID);
+
+    const payInPayload = mapSalePaymentInToApiPayload({
+      partyName: 'Acme Corp',
+      date: '2026-12-15',
+      paymentType: 'Cash',
+      receivedAmount: 100,
+      firmId: FIRM_UUID,
+      firmName: 'Test Firm',
+    });
+    assert.equal(payInPayload.firmId, FIRM_UUID);
+    assert.equal(payInPayload.firmName, 'Test Firm');
+
+    const retPayload = mapSalesReturnToApiPayload({
+      customerName: 'Acme Corp',
+      returnDate: '2026-12-15',
+      firmId: FIRM_UUID,
+      items: [{ id: '1', productId: PROD_UUID, productName: 'Item', soldQuantity: 2, returnQuantity: 1, unitPrice: 100, returnAmount: 100, reason: 'Defective' }],
+    });
+    assert.equal(retPayload.firmId, FIRM_UUID);
   });
 });
 

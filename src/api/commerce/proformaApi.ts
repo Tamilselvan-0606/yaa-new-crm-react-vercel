@@ -1,6 +1,7 @@
 import { resolveGrossSubtotal } from "../../utils/financialCalculations";
 import { withCalculatedLine, readCalculatedTotals, readDocumentExtras } from "../../utils/apiCalculatedValues";
 import { baseClient, baseApi } from '../baseApi';
+import { extractDocumentFirmFields, DocumentFirmDetails } from './firmApi';
 import { SaleProductItem } from '../../store/useSalesManagementStore';
 import {
   ApiProformaInvoice,
@@ -76,6 +77,9 @@ export interface SaleProformaInvoice {
   convertedAt?: string | null;
   notes?: string;
   terms?: string;
+  firmId?: string;
+  firmName?: string;
+  firmDetails?: DocumentFirmDetails;
   attachedImageName?: string;
   attachedDocName?: string;
   createdAt: string;
@@ -108,10 +112,12 @@ export const mapApiProformaItemToSaleProductItem = (
     productName: it.productName || 'Unnamed Item',
     sku: it.sku || undefined,
     batch: it.batch || undefined,
+    batchId: it.batchId || undefined,
     quantity: qty,
     unitPrice: rate,
     discountPercent: discPct,
     taxPercent: taxRate,
+    isWholesaleApplied: Boolean(it.isWholesaleApplied),
     total: lineTotal,
     unit: it.unit || 'PCS',
     discountAmount: discAmt,
@@ -197,6 +203,7 @@ export const mapApiProformaToSaleProforma = (apiP: ApiProformaInvoice): SaleProf
     attachedImageName: apiP.attachedImageName || undefined,
     attachedDocName: apiP.attachedDocName || undefined,
     stateOfSupply: apiP.stateOfSupply || undefined,
+    ...extractDocumentFirmFields(apiP),
     createdAt: apiP.createdAt || new Date().toISOString(),
     updatedAt: apiP.updatedAt || new Date().toISOString(),
   };
@@ -229,15 +236,25 @@ export const mapSaleProformaToPayload = (
       } else if (it.itemCode && String(it.itemCode).trim()) {
         itemPayload.sku = String(it.itemCode).trim();
       }
+      if (typeof it.isWholesaleApplied === 'boolean') {
+        itemPayload.isWholesaleApplied = it.isWholesaleApplied;
+      }
       const gross = itemPayload.quantity * itemPayload.unitPrice;
-      const resolvedDiscountPercent =
-        typeof it.discountPercent === 'number' && !isNaN(it.discountPercent) && it.discountPercent > 0
+      const resolvedDiscountPercent = it.isWholesaleApplied
+        ? 0
+        : typeof it.discountPercent === 'number' && !isNaN(it.discountPercent) && it.discountPercent > 0
           ? it.discountPercent
           : Number(it.discountAmount) > 0 && gross > 0
             ? Math.min(100, Math.round((Number(it.discountAmount) / gross) * 10000) / 100)
             : 0;
       if (resolvedDiscountPercent > 0) {
         itemPayload.discountPercent = resolvedDiscountPercent;
+      }
+      if (it.batch && String(it.batch).trim()) {
+        itemPayload.batch = String(it.batch).trim();
+      }
+      if (it.batchId && UUID_REGEX.test(it.batchId)) {
+        itemPayload.batchId = it.batchId;
       }
       const effectiveTaxPercent = proforma.withGst === false ? 0 : Number(it.taxPercent);
       if (!isNaN(effectiveTaxPercent) && effectiveTaxPercent >= 0) {
@@ -266,6 +283,9 @@ export const mapSaleProformaToPayload = (
   // Only include customerId if it is a valid UUID
   if (proforma.customerId && UUID_REGEX.test(proforma.customerId)) {
     payload.customerId = proforma.customerId;
+  }
+  if (proforma.firmId && UUID_REGEX.test(proforma.firmId)) {
+    payload.firmId = proforma.firmId;
   }
   if (proforma.customerCompany) {
     payload.customerCompany = proforma.customerCompany.trim();
@@ -374,7 +394,7 @@ export const commerceProformaEndpoints = baseApi.injectEndpoints({
           body,
         };
       },
-      invalidatesTags: [{ type: 'ProformaInvoice', id: 'LIST' }],
+      invalidatesTags: [{ type: 'ProformaInvoice', id: 'LIST' }, 'Dashboard'],
     }),
 
     updateCommerceProformaInvoice: builder.mutation<
@@ -389,6 +409,7 @@ export const commerceProformaEndpoints = baseApi.injectEndpoints({
       invalidatesTags: (_result, _error, { id }) => [
         { type: 'ProformaInvoice', id },
         { type: 'ProformaInvoice', id: 'LIST' },
+        'Dashboard',
       ],
     }),
 
@@ -404,6 +425,7 @@ export const commerceProformaEndpoints = baseApi.injectEndpoints({
       invalidatesTags: (_result, _error, { id }) => [
         { type: 'ProformaInvoice', id },
         { type: 'ProformaInvoice', id: 'LIST' },
+        'Dashboard',
       ],
     }),
 
@@ -415,6 +437,7 @@ export const commerceProformaEndpoints = baseApi.injectEndpoints({
       invalidatesTags: (_result, _error, id) => [
         { type: 'ProformaInvoice', id },
         { type: 'ProformaInvoice', id: 'LIST' },
+        'Dashboard',
       ],
     }),
 
@@ -430,6 +453,7 @@ export const commerceProformaEndpoints = baseApi.injectEndpoints({
       invalidatesTags: (_result, _error, { id }) => [
         { type: 'ProformaInvoice', id },
         { type: 'ProformaInvoice', id: 'LIST' },
+        'Dashboard',
       ],
     }),
 
@@ -447,6 +471,8 @@ export const commerceProformaEndpoints = baseApi.injectEndpoints({
         { type: 'ProformaInvoice', id: 'LIST' },
         { type: 'SaleOrder', id: 'LIST' },
         { type: 'SalesInvoice', id: 'LIST' },
+        'Dashboard',
+        'SalesReport',
       ],
     }),
   }),

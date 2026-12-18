@@ -14,8 +14,10 @@ export interface ApiSaleOrderItem {
   productName: string;
   sku?: string | null;
   batch?: string | null;
+  batchId?: string | null;
   quantity: number;
   unitPrice: number;
+  isWholesaleApplied?: boolean;
   discountPercent?: number;
   taxPercent?: number;
   discountAmount?: number;
@@ -210,8 +212,12 @@ export interface CreateSaleOrderItemPayload {
   productId: string;
   productName?: string;
   sku?: string;
+  batch?: string;
+  batchNo?: string;
+  batchId?: string;
   quantity: number;
   unitPrice: number;
+  isWholesaleApplied?: boolean;
   discountPercent?: number;
   taxPercent?: number;
 }
@@ -226,6 +232,7 @@ export interface CreateSaleOrderPayload {
   orderDate?: string;
   dueDate?: string;
   customerId?: string;
+  firmId?: string;
   partyName: string;
   customerCompany?: string;
   customerPhone?: string;

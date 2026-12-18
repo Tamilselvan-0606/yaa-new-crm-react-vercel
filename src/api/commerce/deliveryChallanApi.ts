@@ -1,6 +1,7 @@
 import { resolveGrossSubtotal } from "../../utils/financialCalculations";
 import { withCalculatedLine, readCalculatedTotals, readDocumentExtras } from "../../utils/apiCalculatedValues";
 import { baseClient, baseApi } from '../baseApi';
+import { extractDocumentFirmFields, DocumentFirmDetails } from './firmApi';
 import { SaleProductItem } from '../../store/useSalesManagementStore';
 import {
   ApiDeliveryChallan,
@@ -79,6 +80,9 @@ export interface DeliveryChallanRecord {
   convertedAt?: string | null;
   notes?: string;
   terms?: string;
+  firmId?: string;
+  firmName?: string;
+  firmDetails?: DocumentFirmDetails;
   attachedImageName?: string;
   attachedDocName?: string;
   vehicleNo?: string;
@@ -114,10 +118,12 @@ export const mapApiDeliveryChallanItemToExtendedItem = (
     productName: it.productName || 'Unnamed Item',
     sku: it.sku || undefined,
     batch: it.batch || undefined,
+    batchId: it.batchId || undefined,
     quantity: qty,
     unitPrice: rate,
     discountPercent: discPct,
     taxPercent: taxRate,
+    isWholesaleApplied: Boolean(it.isWholesaleApplied),
     total: lineTotal,
     unit: it.unit || 'PCS',
     discountAmount: discAmt,
@@ -208,6 +214,7 @@ export const mapApiDeliveryChallanToRecord = (apiC: ApiDeliveryChallan): Deliver
     vehicleNo: apiC.vehicleNo || undefined,
     driverName: apiC.driverName || undefined,
     driverPhone: apiC.driverPhone || undefined,
+    ...extractDocumentFirmFields(apiC),
     createdAt: apiC.createdAt || new Date().toISOString(),
     updatedAt: apiC.updatedAt || new Date().toISOString(),
   };
@@ -242,9 +249,13 @@ export const mapDeliveryChallanRecordToPayload = (
         } else if (it.itemCode && String(it.itemCode).trim()) {
           itemPayload.sku = String(it.itemCode).trim();
         }
+        if (typeof it.isWholesaleApplied === 'boolean') {
+          itemPayload.isWholesaleApplied = it.isWholesaleApplied;
+        }
         const gross = itemPayload.quantity * itemPayload.unitPrice;
-        const resolvedDiscountPercent =
-          typeof it.discountPercent === 'number' && !isNaN(it.discountPercent) && it.discountPercent > 0
+        const resolvedDiscountPercent = it.isWholesaleApplied
+          ? 0
+          : typeof it.discountPercent === 'number' && !isNaN(it.discountPercent) && it.discountPercent > 0
             ? it.discountPercent
             : Number(it.discountAmount) > 0 && gross > 0
               ? Math.min(100, Math.round((Number(it.discountAmount) / gross) * 10000) / 100)
@@ -259,6 +270,9 @@ export const mapDeliveryChallanRecordToPayload = (
         if (it.batch && String(it.batch).trim()) {
           itemPayload.batch = String(it.batch).trim();
           itemPayload.batchNo = String(it.batch).trim();
+        }
+        if (it.batchId && UUID_REGEX.test(it.batchId)) {
+          itemPayload.batchId = it.batchId;
         }
         return itemPayload;
       }),
@@ -279,6 +293,9 @@ export const mapDeliveryChallanRecordToPayload = (
   }
   if (challan.customerId && challan.customerId.trim()) {
     payload.customerId = challan.customerId.trim();
+  }
+  if (challan.firmId && UUID_REGEX.test(challan.firmId)) {
+    payload.firmId = challan.firmId;
   }
   if (challan.customerCompany && challan.customerCompany.trim()) {
     payload.customerCompany = challan.customerCompany.trim();
@@ -397,7 +414,7 @@ export const commerceDeliveryChallanEndpoints = baseApi.injectEndpoints({
         method: 'POST',
         body: payload,
       }),
-      invalidatesTags: [{ type: 'DeliveryChallan', id: 'LIST' }],
+      invalidatesTags: [{ type: 'DeliveryChallan', id: 'LIST' }, 'Dashboard'],
     }),
 
     updateCommerceDeliveryChallan: builder.mutation<
@@ -412,6 +429,7 @@ export const commerceDeliveryChallanEndpoints = baseApi.injectEndpoints({
       invalidatesTags: (_result, _error, { id }) => [
         { type: 'DeliveryChallan', id },
         { type: 'DeliveryChallan', id: 'LIST' },
+        'Dashboard',
       ],
     }),
 
@@ -427,6 +445,7 @@ export const commerceDeliveryChallanEndpoints = baseApi.injectEndpoints({
       invalidatesTags: (_result, _error, { id }) => [
         { type: 'DeliveryChallan', id },
         { type: 'DeliveryChallan', id: 'LIST' },
+        'Dashboard',
       ],
     }),
 
@@ -438,6 +457,7 @@ export const commerceDeliveryChallanEndpoints = baseApi.injectEndpoints({
       invalidatesTags: (_result, _error, id) => [
         { type: 'DeliveryChallan', id },
         { type: 'DeliveryChallan', id: 'LIST' },
+        'Dashboard',
       ],
     }),
 
@@ -453,6 +473,7 @@ export const commerceDeliveryChallanEndpoints = baseApi.injectEndpoints({
       invalidatesTags: (_result, _error, { id }) => [
         { type: 'DeliveryChallan', id },
         { type: 'DeliveryChallan', id: 'LIST' },
+        'Dashboard',
       ],
     }),
 
@@ -471,6 +492,8 @@ export const commerceDeliveryChallanEndpoints = baseApi.injectEndpoints({
         { type: 'SalesInvoice', id: 'LIST' },
         { type: 'Stock', id: 'LIST' },
         { type: 'Customer', id: 'LIST' },
+        'Dashboard',
+        'SalesReport',
       ],
     }),
 
@@ -488,6 +511,8 @@ export const commerceDeliveryChallanEndpoints = baseApi.injectEndpoints({
         { type: 'SalesInvoice', id: 'LIST' },
         { type: 'Stock', id: 'LIST' },
         { type: 'Customer', id: 'LIST' },
+        'Dashboard',
+        'SalesReport',
       ],
     }),
   }),

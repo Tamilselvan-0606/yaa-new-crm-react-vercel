@@ -9,6 +9,8 @@ import { AlertCircle } from "lucide-react";
 import { CustomerSearchableSelect } from "../../../../components/common/paginated-select";
 import { DateInput } from "../../../../components/common/DateInput";
 import { FormError } from "../../../../components/common/FormError";
+import { ManualDocNumberInput } from "../../../../components/common/ManualDocNumberInput";
+import { useMultiFirmEnabled } from "../../../../hooks/useMultiFirmEnabled";
 
 interface SelectedCustomerFinancials {
   creditLimit: number;
@@ -42,13 +44,16 @@ export const InvoiceDetailsSection: React.FC<InvoiceDetailsSectionProps> = ({
   handleCustomerChange,
   setIsAddCustomerModalOpen,
 }) => {
+  const multiFirmEnabled = useMultiFirmEnabled();
   return (
     <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
       {/* Row 1, Col 1: Customer Selection & Quick Add */}
       <div>
         <div {...fieldAttr("customer")}>
           <CustomerSearchableSelect
-            label="Customer / Client"
+            label="Customer"
+            labelClassName="text-xs sm:text-[13px] font-medium text-slate-500 leading-5"
+            size="lg"
             required
             value={formData.customerId}
             onChange={(val, cust) => {
@@ -87,7 +92,7 @@ export const InvoiceDetailsSection: React.FC<InvoiceDetailsSectionProps> = ({
 
       {/* Row 1, Col 2: Customer Name */}
       <div>
-        <label className="text-xs sm:text-[13px] font-medium text-slate-500 block mb-1.5">
+        <label className="text-xs sm:text-[13px] font-medium text-slate-500 leading-5 block mb-1.5">
           Customer Name
         </label>
         <input
@@ -108,7 +113,7 @@ export const InvoiceDetailsSection: React.FC<InvoiceDetailsSectionProps> = ({
 
       {/* Row 1, Col 3: Invoice Number / Sale Number */}
       <div>
-        <label className="text-xs sm:text-[13px] font-medium text-slate-500 block mb-1.5">
+        <label className="text-xs sm:text-[13px] font-medium text-slate-500 leading-5 block mb-1.5">
           Invoice S.No.
         </label>
         <input
@@ -124,28 +129,30 @@ export const InvoiceDetailsSection: React.FC<InvoiceDetailsSectionProps> = ({
         />
       </div>
 
-      {/* Invoice No (manual entry) */}
+      {/* Row 2, Col 1: Invoice No (manual entry) */}
       <div>
-        <label className="text-xs sm:text-[13px] font-medium text-slate-500 block mb-1.5">
+        <label className="text-xs sm:text-[13px] font-medium text-slate-500 leading-5 block mb-1.5">
           Invoice No
         </label>
-        <input
-          type="text"
+        <ManualDocNumberInput
+          moduleKey="sale_invoice"
+          firmId={multiFirmEnabled ? formData.firmId : undefined}
           value={formData.salesInvoiceManualNo || ""}
-          onChange={(e) =>
+          onChange={(val) =>
             setFormData({
               ...formData,
-              salesInvoiceManualNo: e.target.value,
+              salesInvoiceManualNo: val,
             })
           }
           placeholder="Enter Invoice No"
-          className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10 transition-all"
+          size="md"
+          className="w-full"
         />
       </div>
 
-      {/* Row 2, Col 2: Date */}
+      {/* Row 2, Col 3: Date */}
       <div>
-        <label className="text-xs sm:text-[13px] font-medium text-slate-500 block mb-1.5">
+        <label className="text-xs sm:text-[13px] font-medium text-slate-500 leading-5 block mb-1.5">
           Date
         </label>
         <DateInput
@@ -166,9 +173,9 @@ export const InvoiceDetailsSection: React.FC<InvoiceDetailsSectionProps> = ({
         <FormError message={formErrors.saleDate} />
       </div>
 
-      {/* Row 2, Col 3: Expiry Date */}
+      {/* Row 3, Col 1: Expiry Date */}
       <div>
-        <label className="text-xs sm:text-[13px] font-medium text-slate-500 block mb-1.5">
+        <label className="text-xs sm:text-[13px] font-medium text-slate-500 leading-5 block mb-1.5">
           Expiry Date
         </label>
         <DateInput
@@ -188,9 +195,9 @@ export const InvoiceDetailsSection: React.FC<InvoiceDetailsSectionProps> = ({
         <FormError message={formErrors.dueDate} />
       </div>
 
-      {/* Row 3, Col 1: Email Communications */}
+      {/* Row 3, Col 2: Email Communications */}
       <div>
-        <label className="text-xs sm:text-[13px] font-medium text-slate-500 block mb-1.5">
+        <label className="text-xs sm:text-[13px] font-medium text-slate-500 leading-5 block mb-1.5">
           Email Communications
         </label>
         <input
@@ -206,9 +213,9 @@ export const InvoiceDetailsSection: React.FC<InvoiceDetailsSectionProps> = ({
         />
       </div>
 
-      {/* Row 3, Col 2: Contact Number */}
+      {/* Row 3, Col 3: Contact Number */}
       <div>
-        <label className="text-xs sm:text-[13px] font-medium text-slate-500 block mb-1.5">
+        <label className="text-xs sm:text-[13px] font-medium text-slate-500 leading-5 block mb-1.5">
           Contact Number
         </label>
         <input
@@ -224,9 +231,9 @@ export const InvoiceDetailsSection: React.FC<InvoiceDetailsSectionProps> = ({
         />
       </div>
 
-      {/* Row 3, Col 3: Address */}
+      {/* Row 4, Col 1: Address */}
       <div>
-        <label className="text-xs sm:text-[13px] font-medium text-slate-500 block mb-1.5">
+        <label className="text-xs sm:text-[13px] font-medium text-slate-500 leading-5 block mb-1.5">
           Address
         </label>
         <input
@@ -300,7 +307,7 @@ export const InvoiceDetailsSection: React.FC<InvoiceDetailsSectionProps> = ({
 
       {/* Row 5: Note */}
       <div className="md:col-span-3">
-        <label className="text-xs sm:text-[13px] font-medium text-slate-500 block mb-1.5">
+        <label className="text-xs sm:text-[13px] font-medium text-slate-500 leading-5 block mb-1.5">
           Note
         </label>
         <input

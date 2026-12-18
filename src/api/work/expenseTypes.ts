@@ -138,6 +138,8 @@ export interface ApiExpense {
   taxAmount: number;
   totalAmount: number;
   paymentMethod: string;
+  bankAccountId?: string | null;
+  bankAccountName?: string | null;
   referenceNo?: string | null;
   notes?: string | null;
   receiptImage?: string | null;
@@ -182,6 +184,7 @@ export interface CreateExpensePayload {
   amount: number;
   taxPercent?: number;
   paymentMethod: string;
+  bankAccountId?: string | null;
   referenceNo?: string;
   notes?: string;
   receiptImage?: string | null;
@@ -196,6 +199,7 @@ export interface UpdateExpensePayload {
   amount?: number;
   taxPercent?: number;
   paymentMethod?: string;
+  bankAccountId?: string | null;
   referenceNo?: string;
   notes?: string;
   receiptImage?: string | null;
@@ -210,6 +214,7 @@ export interface PatchExpensePayload {
   amount?: number;
   taxPercent?: number;
   paymentMethod?: string;
+  bankAccountId?: string | null;
   referenceNo?: string;
   notes?: string;
   receiptImage?: string | null;

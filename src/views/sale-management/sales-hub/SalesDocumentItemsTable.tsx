@@ -8,6 +8,14 @@ import { GstRateSelect } from "../../../components/common/GstRateSelect";
 import UnitSelect from "../../../components/common/UnitSelect";
 import { handleNonNegativeKeyDown } from "../utils/formUtils";
 import { FORM_ERROR_INPUT_CLS, getInitials } from "./sales-invoice/salesInvoiceFormat";
+import { useItemSettings } from "../inventory/ItemSettingsModal";
+import { useSaleTaxConfig } from "../../../hooks/useSaleTaxConfig";
+import {
+  filterAvailableBatchesForSale,
+  isServiceStockItem,
+  resolveStockPickerPrice,
+  resolveStockTaxPercent,
+} from "../../../utils/salesStockPricing";
 
 export interface SalesDocumentLineItem {
   id: string;
@@ -25,6 +33,7 @@ export interface SalesDocumentLineItem {
   discountType?: "percent" | "amount";
   taxPercent: number;
   taxAmount?: number;
+  isWholesaleApplied?: boolean;
   total: number;
 }
 
@@ -32,6 +41,7 @@ export interface SalesDocumentBatchOption {
   batchNo: string;
   quantity?: number;
   expDate?: string;
+  status?: string;
 }
 
 interface SalesDocumentItemsTableProps {
@@ -68,8 +78,6 @@ interface SalesDocumentItemsTableProps {
   onAddRow: () => void;
   onRemoveRow: (rowIndex: number) => void;
   clearError?: (key: string) => void;
-  /** When true, prevents selecting products whose stockQty <= 0 (used for Sale Order & Delivery Challan). */
-  restrictZeroStock?: boolean;
 }
 
 /** Shared itemized product table matching the Sales Invoice reference design. */
@@ -100,8 +108,11 @@ export const SalesDocumentItemsTable: React.FC<SalesDocumentItemsTableProps> = (
   onAddRow,
   onRemoveRow,
   clearError,
-  restrictZeroStock = false,
 }) => {
+  const [itemSettings] = useItemSettings();
+  const { enableGst, enableHsnSac } = useSaleTaxConfig();
+  const showTaxCol = Boolean(itemSettings.itemWiseTax && enableGst);
+  const visibleColumnCount = showTaxCol ? 9 : 8;
   return (
     <div className="pt-4 space-y-3">
       <div className="flex items-center justify-between gap-3">
@@ -118,7 +129,7 @@ export const SalesDocumentItemsTable: React.FC<SalesDocumentItemsTableProps> = (
               <col className="w-auto min-w-[240px]" />
               <col className="w-[160px]" />
               <col className="w-[85px]" />
-              <col className="w-[105px]" />
+              {showTaxCol && <col className="w-[105px]" />}
               <col className="w-[110px]" />
               <col className="w-[80px]" />
               <col className="w-[110px]" />
@@ -145,12 +156,14 @@ export const SalesDocumentItemsTable: React.FC<SalesDocumentItemsTableProps> = (
                 >
                   QTY
                 </th>
-                <th
-                  rowSpan={2}
-                  className="py-3 px-2 text-center border border-[#33077C]/40 bg-[#33077C] text-white align-middle"
-                >
-                  {withGst ? "GST (%)" : "GST (0%)"}
-                </th>
+                {showTaxCol && (
+                  <th
+                    rowSpan={2}
+                    className="py-3 px-2 text-center border border-[#33077C]/40 bg-[#33077C] text-white align-middle"
+                  >
+                    {withGst ? "GST (%)" : "GST (0%)"}
+                  </th>
+                )}
                 <th
                   rowSpan={2}
                   className="py-3 px-2 text-center border border-[#33077C]/40 bg-[#33077C] text-white align-middle"
@@ -189,7 +202,7 @@ export const SalesDocumentItemsTable: React.FC<SalesDocumentItemsTableProps> = (
               {items.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={9}
+                    colSpan={visibleColumnCount}
                     className="py-12 text-center bg-slate-50/40 border border-slate-200"
                   >
                     <p className="text-xs sm:text-[13px] text-slate-400 font-medium">
@@ -377,36 +390,46 @@ export const SalesDocumentItemsTable: React.FC<SalesDocumentItemsTableProps> = (
                                 )}
                               </div>
 
-                              {isLoadingProducts && matchingProducts.length === 0 ? (
-                                <div className="py-6 text-center text-slate-400 text-xs flex items-center justify-center gap-2">
-                                  <Loader2 className="w-4 h-4 animate-spin text-[#33077C]" />
-                                  <span>Loading products...</span>
-                                </div>
-                              ) : matchingProducts.length === 0 ? (
-                                <div className="py-6 px-3 text-center text-slate-400">
-                                  <p className="text-xs font-semibold text-slate-600">
-                                    No products found
-                                  </p>
-                                  <p className="text-[11px] text-slate-400 mt-0.5">
-                                    Try typing a different name, category, or SKU
-                                  </p>
-                                  {productSearchQuery.trim() && (
-                                    <button
-                                      type="button"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        setOpenProductDropdownRow(null);
-                                        onOpenAddProductModal(idx);
-                                      }}
-                                      className="mt-2.5 inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-[#33077C] text-white text-[11px] font-bold hover:bg-[#4309A2] transition-colors"
-                                    >
-                                      <Plus className="w-3 h-3" />
-                                      <span>Add &quot;{productSearchQuery.trim()}&quot;</span>
-                                    </button>
-                                  )}
-                                </div>
-                              ) : (
-                                matchingProducts.map((p: any) => {
+                              {(() => {
+                                const visibleProducts = matchingProducts;
+
+                                if (isLoadingProducts && visibleProducts.length === 0) {
+                                  return (
+                                    <div className="py-6 text-center text-slate-400 text-xs flex items-center justify-center gap-2">
+                                      <Loader2 className="w-4 h-4 animate-spin text-[#33077C]" />
+                                      <span>Loading products...</span>
+                                    </div>
+                                  );
+                                }
+
+                                if (visibleProducts.length === 0) {
+                                  return (
+                                    <div className="py-6 px-3 text-center text-slate-400">
+                                      <p className="text-xs font-semibold text-slate-600">
+                                        No products found
+                                      </p>
+                                      <p className="text-[11px] text-slate-400 mt-0.5">
+                                        Try typing a different name, category, or SKU
+                                      </p>
+                                      {productSearchQuery.trim() && (
+                                        <button
+                                          type="button"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            setOpenProductDropdownRow(null);
+                                            onOpenAddProductModal(idx);
+                                          }}
+                                          className="mt-2.5 inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-[#33077C] text-white text-[11px] font-bold hover:bg-[#4309A2] transition-colors"
+                                        >
+                                          <Plus className="w-3 h-3" />
+                                          <span>Add &quot;{productSearchQuery.trim()}&quot;</span>
+                                        </button>
+                                      )}
+                                    </div>
+                                  );
+                                }
+
+                                return visibleProducts.map((p: any) => {
                                   const pId = p.productId || p.id;
                                   const pName = p.name || p.productName || "";
                                   const isSelected =
@@ -416,33 +439,33 @@ export const SalesDocumentItemsTable: React.FC<SalesDocumentItemsTableProps> = (
                                   const pSku = p.sku || p.productCode || p.code || "PRD";
                                   const pCategory = p.category;
                                   const pUnit = p.unit || "Pcs";
-                                  const pPrice = Number(p.price ?? p.unitPrice ?? p.salePrice ?? 0);
-                                  const isOutOfStock =
-                                    Boolean(restrictZeroStock) &&
-                                    !isSelected &&
-                                    p.stockQty !== undefined &&
-                                    p.stockQty !== null &&
-                                    Number(p.stockQty) <= 0;
+                                  const pPrice = resolveStockPickerPrice(p);
+                                  const pIsService = isServiceStockItem(p);
+                                  const pGst = resolveStockTaxPercent(p);
+                                  const pMrp =
+                                    p.mrp !== null && p.mrp !== undefined && Number(p.mrp) > 0
+                                      ? Number(p.mrp)
+                                      : null;
+                                  const pTaxType = p.salePriceTaxType;
+                                  const wsMinQty = Number(p.minWholesaleQty ?? 0);
+                                  const wsUnitPrice = Number(
+                                    p.computed?.taxableWholesaleUnitPrice ??
+                                      (!p.computed && p.wholesalePrice ? p.wholesalePrice : 0),
+                                  );
+                                  const showWsHint =
+                                    Boolean(itemSettings.wholesalePrice) &&
+                                    Boolean(p.hasWholesale) &&
+                                    wsMinQty > 0 &&
+                                    wsUnitPrice > 0;
 
                                   return (
                                     <div
                                       key={pId}
-                                      onClick={() => {
-                                        if (isOutOfStock) return;
-                                        onSelectProduct(idx, p);
-                                      }}
-                                      aria-disabled={isOutOfStock || undefined}
-                                      title={
-                                        isOutOfStock
-                                          ? "Out of stock — cannot be added"
-                                          : undefined
-                                      }
-                                      className={`w-full px-2.5 py-2 rounded-xl flex items-center justify-between gap-3 text-xs transition-colors text-left ${
-                                        isOutOfStock
-                                          ? "opacity-55 bg-slate-50/70 text-slate-400 cursor-not-allowed"
-                                          : isSelected
-                                            ? "bg-purple-50 text-[#33077C] font-semibold border border-purple-200/60 cursor-pointer"
-                                            : "hover:bg-slate-50/80 text-slate-800 cursor-pointer"
+                                      onClick={() => onSelectProduct(idx, p)}
+                                      className={`w-full px-2.5 py-2 rounded-xl flex items-center justify-between gap-3 text-xs transition-colors text-left cursor-pointer ${
+                                        isSelected
+                                            ? "bg-purple-50 text-[#33077C] font-semibold border border-purple-200/60"
+                                            : "hover:bg-slate-50/80 text-slate-800"
                                       }`}
                                     >
                                       <div className="flex items-center gap-2.5 min-w-0 flex-1">
@@ -488,8 +511,29 @@ export const SalesDocumentItemsTable: React.FC<SalesDocumentItemsTableProps> = (
                                             <span className="font-mono text-slate-600">
                                               SKU: {pSku}
                                             </span>
-                                            <ProductStockLabel qty={p.stockQty} unit={pUnit} />
-                                            {p.hsnCode && (
+                                            {pIsService ? (
+                                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 font-semibold border border-indigo-200/60">
+                                                Service
+                                              </span>
+                                            ) : (
+                                              <ProductStockLabel qty={p.stockQty ?? p.inStock} unit={pUnit} />
+                                            )}
+                                            {enableGst && pGst > 0 && (
+                                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-purple-50 text-[#33077C] font-semibold border border-purple-200/60">
+                                                GST {pGst}%
+                                              </span>
+                                            )}
+                                            {pTaxType && (
+                                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-medium">
+                                                {pTaxType === "Included" ? "Incl. Tax" : "Excl. Tax"}
+                                              </span>
+                                            )}
+                                            {showWsHint && (
+                                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-semibold border border-emerald-200/70">
+                                                Wholesale ≥ {wsMinQty}: ₹{wsUnitPrice.toLocaleString("en-IN", { maximumFractionDigits: 2 })}
+                                              </span>
+                                            )}
+                                            {enableHsnSac && p.hsnCode && (
                                               <span className="text-slate-400 font-mono text-[10px]">
                                                 • HSN: {p.hsnCode}
                                               </span>
@@ -498,18 +542,25 @@ export const SalesDocumentItemsTable: React.FC<SalesDocumentItemsTableProps> = (
                                         </div>
                                       </div>
 
-                                      <div className="flex items-center gap-2 shrink-0">
-                                        <span className="font-bold text-[#33077C] text-xs">
-                                          ₹{pPrice.toLocaleString("en-IN")}
-                                        </span>
+                                      <div className="flex items-center gap-2 shrink-0 text-right">
+                                        <div>
+                                          <span className="font-bold text-[#33077C] text-xs block">
+                                            ₹{pPrice.toLocaleString("en-IN", { maximumFractionDigits: 2 })}
+                                          </span>
+                                          {pMrp !== null && (
+                                            <span className="text-[10px] text-slate-400 line-through block">
+                                              MRP ₹{pMrp.toLocaleString("en-IN")}
+                                            </span>
+                                          )}
+                                        </div>
                                         {isSelected && (
                                           <Check className="w-4 h-4 text-[#33077C] stroke-[2.5]" />
                                         )}
                                       </div>
                                     </div>
                                   );
-                                })
-                              )}
+                                });
+                              })()}
                             </div>
                           </div>
                         )}
@@ -531,7 +582,10 @@ export const SalesDocumentItemsTable: React.FC<SalesDocumentItemsTableProps> = (
                             />
                           );
                         }
-                        const batches = getBatchesForRow(item);
+                        const batches = filterAvailableBatchesForSale(
+                          getBatchesForRow(item),
+                          item.batch,
+                        );
                         if (batches.length > 0) {
                           const batchAvail = getBatchAvailable(item.productId, item.batch);
                           const options = batches.map((b) => ({
@@ -615,20 +669,22 @@ export const SalesDocumentItemsTable: React.FC<SalesDocumentItemsTableProps> = (
                     </td>
 
                     {/* 4. GST (%) */}
-                    <td className="px-2 py-3.5 align-top border border-slate-200">
-                      <div {...fieldAttr(`items.${idx}.taxPercent`)}>
-                        <GstRateSelect
-                          disabled={!withGst}
-                          error={Boolean(formErrors[`items.${idx}.taxPercent`])}
-                          value={withGst ? item.taxPercent : 0}
-                          onChange={(rate) => {
-                            clearError?.(`items.${idx}.taxPercent`);
-                            onFieldChange(idx, "taxPercent", rate);
-                          }}
-                        />
-                      </div>
-                      <FormError message={formErrors[`items.${idx}.taxPercent`]} />
-                    </td>
+                    {showTaxCol && (
+                      <td className="px-2 py-3.5 align-top border border-slate-200">
+                        <div {...fieldAttr(`items.${idx}.taxPercent`)}>
+                          <GstRateSelect
+                            disabled={!withGst}
+                            error={Boolean(formErrors[`items.${idx}.taxPercent`])}
+                            value={withGst ? item.taxPercent : 0}
+                            onChange={(rate) => {
+                              clearError?.(`items.${idx}.taxPercent`);
+                              onFieldChange(idx, "taxPercent", rate);
+                            }}
+                          />
+                        </div>
+                        <FormError message={formErrors[`items.${idx}.taxPercent`]} />
+                      </td>
+                    )}
 
                     {/* 5. PRICE */}
                     <td className="px-2 py-3.5 align-top border border-slate-200">
@@ -648,6 +704,13 @@ export const SalesDocumentItemsTable: React.FC<SalesDocumentItemsTableProps> = (
                           formErrors[`items.${idx}.price`] ? FORM_ERROR_INPUT_CLS : ""
                         }`}
                       />
+                      {itemSettings.wholesalePrice && Boolean(item.isWholesaleApplied) && (
+                        <div className="mt-1 flex justify-center">
+                          <span className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
+                            Wholesale
+                          </span>
+                        </div>
+                      )}
                       <FormError message={formErrors[`items.${idx}.price`]} />
                     </td>
 
@@ -657,6 +720,15 @@ export const SalesDocumentItemsTable: React.FC<SalesDocumentItemsTableProps> = (
                         type="number"
                         min="0"
                         max="100"
+                        disabled={
+                          Boolean(itemSettings.wholesalePrice) &&
+                          Boolean(item.isWholesaleApplied)
+                        }
+                        title={
+                          itemSettings.wholesalePrice && item.isWholesaleApplied
+                            ? "Retail item discount does not apply on wholesale lines"
+                            : undefined
+                        }
                         value={
                           item.discountPercent === 0 ? "" : item.discountPercent || ""
                         }
@@ -667,7 +739,7 @@ export const SalesDocumentItemsTable: React.FC<SalesDocumentItemsTableProps> = (
                           onFieldChange(idx, "discountPercent", Number(e.target.value));
                         }}
                         placeholder="0"
-                        className={`w-full h-10 px-1 bg-slate-50/70 hover:bg-white focus:bg-white border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] rounded-xl text-xs font-semibold text-center text-slate-800 focus:ring-3 focus:ring-[#4309A2]/10 outline-none shadow-2xs transition-all ${
+                        className={`w-full h-10 px-1 bg-slate-50/70 hover:bg-white focus:bg-white border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] rounded-xl text-xs font-semibold text-center text-slate-800 focus:ring-3 focus:ring-[#4309A2]/10 outline-none shadow-2xs transition-all disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed ${
                           formErrors[`items.${idx}.discountPercent`]
                             ? FORM_ERROR_INPUT_CLS
                             : ""
@@ -682,6 +754,15 @@ export const SalesDocumentItemsTable: React.FC<SalesDocumentItemsTableProps> = (
                         type="number"
                         min="0"
                         step="any"
+                        disabled={
+                          Boolean(itemSettings.wholesalePrice) &&
+                          Boolean(item.isWholesaleApplied)
+                        }
+                        title={
+                          itemSettings.wholesalePrice && item.isWholesaleApplied
+                            ? "Retail item discount does not apply on wholesale lines"
+                            : undefined
+                        }
                         value={
                           item.discountAmount === 0 ? "" : item.discountAmount || ""
                         }
@@ -692,7 +773,7 @@ export const SalesDocumentItemsTable: React.FC<SalesDocumentItemsTableProps> = (
                           onFieldChange(idx, "discountAmount", Number(e.target.value));
                         }}
                         placeholder="0.00"
-                        className={`w-full h-10 px-2 bg-slate-50/70 hover:bg-white focus:bg-white border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] rounded-xl text-xs font-semibold text-center text-slate-800 focus:ring-3 focus:ring-[#4309A2]/10 outline-none shadow-2xs transition-all ${
+                        className={`w-full h-10 px-2 bg-slate-50/70 hover:bg-white focus:bg-white border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] rounded-xl text-xs font-semibold text-center text-slate-800 focus:ring-3 focus:ring-[#4309A2]/10 outline-none shadow-2xs transition-all disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed ${
                           formErrors[`items.${idx}.discountAmount`]
                             ? FORM_ERROR_INPUT_CLS
                             : ""

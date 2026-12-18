@@ -47,6 +47,7 @@ export const mapApiStockBatchToStockBatch = (b: ApiStockBatch): StockBatch => {
     mfgDate: b.mfgDate || anyB.mfg_date || anyB.manufacturingDate || undefined,
     expDate: b.expDate || anyB.exp_date || anyB.expiryDate || undefined,
     supplierName: b.supplierName || anyB.supplier_name || anyB.supplier || undefined,
+    daysToExpiry: b.daysToExpiry ?? anyB.days_to_expiry ?? null,
     status: (b.status as any) || (qty > 0 ? 'Active' : 'Depleted'),
     receivedDate: b.receivedDate || anyB.received_date || undefined,
   };
@@ -159,8 +160,47 @@ export const mapApiStockToInventoryStockItem = (item: ApiStockItem): InventorySt
     unit: item.unit || anyItem.product?.unit || 'Units',
     inStock: finalStock,
     reorderLevel: Number(item.reorderLevel ?? anyItem.minStockAlert ?? anyItem.product?.minStockAlert ?? 0),
+    isLowStock:
+      typeof item.isLowStock === 'boolean'
+        ? item.isLowStock
+        : typeof anyItem.product?.isLowStock === 'boolean'
+          ? anyItem.product.isLowStock
+          : undefined,
     unitCost: Number(item.unitCost ?? anyItem.purchasePrice ?? anyItem.costPrice ?? anyItem.product?.purchasePrice ?? anyItem.product?.costPrice ?? 0),
     unitPrice: Number(item.unitPrice ?? anyItem.salePrice ?? anyItem.sellingPrice ?? anyItem.product?.salePrice ?? anyItem.product?.sellingPrice ?? 0),
+    sellingPrice: Number(item.sellingPrice ?? item.salePrice ?? item.unitPrice ?? anyItem.product?.salePrice ?? 0),
+    salePrice: Number(item.salePrice ?? item.sellingPrice ?? item.unitPrice ?? anyItem.product?.salePrice ?? 0),
+    salePriceTaxType: item.salePriceTaxType ?? anyItem.product?.salePriceTaxType ?? 'Excluded',
+    discountValue: Number(item.discountValue ?? anyItem.product?.discountValue ?? 0),
+    discountType: item.discountType ?? anyItem.product?.discountType ?? 'Percentage',
+    hasWholesale: Boolean(item.hasWholesale ?? anyItem.product?.hasWholesale ?? false),
+    wholesalePrice:
+      item.wholesalePrice !== undefined && item.wholesalePrice !== null
+        ? Number(item.wholesalePrice)
+        : anyItem.product?.wholesalePrice !== undefined && anyItem.product?.wholesalePrice !== null
+          ? Number(anyItem.product.wholesalePrice)
+          : null,
+    wholesaleTaxType: item.wholesaleTaxType ?? anyItem.product?.wholesaleTaxType ?? 'Excluded',
+    minWholesaleQty:
+      item.minWholesaleQty !== undefined && item.minWholesaleQty !== null
+        ? Number(item.minWholesaleQty)
+        : anyItem.product?.minWholesaleQty !== undefined && anyItem.product?.minWholesaleQty !== null
+          ? Number(anyItem.product.minWholesaleQty)
+          : null,
+    taxRateId: item.taxRateId ?? anyItem.product?.taxRateId ?? null,
+    taxRate: item.taxRate ?? anyItem.product?.taxRate ?? null,
+    taxPercent: Number(item.computed?.taxPercent ?? item.taxPercent ?? anyItem.product?.taxPercent ?? 0),
+    mrp: item.mrp !== undefined ? item.mrp : (anyItem.product?.mrp ?? null),
+    discOnMrpForSale: item.discOnMrpForSale ?? anyItem.product?.discOnMrpForSale ?? null,
+    discOnMrpForWholesale: item.discOnMrpForWholesale ?? anyItem.product?.discOnMrpForWholesale ?? null,
+    calculateTaxOnMrp: Boolean(item.calculateTaxOnMrp ?? anyItem.product?.calculateTaxOnMrp ?? false),
+    itemType: item.itemType ?? anyItem.product?.itemType ?? 'Product',
+    status: item.status ?? anyItem.product?.status ?? 'Active',
+    description: item.description ?? anyItem.product?.description ?? null,
+    hsnCode: item.hsnCode ?? anyItem.product?.hsnCode ?? null,
+    baseUnit: item.baseUnit ?? anyItem.product?.baseUnit ?? null,
+    secondaryUnit: item.secondaryUnit ?? anyItem.product?.secondaryUnit ?? null,
+    computed: item.computed,
     lastUpdated: rawUpdatedAt,
     createdAt: rawCreatedAt || rawUpdatedAt,
     batches: mappedBatches,
@@ -190,33 +230,56 @@ const dropUnbatchedRows = (res: StockBatchesResponse): StockBatchesResponse =>
     ? ({ ...res, data: (res as any).data.filter((b: any) => hasRealBatchNo(b?.batchNo)) } as StockBatchesResponse)
     : res;
 
+/** Builds clean query params for GET /commerce/stocks (shared by RTK endpoint and axios service). */
+export const buildStockQueryParams = (params?: StockFilterParams): Record<string, any> => {
+  const queryParams: Record<string, any> = {};
+  if (!params) return queryParams;
+  if (typeof params.page_no === 'number') queryParams.page_no = params.page_no;
+  if (typeof params.page_size === 'number') queryParams.page_size = params.page_size;
+  if (typeof params.pagination_required !== 'undefined') {
+    queryParams.pagination_required = String(params.pagination_required);
+  }
+  if (params.search && params.search.trim()) {
+    queryParams.search = params.search.trim();
+  }
+  if (params.sortOrder) queryParams.sortOrder = params.sortOrder;
+  if (typeof params.activeOnly === 'boolean') {
+    queryParams.activeOnly = String(params.activeOnly);
+  }
+  if (params.itemType) queryParams.itemType = params.itemType;
+  if (params.status && params.status !== 'All' && params.status !== 'ALL') {
+    queryParams.status = params.status;
+  }
+  if (params.productId) queryParams.productId = params.productId;
+  if (params.category && params.category !== 'All' && params.category !== 'ALL') {
+    queryParams.category = params.category;
+  }
+  if (params.categoryId) queryParams.categoryId = params.categoryId;
+  if (params.subcategory && params.subcategory !== 'All' && params.subcategory !== 'ALL') {
+    queryParams.subcategory = params.subcategory;
+  }
+  if (params.subcategoryId) queryParams.subcategoryId = params.subcategoryId;
+  if (params.branchId) queryParams.branchId = params.branchId;
+  if (params.branch_id) queryParams.branch_id = params.branch_id;
+  if (params.subOrganizationId) queryParams.sub_organization_id = params.subOrganizationId;
+  if (params.sub_organization_id) queryParams.sub_organization_id = params.sub_organization_id;
+  if (typeof params.lowStock !== 'undefined') {
+    queryParams.lowStock = String(params.lowStock);
+  }
+  if (typeof params.excludeLowStock === 'boolean') {
+    queryParams.excludeLowStock = String(params.excludeLowStock);
+  }
+  if (typeof params.inStockOnly === 'boolean') {
+    queryParams.inStockOnly = String(params.inStockOnly);
+  }
+  return queryParams;
+};
+
 export const stockEndpoints = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     getCommerceStocks: builder.query<StockListResponse, StockFilterParams | void>({
       query: (params) => {
-        const queryParams: Record<string, any> = {};
-        if (params) {
-          if (typeof params.page_no === 'number') queryParams.page_no = params.page_no;
-          if (typeof params.page_size === 'number') queryParams.page_size = params.page_size;
-          if (typeof params.pagination_required !== 'undefined') {
-            queryParams.pagination_required = String(params.pagination_required);
-          }
-          if (params.search && params.search.trim()) {
-            queryParams.search = params.search.trim();
-          }
-          if (params.sortOrder) queryParams.sortOrder = params.sortOrder;
-          if (params.productId) queryParams.productId = params.productId;
-          if (params.category && params.category !== 'All' && params.category !== 'ALL') {
-            queryParams.category = params.category;
-          }
-          if (params.subcategory && params.subcategory !== 'All' && params.subcategory !== 'ALL') {
-            queryParams.subcategory = params.subcategory;
-          }
-          if (params.branchId) queryParams.branchId = params.branchId;
-          if (typeof params.lowStock !== 'undefined') {
-            queryParams.lowStock = String(params.lowStock);
-          }
-        }
+        const queryParams = buildStockQueryParams(params || undefined);
         return {
           url: '/commerce/stocks',
           params: Object.keys(queryParams).length > 0 ? queryParams : undefined,
@@ -248,6 +311,8 @@ export const stockEndpoints = baseApi.injectEndpoints({
         { type: 'Batch', id: 'LIST' },
         { type: 'Stock', id: 'LOW' },
         { type: 'Product', id: 'LIST' },
+        'Dashboard',
+        'SalesReport',
       ],
     }),
 
@@ -360,30 +425,7 @@ export const stockApi = {
    * GET /commerce/stocks
    */
   getStocks: async (params?: StockFilterParams): Promise<StockListResponse> => {
-    const queryParams: Record<string, any> = {};
-
-    if (params) {
-      if (typeof params.page_no === 'number') queryParams.page_no = params.page_no;
-      if (typeof params.page_size === 'number') queryParams.page_size = params.page_size;
-      if (typeof params.pagination_required !== 'undefined') {
-        queryParams.pagination_required = String(params.pagination_required);
-      }
-      if (params.search && params.search.trim()) {
-        queryParams.search = params.search.trim();
-      }
-      if (params.sortOrder) queryParams.sortOrder = params.sortOrder;
-      if (params.productId) queryParams.productId = params.productId;
-      if (params.category && params.category !== 'All' && params.category !== 'ALL') {
-        queryParams.category = params.category;
-      }
-      if (params.subcategory && params.subcategory !== 'All' && params.subcategory !== 'ALL') {
-        queryParams.subcategory = params.subcategory;
-      }
-      if (params.branchId) queryParams.branchId = params.branchId;
-      if (typeof params.lowStock !== 'undefined') {
-        queryParams.lowStock = String(params.lowStock);
-      }
-    }
+    const queryParams = buildStockQueryParams(params);
 
     const response = await baseClient.get<StockListResponse>('/commerce/stocks', {
       params: Object.keys(queryParams).length > 0 ? queryParams : undefined,

@@ -1,6 +1,7 @@
 import { resolveGrossSubtotal } from "../../utils/financialCalculations";
 import { withCalculatedLine, readCalculatedTotals, readDocumentExtras } from "../../utils/apiCalculatedValues";
 import { baseClient, baseApi } from "../baseApi";
+import { extractDocumentFirmFields } from "./firmApi";
 import {
   QuotationStatus,
   SaleProductItem,
@@ -64,10 +65,12 @@ export const mapApiQuotationItemToSaleProductItem = (
     productName: it.productName || "Unnamed Item",
     sku: it.sku || undefined,
     batch: it.batch || undefined,
+    batchId: it.batchId || undefined,
     quantity: qty,
     unitPrice: rate,
     discountPercent: discPct,
     taxPercent: taxRate,
+    isWholesaleApplied: Boolean(it.isWholesaleApplied),
     total: lineTotal,
     unit: it.unit || "PCS",
     discountAmount: discAmt,
@@ -152,6 +155,7 @@ export const mapApiQuotationToSaleQuotation = (
     stateOfSupply: apiQ.stateOfSupply || "",
     notes: apiQ.notes || "",
     terms: apiQ.terms || "",
+    ...extractDocumentFirmFields(apiQ),
     createdAt: apiQ.createdAt || new Date().toISOString(),
     updatedAt: apiQ.updatedAt || new Date().toISOString(),
   };
@@ -191,11 +195,18 @@ export const mapSaleQuotationToPayload = (
       if (it.batch && String(it.batch).trim()) {
         item.batch = String(it.batch).trim();
       }
+      if (it.batchId && UUID_REGEX.test(it.batchId)) {
+        item.batchId = it.batchId;
+      }
+      if (typeof it.isWholesaleApplied === "boolean") {
+        item.isWholesaleApplied = it.isWholesaleApplied;
+      }
       const gross = item.quantity * item.unitPrice;
-      const resolvedDiscountPercent =
-        typeof item.discountPercent === "number" &&
-        !isNaN(item.discountPercent) &&
-        it.discountPercent > 0
+      const resolvedDiscountPercent = it.isWholesaleApplied
+        ? 0
+        : typeof it.discountPercent === "number" &&
+            !isNaN(it.discountPercent) &&
+            it.discountPercent > 0
           ? Number(it.discountPercent)
           : Number(it.discountAmount) > 0 && gross > 0
             ? Math.min(100, Math.round((Number(it.discountAmount) / gross) * 10000) / 100)
@@ -240,6 +251,9 @@ export const mapSaleQuotationToPayload = (
   // Only include customerId if it is a valid UUID
   if (quotation.customerId && UUID_REGEX.test(quotation.customerId)) {
     payload.customerId = quotation.customerId;
+  }
+  if (quotation.firmId && UUID_REGEX.test(quotation.firmId)) {
+    payload.firmId = quotation.firmId;
   }
   if (quotation.customerCompany && quotation.customerCompany.trim()) {
     payload.customerCompany = quotation.customerCompany.trim();
@@ -304,6 +318,9 @@ export const sanitizeCommerceQuotationPayload = <
       }
       if (it.batch && String(it.batch).trim()) {
         cleanItem.batch = String(it.batch).trim();
+      }
+      if (it.batchId && UUID_REGEX.test(it.batchId)) {
+        cleanItem.batchId = it.batchId;
       }
       if (
         typeof it.discountPercent === "number" &&
@@ -428,6 +445,7 @@ export const quotationEndpoints = baseApi.injectEndpoints({
       invalidatesTags: (_result, _error, { id }) => [
         { type: "Estimation", id },
         { type: "Estimation", id: "LIST" },
+        "Dashboard",
       ],
     }),
 
@@ -443,6 +461,7 @@ export const quotationEndpoints = baseApi.injectEndpoints({
       invalidatesTags: (_result, _error, { id }) => [
         { type: "Estimation", id },
         { type: "Estimation", id: "LIST" },
+        "Dashboard",
       ],
     }),
 
@@ -466,6 +485,7 @@ export const quotationEndpoints = baseApi.injectEndpoints({
       invalidatesTags: (_result, _error, { id }) => [
         { type: "Estimation", id },
         { type: "Estimation", id: "LIST" },
+        "Dashboard",
       ],
     }),
 
@@ -485,6 +505,7 @@ export const quotationEndpoints = baseApi.injectEndpoints({
         { type: "SaleOrder", id: "LIST" },
         { type: "SalesInvoice", id: "LIST" },
         "Dashboard",
+        "SalesReport",
       ],
     }),
   }),

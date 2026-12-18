@@ -233,10 +233,20 @@ export const salesRepresentativeApi = {
    * Partially update a sales representative
    * PATCH /commerce/sales-representatives/{id}
    */
-  patch: async (id: string, payload: Partial<UpdateSalesRepPayload>): Promise<SalesRepSingleResponse> => {
+  patch: async (
+    id: string,
+    payload: Partial<UpdateSalesRepPayload>,
+    organizationId?: string
+  ): Promise<SalesRepSingleResponse> => {
+    const orgId = organizationId || getStoredOrganizationId();
+    const config: any = {};
+    if (orgId) {
+      config.headers = { 'x-organization-id': orgId };
+    }
     const response = await baseClient.patch<SalesRepSingleResponse>(
       `/commerce/sales-representatives/${encodeURIComponent(id)}`,
-      payload
+      payload,
+      config
     );
     return response.data;
   },

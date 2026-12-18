@@ -18,6 +18,8 @@ export interface ApiPaymentOut {
   purchaseOrder?: { id: string; poNo: string } | null;
   paymentDate: string;
   paymentType: string;
+  bankAccountId?: string | null;
+  bankAccountName?: string | null;
   amount: number;
   referenceNo?: string | null;
   status: 'Completed' | 'Pending' | 'Cancelled' | string;
@@ -57,6 +59,7 @@ export interface CreatePaymentOutPayload {
   /** The purchase bill this payment settles; the bill's paid amount and balance follow. */
   purchaseOrderId?: string;
   paymentType: string;
+  bankAccountId?: string | null;
   amount: number;
   referenceNo?: string;
   notes?: string;
@@ -67,6 +70,7 @@ export interface UpdatePaymentOutPayload {
   amount?: number;
   referenceNo?: string;
   paymentType?: string;
+  bankAccountId?: string | null;
   notes?: string;
 }
 
@@ -75,6 +79,7 @@ export interface PatchPaymentOutPayload {
   referenceNo?: string;
   amount?: number;
   paymentType?: string;
+  bankAccountId?: string | null;
 }
 
 export interface PaymentOutListResponse {

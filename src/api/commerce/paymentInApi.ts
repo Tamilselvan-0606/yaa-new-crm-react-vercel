@@ -1,4 +1,5 @@
 import { baseClient, baseApi } from '../baseApi';
+import { extractDocumentFirmFields } from './firmApi';
 import { SalePaymentIn, PaymentInType } from '../../store/useSalesManagementStore';
 import {
   ApiPaymentIn,
@@ -40,6 +41,8 @@ export const mapApiPaymentInToSalePaymentIn = (apiPay: ApiPaymentIn): SalePaymen
     customerCompany: apiPay.customerCompany || apiPay.customer?.company || undefined,
     paymentType: (apiPay.paymentType as PaymentInType) || 'Cash',
     paymentMethod: apiPay.paymentType || 'Cash',
+    bankAccountId: apiPay.bankAccountId ?? null,
+    bankAccountName: apiPay.bankAccountName ?? null,
     receivedAmount: amt,
     amount: amt,
     referenceNo: apiPay.referenceNo || undefined,
@@ -47,6 +50,7 @@ export const mapApiPaymentInToSalePaymentIn = (apiPay: ApiPaymentIn): SalePaymen
     notes: apiPay.notes || apiPay.description || undefined,
     imageAttachment: apiPay.imageAttachment || undefined,
     firmName: apiPay.firmName || undefined,
+    ...extractDocumentFirmFields(apiPay),
     invoiceId: apiPay.invoiceId || apiPay.invoice?.id || undefined,
     invoiceNo: apiPay.invoiceNo || apiPay.invoice?.invoiceNo || undefined,
     status: apiPay.status || 'Completed',
@@ -70,6 +74,12 @@ export const mapSalePaymentInToApiPayload = (
 
   const rawPaymentType = pay.paymentType || pay.paymentMethod || 'Cash';
   const normalizedPaymentType = normalizeCommercePaymentType(rawPaymentType);
+  const validBankId =
+    pay.bankAccountId && UUID_REGEX.test(pay.bankAccountId)
+      ? pay.bankAccountId
+      : pay.bankAccountId === null
+        ? null
+        : undefined;
 
   const payload: CreatePaymentInPayload = {
     date: dateStr,
@@ -77,6 +87,10 @@ export const mapSalePaymentInToApiPayload = (
     paymentType: normalizedPaymentType,
     receivedAmount: Math.max(0, Number(pay.receivedAmount ?? pay.amount ?? 0)),
   };
+
+  if (validBankId !== undefined) {
+    payload.bankAccountId = validBankId;
+  }
 
   if (pay.customerId && UUID_REGEX.test(pay.customerId)) {
     payload.customerId = pay.customerId;
@@ -100,6 +114,7 @@ export const mapSalePaymentInToApiPayload = (
     payload.notes = pay.notes.trim();
   }
   if (
+    !validBankId &&
     rawPaymentType &&
     rawPaymentType !== normalizedPaymentType &&
     !payload.description?.toLowerCase().includes(rawPaymentType.toLowerCase()) &&
@@ -111,6 +126,9 @@ export const mapSalePaymentInToApiPayload = (
   }
   if (pay.imageAttachment && pay.imageAttachment.trim()) {
     payload.imageAttachment = pay.imageAttachment.trim();
+  }
+  if (pay.firmId && UUID_REGEX.test(pay.firmId)) {
+    payload.firmId = pay.firmId;
   }
   if (pay.firmName && pay.firmName.trim()) {
     payload.firmName = pay.firmName.trim();
@@ -203,7 +221,9 @@ export const commercePaymentInEndpoints = baseApi.injectEndpoints({
 
         { type: 'CustomerLedger' },
         'SalesRepresentative',
+        'CashInHand',
         'Dashboard',
+        'SalesReport',
       ],
     }),
 
@@ -227,7 +247,9 @@ export const commercePaymentInEndpoints = baseApi.injectEndpoints({
 
         { type: 'CustomerLedger' },
         'SalesRepresentative',
+        'CashInHand',
         'Dashboard',
+        'SalesReport',
       ],
     }),
 
@@ -251,7 +273,9 @@ export const commercePaymentInEndpoints = baseApi.injectEndpoints({
 
         { type: 'CustomerLedger' },
         'SalesRepresentative',
+        'CashInHand',
         'Dashboard',
+        'SalesReport',
       ],
     }),
 
@@ -268,7 +292,9 @@ export const commercePaymentInEndpoints = baseApi.injectEndpoints({
 
         { type: 'CustomerLedger' },
         'SalesRepresentative',
+        'CashInHand',
         'Dashboard',
+        'SalesReport',
       ],
     }),
   }),

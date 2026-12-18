@@ -35,6 +35,7 @@ export interface ApiSalesReturn {
   customerId?: string;
   customerName?: string;
   customerCompany?: string;
+  firmId?: string;
   returnDate: string;
   items: ApiSalesReturnItem[];
   refundMethod?: string;
@@ -74,6 +75,7 @@ export interface CreateSalesReturnItemPayload {
   sku?: string;
   batch?: string;
   returnQuantity: number;
+  unitPrice?: number;
   reason: string;
   notes?: string;
 }
@@ -87,6 +89,7 @@ export interface CreateSalesReturnPayload {
   customerId?: string;
   customerName?: string;
   customerCompany?: string;
+  firmId?: string;
   returnDate: string;
   items: CreateSalesReturnItemPayload[];
   refundMethod?: string;
@@ -104,6 +107,7 @@ export interface UpdateSalesReturnPayload {
   customerId?: string;
   customerName?: string;
   customerCompany?: string;
+  firmId?: string;
   returnDate?: string;
   items?: CreateSalesReturnItemPayload[];
   refundMethod?: string;

@@ -10,11 +10,7 @@ import {
   PauseCircle,
   MoreVertical,
   Phone,
-  User,
-  X,
-  Check,
   RefreshCw,
-  AlertTriangle,
 } from 'lucide-react';
 import { Button } from '../../../components/common/Button';
 import { SearchBar } from '../../../components/common/SearchBar';
@@ -22,17 +18,55 @@ import { FilterDropdown } from '../../../components/common/FilterDropdown';
 import { Pagination } from '../../../components/common/Pagination';
 import { StatusBadge } from '../../../components/common/StatusBadge';
 import { Modal } from '../../../components/common/Modal';
-import { CustomSelect } from '../../../components/common/CustomSelect';
 import { DeleteConfirmationModal } from '../../../components/common/DeleteConfirmationModal';
 import { StatusChangeModal } from '../../../components/common/StatusChangeModal';
-import { PhoneField } from '../../../components/common/PhoneField';
-import { TextField, ReadOnlyField } from '../../../components/common/FormField';
 import { useAuth } from '../../../context/AuthContext';
 import { toast } from '../../../utils/toast';
 import { useRowActionMenu, ROW_MENU_TRIGGER_ATTR, ROW_MENU_ATTR } from '../../../hooks/useRowActionMenu';
 import { branchApi } from '../../../api/platform/branchApi';
 import { subOrganizationApi } from '../../../api/platform/subOrganizationApi';
-import { firmApi, mapApiFirmToFirmItem, FirmItem, ApiFirm } from '../../../api/commerce/firmApi';
+import { firmApi, mapApiFirmToFirmItem, FirmItem } from '../../../api/commerce/firmApi';
+import { invalidateActiveFirmsCache } from '../sales-hub/FirmSelectField';
+import { FirmFormModal, FirmFormValues, FirmProfileMeta } from './FirmFormModal';
+
+const FIRM_META_STORAGE_KEY = 'yaa_crm_firm_profile_meta_v1';
+
+const loadFirmMetaMap = (): Record<string, FirmProfileMeta> => {
+  try {
+    const raw = window.localStorage.getItem(FIRM_META_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+};
+
+const saveFirmMetaMap = (map: Record<string, FirmProfileMeta>) => {
+  try {
+    window.localStorage.setItem(FIRM_META_STORAGE_KEY, JSON.stringify(map));
+  } catch {
+    // ignore storage errors
+  }
+};
+
+const INITIAL_FORM_DATA: FirmFormValues = {
+  subOrganizationId: '',
+  branchId: '',
+  name: '',
+  code: 'Auto-generated',
+  mobileNumber: '',
+  status: 'Active',
+  gstin: '',
+  email: '',
+  logoUrl: '',
+  signatureUrl: '',
+  businessAddress: '',
+  pincode: '',
+  state: '',
+  businessDescription: '',
+  businessType: '',
+  businessCategory: '',
+};
 
 export const FirmsView: React.FC = () => {
   const { currentUser } = useAuth();
@@ -75,14 +109,10 @@ export const FirmsView: React.FC = () => {
   const [fetchingDetails, setFetchingDetails] = useState(false);
 
   // Form Fields
-  const [formData, setFormData] = useState({
-    subOrganizationId: '',
-    branchId: '',
-    name: '',
-    code: '',
-    mobileNumber: '',
-    status: 'Active' as 'Active' | 'Inactive' | 'Suspended',
-  });
+  const [firmMetaMap, setFirmMetaMap] = useState<Record<string, FirmProfileMeta>>(
+    () => loadFirmMetaMap(),
+  );
+  const [formData, setFormData] = useState<FirmFormValues>(INITIAL_FORM_DATA);
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
 
   // Fetch branches and sub-organizations for selection
@@ -153,7 +183,29 @@ export const FirmsView: React.FC = () => {
       });
 
       if (res && Array.isArray(res.data)) {
-        setFirms(res.data.map(mapApiFirmToFirmItem));
+        const metaMap = loadFirmMetaMap();
+        setFirmMetaMap(metaMap);
+        setFirms(
+          res.data.map((raw) => {
+            const mapped = mapApiFirmToFirmItem(raw);
+            const meta = metaMap[mapped.id];
+            return meta
+              ? {
+                  ...mapped,
+                  gstin: mapped.gstin || meta.gstin,
+                  email: mapped.email || meta.email,
+                  logoUrl: mapped.logoUrl || meta.logoUrl,
+                  signatureUrl: mapped.signatureUrl || meta.signatureUrl,
+                  businessAddress: mapped.businessAddress || meta.businessAddress,
+                  pincode: mapped.pincode || meta.pincode,
+                  state: mapped.state || meta.state,
+                  businessDescription: mapped.businessDescription || meta.businessDescription,
+                  businessType: mapped.businessType || meta.businessType,
+                  businessCategory: mapped.businessCategory || meta.businessCategory,
+                }
+              : mapped;
+          }),
+        );
         setTotalRecords(res.pagination?.totalRecords ?? res.data.length);
       } else {
         setFirms([]);
@@ -174,25 +226,40 @@ export const FirmsView: React.FC = () => {
     fetchFirmsList();
   }, [fetchFirmsList]);
 
-  const updateField = (field: string, value: any) => {
+  const updateField = (field: keyof FirmFormValues, value: string) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
     if (formErrors[field]) {
       setFormErrors((prev) => ({ ...prev, [field]: '' }));
     }
   };
 
+  const buildFormFromFirm = (firm: FirmItem): FirmFormValues => {
+    const meta = firmMetaMap[firm.id] || {};
+    return {
+      subOrganizationId: firm.subOrganizationId || '',
+      branchId: firm.branchId || '',
+      name: firm.name,
+      code: firm.code || '',
+      mobileNumber: firm.mobileNumber || firm.phone || '',
+      status: firm.status,
+      gstin: firm.gstin || meta.gstin || '',
+      email: firm.email || meta.email || '',
+      logoUrl: firm.logoUrl || meta.logoUrl || '',
+      signatureUrl: firm.signatureUrl || meta.signatureUrl || '',
+      businessAddress: firm.businessAddress || meta.businessAddress || '',
+      pincode: firm.pincode || meta.pincode || '',
+      state: firm.state || meta.state || '',
+      businessDescription: firm.businessDescription || meta.businessDescription || '',
+      businessType: firm.businessType || meta.businessType || '',
+      businessCategory: firm.businessCategory || meta.businessCategory || '',
+    };
+  };
+
   // Handlers for Add / Edit
   const handleOpenAdd = () => {
     setEditingFirm(null);
     setFormErrors({});
-    setFormData({
-      subOrganizationId: '',
-      branchId: '',
-      name: '',
-      code: 'Auto-generated',
-      mobileNumber: '',
-      status: 'Active',
-    });
+    setFormData({ ...INITIAL_FORM_DATA });
     setIsFormModalOpen(true);
   };
 
@@ -200,14 +267,7 @@ export const FirmsView: React.FC = () => {
     setFormErrors({});
     setIsFormModalOpen(true);
     setEditingFirm(firm);
-    setFormData({
-      subOrganizationId: firm.subOrganizationId || '',
-      branchId: firm.branchId || '',
-      name: firm.name,
-      code: firm.code || '',
-      mobileNumber: firm.mobileNumber || firm.phone || '',
-      status: firm.status,
-    });
+    setFormData(buildFormFromFirm(firm));
 
     // Fetch full firm details by ID to ensure latest data
     try {
@@ -216,14 +276,7 @@ export const FirmsView: React.FC = () => {
       if (res?.data) {
         const full = mapApiFirmToFirmItem(res.data);
         setEditingFirm(full);
-        setFormData({
-          subOrganizationId: full.subOrganizationId || '',
-          branchId: full.branchId || '',
-          name: full.name,
-          code: full.code || '',
-          mobileNumber: full.mobileNumber || '',
-          status: full.status,
-        });
+        setFormData(buildFormFromFirm(full));
       }
     } catch (err) {
       console.warn('Could not load detailed firm item, using list item:', err);
@@ -234,11 +287,29 @@ export const FirmsView: React.FC = () => {
 
   // View details modal handler
   const handleOpenView = async (firm: FirmItem) => {
-    setViewingFirm(firm);
+    const mergeMeta = (item: FirmItem): FirmItem => {
+      const meta = firmMetaMap[item.id];
+      return meta
+        ? {
+            ...item,
+            gstin: item.gstin || meta.gstin,
+            email: item.email || meta.email,
+            logoUrl: item.logoUrl || meta.logoUrl,
+            signatureUrl: item.signatureUrl || meta.signatureUrl,
+            businessAddress: item.businessAddress || meta.businessAddress,
+            pincode: item.pincode || meta.pincode,
+            state: item.state || meta.state,
+            businessDescription: item.businessDescription || meta.businessDescription,
+            businessType: item.businessType || meta.businessType,
+            businessCategory: item.businessCategory || meta.businessCategory,
+          }
+        : item;
+    };
+    setViewingFirm(mergeMeta(firm));
     try {
       const res = await firmApi.getFirmById(firm.id);
       if (res?.data) {
-        setViewingFirm(mapApiFirmToFirmItem(res.data));
+        setViewingFirm(mergeMeta(mapApiFirmToFirmItem(res.data)));
       }
     } catch (err) {
       console.warn('Could not load detailed firm item for view modal:', err);
@@ -247,11 +318,26 @@ export const FirmsView: React.FC = () => {
 
   const validateForm = () => {
     const errs: Record<string, string> = {};
-    if (!formData.name.trim()) errs.name = 'Firm name is required';
+    if (!formData.name.trim()) errs.name = 'Business name is required';
+
+    const digitsOnly = formData.mobileNumber.replace(/\D/g, '');
     if (!formData.mobileNumber.trim()) {
-      errs.mobileNumber = 'Mobile number is required';
-    } else if (formData.mobileNumber.trim().length < 7) {
-      errs.mobileNumber = 'Please enter a valid mobile number';
+      errs.mobileNumber = 'Phone number is required';
+    } else if (digitsOnly.length < 7) {
+      errs.mobileNumber = 'Please enter a valid phone number';
+    }
+
+    const cleanGstin = formData.gstin.trim().toUpperCase();
+    if (
+      cleanGstin &&
+      !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/.test(cleanGstin)
+    ) {
+      errs.gstin = 'Enter a valid 15-character GSTIN (e.g. 33AABCU9603R1ZM)';
+    }
+
+    const cleanEmail = formData.email.trim();
+    if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      errs.email = 'Please enter a valid email address';
     }
 
     setFormErrors(errs);
@@ -265,32 +351,55 @@ export const FirmsView: React.FC = () => {
     setSubmitting(true);
 
     try {
-      const subOrgVal = formData.subOrganizationId && formData.subOrganizationId !== '__PARENT_ORG__'
-        ? formData.subOrganizationId
-        : null;
+      const subOrgVal =
+        formData.subOrganizationId && formData.subOrganizationId !== '__PARENT_ORG__'
+          ? formData.subOrganizationId
+          : null;
 
+      let savedId = editingFirm?.id || '';
       if (editingFirm) {
-        // PUT /firms/{id} Update firm
-        await firmApi.updateFirm(editingFirm.id, {
+        const res = await firmApi.updateFirm(editingFirm.id, {
           firm_name: formData.name.trim(),
           mobile_number: formData.mobileNumber.trim(),
           sub_organization_id: subOrgVal,
           branch_id: formData.branchId || null,
           status: formData.status,
         });
+        savedId = res?.data?.id || editingFirm.id;
         toast.success(`Firm "${formData.name}" updated successfully.`);
       } else {
-        // POST /firms Create firm
-        await firmApi.createFirm({
+        const res = await firmApi.createFirm({
           firm_name: formData.name.trim(),
           mobile_number: formData.mobileNumber.trim(),
           sub_organization_id: subOrgVal,
           branch_id: formData.branchId || null,
           status: formData.status,
         });
+        savedId = res?.data?.id || '';
         toast.success(`Firm "${formData.name}" created successfully.`);
       }
 
+      if (savedId) {
+        const nextMeta: Record<string, FirmProfileMeta> = {
+          ...firmMetaMap,
+          [savedId]: {
+            gstin: formData.gstin.trim().toUpperCase() || undefined,
+            email: formData.email.trim() || undefined,
+            logoUrl: formData.logoUrl || undefined,
+            signatureUrl: formData.signatureUrl || undefined,
+            businessAddress: formData.businessAddress.trim() || undefined,
+            pincode: formData.pincode.trim() || undefined,
+            state: formData.state || undefined,
+            businessDescription: formData.businessDescription.trim() || undefined,
+            businessType: formData.businessType || undefined,
+            businessCategory: formData.businessCategory.trim() || undefined,
+          },
+        };
+        setFirmMetaMap(nextMeta);
+        saveFirmMetaMap(nextMeta);
+      }
+
+      invalidateActiveFirmsCache();
       setIsFormModalOpen(false);
       fetchFirmsList();
     } catch (err: any) {
@@ -307,6 +416,7 @@ export const FirmsView: React.FC = () => {
     if (!deletingFirm) return;
     try {
       await firmApi.deleteFirm(deletingFirm.id);
+      invalidateActiveFirmsCache();
       toast.success(`Firm "${deletingFirm.name}" deleted successfully.`);
       setDeletingFirm(null);
       fetchFirmsList();
@@ -324,6 +434,7 @@ export const FirmsView: React.FC = () => {
       await firmApi.updateFirmStatus(statusConfirmFirm.firm.id, {
         status: statusConfirmFirm.targetStatus,
       });
+      invalidateActiveFirmsCache();
       toast.success(`Firm status updated to ${statusConfirmFirm.targetStatus}.`);
       setStatusConfirmFirm(null);
       fetchFirmsList();
@@ -455,12 +566,23 @@ export const FirmsView: React.FC = () => {
                     {/* Firm Name & Code */}
                     <td className="py-4 px-5 border border-slate-200 whitespace-nowrap">
                       <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-full bg-[#33077C] text-white flex items-center justify-center font-bold text-xs tracking-wider shadow-xs shrink-0 select-none">
-                          {firm.name.slice(0, 2).toUpperCase()}
-                        </div>
+                        {firm.logoUrl ? (
+                          <img
+                            src={firm.logoUrl}
+                            alt={firm.name}
+                            className="w-10 h-10 rounded-full object-cover border border-slate-200 bg-white shrink-0"
+                          />
+                        ) : (
+                          <div className="w-10 h-10 rounded-full bg-[#33077C] text-white flex items-center justify-center font-bold text-xs tracking-wider shadow-xs shrink-0 select-none">
+                            {firm.name.slice(0, 2).toUpperCase()}
+                          </div>
+                        )}
                         <div className="flex flex-col">
                           <span className="font-bold text-slate-900 text-xs sm:text-[14px]">{firm.name}</span>
-                          <span className="text-[11px] font-bold text-[#33077C] tracking-wide mt-0.5">{firm.code}</span>
+                          <span className="text-[11px] font-bold text-[#33077C] tracking-wide mt-0.5">
+                            {firm.code}
+                            {firm.gstin ? ` • ${firm.gstin}` : ''}
+                          </span>
                         </div>
                       </div>
                     </td>
@@ -659,211 +781,20 @@ export const FirmsView: React.FC = () => {
       />
 
       {/* 4. Add / Edit Firm Modal */}
-      <Modal
+      <FirmFormModal
         isOpen={isFormModalOpen}
         onClose={() => setIsFormModalOpen(false)}
-        title={editingFirm ? 'Edit Firm' : 'Add New Firm'}
-        subtitle={
-          editingFirm
-            ? 'Update firm profile and assignment details'
-            : 'Register a new business firm under your organization'
-        }
-        maxWidth="4xl"
-        headerGradient={true}
-        showBackIcon={true}
-        hideCloseButton={true}
-        onBack={() => setIsFormModalOpen(false)}
-      >
-        <form noValidate onSubmit={handleSaveFirm} className="space-y-4 p-2 sm:p-4 animate-in fade-in duration-150">
-          {fetchingDetails && (
-            <div className="flex items-center gap-2 p-3 bg-purple-50 text-[#33077C] text-xs font-medium rounded-xl">
-              <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-              Loading latest firm details from server...
-            </div>
-          )}
-
-          {/* Form Fields: 3 fields per row */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {/* Field 1: Select Sub-Organization */}
-            <div>
-              <label className="text-xs sm:text-[13px] font-medium text-slate-500 block mb-1.5">
-                Sub-Organization
-              </label>
-              {editingFirm ? (
-                <ReadOnlyField
-                  label=""
-                  value={(() => {
-                    if (!formData.subOrganizationId || formData.subOrganizationId === '__PARENT_ORG__') {
-                      return defaultOrgName ? `${defaultOrgName} (Main Organization)` : 'Main Organization';
-                    }
-                    const found = subOrgs.find((s) => s.id === formData.subOrganizationId);
-                    return found ? `${found.name}${found.code ? ` (${found.code})` : ''}` : editingFirm.subOrganizationName || 'Main Organization';
-                  })()}
-                  placeholder="Sub-Organization"
-                />
-              ) : (
-                <CustomSelect
-                  value={formData.subOrganizationId}
-                  onChange={(val) => {
-                    updateField('subOrganizationId', val);
-                    // When sub-org changes, clear or pick the first branch belonging to this sub-org
-                    const matchedBranches = branches.filter((b) => {
-                      if (val === '__PARENT_ORG__') {
-                        return !b.subOrganizationId;
-                      }
-                      return b.subOrganizationId === val;
-                    });
-                    if (matchedBranches.length > 0) {
-                      updateField('branchId', matchedBranches[0].id);
-                    } else {
-                      updateField('branchId', '');
-                    }
-                  }}
-                  options={(() => {
-                    const parentOrgLabel = defaultOrgName ? `${defaultOrgName} (Main Organization)` : 'Main Organization';
-                    const list: { value: string; label: string }[] = [];
-                    if (defaultOrgName) {
-                      list.push({ value: '__PARENT_ORG__', label: parentOrgLabel });
-                    }
-                    if (subOrgs.length > 0) {
-                      subOrgs.forEach((sub) => {
-                        list.push({
-                          value: sub.id,
-                          label: `${sub.name}${sub.code ? ` (${sub.code})` : ''}`,
-                        });
-                      });
-                    }
-                    return list;
-                  })()}
-                  placeholder="Select Sub-Organization"
-                  optionVariant="strong"
-                  activeColor="brand"
-                />
-              )}
-            </div>
-
-            {/* Field 2: Select Branch */}
-            <div>
-              <label className="text-xs sm:text-[13px] font-medium text-slate-500 block mb-1.5">
-                Branch
-              </label>
-              {editingFirm ? (
-                <ReadOnlyField
-                  label=""
-                  value={(() => {
-                    const found = branches.find((b) => b.id === formData.branchId);
-                    return found ? `${found.name}${found.code ? ` (${found.code})` : ''}` : editingFirm.branchName || 'All Branches';
-                  })()}
-                  placeholder="Branch"
-                />
-              ) : (
-                <CustomSelect
-                  value={formData.branchId}
-                  onChange={(val) => updateField('branchId', val)}
-                  options={(() => {
-                    if (!formData.subOrganizationId) {
-                      return [];
-                    }
-                    const filtered = branches.filter((b) => {
-                      if (formData.subOrganizationId === '__PARENT_ORG__') {
-                        return !b.subOrganizationId;
-                      }
-                      return b.subOrganizationId === formData.subOrganizationId;
-                    });
-                    return filtered.map((b) => ({
-                      value: b.id,
-                      label: `${b.name}${b.code ? ` (${b.code})` : ''}`,
-                    }));
-                  })()}
-                  placeholder={
-                    !formData.subOrganizationId
-                      ? 'Select Sub-Organization first'
-                      : branches.filter((b) =>
-                          formData.subOrganizationId === '__PARENT_ORG__'
-                            ? !b.subOrganizationId
-                            : b.subOrganizationId === formData.subOrganizationId
-                        ).length === 0
-                      ? 'No branches in this sub-organization'
-                      : 'Select Branch'
-                  }
-                  optionVariant="strong"
-                  activeColor="brand"
-                />
-              )}
-            </div>
-
-            {/* Field 3: Firm Name */}
-            <TextField
-              label="Firm Name"
-              required
-              value={formData.name}
-              error={formErrors.name}
-              placeholder="Enter firm name"
-              onValueChange={(v) => updateField('name', v)}
-            />
-
-            {/* Field 4: Firm Code (Next to Firm Name) */}
-            <ReadOnlyField
-              label="Firm Code"
-              value={formData.code}
-              placeholder="Auto-generated"
-            />
-
-            {/* Field 5: Mobile Number */}
-            <PhoneField
-              label="Mobile Number"
-              required
-              placeholder="Enter mobile number"
-              value={formData.mobileNumber}
-              error={formErrors.mobileNumber}
-              onChange={(v) => updateField('mobileNumber', v)}
-            />
-
-            {/* Field 6: Status (Next to Mobile Number) */}
-            <div>
-              <label className="text-xs sm:text-[13px] font-medium text-slate-500 block mb-1.5">
-                Status <span className="text-rose-500 font-bold">*</span>
-              </label>
-              <CustomSelect
-                value={formData.status}
-                onChange={(val) => updateField('status', val as any)}
-                options={[
-                  { label: 'Active', value: 'Active' },
-                  { label: 'Inactive', value: 'Inactive' },
-                  { label: 'Suspended', value: 'Suspended' },
-                ]}
-                placeholder="Select Status"
-                optionVariant="strong"
-                activeColor="brand"
-              />
-            </div>
-          </div>
-
-          {/* Footer Submit Buttons */}
-          <div className="pt-4 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 sm:gap-3 border-t border-slate-100">
-            <Button
-              type="button"
-              variant="secondary"
-              size="md"
-              icon={<X className="w-4 h-4 text-slate-500" />}
-              onClick={() => setIsFormModalOpen(false)}
-              className="w-full sm:w-auto justify-center"
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              variant="primary"
-              size="md"
-              disabled={submitting}
-              icon={<Check className="w-4 h-4 stroke-[2.5]" />}
-              className="w-full sm:w-auto justify-center"
-            >
-              {submitting ? 'Saving...' : editingFirm ? 'Save Changes' : 'Save'}
-            </Button>
-          </div>
-        </form>
-      </Modal>
+        editingFirm={editingFirm}
+        formData={formData}
+        formErrors={formErrors}
+        onUpdateField={updateField}
+        onSubmit={handleSaveFirm}
+        submitting={submitting}
+        fetchingDetails={fetchingDetails}
+        branches={branches}
+        subOrgs={subOrgs}
+        defaultOrgName={defaultOrgName}
+      />
 
       {/* 5. View Details Modal */}
       <Modal
@@ -876,13 +807,27 @@ export const FirmsView: React.FC = () => {
         {viewingFirm && (
           <div className="space-y-5 text-xs text-slate-700">
             <div className="p-4 rounded-xl bg-purple-50/50 border border-purple-100 flex items-center gap-3.5">
-              <div className="w-12 h-12 rounded-2xl bg-[#33077C] text-white flex items-center justify-center font-bold text-base shadow-sm shrink-0">
-                {viewingFirm.name.slice(0, 2).toUpperCase()}
-              </div>
+              {viewingFirm.logoUrl ? (
+                <img
+                  src={viewingFirm.logoUrl}
+                  alt={viewingFirm.name}
+                  className="w-12 h-12 rounded-2xl object-contain bg-white border border-purple-200 p-1 shadow-sm shrink-0"
+                />
+              ) : (
+                <div className="w-12 h-12 rounded-2xl bg-[#33077C] text-white flex items-center justify-center font-bold text-base shadow-sm shrink-0">
+                  {viewingFirm.name.slice(0, 2).toUpperCase()}
+                </div>
+              )}
               <div>
                 <h3 className="text-base font-extrabold text-slate-900">{viewingFirm.name}</h3>
-                <div className="text-xs font-semibold text-[#33077C] flex items-center gap-2">
+                <div className="text-xs font-semibold text-[#33077C] flex flex-wrap items-center gap-2">
                   <span>Code: {viewingFirm.code}</span>
+                  {viewingFirm.gstin && (
+                    <>
+                      <span>&bull;</span>
+                      <span>GSTIN: {viewingFirm.gstin}</span>
+                    </>
+                  )}
                   <span>&bull;</span>
                   <StatusBadge status={viewingFirm.status as any} />
                 </div>
@@ -890,6 +835,50 @@ export const FirmsView: React.FC = () => {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                <span className="text-[10px] font-bold text-slate-400 uppercase block">Phone No.</span>
+                <span className="font-semibold text-slate-900 mt-1 block">
+                  {viewingFirm.mobileNumber || viewingFirm.phone || '-'}
+                </span>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                <span className="text-[10px] font-bold text-slate-400 uppercase block">Email ID</span>
+                <span className="font-semibold text-slate-900 mt-1 block">
+                  {viewingFirm.email || '-'}
+                </span>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                <span className="text-[10px] font-bold text-slate-400 uppercase block">Business Type / Category</span>
+                <span className="font-semibold text-slate-900 mt-1 block">
+                  {[viewingFirm.businessType, viewingFirm.businessCategory].filter(Boolean).join(' • ') || '-'}
+                </span>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                <span className="text-[10px] font-bold text-slate-400 uppercase block">State &amp; Pincode</span>
+                <span className="font-semibold text-slate-900 mt-1 block">
+                  {[viewingFirm.state, viewingFirm.pincode].filter(Boolean).join(' - ') || '-'}
+                </span>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 sm:col-span-2">
+                <span className="text-[10px] font-bold text-slate-400 uppercase block">Business Address</span>
+                <span className="font-semibold text-slate-900 mt-1 block">
+                  {viewingFirm.businessAddress || '-'}
+                </span>
+              </div>
+
+              {viewingFirm.businessDescription && (
+                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 sm:col-span-2">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase block">Business Description</span>
+                  <span className="font-semibold text-slate-900 mt-1 block">
+                    {viewingFirm.businessDescription}
+                  </span>
+                </div>
+              )}
+
               <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
                 <span className="text-[10px] font-bold text-slate-400 uppercase block">Sub-Organization</span>
                 <span className="font-semibold text-slate-900 mt-1 block">
@@ -904,19 +893,16 @@ export const FirmsView: React.FC = () => {
                 </span>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
-                <span className="text-[10px] font-bold text-slate-400 uppercase block">Mobile Number</span>
-                <span className="font-semibold text-slate-900 mt-1 block">
-                  {viewingFirm.mobileNumber || viewingFirm.phone || '-'}
-                </span>
-              </div>
-
-              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
-                <span className="text-[10px] font-bold text-slate-400 uppercase block">Created Date</span>
-                <span className="font-semibold text-slate-900 mt-1 block">
-                  {formatDate(viewingFirm.createdAt)}
-                </span>
-              </div>
+              {viewingFirm.signatureUrl && (
+                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 sm:col-span-2">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase block mb-2">Authorized Signature</span>
+                  <img
+                    src={viewingFirm.signatureUrl}
+                    alt="Firm Signature"
+                    className="max-h-16 object-contain bg-white border border-slate-200 rounded-lg p-1.5"
+                  />
+                </div>
+              )}
             </div>
 
             <div className="flex justify-end pt-2">

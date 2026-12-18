@@ -1,20 +1,21 @@
-import React from 'react';
+import React from "react";
+import { Document, Page, Text, View, StyleSheet } from "@react-pdf/renderer";
 import {
-  Document,
-  Page,
-  Text,
-  View,
-  StyleSheet,
-} from '@react-pdf/renderer';
-import { DocumentPrintOptions, numberToWordsIndian, pdfToday } from '../../../utils/printUtils';
-import { formatPhoneNumber } from '../../../utils/fieldValidators';
-import { displayUnit } from '../../../utils/unitDisplay';
+  DocumentPrintOptions,
+  formatDocumentDiscountCell,
+  formatDocumentTaxCell,
+  numberToWordsIndian,
+  pdfToday,
+  resolveApiDocumentColumnTotals,
+} from "../../../utils/printUtils";
+import { formatPhoneNumber } from "../../../utils/fieldValidators";
+import { displayUnit } from "../../../utils/unitDisplay";
 
 const pdfSafeText = (value?: string | number | null): string =>
-  value == null ? '' : String(value).replace(/₹\s*/g, 'Rs. ');
+  value == null ? "" : String(value).replace(/₹\s*/g, "Rs. ");
 
 const pdfCurrency = (amount: number): string =>
-  `Rs. ${(Number(amount) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+  `Rs. ${(Number(amount) || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`;
 
 const styles = StyleSheet.create({
   page: {
@@ -22,335 +23,337 @@ const styles = StyleSheet.create({
     paddingBottom: 32,
     paddingHorizontal: 36,
     fontSize: 8.5,
-    fontFamily: 'Helvetica',
-    color: '#334155',
-    backgroundColor: '#FFFFFF',
+    fontFamily: "Helvetica",
+    color: "#334155",
+    backgroundColor: "#FFFFFF",
   },
   // Top Header
   headerRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
     borderBottomWidth: 2,
-    borderBottomColor: '#33077C',
+    borderBottomColor: "#33077C",
     paddingBottom: 12,
     marginBottom: 12,
   },
   companyCol: {
-    width: '58%',
+    width: "58%",
   },
   companyName: {
     fontSize: 16,
-    fontFamily: 'Helvetica-Bold',
-    color: '#33077C',
+    fontFamily: "Helvetica-Bold",
+    color: "#33077C",
     letterSpacing: -0.3,
     marginBottom: 2,
   },
   companySubtitle: {
     fontSize: 9,
-    fontFamily: 'Helvetica',
-    color: '#64748B',
+    fontFamily: "Helvetica",
+    color: "#64748B",
     marginBottom: 2,
   },
   companyDetails: {
     fontSize: 7.5,
-    fontFamily: 'Helvetica',
-    color: '#475569',
+    fontFamily: "Helvetica",
+    color: "#475569",
     lineHeight: 1.3,
   },
   docMetaCol: {
-    width: '40%',
-    alignItems: 'flex-end',
+    width: "40%",
+    alignItems: "flex-end",
   },
   docTitle: {
     fontSize: 14,
-    fontFamily: 'Helvetica-Bold',
-    color: '#0F172A',
-    textTransform: 'uppercase',
+    fontFamily: "Helvetica-Bold",
+    color: "#0F172A",
+    textTransform: "uppercase",
     letterSpacing: 0.5,
     marginBottom: 3,
-    textAlign: 'right',
+    textAlign: "right",
   },
   docNumber: {
     fontSize: 10,
-    fontFamily: 'Helvetica-Bold',
-    color: '#33077C',
+    fontFamily: "Helvetica-Bold",
+    color: "#33077C",
     marginBottom: 4,
-    textAlign: 'right',
+    textAlign: "right",
   },
   badge: {
     paddingVertical: 2,
     paddingHorizontal: 8,
     borderRadius: 4,
     fontSize: 7.5,
-    fontFamily: 'Helvetica-Bold',
-    textTransform: 'uppercase',
+    fontFamily: "Helvetica-Bold",
+    textTransform: "uppercase",
     marginBottom: 4,
   },
   metaSmallText: {
     fontSize: 7.5,
-    color: '#64748B',
+    color: "#64748B",
     marginBottom: 1.5,
-    textAlign: 'right',
+    textAlign: "right",
   },
 
   // Party & Document Meta Grid
   billingGrid: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    justifyContent: "space-between",
     marginBottom: 12,
   },
   billingCol: {
-    width: '48%',
-    backgroundColor: '#F8FAFC',
+    width: "48%",
+    backgroundColor: "#F8FAFC",
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: "#E2E8F0",
     borderRadius: 6,
     padding: 8,
   },
   sectionTitle: {
     fontSize: 9,
-    fontFamily: 'Helvetica-Bold',
-    color: '#33077C',
+    fontFamily: "Helvetica-Bold",
+    color: "#33077C",
     borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
+    borderBottomColor: "#E2E8F0",
     paddingBottom: 3,
     marginBottom: 5,
-    textTransform: 'uppercase',
+    textTransform: "uppercase",
   },
   partyName: {
     fontSize: 10,
-    fontFamily: 'Helvetica-Bold',
-    color: '#0F172A',
+    fontFamily: "Helvetica-Bold",
+    color: "#0F172A",
     marginBottom: 2,
   },
   partyLine: {
     fontSize: 8,
-    color: '#475569',
+    color: "#475569",
     marginBottom: 1.5,
     lineHeight: 1.25,
   },
   metaItemRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    justifyContent: "space-between",
     paddingVertical: 1.5,
     borderBottomWidth: 0.5,
-    borderBottomColor: '#F1F5F9',
+    borderBottomColor: "#F1F5F9",
   },
   metaItemLabel: {
     fontSize: 8,
-    color: '#64748B',
-    fontFamily: 'Helvetica',
+    color: "#64748B",
+    fontFamily: "Helvetica",
   },
   metaItemValue: {
     fontSize: 8,
-    fontFamily: 'Helvetica-Bold',
-    color: '#1E293B',
+    fontFamily: "Helvetica-Bold",
+    color: "#1E293B",
   },
 
   // Items Table
   tableContainer: {
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: "#E2E8F0",
     borderRadius: 4,
     marginBottom: 10,
-    overflow: 'hidden',
+    overflow: "hidden",
   },
   tableHeader: {
-    flexDirection: 'row',
-    backgroundColor: '#33077C',
-    alignItems: 'center',
+    flexDirection: "row",
+    backgroundColor: "#33077C",
+    alignItems: "center",
     paddingVertical: 5,
     paddingHorizontal: 4,
   },
   tableHeaderCell: {
-    color: '#FFFFFF',
-    fontFamily: 'Helvetica-Bold',
+    color: "#FFFFFF",
+    fontFamily: "Helvetica-Bold",
     fontSize: 7.5,
-    textTransform: 'uppercase',
+    textTransform: "uppercase",
   },
   tableRow: {
-    flexDirection: 'row',
+    flexDirection: "row",
     borderTopWidth: 1,
-    borderTopColor: '#E2E8F0',
+    borderTopColor: "#E2E8F0",
     paddingVertical: 4.5,
     paddingHorizontal: 4,
-    alignItems: 'center',
+    alignItems: "center",
     minHeight: 20,
   },
   tableRowEven: {
-    backgroundColor: '#FAFAFA',
+    backgroundColor: "#FAFAFA",
   },
   tableCell: {
     fontSize: 7.5,
-    color: '#334155',
+    color: "#334155",
   },
   tableCellBold: {
     fontSize: 7.5,
-    fontFamily: 'Helvetica-Bold',
-    color: '#0F172A',
+    fontFamily: "Helvetica-Bold",
+    color: "#0F172A",
   },
   tableCellSub: {
     fontSize: 6.5,
-    color: '#64748B',
+    color: "#64748B",
     marginTop: 1,
   },
 
   // Totals & Details Section
   bottomGrid: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    justifyContent: "space-between",
     marginBottom: 12,
   },
   notesCol: {
-    width: '54%',
+    width: "54%",
   },
   notesBox: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: "#F8FAFC",
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: "#E2E8F0",
     borderRadius: 6,
     padding: 7,
     marginBottom: 6,
   },
   notesTitle: {
     fontSize: 8,
-    fontFamily: 'Helvetica-Bold',
-    color: '#475569',
-    textTransform: 'uppercase',
+    fontFamily: "Helvetica-Bold",
+    color: "#475569",
+    textTransform: "uppercase",
     marginBottom: 2,
   },
   notesBody: {
     fontSize: 7.5,
-    color: '#64748B',
+    color: "#64748B",
     lineHeight: 1.3,
   },
   inWordsText: {
     fontSize: 8,
-    fontFamily: 'Helvetica-Bold',
-    color: '#33077C',
+    fontFamily: "Helvetica-Bold",
+    color: "#33077C",
     marginTop: 3,
   },
 
   totalsCol: {
-    width: '42%',
+    width: "42%",
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: "#E2E8F0",
     borderRadius: 6,
     padding: 8,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: "#FFFFFF",
   },
   totalsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    justifyContent: "space-between",
     paddingVertical: 2,
   },
   totalsLabel: {
     fontSize: 8,
-    color: '#64748B',
+    color: "#64748B",
   },
   totalsValue: {
     fontSize: 8,
-    fontFamily: 'Helvetica-Bold',
-    color: '#1E293B',
+    fontFamily: "Helvetica-Bold",
+    color: "#1E293B",
   },
   grandTotalRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    justifyContent: "space-between",
     borderTopWidth: 1.5,
-    borderTopColor: '#33077C',
+    borderTopColor: "#33077C",
     paddingTop: 4,
     marginTop: 4,
     marginBottom: 3,
   },
   grandTotalLabel: {
     fontSize: 9.5,
-    fontFamily: 'Helvetica-Bold',
-    color: '#33077C',
+    fontFamily: "Helvetica-Bold",
+    color: "#33077C",
   },
   grandTotalValue: {
     fontSize: 10,
-    fontFamily: 'Helvetica-Bold',
-    color: '#33077C',
+    fontFamily: "Helvetica-Bold",
+    color: "#33077C",
   },
   paidRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    justifyContent: "space-between",
     paddingVertical: 1.5,
   },
   paidLabel: {
     fontSize: 8,
-    fontFamily: 'Helvetica-Bold',
-    color: '#16A34A',
+    fontFamily: "Helvetica-Bold",
+    color: "#16A34A",
   },
   paidValue: {
     fontSize: 8,
-    fontFamily: 'Helvetica-Bold',
-    color: '#16A34A',
+    fontFamily: "Helvetica-Bold",
+    color: "#16A34A",
   },
   balanceLabel: {
     fontSize: 8,
-    fontFamily: 'Helvetica-Bold',
-    color: '#D97706',
+    fontFamily: "Helvetica-Bold",
+    color: "#D97706",
   },
   balanceValue: {
     fontSize: 8,
-    fontFamily: 'Helvetica-Bold',
-    color: '#D97706',
+    fontFamily: "Helvetica-Bold",
+    color: "#D97706",
   },
 
   // Signatures
   signaturesRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-end',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-end",
     marginTop: 14,
     paddingTop: 10,
     borderTopWidth: 0.5,
-    borderTopColor: '#CBD5E1',
+    borderTopColor: "#CBD5E1",
   },
   signBox: {
     width: 140,
     borderTopWidth: 1,
-    borderTopColor: '#475569',
+    borderTopColor: "#475569",
     paddingTop: 4,
-    textAlign: 'center',
+    textAlign: "center",
     fontSize: 8,
-    fontFamily: 'Helvetica-Bold',
-    color: '#334155',
+    fontFamily: "Helvetica-Bold",
+    color: "#334155",
   },
 
   // Footer
   footer: {
-    position: 'absolute',
+    position: "absolute",
     bottom: 20,
     left: 36,
     right: 36,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    justifyContent: "space-between",
     borderTopWidth: 0.5,
-    borderTopColor: '#E2E8F0',
+    borderTopColor: "#E2E8F0",
     paddingTop: 5,
     fontSize: 7,
-    color: '#94A3B8',
+    color: "#94A3B8",
   },
 });
 
-export const BusinessPDFDocument: React.FC<{ options: DocumentPrintOptions }> = ({ options }) => {
+export const BusinessPDFDocument: React.FC<{
+  options: DocumentPrintOptions;
+}> = ({ options }) => {
   const {
     docTypeTitle,
     docNo,
     docDate,
     dueDate,
-    status = '',
-    statusColor = 'purple',
-    companyName = '',
-    companySubtitle = '',
-    companyAddress = '',
-    companyGstin = '',
-    companyPhone = '',
-    companyEmail = '',
-    partyTitle = 'Billed To',
+    status = "",
+    statusColor = "purple",
+    companyName = "",
+    companySubtitle = "",
+    companyAddress = "",
+    companyGstin = "",
+    companyPhone = "",
+    companyEmail = "",
+    partyTitle = "Billed To",
     partyName,
     partyCompany,
     partyPhone,
@@ -370,42 +373,72 @@ export const BusinessPDFDocument: React.FC<{ options: DocumentPrintOptions }> = 
     grandTotal,
     paidAmount,
     balance,
-    paidAmountLabel = 'Amount Paid',
-    balanceLabel = 'Balance Due',
+    paidAmountLabel = "Amount Paid",
+    balanceLabel = "Balance Due",
     amountInWords,
     notes,
     terms,
-    primarySignatoryLabel = 'Authorized Signatory',
+    primarySignatoryLabel = "Authorized Signatory",
     secondarySignatoryLabel,
   } = options;
 
-  const displayStatus = /^converted$/i.test(String(status || '').trim()) ? '' : status;
+  const displayStatus = /^converted$/i.test(String(status || "").trim())
+    ? ""
+    : status;
   const displayExtraMeta = (extraMeta || []).filter(
     (em) =>
-      !/^converted$/i.test(String(em.value || '').trim()) &&
-      !/^converted(\s+(ref|invoice|to|status))?$/i.test(String(em.label || '').trim()) &&
+      !/^converted$/i.test(String(em.value || "").trim()) &&
+      !/^converted(\s+(ref|invoice|to|status))?$/i.test(
+        String(em.label || "").trim(),
+      ) &&
       !/^(ref(\.|erence)?(\s*(#|no\.?|id|\/.*))?|(utr|txn)\s*\/\s*ref(\s*no\.?)?)$/i.test(
-        String(em.label || '').trim(),
+        String(em.label || "").trim(),
       ),
   );
 
   const resolvedInWords = amountInWords || numberToWordsIndian(grandTotal);
-  const showDiscountColumn = !hideDiscountColumn && items.some((i) => i.discountPercent !== undefined);
-  const showTaxColumn = !hideTaxColumn && items.some((i) => i.taxPercent !== undefined);
-  const descWidth = `${38 + (showDiscountColumn ? 0 : 10) + (showTaxColumn ? 0 : 10)}%`;
+  const isGstActive = Boolean(
+    tax &&
+    tax.withGst !== false &&
+    ((tax.taxAmount !== undefined && tax.taxAmount > 0) ||
+      (tax.cgst !== undefined && tax.cgst > 0) ||
+      (tax.sgst !== undefined && tax.sgst > 0) ||
+      (tax.igst !== undefined && tax.igst > 0) ||
+      items.some(
+        (i) =>
+          (Number(i.taxPercent) || 0) > 0 || (Number(i.taxAmount) || 0) > 0,
+      )),
+  );
+  const showDiscountColumn =
+    !hideDiscountColumn &&
+    items.some(
+      (i) => i.discountPercent !== undefined || i.discountAmount !== undefined,
+    );
+  const showTaxColumn =
+    !hideTaxColumn &&
+    isGstActive &&
+    items.some((i) => i.taxPercent !== undefined || i.taxAmount !== undefined);
+  const descWidth = `${29 + (showDiscountColumn ? 0 : 15) + (showTaxColumn ? 0 : 15)}%`;
+  const colTotals = resolveApiDocumentColumnTotals({
+    items,
+    isGstActive,
+    discount,
+    tax,
+    grandTotal,
+  });
 
   const getBadgeStyle = () => {
     switch (statusColor) {
-      case 'emerald':
-        return { backgroundColor: '#ECFDF5', color: '#047857' };
-      case 'amber':
-        return { backgroundColor: '#FEF3C7', color: '#B45309' };
-      case 'rose':
-        return { backgroundColor: '#FFE4E6', color: '#BE123C' };
-      case 'blue':
-        return { backgroundColor: '#EFF6FF', color: '#1D4ED8' };
+      case "emerald":
+        return { backgroundColor: "#ECFDF5", color: "#047857" };
+      case "amber":
+        return { backgroundColor: "#FEF3C7", color: "#B45309" };
+      case "rose":
+        return { backgroundColor: "#FFE4E6", color: "#BE123C" };
+      case "blue":
+        return { backgroundColor: "#EFF6FF", color: "#1D4ED8" };
       default:
-        return { backgroundColor: '#F3E8FF', color: '#6B21A8' };
+        return { backgroundColor: "#F3E8FF", color: "#6B21A8" };
     }
   };
 
@@ -416,23 +449,40 @@ export const BusinessPDFDocument: React.FC<{ options: DocumentPrintOptions }> = 
         <View style={styles.headerRow}>
           <View style={styles.companyCol}>
             <Text style={styles.companyName}>{companyName}</Text>
-            {companySubtitle ? <Text style={styles.companySubtitle}>{companySubtitle}</Text> : null}
-            {companyAddress ? <Text style={styles.companyDetails}>{companyAddress}</Text> : null}
+            {companySubtitle ? (
+              <Text style={styles.companySubtitle}>{companySubtitle}</Text>
+            ) : null}
+            {companyAddress ? (
+              <Text style={styles.companyDetails}>{companyAddress}</Text>
+            ) : null}
             {companyGstin || companyPhone ? (
               <Text style={styles.companyDetails}>
-                {[companyGstin ? `GSTIN: ${companyGstin}` : '', companyPhone ? `Phone: ${formatPhoneNumber(companyPhone)}` : '']
+                {[
+                  companyGstin ? `GSTIN: ${companyGstin}` : "",
+                  companyPhone
+                    ? `Phone: ${formatPhoneNumber(companyPhone)}`
+                    : "",
+                ]
                   .filter(Boolean)
-                  .join(' | ')}
+                  .join(" | ")}
               </Text>
             ) : null}
-            {companyEmail ? <Text style={styles.companyDetails}>Email: {companyEmail}</Text> : null}
+            {companyEmail ? (
+              <Text style={styles.companyDetails}>Email: {companyEmail}</Text>
+            ) : null}
           </View>
           <View style={styles.docMetaCol}>
             <Text style={styles.docTitle}>{docTypeTitle}</Text>
             <Text style={styles.docNumber}># {docNo}</Text>
-            {displayStatus ? <Text style={[styles.badge, getBadgeStyle()]}>{displayStatus}</Text> : null}
+            {displayStatus ? (
+              <Text style={[styles.badge, getBadgeStyle()]}>
+                {displayStatus}
+              </Text>
+            ) : null}
             <Text style={styles.metaSmallText}>Date: {docDate}</Text>
-            {dueDate ? <Text style={styles.metaSmallText}>Due Date: {dueDate}</Text> : null}
+            {dueDate ? (
+              <Text style={styles.metaSmallText}>Due Date: {dueDate}</Text>
+            ) : null}
           </View>
         </View>
 
@@ -440,14 +490,24 @@ export const BusinessPDFDocument: React.FC<{ options: DocumentPrintOptions }> = 
         <View style={styles.billingGrid}>
           <View style={styles.billingCol}>
             <Text style={styles.sectionTitle}>{partyTitle}</Text>
-            <Text style={styles.partyName}>{partyName || 'N/A'}</Text>
+            <Text style={styles.partyName}>{partyName || "N/A"}</Text>
             {partyCompany && partyCompany !== partyName ? (
               <Text style={styles.partyLine}>{partyCompany}</Text>
             ) : null}
-            {partyAddress ? <Text style={styles.partyLine}>{partyAddress}</Text> : null}
-            {partyPhone ? <Text style={styles.partyLine}>Phone: {formatPhoneNumber(partyPhone)}</Text> : null}
-            {partyEmail ? <Text style={styles.partyLine}>Email: {partyEmail}</Text> : null}
-            {partyGstin ? <Text style={styles.partyLine}>GSTIN: {partyGstin}</Text> : null}
+            {partyAddress ? (
+              <Text style={styles.partyLine}>{partyAddress}</Text>
+            ) : null}
+            {partyPhone ? (
+              <Text style={styles.partyLine}>
+                Phone: {formatPhoneNumber(partyPhone)}
+              </Text>
+            ) : null}
+            {partyEmail ? (
+              <Text style={styles.partyLine}>Email: {partyEmail}</Text>
+            ) : null}
+            {partyGstin ? (
+              <Text style={styles.partyLine}>GSTIN: {partyGstin}</Text>
+            ) : null}
           </View>
 
           <View style={styles.billingCol}>
@@ -469,7 +529,9 @@ export const BusinessPDFDocument: React.FC<{ options: DocumentPrintOptions }> = 
             {displayExtraMeta.map((em, i) => (
               <View style={styles.metaItemRow} key={i}>
                 <Text style={styles.metaItemLabel}>{em.label}:</Text>
-                <Text style={styles.metaItemValue}>{pdfSafeText(em.value)}</Text>
+                <Text style={styles.metaItemValue}>
+                  {pdfSafeText(em.value)}
+                </Text>
               </View>
             ))}
           </View>
@@ -479,57 +541,203 @@ export const BusinessPDFDocument: React.FC<{ options: DocumentPrintOptions }> = 
         {items.length > 0 && (
           <View style={styles.tableContainer}>
             <View style={styles.tableHeader}>
-              <Text style={[styles.tableHeaderCell, { width: '6%', textAlign: 'center' }]}>#</Text>
-              <Text style={[styles.tableHeaderCell, { width: descWidth }]}>Description</Text>
-              <Text style={[styles.tableHeaderCell, { width: '10%', textAlign: 'center' }]}>Qty</Text>
-              <Text style={[styles.tableHeaderCell, { width: '14%', textAlign: 'right' }]}>Rate (Rs.)</Text>
+              <Text
+                style={[
+                  styles.tableHeaderCell,
+                  { width: "5%", textAlign: "center" },
+                ]}
+              >
+                #
+              </Text>
+              <Text style={[styles.tableHeaderCell, { width: descWidth }]}>
+                Description
+              </Text>
+              <Text
+                style={[
+                  styles.tableHeaderCell,
+                  { width: "9%", textAlign: "center" },
+                ]}
+              >
+                Qty
+              </Text>
+              <Text
+                style={[
+                  styles.tableHeaderCell,
+                  { width: "13%", textAlign: "right" },
+                ]}
+              >
+                Rate (Rs.)
+              </Text>
               {showDiscountColumn && (
-                <Text style={[styles.tableHeaderCell, { width: '10%', textAlign: 'right' }]}>Disc %</Text>
+                <Text
+                  style={[
+                    styles.tableHeaderCell,
+                    { width: "15%", textAlign: "right" },
+                  ]}
+                >
+                  Discount (Rs.)
+                </Text>
               )}
               {showTaxColumn && (
-                <Text style={[styles.tableHeaderCell, { width: '10%', textAlign: 'right' }]}>Tax %</Text>
+                <Text
+                  style={[
+                    styles.tableHeaderCell,
+                    { width: "15%", textAlign: "right" },
+                  ]}
+                >
+                  GST (Rs.)
+                </Text>
               )}
-              <Text style={[styles.tableHeaderCell, { width: '12%', textAlign: 'right' }]}>Total (Rs.)</Text>
+              <Text
+                style={[
+                  styles.tableHeaderCell,
+                  { width: "14%", textAlign: "right" },
+                ]}
+              >
+                Total (Rs.)
+              </Text>
             </View>
             {items.map((it, idx) => (
               <View
                 key={idx}
-                style={[styles.tableRow, idx % 2 === 1 ? styles.tableRowEven : {}]}
+                style={[
+                  styles.tableRow,
+                  idx % 2 === 1 ? styles.tableRowEven : {},
+                ]}
               >
-                <Text style={[styles.tableCell, { width: '6%', textAlign: 'center' }]}>
+                <Text
+                  style={[
+                    styles.tableCell,
+                    { width: "5%", textAlign: "center" },
+                  ]}
+                >
                   {idx + 1}
                 </Text>
                 <View style={{ width: descWidth }}>
-                  <Text style={styles.tableCellBold}>{it.name}</Text>
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 4 }}>
+                    <Text style={styles.tableCellBold}>{it.name}</Text>
+                    {it.isWholesaleApplied ? (
+                      <Text
+                        style={{
+                          backgroundColor: "#ECFDF5",
+                          color: "#047857",
+                          fontSize: 6.5,
+                          fontFamily: "Helvetica-Bold",
+                          paddingVertical: 1,
+                          paddingHorizontal: 4,
+                          borderRadius: 3,
+                        }}
+                      >
+                        Wholesale
+                      </Text>
+                    ) : null}
+                  </View>
                   {it.sku || it.batch ? (
                     <Text style={styles.tableCellSub}>
-                      {[it.sku ? `SKU: ${it.sku}` : '', it.batch ? `Batch: ${it.batch}` : '']
+                      {[
+                        it.sku ? `SKU: ${it.sku}` : "",
+                        it.batch ? `Batch: ${it.batch}` : "",
+                      ]
                         .filter(Boolean)
-                        .join(' | ')}
+                        .join(" | ")}
                     </Text>
                   ) : null}
                 </View>
-                <Text style={[styles.tableCell, { width: '10%', textAlign: 'center' }]}>
+                <Text
+                  style={[
+                    styles.tableCell,
+                    { width: "9%", textAlign: "center" },
+                  ]}
+                >
                   {it.quantity ?? 1} {displayUnit(it.unit)}
                 </Text>
-                <Text style={[styles.tableCell, { width: '14%', textAlign: 'right' }]}>
+                <Text
+                  style={[
+                    styles.tableCell,
+                    { width: "13%", textAlign: "right" },
+                  ]}
+                >
                   {pdfCurrency(Number(it.unitPrice) || 0)}
                 </Text>
                 {showDiscountColumn && (
-                  <Text style={[styles.tableCell, { width: '10%', textAlign: 'right' }]}>
-                    {it.discountPercent ? `${it.discountPercent}%` : '-'}
+                  <Text
+                    style={[
+                      styles.tableCell,
+                      { width: "15%", textAlign: "right" },
+                    ]}
+                  >
+                    {formatDocumentDiscountCell(it, "Rs. ")}
                   </Text>
                 )}
                 {showTaxColumn && (
-                  <Text style={[styles.tableCell, { width: '10%', textAlign: 'right' }]}>
-                    {it.taxPercent ? `${it.taxPercent}%` : '-'}
+                  <Text
+                    style={[
+                      styles.tableCell,
+                      { width: "15%", textAlign: "right" },
+                    ]}
+                  >
+                    {formatDocumentTaxCell(it, isGstActive, "Rs. ")}
                   </Text>
                 )}
-                <Text style={[styles.tableCellBold, { width: '12%', textAlign: 'right' }]}>
+                <Text
+                  style={[
+                    styles.tableCellBold,
+                    { width: "14%", textAlign: "right" },
+                  ]}
+                >
                   {pdfCurrency(Number(it.total) || 0)}
                 </Text>
               </View>
             ))}
+            {(showDiscountColumn || showTaxColumn) && (
+              <View style={[styles.tableRow, { backgroundColor: "#F8FAFC" }]}>
+                <Text
+                  style={[
+                    styles.tableCellBold,
+                    { width: "5%", textAlign: "center" },
+                  ]}
+                />
+                <Text style={[styles.tableCellBold, { width: descWidth }]}>
+                  Total
+                </Text>
+                <Text style={[styles.tableCellBold, { width: "9%" }]} />
+                <Text style={[styles.tableCellBold, { width: "13%" }]} />
+                {showDiscountColumn && (
+                  <Text
+                    style={[
+                      styles.tableCellBold,
+                      { width: "15%", textAlign: "right" },
+                    ]}
+                  >
+                    {colTotals.discountTotal !== undefined
+                      ? pdfCurrency(colTotals.discountTotal)
+                      : "-"}
+                  </Text>
+                )}
+                {showTaxColumn && (
+                  <Text
+                    style={[
+                      styles.tableCellBold,
+                      { width: "15%", textAlign: "right" },
+                    ]}
+                  >
+                    {colTotals.taxTotal !== undefined
+                      ? pdfCurrency(colTotals.taxTotal)
+                      : "-"}
+                  </Text>
+                )}
+                <Text
+                  style={[
+                    styles.tableCellBold,
+                    { width: "14%", textAlign: "right" },
+                  ]}
+                >
+                  {colTotals.amountTotal !== undefined
+                    ? pdfCurrency(colTotals.amountTotal)
+                    : ""}
+                </Text>
+              </View>
+            )}
           </View>
         )}
 
@@ -539,7 +747,9 @@ export const BusinessPDFDocument: React.FC<{ options: DocumentPrintOptions }> = 
             {resolvedInWords && (
               <View style={styles.notesBox}>
                 <Text style={styles.notesTitle}>Amount In Words</Text>
-                <Text style={styles.inWordsText}>{pdfSafeText(resolvedInWords)}</Text>
+                <Text style={styles.inWordsText}>
+                  {pdfSafeText(resolvedInWords)}
+                </Text>
               </View>
             )}
             {notes ? (
@@ -560,15 +770,13 @@ export const BusinessPDFDocument: React.FC<{ options: DocumentPrintOptions }> = 
             {subtotal !== undefined && (
               <View style={styles.totalsRow}>
                 <Text style={styles.totalsLabel}>Sub Total:</Text>
-                <Text style={styles.totalsValue}>
-                  {pdfCurrency(subtotal)}
-                </Text>
+                <Text style={styles.totalsValue}>{pdfCurrency(subtotal)}</Text>
               </View>
             )}
             {discount ? (
               <View style={styles.totalsRow}>
                 <Text style={styles.totalsLabel}>Discount:</Text>
-                <Text style={[styles.totalsValue, { color: '#EA580C' }]}>
+                <Text style={[styles.totalsValue, { color: "#EA580C" }]}>
                   -{pdfCurrency(discount)}
                 </Text>
               </View>
@@ -621,9 +829,7 @@ export const BusinessPDFDocument: React.FC<{ options: DocumentPrintOptions }> = 
             {shipping ? (
               <View style={styles.totalsRow}>
                 <Text style={styles.totalsLabel}>Shipping / Freight:</Text>
-                <Text style={styles.totalsValue}>
-                  {pdfCurrency(shipping)}
-                </Text>
+                <Text style={styles.totalsValue}>{pdfCurrency(shipping)}</Text>
               </View>
             ) : null}
             {otherCharges ? (
@@ -638,7 +844,8 @@ export const BusinessPDFDocument: React.FC<{ options: DocumentPrintOptions }> = 
               <View style={styles.totalsRow}>
                 <Text style={styles.totalsLabel}>Round Off:</Text>
                 <Text style={styles.totalsValue}>
-                  {roundOff < 0 ? '-' : ''}{pdfCurrency(Math.abs(roundOff))}
+                  {roundOff < 0 ? "-" : ""}
+                  {pdfCurrency(Math.abs(roundOff))}
                 </Text>
               </View>
             ) : null}
@@ -653,17 +860,13 @@ export const BusinessPDFDocument: React.FC<{ options: DocumentPrintOptions }> = 
             {paidAmount !== undefined && (
               <View style={styles.paidRow}>
                 <Text style={styles.paidLabel}>{paidAmountLabel}:</Text>
-                <Text style={styles.paidValue}>
-                  {pdfCurrency(paidAmount)}
-                </Text>
+                <Text style={styles.paidValue}>{pdfCurrency(paidAmount)}</Text>
               </View>
             )}
             {balance !== undefined && (
               <View style={styles.paidRow}>
                 <Text style={styles.balanceLabel}>{balanceLabel}:</Text>
-                <Text style={styles.balanceValue}>
-                  {pdfCurrency(balance)}
-                </Text>
+                <Text style={styles.balanceValue}>{pdfCurrency(balance)}</Text>
               </View>
             )}
           </View>
@@ -688,7 +891,11 @@ export const BusinessPDFDocument: React.FC<{ options: DocumentPrintOptions }> = 
           <Text>
             Computer-generated document via YAA CRM. Issued on {pdfToday()}.
           </Text>
-          <Text render={({ pageNumber, totalPages }) => `Page ${pageNumber} of ${totalPages}`} />
+          <Text
+            render={({ pageNumber, totalPages }) =>
+              `Page ${pageNumber} of ${totalPages}`
+            }
+          />
         </View>
       </Page>
     </Document>

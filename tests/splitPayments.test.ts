@@ -42,16 +42,16 @@ describe('Split payment amounts and status', () => {
 
 describe('Split payment validation', () => {
   it('E: rejects payments above the bill total with a clear message', () => {
-    const v = validateSplit(10000, 0, [row('1', 'Cash', '7000'), row('2', 'UPI', '5000')]);
+    const v = validateSplit(10000, 0, [row('1', 'Cash', '7000'), row('2', 'Cheque', '5000')]);
     assert.equal(v.ok, false);
     assert.match(v.totalError || '', /more than the bill total/);
     assert.match(v.totalError || '', /2,000\.00/);
   });
 
   it('accepts a valid split and ignores empty rows', () => {
-    const v = validateSplit(10000, 0, [row('1', 'Cash', '4000'), row('2', 'UPI', '')]);
+    const v = validateSplit(10000, 0, [row('1', 'Cash', '4000'), row('2', 'Cheque', '')]);
     assert.equal(v.ok, true);
-    assert.equal(activeSplitRows([row('1', 'Cash', '4000'), row('2', 'UPI', '')]).length, 1);
+    assert.equal(activeSplitRows([row('1', 'Cash', '4000'), row('2', 'Cheque', '')]).length, 1);
   });
 
   it('rejects negative and zero amounts', () => {
@@ -80,6 +80,14 @@ describe('What is sent to Payments Out', () => {
     const f = splitRowToPaymentFields(row('2', 'Cheque', '10', { reference: '000123', bankDetails: 'HDFC Anna Nagar' }), 'PO-1');
     assert.equal(f.referenceNo, '000123');
     assert.match(f.notes, /Bank details: HDFC Anna Nagar/);
+  });
+
+  it('normalizes dynamic bank account selections to Bank Transfer while keeping bank name in notes', () => {
+    const f = splitRowToPaymentFields(row('3', 'Sbi', '1500', { reference: 'UTR999' }), 'PO-2026-0002');
+    assert.equal(f.paymentType, 'Bank Transfer');
+    assert.equal(f.amount, 1500);
+    assert.equal(f.referenceNo, 'UTR999');
+    assert.match(f.notes, /Bank Account: Sbi/);
   });
 });
 

@@ -73,6 +73,17 @@ const POLICIES: PolicyRule[] = [
   { prefix: '/work/expenses', ttl: 30, tags: ['Expense'] },
   { prefix: '/commerce/sales/dashboard', ttl: 60, tags: ['Dashboard'], deep: true },
   { prefix: '/commerce/sales/report', ttl: 60, tags: ['SalesReport'], deep: true },
+  { prefix: '/firms', ttl: 300, tags: ['Firm'] },
+  { prefix: '/commerce/cash-in-hand', ttl: 30, tags: ['CashInHand'], deep: true },
+  { prefix: '/platform/organization-banks', ttl: 300, tags: ['BankAccount'] },
+  { prefix: '/settings/general', ttl: 300, tags: ['GeneralSetting'], deep: true },
+  { prefix: '/settings/item', ttl: 300, tags: ['ItemSetting'], deep: true },
+  { prefix: '/settings/taxes', ttl: 300, tags: ['TaxSetting'], deep: true },
+  { prefix: '/settings/tax-rates', ttl: 300, tags: ['TaxRate'] },
+  { prefix: '/settings/numbering', ttl: 300, tags: ['NumberingSetting'], deep: true },
+  { prefix: '/settings/account', ttl: 300, tags: ['AccountSetting'], deep: true },
+  { prefix: '/settings/staff', ttl: 300, tags: ['Staff'] },
+  { prefix: '/settings', ttl: 300, tags: ['Setting'] },
 
   // ---- Client Management (platform / CRM) --------------------------------------------------------
   //   master data 300 s (organizations, sub-orgs, branches, plans) | client products 120 s
@@ -151,7 +162,7 @@ const MUTATION_RULES: MutationRule[] = [
   { prefix: '/commerce/products', primary: ['Product'], related: ['Stock', 'Batch', ...REPORTING] },
   { prefix: '/commerce/stocks', primary: ['Stock'], related: ['Batch', 'Product', ...REPORTING] },
   { prefix: '/work/expense-categories', primary: ['ExpenseCategory'], related: ['Expense'] },
-  { prefix: '/work/expenses', primary: ['Expense'], related: [...REPORTING] },
+  { prefix: '/work/expenses', primary: ['Expense'], related: ['CashInHand', ...REPORTING] },
   {
     prefix: '/work/suppliers',
     primary: ['Supplier'],
@@ -161,15 +172,15 @@ const MUTATION_RULES: MutationRule[] = [
   {
     prefix: '/work/purchase-orders',
     primary: ['PurchaseOrder', 'PurchaseBill'],
-    related: ['Supplier', 'SupplierLedger', ...REPORTING],
+    related: ['Supplier', 'SupplierLedger', 'CashInHand', ...REPORTING],
     statusRelated: [...STOCK_TAGS], // receiving / cancelling moves stock; create, edit and delete do not
   },
-  { prefix: '/work/payments-out', primary: ['PaymentOut'], related: ['PurchaseOrder', 'PurchaseBill', 'Supplier', 'SupplierLedger', ...REPORTING] },
+  { prefix: '/work/payments-out', primary: ['PaymentOut'], related: ['PurchaseOrder', 'PurchaseBill', 'Supplier', 'SupplierLedger', 'CashInHand', ...REPORTING] },
   { prefix: '/commerce/purchase-requests', primary: ['PurchaseRequest'], related: ['Dashboard'] },
   {
     prefix: '/commerce/purchase-returns',
     primary: ['PurchaseReturn'],
-    related: ['PurchaseOrder', 'PurchaseBill', 'Supplier', 'SupplierLedger', ...STOCK_TAGS, ...REPORTING], // not PaymentOut
+    related: ['PurchaseOrder', 'PurchaseBill', 'Supplier', 'SupplierLedger', 'CashInHand', ...STOCK_TAGS, ...REPORTING], // not PaymentOut
   },
   {
     prefix: '/commerce/customers',
@@ -182,10 +193,21 @@ const MUTATION_RULES: MutationRule[] = [
   { prefix: '/commerce/proformas', primary: ['ProformaInvoice'], related: ['Dashboard'], convertRelated: [...SALES_DOC_CHAIN, ...STOCK_TAGS, ...CUSTOMER_MONEY, 'SalesReport'] },
   { prefix: '/commerce/orders', primary: ['SaleOrder'], related: ['Dashboard'], convertRelated: [...SALES_DOC_CHAIN, ...STOCK_TAGS, ...CUSTOMER_MONEY, 'SalesReport'] },
   { prefix: '/commerce/challans', primary: ['DeliveryChallan'], related: ['Dashboard'], convertRelated: [...SALES_DOC_CHAIN, ...STOCK_TAGS, ...CUSTOMER_MONEY, 'SalesReport'] },
-  { prefix: '/commerce/invoices', primary: ['SalesInvoice'], related: [...STOCK_TAGS, ...CUSTOMER_MONEY, ...REPORTING] }, // not PaymentIn
-  { prefix: '/commerce/payments-in', primary: ['PaymentIn'], related: ['SalesInvoice', ...CUSTOMER_MONEY, ...REPORTING] },
-  { prefix: '/commerce/returns', primary: ['SalesReturn'], related: ['SalesInvoice', ...STOCK_TAGS, ...CUSTOMER_MONEY, ...REPORTING] },
-  { prefix: '/commerce/collections', primary: ['Collection'], related: ['Customer', 'CustomerLedger', 'SalesInvoice', 'PaymentIn', 'SalesRepresentative', 'Dashboard'] },
+  { prefix: '/commerce/invoices', primary: ['SalesInvoice'], related: [...STOCK_TAGS, ...CUSTOMER_MONEY, 'CashInHand', ...REPORTING] }, // not PaymentIn
+  { prefix: '/commerce/payments-in', primary: ['PaymentIn'], related: ['SalesInvoice', ...CUSTOMER_MONEY, 'CashInHand', ...REPORTING] },
+  { prefix: '/commerce/returns', primary: ['SalesReturn'], related: ['SalesInvoice', ...STOCK_TAGS, ...CUSTOMER_MONEY, 'CashInHand', ...REPORTING] },
+  { prefix: '/commerce/collections', primary: ['Collection'], related: ['Customer', 'CustomerLedger', 'SalesInvoice', 'PaymentIn', 'SalesRepresentative', 'CashInHand', 'Dashboard'] },
+  { prefix: '/firms', primary: ['Firm'], related: ['Dashboard'] },
+  { prefix: '/commerce/cash-in-hand', primary: ['CashInHand'], related: ['BankAccount', ...REPORTING] },
+  { prefix: '/platform/organization-banks', primary: ['BankAccount'], related: ['CashInHand', 'Dashboard'] },
+  { prefix: '/settings/general', primary: ['GeneralSetting'], related: [] },
+  { prefix: '/settings/item', primary: ['ItemSetting'], related: ['Product'] },
+  { prefix: '/settings/taxes', primary: ['TaxSetting'], related: ['TaxRate'] },
+  { prefix: '/settings/tax-rates', primary: ['TaxRate'], related: ['TaxSetting', 'Product'] },
+  { prefix: '/settings/numbering', primary: ['NumberingSetting'], related: [] },
+  { prefix: '/settings/account', primary: ['AccountSetting'], related: ['User'] },
+  { prefix: '/settings/staff', primary: ['Staff'], related: ['ActivityLog'] },
+  { prefix: '/settings', primary: ['Setting'], related: [] },
 
   // ---- Client Management (platform / CRM). `primary` = the touched record + its list; `related` = by type. ----
   { prefix: '/platform/organizations', primary: ['Organization'], related: ['PlatformClient', 'OrgSubscription', 'Branch', 'PlatformDashboard'] },

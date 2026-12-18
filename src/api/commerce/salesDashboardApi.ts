@@ -1,14 +1,8 @@
 import { baseClient, baseApi } from '../baseApi';
 import {
   SalesDashboardApiResponse,
-  SalesDashboardModulesParams,
-  SalesDashboardModulesData,
-  SalesDashboardLowStockParams,
-  SalesDashboardLowStockData,
-  SalesDashboardTopProductsParams,
-  SalesDashboardTopProductsData,
-  SalesDashboardRecentTransactionsParams,
-  SalesDashboardRecentTransactionsData,
+  SalesDashboardData,
+  SalesDashboardParams,
 } from './salesDashboardTypes';
 
 export * from './salesDashboardTypes';
@@ -16,15 +10,26 @@ export * from './salesDashboardTypes';
 /**
  * Builds clean query parameters object omitting empty/undefined values
  */
-const buildSalesDashboardParams = (params?: Record<string, any>): Record<string, any> => {
+export const buildSalesDashboardParams = (params?: SalesDashboardParams): Record<string, any> => {
   const queryParams: Record<string, any> = {};
   if (!params) return queryParams;
 
   if (params.period) queryParams.period = params.period;
   if (params.from) queryParams.from = params.from;
   if (params.to) queryParams.to = params.to;
+  if (params.include !== undefined && params.include !== null) {
+    const includeStr = Array.isArray(params.include)
+      ? params.include.filter(Boolean).join(',')
+      : String(params.include).trim();
+    if (includeStr) queryParams.include = includeStr;
+  }
+  if (params.months !== undefined && params.months !== null && String(params.months).trim()) {
+    queryParams.months = String(params.months).trim();
+  }
   if (params.limit !== undefined && params.limit !== null) queryParams.limit = params.limit;
-  if (params.type) queryParams.type = params.type;
+  if (params.recentLimit !== undefined && params.recentLimit !== null) {
+    queryParams.recentLimit = params.recentLimit;
+  }
   if (params.organization_id) queryParams.organization_id = params.organization_id;
   if (params.organizationId) queryParams.organization_id = params.organizationId;
   if (params.sub_organization_id) queryParams.sub_organization_id = params.sub_organization_id;
@@ -36,61 +41,19 @@ const buildSalesDashboardParams = (params?: Record<string, any>): Record<string,
 };
 
 // =========================================================================
-// Direct Axios Service for Sales Dashboard
+// Direct Axios Service for Unified Sales Dashboard
 // =========================================================================
 
 export const salesDashboardApi = {
   /**
-   * Row 3: Module cards (Inventory, Sales Hub, Purchase, Sale Report)
-   * GET /commerce/sales/dashboard/modules
+   * Whole sales dashboard in one call
+   * GET /commerce/sales/dashboard
    */
-  getModules: async (
-    params?: SalesDashboardModulesParams
-  ): Promise<SalesDashboardApiResponse<SalesDashboardModulesData>> => {
-    const response = await baseClient.get<SalesDashboardApiResponse<SalesDashboardModulesData>>(
-      '/commerce/sales/dashboard/modules',
-      { params: buildSalesDashboardParams(params) }
-    );
-    return response.data;
-  },
-
-  /**
-   * Row 4: Inventory Stock Health & Critical Reorder
-   * GET /commerce/sales/dashboard/low-stock
-   */
-  getLowStock: async (
-    params?: SalesDashboardLowStockParams
-  ): Promise<SalesDashboardApiResponse<SalesDashboardLowStockData>> => {
-    const response = await baseClient.get<SalesDashboardApiResponse<SalesDashboardLowStockData>>(
-      '/commerce/sales/dashboard/low-stock',
-      { params: buildSalesDashboardParams(params) }
-    );
-    return response.data;
-  },
-
-  /**
-   * Row 4: Top Revenue Drivers (Products)
-   * GET /commerce/sales/dashboard/top-products
-   */
-  getTopProducts: async (
-    params?: SalesDashboardTopProductsParams
-  ): Promise<SalesDashboardApiResponse<SalesDashboardTopProductsData>> => {
-    const response = await baseClient.get<SalesDashboardApiResponse<SalesDashboardTopProductsData>>(
-      '/commerce/sales/dashboard/top-products',
-      { params: buildSalesDashboardParams(params) }
-    );
-    return response.data;
-  },
-
-  /**
-   * Row 5: Recent Operations & Transactions
-   * GET /commerce/sales/dashboard/recent-transactions
-   */
-  getRecentTransactions: async (
-    params?: SalesDashboardRecentTransactionsParams
-  ): Promise<SalesDashboardApiResponse<SalesDashboardRecentTransactionsData>> => {
-    const response = await baseClient.get<SalesDashboardApiResponse<SalesDashboardRecentTransactionsData>>(
-      '/commerce/sales/dashboard/recent-transactions',
+  getDashboard: async (
+    params?: SalesDashboardParams
+  ): Promise<SalesDashboardApiResponse<SalesDashboardData>> => {
+    const response = await baseClient.get<SalesDashboardApiResponse<SalesDashboardData>>(
+      '/commerce/sales/dashboard',
       { params: buildSalesDashboardParams(params) }
     );
     return response.data;
@@ -98,61 +61,26 @@ export const salesDashboardApi = {
 };
 
 // =========================================================================
-// RTK Query Injected Endpoints for Commerce Sales Dashboard
+// RTK Query Injected Endpoint for Unified Commerce Sales Dashboard
 // =========================================================================
 
 export const salesDashboardEndpoints = baseApi.injectEndpoints({
   endpoints: (builder) => ({
-    getSalesDashboardModules: builder.query<
-      SalesDashboardApiResponse<SalesDashboardModulesData>,
-      SalesDashboardModulesParams | void
+    getSalesDashboard: builder.query<
+      SalesDashboardApiResponse<SalesDashboardData>,
+      SalesDashboardParams | void
     >({
       query: (params) => ({
-        url: '/commerce/sales/dashboard/modules',
-        params: buildSalesDashboardParams(params || {}),
+        url: '/commerce/sales/dashboard',
+        params: buildSalesDashboardParams(params || undefined),
       }),
-      providesTags: [{ type: 'Dashboard', id: 'SALES_MODULES' }],
-    }),
-
-    getSalesDashboardLowStock: builder.query<
-      SalesDashboardApiResponse<SalesDashboardLowStockData>,
-      SalesDashboardLowStockParams | void
-    >({
-      query: (params) => ({
-        url: '/commerce/sales/dashboard/low-stock',
-        params: buildSalesDashboardParams(params || {}),
-      }),
-      providesTags: [{ type: 'Dashboard', id: 'SALES_LOW_STOCK' }],
-    }),
-
-    getSalesDashboardTopProducts: builder.query<
-      SalesDashboardApiResponse<SalesDashboardTopProductsData>,
-      SalesDashboardTopProductsParams | void
-    >({
-      query: (params) => ({
-        url: '/commerce/sales/dashboard/top-products',
-        params: buildSalesDashboardParams(params || {}),
-      }),
-      providesTags: [{ type: 'Dashboard', id: 'SALES_TOP_PRODUCTS' }],
-    }),
-
-    getSalesDashboardRecentTransactions: builder.query<
-      SalesDashboardApiResponse<SalesDashboardRecentTransactionsData>,
-      SalesDashboardRecentTransactionsParams | void
-    >({
-      query: (params) => ({
-        url: '/commerce/sales/dashboard/recent-transactions',
-        params: buildSalesDashboardParams(params || {}),
-      }),
-      providesTags: [{ type: 'Dashboard', id: 'SALES_RECENT_TRANSACTIONS' }],
+      providesTags: (_result, _error, params) => [
+        'Dashboard',
+        { type: 'Dashboard', id: `SALES_DASHBOARD_${(params && params.months) || '6'}` },
+      ],
     }),
   }),
   overrideExisting: false,
 });
 
-export const {
-  useGetSalesDashboardModulesQuery,
-  useGetSalesDashboardLowStockQuery,
-  useGetSalesDashboardTopProductsQuery,
-  useGetSalesDashboardRecentTransactionsQuery,
-} = salesDashboardEndpoints;
+export const { useGetSalesDashboardQuery } = salesDashboardEndpoints;

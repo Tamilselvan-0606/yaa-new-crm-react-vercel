@@ -33,6 +33,7 @@ export interface CommonTableColumn {
   colSpan?: number;
   rowSpan?: number;
   hideIcon?: boolean;
+  wrap?: boolean;
 }
 
 export interface CommonTableHeadProps {
@@ -46,7 +47,7 @@ export interface CommonTableHeadProps {
  */
 export const getHeadingIcon = (label: string): LucideIcon | null => {
   if (!label || typeof label !== "string") return null;
-  const l = label.toLowerCase().trim();
+  const l = label.toLowerCase().replace(/\s+/g, " ").trim();
 
   // Serial Number / Index
   if (
@@ -215,6 +216,7 @@ export const getHeadingIcon = (label: string): LucideIcon | null => {
     l.includes("mrr") ||
     l.includes("refund") ||
     l.includes("collected") ||
+    l.includes("collection") ||
     l.includes("value") ||
     l.includes("tax") ||
     l.includes("est.")
@@ -269,6 +271,7 @@ export const CommonTableTh: React.FC<{
   colSpan?: number;
   rowSpan?: number;
   hideIcon?: boolean;
+  wrap?: boolean;
   children?: React.ReactNode;
 }> = ({
   label,
@@ -280,6 +283,7 @@ export const CommonTableTh: React.FC<{
   colSpan,
   rowSpan,
   hideIcon = false,
+  wrap = false,
   children,
 }) => {
   const IconComponent = icon !== undefined ? icon : getHeadingIcon(label);
@@ -324,7 +328,11 @@ export const CommonTableTh: React.FC<{
       colSpan={colSpan}
       rowSpan={rowSpan}
       style={{ width, minWidth }}
-      className={`py-3.5 px-3 sm:px-4 border-r border-[#4309A2]/70 whitespace-nowrap text-white font-bold uppercase text-[11px] sm:text-[12px] tracking-wider select-none ${
+      className={`py-3 px-2.5 sm:px-3 border-r border-[#4309A2]/70 ${
+        wrap || className.includes("whitespace-normal")
+          ? "whitespace-normal leading-tight"
+          : "whitespace-nowrap"
+      } text-white font-bold uppercase text-[11px] sm:text-[12px] tracking-wider select-none ${
         determinedAlign === "right"
           ? "text-right"
           : determinedAlign === "center"
@@ -336,7 +344,16 @@ export const CommonTableTh: React.FC<{
         children
       ) : (
         <div className={alignContainerClass}>
-          <span>{label}</span>
+          <span className={wrap ? "leading-snug" : undefined}>
+            {label.includes("\n")
+              ? label.split("\n").map((line, i) => (
+                  <React.Fragment key={i}>
+                    {i > 0 && <br />}
+                    {line}
+                  </React.Fragment>
+                ))
+              : label}
+          </span>
           {!hideIcon && IconComponent && (
             <IconComponent className="w-3.5 h-3.5 text-purple-200 opacity-85 shrink-0" />
           )}
@@ -374,6 +391,7 @@ export const CommonTableHead: React.FC<CommonTableHeadProps> = ({
               colSpan={colObj.colSpan}
               rowSpan={colObj.rowSpan}
               hideIcon={colObj.hideIcon}
+              wrap={colObj.wrap}
             />
           );
         })}

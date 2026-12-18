@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { parseNumericValue } from './validation';
+import { normalizeKnownBackendMessage } from './apiErrorMessage';
 
 /**
  * Shared form-validation layer for Sale Management forms that are NOT driven by React Hook Form
@@ -617,6 +618,13 @@ interface ApiFieldIssue {
 
 const readApiPayload = (err: any) => err?.response?.data ?? err?.data ?? null;
 
+const STOCK_ERROR_CODES = new Set([
+  'NEGATIVE_STOCK_DISALLOWED',
+  'INSUFFICIENT_BATCH_STOCK',
+  'INSUFFICIENT_STOCK',
+  'BATCH_EXPIRED',
+]);
+
 /**
  * Backend field errors, shaped like `{ error: { fields: [{ path: ['items', 0, 'quantity'], message }] } }`.
  * Returns a map keyed by dotted path (`items.0.quantity`). Callers map these keys to their form keys.
@@ -628,10 +636,49 @@ export const extractApiFieldErrors = (err: any): FieldErrors => {
   if (!Array.isArray(list)) return out;
   for (const issue of list) {
     if (!issue || typeof issue !== 'object' || !issue.message) continue;
-    const key = Array.isArray(issue.path) ? issue.path.join('.') : issue.path || issue.field;
-    if (key && !(key in out)) out[String(key)] = String(issue.message);
+    const rawKey = Array.isArray(issue.path) ? issue.path.join('.') : issue.path || issue.field;
+    const key = rawKey ? String(rawKey).replace(/\[(\d+)\]/g, '.$1') : '';
+    const friendly =
+      normalizeKnownBackendMessage(issue.message, data?.error?.code, key) || String(issue.message);
+    if (key && !(key in out)) out[key] = friendly;
   }
   return out;
+};
+
+/** True when an API error response is a 422 stock / negative-stock / expired-batch rejection. */
+export const isStockRejectionApiError = (err: any): boolean => {
+  const data = readApiPayload(err);
+  const topCode = String(data?.error?.code || '').toUpperCase();
+  if (STOCK_ERROR_CODES.has(topCode)) return true;
+  const list: ApiFieldIssue[] | undefined = data?.error?.fields ?? data?.error?.details ?? data?.errors;
+  if (Array.isArray(list) && list.some((i) => STOCK_ERROR_CODES.has(String((i as any)?.code || '').toUpperCase()))) {
+    return true;
+  }
+  const msg = String(data?.error?.message ?? data?.message ?? err?.message ?? '');
+  return /(negative stock|insufficient|not enough|out of stock|exceeds available stock|batch.*expired|expired batch)/i.test(
+    msg,
+  );
+};
+
+/**
+ * Collects readable error messages for every failed line (Guide Section 6: when several lines fail or
+ * when confirming a draft without `items` in the body, display `fields[].message` instead of only a generic banner).
+ */
+export const extractApiStockErrorMessages = (err: any): string[] => {
+  const data = readApiPayload(err);
+  const list: ApiFieldIssue[] | undefined = data?.error?.fields ?? data?.error?.details ?? data?.errors;
+  const msgs: string[] = [];
+  if (Array.isArray(list)) {
+    for (const issue of list) {
+      const m = String(issue?.message || '').trim();
+      if (m && !msgs.includes(m)) msgs.push(m);
+    }
+  }
+  if (msgs.length === 0) {
+    const top = String(data?.error?.message || data?.message || '').trim();
+    if (top) msgs.push(top);
+  }
+  return msgs;
 };
 
 /** "receiptNo" -> "receipt number", "invoiceDate" -> "invoice date", ["items", 1, "quantity"] -> "item 2 quantity". */
@@ -659,6 +706,10 @@ export const humanizeFieldPath = (path: Array<string | number> | string | undefi
 
 /** Turns one backend (zod-style) field message into a plain sentence about that field. */
 export const friendlyFieldMessage = (path: Array<string | number> | string | undefined, message: string): string => {
+  const leafField = Array.isArray(path) ? String(path[path.length - 1] ?? '') : String(path ?? '').split('.').pop();
+  const known = normalizeKnownBackendMessage(message, undefined, leafField);
+  if (known) return known;
+
   const label = humanizeFieldPath(path);
   const cap = label.charAt(0).toUpperCase() + label.slice(1);
   const m = String(message || "").trim();
@@ -718,6 +769,9 @@ export const getApiErrorMessage = (err: any, fallback = 'Something went wrong. P
   }
   if (status && status >= 500) return fallback;
 
+  const knownTop = normalizeKnownBackendMessage(raw, data?.error?.code);
+  if (knownTop) return knownTop;
+
   // A generic "Invalid request" with field details: say which field is wrong, in plain words.
   const issues: ApiFieldIssue[] = Array.isArray(data?.error?.fields) ? data.error.fields : [];
   if (issues.length > 0 && (!raw || GENERIC_BACKEND_MESSAGES.test(raw.trim()) || /^invalid request/i.test(raw))) {
@@ -733,6 +787,35 @@ export const getApiErrorMessage = (err: any, fallback = 'Something went wrong. P
     return raw.replace(/\s*\([^)]*:[^)]*\)\s*$/, '').trim() || fallback;
   }
   return fallback;
+};
+
+/**
+ * Ensures a GST/tax rate is chosen whenever any active price field uses "Included" ("With Tax").
+ */
+export const checkIncludedTaxRateRequirement = (params: {
+  itemWiseTax?: boolean;
+  taxRate?: string | null;
+  salePriceTaxType?: string | null;
+  hasWholesale?: boolean;
+  wholesaleTaxType?: string | null;
+  purchasePriceTaxType?: string | null;
+}): string | null => {
+  if (!params.itemWiseTax) return null;
+  const tax = String(params.taxRate ?? '').trim();
+  if (tax && !/^none$/i.test(tax)) return null;
+
+  const includedLabels: string[] = [];
+  if (params.salePriceTaxType === 'Included') includedLabels.push('Sale Price');
+  if (params.hasWholesale && params.wholesaleTaxType === 'Included') includedLabels.push('Wholesale Price');
+  if (params.purchasePriceTaxType === 'Included') includedLabels.push('Purchase Price');
+
+  if (includedLabels.length === 0) return null;
+  if (includedLabels.length === 1) {
+    return `Please select a tax rate in Taxes because ${includedLabels[0]} is set to "With Tax".`;
+  }
+  const last = includedLabels[includedLabels.length - 1];
+  const rest = includedLabels.slice(0, -1).join(', ');
+  return `Please select a tax rate in Taxes because ${rest} and ${last} are set to "With Tax".`;
 };
 
 /** `later` must be strictly after `earlier` (the same day is not allowed), e.g. expiry date vs manufacturing date. */

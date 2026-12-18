@@ -103,6 +103,30 @@ export const cleanProductImage = (img?: string | null): string | undefined => {
   return trimmed;
 };
 
+export const normalizeApiProduct = <T extends Record<string, any>>(p: T): T => {
+  if (!p || typeof p !== 'object') return p;
+  const resolvedName = p.productName || p.name || p.title || '';
+  const resolvedCode = p.productCode || p.sku || p.code || '';
+  const resolvedSale = p.salePrice ?? p.sellingPrice;
+  const resolvedPurchase = p.purchasePrice ?? p.costPrice;
+  const resolvedStock = p.currentStock ?? p.inStock ?? p.openingStock;
+
+  return {
+    ...p,
+    ...(resolvedName ? { productName: resolvedName, name: p.name || resolvedName } : {}),
+    ...(resolvedCode ? { productCode: resolvedCode, sku: p.sku || resolvedCode } : {}),
+    ...(resolvedSale !== undefined && resolvedSale !== null
+      ? { salePrice: Number(resolvedSale), sellingPrice: p.sellingPrice ?? Number(resolvedSale) }
+      : {}),
+    ...(resolvedPurchase !== undefined && resolvedPurchase !== null
+      ? { purchasePrice: Number(resolvedPurchase), costPrice: p.costPrice ?? Number(resolvedPurchase) }
+      : {}),
+    ...(resolvedStock !== undefined && resolvedStock !== null
+      ? { currentStock: Number(resolvedStock), inStock: p.inStock ?? Number(resolvedStock) }
+      : {}),
+  };
+};
+
 /**
  * Robustly unpacks product or stock arrays from diverse backend API response envelopes
  */
@@ -332,12 +356,15 @@ export const productEndpoints = baseApi.injectEndpoints({
         const shouldFilterActive = Boolean(
           arg && (arg.activeOnly || String(arg.status || '').toLowerCase() === 'active')
         );
-        if (shouldFilterActive && Array.isArray(response?.data)) {
+        if (Array.isArray(response?.data)) {
+          const normalized = response.data.map(normalizeApiProduct);
           return {
             ...response,
-            data: response.data.filter(
-              (p: any) => String(p?.status || 'Active').toLowerCase() !== 'inactive'
-            ),
+            data: shouldFilterActive
+              ? normalized.filter(
+                  (p: any) => String(p?.status || 'Active').toLowerCase() !== 'inactive'
+                )
+              : normalized,
           };
         }
         return response;
@@ -374,7 +401,7 @@ export const productEndpoints = baseApi.injectEndpoints({
         if (result.error) return { error: result.error as any };
         return { data: result.data as ProductSingleResponse };
       },
-      invalidatesTags: [{ type: 'Product', id: 'LIST' }, { type: 'Stock', id: 'LIST' }],
+      invalidatesTags: [{ type: 'Product', id: 'LIST' }, { type: 'Stock', id: 'LIST' }, 'Dashboard', 'SalesReport'],
     }),
 
     updateCommerceProduct: builder.mutation<ProductSingleResponse, { id: string; payload: UpdateProductPayload }>({
@@ -387,6 +414,8 @@ export const productEndpoints = baseApi.injectEndpoints({
         { type: 'Product', id },
         { type: 'Product', id: 'LIST' },
         { type: 'Stock', id: 'LIST' },
+        'Dashboard',
+        'SalesReport',
       ],
     }),
 
@@ -400,6 +429,8 @@ export const productEndpoints = baseApi.injectEndpoints({
         { type: 'Product', id },
         { type: 'Product', id: 'LIST' },
         { type: 'Stock', id: 'LIST' },
+        'Dashboard',
+        'SalesReport',
       ],
     }),
 
@@ -408,7 +439,7 @@ export const productEndpoints = baseApi.injectEndpoints({
         url: `/commerce/products/${encodeURIComponent(id)}`,
         method: 'DELETE',
       }),
-      invalidatesTags: [{ type: 'Product', id: 'LIST' }, { type: 'Stock', id: 'LIST' }],
+      invalidatesTags: [{ type: 'Product', id: 'LIST' }, { type: 'Stock', id: 'LIST' }, 'Dashboard', 'SalesReport'],
     }),
 
     bulkUpdateProductStatus: builder.mutation<BulkProductStatusResponse, BulkProductStatusPayload>({
@@ -417,7 +448,7 @@ export const productEndpoints = baseApi.injectEndpoints({
         method: 'PATCH',
         body: payload,
       }),
-      invalidatesTags: [{ type: 'Product', id: 'LIST' }],
+      invalidatesTags: [{ type: 'Product', id: 'LIST' }, 'Dashboard', 'SalesReport'],
     }),
 
     bulkUpdateProducts: builder.mutation<BulkUpdateProductsResponse, BulkUpdateProductsPayload>({
@@ -426,7 +457,7 @@ export const productEndpoints = baseApi.injectEndpoints({
         method: 'PUT',
         body: payload,
       }),
-      invalidatesTags: [{ type: 'Product', id: 'LIST' }, { type: 'Stock', id: 'LIST' }],
+      invalidatesTags: [{ type: 'Product', id: 'LIST' }, { type: 'Stock', id: 'LIST' }, 'Dashboard', 'SalesReport'],
     }),
   }),
   overrideExisting: false,
@@ -486,23 +517,24 @@ export const productApi = {
     });
     const shouldFilterActive =
       params?.activeOnly || String(params?.status || '').toLowerCase() === 'active';
-    if (shouldFilterActive) {
-      const res = response.data as any;
-      if (Array.isArray(res?.data)) {
-        res.data = res.data.filter(isProductActive);
-      }
-      if (Array.isArray(res?.items)) {
-        res.items = res.items.filter(isProductActive);
-      }
-      if (Array.isArray(res?.products)) {
-        res.products = res.products.filter(isProductActive);
-      }
-      if (Array.isArray(res)) {
-        return res.filter(isProductActive) as any;
-      }
-      return res;
+    const res = response.data as any;
+    const processList = (list: any[]) => {
+      const normalized = list.map(normalizeApiProduct);
+      return shouldFilterActive ? normalized.filter(isProductActive) : normalized;
+    };
+    if (Array.isArray(res?.data)) {
+      res.data = processList(res.data);
     }
-    return response.data;
+    if (Array.isArray(res?.items)) {
+      res.items = processList(res.items);
+    }
+    if (Array.isArray(res?.products)) {
+      res.products = processList(res.products);
+    }
+    if (Array.isArray(res)) {
+      return processList(res) as any;
+    }
+    return res;
   },
 
   /**

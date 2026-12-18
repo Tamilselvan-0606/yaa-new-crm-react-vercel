@@ -19,10 +19,13 @@ export const pickNumber = (...candidates: unknown[]): number | undefined => {
 };
 
 export interface CalculatedLineValues {
+  isWholesaleApplied?: boolean;
   grossAmount?: number;
   discountAmount?: number;
   taxableAmount?: number;
   taxAmount?: number;
+  apiDiscountAmount?: number;
+  apiTaxAmount?: number;
   cgst?: number;
   sgst?: number;
   igst?: number;
@@ -32,6 +35,8 @@ export interface CalculatedLineValues {
 
 /** Backend line breakdown: { grossAmount, discountAmount, taxableAmount, taxAmount, cgst, sgst, igst, lineTotal }. */
 export const readCalculatedLine = (it: any): CalculatedLineValues => ({
+  isWholesaleApplied:
+    typeof it?.isWholesaleApplied === 'boolean' ? it.isWholesaleApplied : undefined,
   grossAmount: pickNumber(it?.grossAmount, it?.gross),
   discountAmount: pickNumber(it?.discountAmount),
   taxableAmount: pickNumber(it?.taxableAmount, it?.taxable),
@@ -120,8 +125,11 @@ export const withCalculatedLine = <
     discountAmount: c.discountAmount ?? base.discountAmount,
     taxAmount: c.taxAmount ?? base.taxAmount,
     ...definedOnly({
+      isWholesaleApplied: c.isWholesaleApplied,
       grossAmount: c.grossAmount,
       taxableAmount: c.taxableAmount,
+      apiDiscountAmount: c.discountAmount,
+      apiTaxAmount: c.taxAmount,
       cgst: c.cgst,
       sgst: c.sgst,
       igst: c.igst,

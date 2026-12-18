@@ -33,7 +33,6 @@ export const collectionEndpoints = baseApi.injectEndpoints({
         if (params.salesRepresentativeId) queryParams.salesRepresentativeId = params.salesRepresentativeId;
         if (params.referenceDate || params.date) {
           queryParams.referenceDate = params.referenceDate || params.date;
-          queryParams.date = params.date || params.referenceDate;
         }
         return {
           url: '/commerce/collections/dashboard-metrics',
@@ -50,7 +49,7 @@ export const collectionEndpoints = baseApi.injectEndpoints({
       query: (params) => {
         const queryParams: Record<string, any> = {};
         if (params) {
-          if (params.tab && params.tab !== 'all' && params.tab !== 'ALL') queryParams.tab = params.tab;
+          if (params.tab) queryParams.tab = params.tab;
           if (params.search && params.search.trim()) queryParams.search = params.search.trim();
           if (params.salesRepresentativeId && params.salesRepresentativeId !== 'ALL') {
             queryParams.salesRepresentativeId = params.salesRepresentativeId;
@@ -67,19 +66,12 @@ export const collectionEndpoints = baseApi.injectEndpoints({
           }
           if (typeof params.page === 'number') {
             queryParams.page = params.page;
-            queryParams.page_no = params.page;
           }
           if (typeof params.limit === 'number') {
             queryParams.limit = params.limit;
-            queryParams.page_size = params.limit;
           } else if (typeof params.pageSize === 'number') {
             queryParams.limit = params.pageSize;
-            queryParams.pageSize = params.pageSize;
-            queryParams.page_size = params.pageSize;
           }
-          if (params.sub_organization_id) queryParams.sub_organization_id = params.sub_organization_id;
-          if (params.branch_id) queryParams.branch_id = params.branch_id;
-          if (params.product_id) queryParams.product_id = params.product_id;
         }
         return {
           url: '/commerce/collections/invoices',
@@ -118,7 +110,21 @@ export const collectionEndpoints = baseApi.injectEndpoints({
       providesTags: [{ type: 'Collection', id: 'ASSIGNMENTS_LIST' }, 'Customer', 'SalesRepresentative'],
     }),
 
-    assignCommerceCustomer: builder.mutation<{ success: boolean; message?: string }, AssignCustomerPayload>({
+    assignCommerceCustomer: builder.mutation<
+      {
+        success: boolean;
+        message?: string;
+        data?: {
+          invoicesUpdated?: number;
+          cascadedInvoiceCount?: number;
+          customerId?: string;
+          salesRepresentativeId?: string;
+          salesRepresentativeName?: string;
+          salesRepresentativeType?: string;
+        };
+      },
+      AssignCustomerPayload
+    >({
       query: (payload) => ({
         url: '/commerce/collections/assign-customer',
         method: 'POST',
@@ -269,26 +275,28 @@ export const collectionApi = {
     referenceDate?: string;
     date?: string;
   }): Promise<CommerceCollectionMetricsResponse> => {
-    const queryParams: Record<string, any> = {};
+    const dashboardQuery: Record<string, any> = {};
+    const aliasQuery: Record<string, any> = {};
     if (params?.salesRepresentativeId) {
-      queryParams.salesRepresentativeId = params.salesRepresentativeId;
+      dashboardQuery.salesRepresentativeId = params.salesRepresentativeId;
+      aliasQuery.salesRepresentativeId = params.salesRepresentativeId;
     }
     if (params?.referenceDate || params?.date) {
-      queryParams.referenceDate = params?.referenceDate || params?.date;
-      queryParams.date = params?.date || params?.referenceDate;
+      dashboardQuery.referenceDate = params.referenceDate || params.date;
+      aliasQuery.date = params.date || params.referenceDate;
     }
 
     try {
       const response = await baseClient.get<CommerceCollectionMetricsResponse>(
         '/commerce/collections/dashboard-metrics',
-        { params: queryParams }
+        { params: dashboardQuery }
       );
       return response.data;
     } catch {
       // Fallback to direct alias
       const response = await baseClient.get<CommerceCollectionMetricsResponse>(
         '/commerce/collections/metrics',
-        { params: queryParams }
+        { params: aliasQuery }
       );
       return response.data;
     }
@@ -296,68 +304,71 @@ export const collectionApi = {
 
   /**
    * Get receivable collection invoices with tab counts and filters
-   * GET /commerce/collections/invoices
+   * GET /commerce/collections/invoices (fallback: GET /commerce/collections)
    */
   getCollectionInvoices: async (
     params?: CollectionInvoicesParams
   ): Promise<CommerceCollectionInvoicesResponse> => {
-    const queryParams: Record<string, any> = {};
+    const invoicesQuery: Record<string, any> = {};
+    const directQuery: Record<string, any> = {};
     if (params) {
-      if (params.tab && params.tab !== 'all' && params.tab !== 'ALL') {
-        queryParams.tab = params.tab;
+      if (params.tab) {
+        invoicesQuery.tab = params.tab;
+        directQuery.tab = params.tab;
       }
       if (params.search && params.search.trim()) {
-        queryParams.search = params.search.trim();
+        invoicesQuery.search = params.search.trim();
+        directQuery.search = params.search.trim();
       }
       if (params.salesRepresentativeId && params.salesRepresentativeId !== 'ALL') {
-        queryParams.salesRepresentativeId = params.salesRepresentativeId;
+        invoicesQuery.salesRepresentativeId = params.salesRepresentativeId;
+        directQuery.salesRepresentativeId = params.salesRepresentativeId;
       }
       if (params.customerId && params.customerId !== 'ALL') {
-        queryParams.customerId = params.customerId;
+        invoicesQuery.customerId = params.customerId;
+        directQuery.customerId = params.customerId;
       }
       if (params.dueDateFilter && params.dueDateFilter !== 'ALL') {
-        queryParams.dueDateFilter = params.dueDateFilter;
+        invoicesQuery.dueDateFilter = params.dueDateFilter;
       }
       if (params.status && params.status !== 'ALL' && params.status !== 'All') {
-        queryParams.status = params.status;
+        invoicesQuery.status = params.status;
       }
       if (params.paymentStatus && params.paymentStatus !== 'ALL' && params.paymentStatus !== 'All') {
-        queryParams.paymentStatus = params.paymentStatus;
+        invoicesQuery.paymentStatus = params.paymentStatus;
       }
       if (typeof params.page === 'number') {
-        queryParams.page = params.page;
-        queryParams.page_no = params.page;
+        invoicesQuery.page = params.page;
+        directQuery.page = params.page;
       }
       if (typeof params.limit === 'number') {
-        queryParams.limit = params.limit;
-        queryParams.page_size = params.limit;
+        invoicesQuery.limit = params.limit;
+        directQuery.pageSize = params.limit;
       } else if (typeof params.pageSize === 'number') {
-        queryParams.limit = params.pageSize;
-        queryParams.pageSize = params.pageSize;
-        queryParams.page_size = params.pageSize;
+        invoicesQuery.limit = params.pageSize;
+        directQuery.pageSize = params.pageSize;
       }
-      if (params.sub_organization_id) {
-        queryParams.sub_organization_id = params.sub_organization_id;
-      }
-      if (params.branch_id) {
-        queryParams.branch_id = params.branch_id;
-      }
-      if (params.product_id) {
-        queryParams.product_id = params.product_id;
-      }
+      const orgScope = params.organization_id || params.organizationId;
+      if (orgScope) directQuery.organization_id = orgScope;
+      const subOrgScope = params.sub_organization_id || params.subOrganizationId;
+      if (subOrgScope) directQuery.sub_organization_id = subOrgScope;
+      const branchScope = params.branch_id || params.branchId;
+      if (branchScope) directQuery.branch_id = branchScope;
+      const productScope = params.product_id || params.productId;
+      if (productScope) directQuery.product_id = productScope;
     }
 
     try {
       const response = await baseClient.get<CommerceCollectionInvoicesResponse>(
         '/commerce/collections/invoices',
-        { params: queryParams }
+        { params: invoicesQuery }
       );
       return response.data;
     } catch {
       // Fallback to /commerce/collections
       const response = await baseClient.get<CommerceCollectionInvoicesResponse>(
         '/commerce/collections',
-        { params: queryParams }
+        { params: directQuery }
       );
       return response.data;
     }
@@ -396,7 +407,20 @@ export const collectionApi = {
    * Assign sales representative to customer
    * POST /commerce/collections/assign-customer
    */
-  assignCustomer: async (payload: AssignCustomerPayload): Promise<{ success: boolean; message?: string }> => {
+  assignCustomer: async (
+    payload: AssignCustomerPayload
+  ): Promise<{
+    success: boolean;
+    message?: string;
+    data?: {
+      invoicesUpdated?: number;
+      cascadedInvoiceCount?: number;
+      customerId?: string;
+      salesRepresentativeId?: string;
+      salesRepresentativeName?: string;
+      salesRepresentativeType?: string;
+    };
+  }> => {
     const response = await baseClient.post('/commerce/collections/assign-customer', payload);
     return response.data;
   },
@@ -469,7 +493,7 @@ export const collectionApi = {
   getCollectionHistory: async (params?: {
     search?: string;
     salesRepresentativeId?: string;
-    paymentMethod?: string;
+    paymentMethod?: 'Cash' | 'Bank Transfer' | 'UPI' | 'Cheque' | 'Card' | 'ALL' | string;
     fromDate?: string;
     toDate?: string;
     page?: number;

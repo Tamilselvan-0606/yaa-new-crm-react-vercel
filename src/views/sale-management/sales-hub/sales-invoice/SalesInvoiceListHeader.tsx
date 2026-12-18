@@ -5,6 +5,7 @@ import {
   Printer,
   BarChart2,
   Plus,
+  Settings,
 } from "lucide-react";
 import { Button } from "../../../../components/common/Button";
 
@@ -14,6 +15,7 @@ interface SalesInvoiceListHeaderProps {
   onPrintReport: () => void;
   onOpenSalesGraph: () => void;
   onAddInvoice: () => void;
+  onOpenSettings?: () => void;
 }
 
 /** Title banner and primary actions (reports, graph, add) of the Sales Invoice list. */
@@ -23,19 +25,20 @@ export const SalesInvoiceListHeader: React.FC<SalesInvoiceListHeaderProps> = ({
   onPrintReport,
   onOpenSalesGraph,
   onAddInvoice,
+  onOpenSettings,
 }) => {
   return (
-    <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-      <div className="flex items-center gap-3">
+    <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+      <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
         <div className="w-8 h-8 rounded-lg bg-[#33077C]/10 text-[#33077C] flex items-center justify-center font-bold shrink-0">
           <ShoppingCart className="w-4 h-4" />
         </div>
-        <div>
-          <div className="flex items-center gap-2.5">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2.5 flex-wrap">
             <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
               Sales Invoice
             </h1>
-            <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-purple-50 text-[#33077C] border border-purple-200">
+            <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-purple-50 text-[#33077C] border border-purple-200 shrink-0">
               {totalCount} total
             </span>
           </div>
@@ -46,7 +49,7 @@ export const SalesInvoiceListHeader: React.FC<SalesInvoiceListHeaderProps> = ({
         </div>
       </div>
 
-      <div className="flex items-center gap-3 self-end sm:self-auto flex-wrap">
+      <div className="flex flex-wrap md:flex-nowrap items-center gap-2 sm:gap-2.5 w-full xl:w-auto xl:justify-end shrink-0">
         <Button
           variant="secondary"
           size="md"
@@ -86,6 +89,21 @@ export const SalesInvoiceListHeader: React.FC<SalesInvoiceListHeaderProps> = ({
         >
           Add Invoice
         </Button>
+
+        {onOpenSettings && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              onOpenSettings();
+            }}
+            className="p-2 text-slate-500 hover:text-[#33077C] hover:bg-purple-50 rounded-xl transition-all cursor-pointer active:scale-95 shrink-0"
+            title="Sale Invoice Settings"
+          >
+            <Settings className="w-5 h-5 stroke-[2] pointer-events-none" />
+          </button>
+        )}
       </div>
     </div>
   );

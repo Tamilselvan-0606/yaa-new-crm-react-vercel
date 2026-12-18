@@ -28,7 +28,7 @@ import {
 import { api } from '../../services/api';
 import { Branch } from '../../types';
 import { normalizeSuite, readSuiteMap } from '../../utils/branchSuite';
-import { subOrganizationApi, branchApi, clientProductApi, getStoredOrganizationId } from '../../api';
+import { subOrganizationApi, branchApi, clientProductApi, getStoredOrganizationId, commerceInvoiceApi } from '../../api';
 import { useActiveOrgType } from '../../hooks/useActiveOrgType';
 import { formatDateTimeAmPm } from '../../api/platform/adminNotificationApi';
 
@@ -180,6 +180,8 @@ export const Header: React.FC<HeaderProps> = ({
     currentUser?.email?.toLowerCase() === 'orgsuperadmin@gmail.com';
 
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
+  const [notifTab, setNotifTab] = useState<'app' | 'transactions'>('app');
+  const [recentTxnNotifs, setRecentTxnNotifs] = useState<Array<{ id: string; no: string; party: string; amount: number; date: string }>>([]);
   const [isUserSwitcherOpen, setIsUserSwitcherOpen] = useState(false);
   const [isBranchDropdownOpen, setIsBranchDropdownOpen] = useState(false);
   const [isSubOrgDropdownOpen, setIsSubOrgDropdownOpen] = useState(false);
@@ -784,24 +786,26 @@ export const Header: React.FC<HeaderProps> = ({
   }, [selectedSubOrg, selectedBranch, selectedProduct, currentSubOrgId, currentBranchId, currentProductId, isSalesMode, isSuperAdmin]);
 
   const filterButtons = (
-    <div className="flex items-center gap-1.5 shrink-0">
+    <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
       <button
         type="button"
         onClick={handleApplyFilters}
-        className="inline-flex items-center gap-1 h-8 sm:h-9 px-2.5 sm:px-3 bg-[#33077C] hover:bg-[#4309A2] text-white text-xs font-semibold rounded-lg transition-colors cursor-pointer"
+        className="inline-flex items-center gap-1.5 h-8 sm:h-9 px-2.5 md:px-3 bg-[#33077C] hover:bg-[#4309A2] text-white text-xs font-semibold rounded-lg transition-colors cursor-pointer"
         title="Apply the selected sub-organization, branch and product"
+        aria-label="Apply filters"
       >
-        <CheckCircle2 className="w-3.5 h-3.5" />
-        <span>Apply</span>
+        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+        <span className="hidden md:inline">Apply</span>
       </button>
       <button
         type="button"
         onClick={handleResetFilters}
-        className="inline-flex items-center gap-1 h-8 sm:h-9 px-2.5 sm:px-3 bg-white hover:bg-slate-50 border border-slate-200 text-slate-600 text-xs font-semibold rounded-lg transition-colors cursor-pointer"
+        className="inline-flex items-center gap-1.5 h-8 sm:h-9 px-2.5 md:px-3 bg-white hover:bg-slate-50 border border-slate-200 text-slate-600 text-xs font-semibold rounded-lg transition-colors cursor-pointer"
         title="Reset to All"
+        aria-label="Reset filters"
       >
-        <RotateCcw className="w-3.5 h-3.5" />
-        <span>Reset</span>
+        <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+        <span className="hidden md:inline">Reset</span>
       </button>
     </div>
   );
@@ -1007,8 +1011,10 @@ export const Header: React.FC<HeaderProps> = ({
     if (path.startsWith('/sale-management/purchase/payment-out') || currentTab === 'purchase-payment-out') return 'Payment Out';
     if (path.startsWith('/sale-management/purchase/expense') || currentTab === 'purchase-expense' || currentTab === 'billing-purchase-expense') return 'Expense';
 
-    // Sale Management - Reports
+    // Sale Management - Reports & Extended Modules
     if (path.startsWith('/sale-management/reports') || currentTab === 'sm-reports') return 'Sale Report';
+    if (path.startsWith('/sale-management/cash-bank/accounts')) return 'Bank Accounts';
+    if (path.startsWith('/sale-management/cash-bank/cash')) return 'Cash In-Hand';
 
     return 'Dashboard';
   };
@@ -1033,10 +1039,10 @@ export const Header: React.FC<HeaderProps> = ({
   return (
     <header
       id="app-header"
-      className="h-16 bg-white border-b border-[#E2E8F0] flex items-center justify-between px-3 sm:px-6 lg:px-8 shrink-0 z-20 sticky top-0 print:hidden gap-2"
+      className="h-16 bg-white border-b border-[#E2E8F0] flex items-center justify-between px-2.5 sm:px-6 lg:px-8 shrink-0 z-20 sticky top-0 print:hidden gap-1.5 sm:gap-2"
     >
-      {/* Left: Mobile Toggle & Clean Page Title */}
-      <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+      {/* Left: Mobile Toggle */}
+      <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 shrink">
         {onToggleSidebar && (
           <button
             onClick={onToggleSidebar}
@@ -1046,14 +1052,10 @@ export const Header: React.FC<HeaderProps> = ({
             <Menu className="w-5 h-5" />
           </button>
         )}
-
-        <h1 className="text-sm sm:text-lg font-bold text-[#0F172A] tracking-tight truncate">
-          {getPageTitle()}
-        </h1>
       </div>
 
       {/* Right: Organization Selector, Branch Selector, Notification Bell & User Avatar */}
-      <div className="flex items-center gap-1 sm:gap-2.5 lg:gap-3 shrink-0 justify-end">
+      <div className="flex items-center gap-1 sm:gap-2 lg:gap-3 shrink-0 justify-end min-w-0">
 
         {/* Organisation Admin Header Filters: Sub-Org Dropdown, Branch Dropdown, Products Dropdown (Client only) */}
         {isOrgSuperAdmin || isOrgAdmin ? (
@@ -1064,10 +1066,10 @@ export const Header: React.FC<HeaderProps> = ({
                 id="suborg-selector-button"
                 type="button"
                 onClick={() => setIsSubOrgDropdownOpen(!isSubOrgDropdownOpen)}
-                className="inline-flex items-center gap-1 sm:gap-1.5 h-9 sm:h-10 px-2 sm:px-3 bg-transparent hover:bg-slate-100/70 active:scale-[0.98] transition-all duration-150 cursor-pointer select-none text-xs sm:text-[13px] font-semibold text-slate-700 rounded-xl"
+                className="inline-flex items-center gap-0.5 sm:gap-1.5 h-8 sm:h-10 px-1.5 sm:px-3 bg-transparent hover:bg-slate-100/70 active:scale-[0.98] transition-all duration-150 cursor-pointer select-none text-xs sm:text-[13px] font-semibold text-slate-700 rounded-xl"
                 title="Select Sub-Organization"
               >
-                <span className="whitespace-nowrap truncate max-w-[72px] sm:max-w-[130px] xl:max-w-none">
+                <span className="whitespace-nowrap truncate max-w-[55px] xs:max-w-[75px] sm:max-w-[130px] xl:max-w-none">
                   <span className="hidden xl:inline text-slate-500 font-normal">Sub Org: </span>
                   <span className="text-slate-700 font-semibold">{selectedSubOrg}</span>
                 </span>
@@ -1078,7 +1080,7 @@ export const Header: React.FC<HeaderProps> = ({
 
               {isSubOrgDropdownOpen && (
                 <div
-                  className="absolute top-full mt-1.5 right-0 min-w-[190px] max-w-[calc(100vw-1.5rem)] bg-white shadow-xl border border-slate-200 p-1 z-50 overflow-hidden space-y-0.5 rounded-xl max-h-72 overflow-y-auto"
+                  className="absolute top-full mt-1.5 left-0 sm:left-auto sm:right-0 min-w-[190px] max-w-[calc(100vw-1.5rem)] bg-white shadow-xl border border-slate-200 p-1 z-50 overflow-hidden space-y-0.5 rounded-xl max-h-72 overflow-y-auto"
                 >
                   {subOrgOptions.map((sub) => {
                     const isActive =
@@ -1111,10 +1113,10 @@ export const Header: React.FC<HeaderProps> = ({
                 id="branch-selector-button"
                 type="button"
                 onClick={() => setIsBranchDropdownOpen(!isBranchDropdownOpen)}
-                className="inline-flex items-center gap-1 sm:gap-1.5 h-9 sm:h-10 px-2 sm:px-3 bg-transparent hover:bg-slate-100/70 active:scale-[0.98] transition-all duration-150 cursor-pointer select-none text-xs sm:text-[13px] font-semibold text-slate-700 rounded-xl"
+                className="inline-flex items-center gap-0.5 sm:gap-1.5 h-8 sm:h-10 px-1.5 sm:px-3 bg-transparent hover:bg-slate-100/70 active:scale-[0.98] transition-all duration-150 cursor-pointer select-none text-xs sm:text-[13px] font-semibold text-slate-700 rounded-xl"
                 title="Switch Branch"
               >
-                <span className="whitespace-nowrap truncate max-w-[64px] sm:max-w-[100px] xl:max-w-none">
+                <span className="whitespace-nowrap truncate max-w-[50px] xs:max-w-[70px] sm:max-w-[100px] xl:max-w-none">
                   <span className="hidden xl:inline text-slate-500 font-normal">Branch: </span>
                   <span className="text-slate-700 font-semibold">{selectedBranch}</span>
                 </span>
@@ -1125,7 +1127,7 @@ export const Header: React.FC<HeaderProps> = ({
 
               {isBranchDropdownOpen && (
                 <div
-                  className="absolute top-full mt-1.5 right-0 min-w-[170px] max-w-[calc(100vw-1.5rem)] bg-white shadow-xl border border-slate-200 p-1 z-50 overflow-hidden space-y-0.5 rounded-xl max-h-72 overflow-y-auto"
+                  className="absolute top-full mt-1.5 left-0 sm:left-auto sm:right-0 min-w-[170px] max-w-[calc(100vw-1.5rem)] bg-white shadow-xl border border-slate-200 p-1 z-50 overflow-hidden space-y-0.5 rounded-xl max-h-72 overflow-y-auto"
                 >
                   {branchOptions.map((b) => {
                     const isActive =
@@ -1174,7 +1176,7 @@ export const Header: React.FC<HeaderProps> = ({
 
                 {isProductDropdownOpen && (
                   <div
-                    className="absolute top-full mt-1.5 right-0 min-w-[170px] max-w-[calc(100vw-1.5rem)] bg-white shadow-xl border border-slate-200 p-1 z-50 overflow-hidden space-y-0.5 rounded-xl max-h-72 overflow-y-auto"
+                    className="absolute top-full mt-1.5 left-0 sm:left-auto sm:right-0 min-w-[170px] max-w-[calc(100vw-1.5rem)] bg-white shadow-xl border border-slate-200 p-1 z-50 overflow-hidden space-y-0.5 rounded-xl max-h-72 overflow-y-auto"
                   >
                     {productOptions.map((prod) => {
                       const isActive =
@@ -1332,18 +1334,87 @@ export const Header: React.FC<HeaderProps> = ({
             <div className="fixed sm:absolute left-3 right-3 sm:left-auto sm:right-0 top-16 sm:top-full sm:mt-2 w-auto sm:w-96 max-w-[calc(100vw-1.5rem)] bg-white rounded-xl shadow-xl border border-[#E2E8F0] overflow-hidden z-50">
               <div className="flex items-center justify-between px-4 py-3 bg-[#33077C] text-white">
                 <div className="flex items-center gap-2">
-                  <Bell className="w-4 h-4 text-[#4309A2]" />
-                  <h4 className="text-xs font-bold uppercase tracking-wider">Reminders & Alerts</h4>
+                  <Bell className="w-4 h-4 text-purple-200" />
+                  <h4 className="text-xs font-bold uppercase tracking-wider">Notifications</h4>
                 </div>
                 <span className="text-[10px] font-semibold bg-white/15 px-2 py-0.5 rounded">
                   {unreadRemindersCount} Active
                 </span>
               </div>
 
+              {/* §2 / §10 App Notifications & All Transactions Sub-tabs */}
+              <div className="flex border-b border-slate-200 bg-slate-50 px-2 pt-2 gap-1">
+                <button
+                  type="button"
+                  onClick={() => setNotifTab('app')}
+                  className={`flex-1 py-1.5 rounded-t-lg text-[11px] font-bold cursor-pointer ${
+                    notifTab === 'app'
+                      ? 'bg-white text-[#33077C] border border-b-0 border-slate-200'
+                      : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  App Notifications
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNotifTab('transactions');
+                    commerceInvoiceApi
+                      .getInvoices({ page_no: 1, page_size: 5, pagination_required: true })
+                      .then((res) => {
+                        setRecentTxnNotifs(
+                          (res?.data || []).map((inv: any) => ({
+                            id: inv.id,
+                            no: inv.invoiceNo || 'INV',
+                            party: inv.customerName || 'Walk-in Customer',
+                            amount: Number(inv.grandTotal || 0),
+                            date: inv.saleDate || inv.createdAt || '',
+                          })),
+                        );
+                      })
+                      .catch(() => {});
+                  }}
+                  className={`flex-1 py-1.5 rounded-t-lg text-[11px] font-bold cursor-pointer ${
+                    notifTab === 'transactions'
+                      ? 'bg-white text-[#33077C] border border-b-0 border-slate-200'
+                      : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  All Transactions
+                </button>
+              </div>
+
               <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
-                {reminders.filter((r) => !r.isCompleted).length === 0 ? (
+                {notifTab === 'transactions' ? (
+                  recentTxnNotifs.length === 0 ? (
+                    <div className="p-6 text-center text-xs text-slate-400">
+                      No notifications as of yet.
+                    </div>
+                  ) : (
+                    recentTxnNotifs.map((tx) => (
+                      <div
+                        key={tx.id}
+                        onClick={() => {
+                          setIsNotificationsOpen(false);
+                          navigate('/sale-management/sales/sale');
+                        }}
+                        className="p-3.5 flex items-center justify-between gap-3 hover:bg-purple-50/40 cursor-pointer text-xs"
+                      >
+                        <div>
+                          <div className="font-bold text-slate-900">{tx.party}</div>
+                          <div className="text-[11px] text-slate-500 font-mono">
+                            {tx.no} • {(tx.date || '').slice(0, 10)}
+                          </div>
+                        </div>
+                        <div className="font-extrabold text-[#33077C]">
+                          ₹{tx.amount.toLocaleString('en-IN')}
+                        </div>
+                      </div>
+                    ))
+                  )
+                ) : reminders.filter((r) => !r.isCompleted).length === 0 ? (
                   <div className="p-6 text-center text-xs text-slate-400">
-                    No pending reminders or alerts. You're all caught up!
+                    No notifications as of yet.
                   </div>
                 ) : (
                   reminders

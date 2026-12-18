@@ -1,15 +1,21 @@
-import React, { useState, useMemo } from 'react';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { ColumnDef } from '@tanstack/react-table';
-import { useAuth } from '../../context/AuthContext';
-import { useTasks, useTodayWork, useUpdateTask, useLeads } from '../../hooks/useQueries';
-import { useAppDispatch } from '../../hooks/redux';
-import { baseApi } from '../../api/baseApi';
-import { api } from '../../services/api';
-import { TaskItem, TaskPriority, TaskStatus, Lead } from '../../types';
-import { LeadFeedbackSchema, LeadFeedbackFormData } from '../../validations';
-import { FormError } from '../../components/common/FormError';
+import React, { useState, useMemo } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { ColumnDef } from "@tanstack/react-table";
+import { useAuth } from "../../context/AuthContext";
+import { DeleteConfirmationModal } from "../../components/common/DeleteConfirmationModal";
+import {
+  useTasks,
+  useTodayWork,
+  useUpdateTask,
+  useLeads,
+} from "../../hooks/useQueries";
+import { useAppDispatch } from "../../hooks/redux";
+import { baseApi } from "../../api/baseApi";
+import { api } from "../../services/api";
+import { TaskItem, TaskPriority, TaskStatus, Lead } from "../../types";
+import { LeadFeedbackSchema, LeadFeedbackFormData } from "../../validations";
+import { FormError } from "../../components/common/FormError";
 import {
   CheckSquare,
   Calendar,
@@ -33,13 +39,13 @@ import {
   History,
   Check,
   Search,
-} from 'lucide-react';
-import { getStatusBadge } from '../../components/common/Badge';
-import { DataTable } from '../../components/common/DataTable';
-import { TaskFormModal } from '../../components/forms/TaskFormModal';
-import { Modal } from '../../components/common/Modal';
-import { CustomSelect } from '../../components/common/CustomSelect';
-import { Tooltip } from '../../components/common/Tooltip';
+} from "lucide-react";
+import { getStatusBadge } from "../../components/common/Badge";
+import { DataTable } from "../../components/common/DataTable";
+import { TaskFormModal } from "../../components/forms/TaskFormModal";
+import { Modal } from "../../components/common/Modal";
+import { CustomSelect } from "../../components/common/CustomSelect";
+import { Tooltip } from "../../components/common/Tooltip";
 
 interface TasksViewProps {
   initialCreateOpen?: boolean;
@@ -52,28 +58,35 @@ export const TasksView: React.FC<TasksViewProps> = ({
 }) => {
   const dispatch = useAppDispatch();
   const { currentUser, users, isAdmin, showToast } = useAuth();
-  const { data: tasks = [], isLoading: loading, refetch: loadTasks } = useTasks();
+  const {
+    data: tasks = [],
+    isLoading: loading,
+    refetch: loadTasks,
+  } = useTasks();
   const { data: todayWork, refetch: loadTodayWork } = useTodayWork();
   const { data: leads = [], refetch: loadLeads } = useLeads();
   const updateTaskMutation = useUpdateTask();
 
-  const [activeTab, setActiveTab] = useState<'today' | 'followups' | 'all'>('today');
+  const [activeTab, setActiveTab] = useState<"today" | "followups" | "all">(
+    "today",
+  );
 
   // Filters
-  const [filterPriority, setFilterPriority] = useState('ALL');
-  const [filterStatus, setFilterStatus] = useState('ALL');
-  const [filterStaff, setFilterStaff] = useState('ALL');
+  const [filterPriority, setFilterPriority] = useState("ALL");
+  const [filterStatus, setFilterStatus] = useState("ALL");
+  const [filterStaff, setFilterStaff] = useState("ALL");
 
   // Lead Follow-up Search & Filters
-  const [leadSearch, setLeadSearch] = useState('');
-  const [leadStatusFilter, setLeadStatusFilter] = useState('ALL');
+  const [leadSearch, setLeadSearch] = useState("");
+  const [leadStatusFilter, setLeadStatusFilter] = useState("ALL");
 
   // Modals
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(initialCreateOpen);
   const [editingTask, setEditingTask] = useState<TaskItem | null>(null);
 
   // Quick Log Feedback Modal State
-  const [selectedLeadForFeedback, setSelectedLeadForFeedback] = useState<Lead | null>(null);
+  const [selectedLeadForFeedback, setSelectedLeadForFeedback] =
+    useState<Lead | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   const {
@@ -84,11 +97,11 @@ export const TasksView: React.FC<TasksViewProps> = ({
   } = useForm<LeadFeedbackFormData>({
     resolver: zodResolver(LeadFeedbackSchema),
     defaultValues: {
-      leadFeedback: '',
-      newStatus: 'Follow-up',
-      nextDate: '',
-      nextAction: '',
-      callNotes: '',
+      leadFeedback: "",
+      newStatus: "Follow-up",
+      nextDate: "",
+      nextAction: "",
+      callNotes: "",
     },
   });
 
@@ -103,41 +116,58 @@ export const TasksView: React.FC<TasksViewProps> = ({
   };
 
   const handleToggleTaskStatus = async (task: TaskItem) => {
-    const nextStatus: TaskStatus = task.status === 'Completed' ? 'Pending' : 'Completed';
+    const nextStatus: TaskStatus =
+      task.status === "Completed" ? "Pending" : "Completed";
     try {
       await updateTaskMutation.mutateAsync({
         id: task.id,
         data: {
           status: nextStatus,
-          completedAt: nextStatus === 'Completed' ? new Date().toISOString() : undefined,
+          completedAt:
+            nextStatus === "Completed" ? new Date().toISOString() : undefined,
         },
       });
-      showToast('info', 'Task Updated', `Marked as ${nextStatus}`);
+      showToast("info", "Task Updated", `Marked as ${nextStatus}`);
     } catch (e: any) {
       // Handled in hook
     }
   };
 
-  const handleDeleteTask = async (taskId: string) => {
-    if (!window.confirm('Delete this task?')) return;
+  const [deleteTaskTarget, setDeleteTaskTarget] = useState<{
+    id: string;
+    title?: string;
+  } | null>(null);
+  const [isDeletingTask, setIsDeletingTask] = useState(false);
+  const [deleteTaskError, setDeleteTaskError] = useState<string | null>(null);
+
+  const handleConfirmDeleteTask = async () => {
+    if (!deleteTaskTarget) return;
+    setIsDeletingTask(true);
+    setDeleteTaskError(null);
     try {
-      await api.deleteTask(taskId);
-      showToast('info', 'Task Deleted', 'Task removed.');
+      await api.deleteTask(deleteTaskTarget.id);
+      showToast("info", "Task Deleted", "Task removed.");
+      setDeleteTaskTarget(null);
       loadTasks();
       loadTodayWork();
     } catch (e: any) {
-      showToast('error', 'Delete Failed', e.message);
+      setDeleteTaskError(e?.message || "Failed to delete task.");
+      showToast("error", "Delete Failed", e?.message);
+    } finally {
+      setIsDeletingTask(false);
     }
   };
 
   const openFeedbackModal = (lead: Lead) => {
     setSelectedLeadForFeedback(lead);
     resetFeedback({
-      leadFeedback: lead.feedback || '',
-      callNotes: '',
-      newStatus: lead.status || 'Follow-up',
-      nextDate: lead.nextFollowUpDate ? lead.nextFollowUpDate.split('T')[0] : '',
-      nextAction: lead.nextAction || '',
+      leadFeedback: lead.feedback || "",
+      callNotes: "",
+      newStatus: lead.status || "Follow-up",
+      nextDate: lead.nextFollowUpDate
+        ? lead.nextFollowUpDate.split("T")[0]
+        : "",
+      nextAction: lead.nextAction || "",
     });
   };
 
@@ -149,31 +179,43 @@ export const TasksView: React.FC<TasksViewProps> = ({
         status: data.newStatus as any,
         nextFollowUpDate: data.nextDate ? `${data.nextDate}T10:00` : undefined,
         nextAction: data.nextAction,
-        contactedBy: currentUser?.name || 'Staff',
+        contactedBy: currentUser?.name || "Staff",
       });
 
       if (data.callNotes) {
         await api.addLeadFollowUp(selectedLeadForFeedback.id, {
-          type: 'Call',
+          type: "Call",
           notes: data.callNotes,
-          outcome: data.leadFeedback || 'Follow-up call completed',
+          outcome: data.leadFeedback || "Follow-up call completed",
           nextActionDate: data.nextDate,
         });
       }
 
-      showToast('success', 'Feedback Recorded', `Updated status & notes for ${selectedLeadForFeedback.company || selectedLeadForFeedback.name}`);
+      showToast(
+        "success",
+        "Feedback Recorded",
+        `Updated status & notes for ${selectedLeadForFeedback.company || selectedLeadForFeedback.name}`,
+      );
       setSelectedLeadForFeedback(null);
-      dispatch(baseApi.util.invalidateTags([{ type: 'Lead', id: 'LIST' }, 'Task']));
+      dispatch(
+        baseApi.util.invalidateTags([{ type: "Lead", id: "LIST" }, "Task"]),
+      );
     } catch (err: any) {
-      showToast('error', 'Save Failed', err.message || 'Could not save feedback');
+      showToast(
+        "error",
+        "Save Failed",
+        err.message || "Could not save feedback",
+      );
     }
   };
 
   const filteredTasks = useMemo(() => {
     return tasks.filter((t) => {
-      const matchesPriority = filterPriority === 'ALL' || t.priority === filterPriority;
-      const matchesStatus = filterStatus === 'ALL' || t.status === filterStatus;
-      const matchesStaff = filterStaff === 'ALL' || t.assignedStaffId === filterStaff;
+      const matchesPriority =
+        filterPriority === "ALL" || t.priority === filterPriority;
+      const matchesStatus = filterStatus === "ALL" || t.status === filterStatus;
+      const matchesStaff =
+        filterStaff === "ALL" || t.assignedStaffId === filterStaff;
       return matchesPriority && matchesStatus && matchesStaff;
     });
   }, [tasks, filterPriority, filterStatus, filterStaff]);
@@ -182,11 +224,12 @@ export const TasksView: React.FC<TasksViewProps> = ({
     return leads.filter((l) => {
       const q = leadSearch.toLowerCase();
       const matchesSearch =
-        (l.name || '').toLowerCase().includes(q) ||
-        (l.company || '').toLowerCase().includes(q) ||
-        (l.assignedStaffName || '').toLowerCase().includes(q) ||
-        (l.feedback || '').toLowerCase().includes(q);
-      const matchesStatus = leadStatusFilter === 'ALL' || l.status === leadStatusFilter;
+        (l.name || "").toLowerCase().includes(q) ||
+        (l.company || "").toLowerCase().includes(q) ||
+        (l.assignedStaffName || "").toLowerCase().includes(q) ||
+        (l.feedback || "").toLowerCase().includes(q);
+      const matchesStatus =
+        leadStatusFilter === "ALL" || l.status === leadStatusFilter;
       return matchesSearch && matchesStatus;
     });
   }, [leads, leadSearch, leadStatusFilter]);
@@ -194,16 +237,18 @@ export const TasksView: React.FC<TasksViewProps> = ({
   const tableColumns = useMemo<ColumnDef<TaskItem>[]>(
     () => [
       {
-        id: 'completed',
-        header: '',
+        id: "completed",
+        header: "",
         cell: ({ row }) => {
           const task = row.original;
-          const isDone = task.status === 'Completed';
+          const isDone = task.status === "Completed";
           return (
             <button
               onClick={() => handleToggleTaskStatus(task)}
               className={`p-1 rounded transition-colors ${
-                isDone ? 'text-emerald-600' : 'text-slate-300 hover:text-slate-500'
+                isDone
+                  ? "text-emerald-600"
+                  : "text-slate-300 hover:text-slate-500"
               }`}
             >
               <CheckCircle2 className="w-4 h-4" />
@@ -212,53 +257,61 @@ export const TasksView: React.FC<TasksViewProps> = ({
         },
       },
       {
-        accessorKey: 'title',
-        header: 'Task & Details',
+        accessorKey: "title",
+        header: "Task & Details",
         cell: ({ row }) => (
           <div>
             <span
               className={`font-bold text-xs ${
-                row.original.status === 'Completed'
-                  ? 'line-through text-slate-400'
-                  : 'text-slate-900'
+                row.original.status === "Completed"
+                  ? "line-through text-slate-400"
+                  : "text-slate-900"
               }`}
             >
               {row.original.title}
             </span>
             {row.original.description && (
-              <p className="text-[11px] text-slate-500 line-clamp-1">{row.original.description}</p>
+              <p className="text-[11px] text-slate-500 line-clamp-1">
+                {row.original.description}
+              </p>
             )}
           </div>
         ),
       },
       {
-        accessorKey: 'targetName',
-        header: 'Target / Scope',
+        accessorKey: "targetName",
+        header: "Target / Scope",
         cell: ({ row }) => (
           <div>
-            <span className="font-semibold text-[#33077C]">{row.original.targetName}</span>
-            <span className="block text-[10px] text-slate-400">{row.original.targetType}</span>
+            <span className="font-semibold text-[#33077C]">
+              {row.original.targetName}
+            </span>
+            <span className="block text-[10px] text-slate-400">
+              {row.original.targetType}
+            </span>
           </div>
         ),
       },
       {
-        accessorKey: 'assignedStaffName',
-        header: 'Assignee',
+        accessorKey: "assignedStaffName",
+        header: "Assignee",
         cell: ({ row }) => (
-          <span className="font-medium text-slate-800">{row.original.assignedStaffName || 'Staff'}</span>
+          <span className="font-medium text-slate-800">
+            {row.original.assignedStaffName || "Staff"}
+          </span>
         ),
       },
       {
-        accessorKey: 'priority',
-        header: 'Priority',
+        accessorKey: "priority",
+        header: "Priority",
         cell: ({ row }) => (
           <span
             className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-              row.original.priority === 'High'
-                ? 'bg-rose-50 text-rose-700'
-                : row.original.priority === 'Medium'
-                ? 'bg-amber-50 text-amber-700'
-                : 'bg-slate-100 text-slate-700'
+              row.original.priority === "High"
+                ? "bg-rose-50 text-rose-700"
+                : row.original.priority === "Medium"
+                  ? "bg-amber-50 text-amber-700"
+                  : "bg-slate-100 text-slate-700"
             }`}
           >
             {row.original.priority}
@@ -266,25 +319,36 @@ export const TasksView: React.FC<TasksViewProps> = ({
         ),
       },
       {
-        accessorKey: 'dueDate',
-        header: 'Due Date',
+        accessorKey: "dueDate",
+        header: "Due Date",
         cell: ({ row }) => (
-          <span className="font-mono text-[11px] text-slate-600">{row.original.dueDate}</span>
+          <span className="font-mono text-[11px] text-slate-600">
+            {row.original.dueDate}
+          </span>
         ),
       },
       {
-        accessorKey: 'status',
-        header: 'Status',
+        accessorKey: "status",
+        header: "Status",
         cell: ({ row }) => getStatusBadge(row.original.status),
       },
       {
-        id: 'actions',
+        id: "actions",
         header: () => <span className="text-right block">Actions</span>,
         cell: ({ row }) => (
-          <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
+          <div
+            className="flex items-center justify-end gap-1.5"
+            onClick={(e) => e.stopPropagation()}
+          >
             <Tooltip title="Delete Task">
               <button
-                onClick={() => handleDeleteTask(row.original.id)}
+                onClick={() => {
+                  setDeleteTaskError(null);
+                  setDeleteTaskTarget({
+                    id: row.original.id,
+                    title: row.original.title,
+                  });
+                }}
                 className="p-1 text-slate-400 hover:text-red-600 rounded hover:bg-red-50 cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
@@ -294,7 +358,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
         ),
       },
     ],
-    []
+    [],
   );
 
   return (
@@ -307,7 +371,8 @@ export const TasksView: React.FC<TasksViewProps> = ({
             <span>Today's Tasks</span>
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Track daily task commitments, follow-up feedback, and manage your work schedule.
+            Track daily task commitments, follow-up feedback, and manage your
+            work schedule.
           </p>
         </div>
 
@@ -326,59 +391,78 @@ export const TasksView: React.FC<TasksViewProps> = ({
       {/* Tabs */}
       <div className="flex items-center gap-2 p-1.5 bg-slate-100/90 rounded-2xl border border-slate-200/70 max-w-2xl">
         <button
-          onClick={() => setActiveTab('today')}
+          onClick={() => setActiveTab("today")}
           className={`flex-1 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
-            activeTab === 'today'
-              ? 'bg-white text-[#33077C] shadow-sm border border-slate-200/50'
-              : 'text-slate-500 hover:text-slate-900'
+            activeTab === "today"
+              ? "bg-white text-[#33077C] shadow-sm border border-slate-200/50"
+              : "text-slate-500 hover:text-slate-900"
           }`}
         >
-          <Sparkles className={`w-4 h-4 ${activeTab === 'today' ? 'text-[#4309A2]' : 'text-slate-400'}`} />
+          <Sparkles
+            className={`w-4 h-4 ${activeTab === "today" ? "text-[#4309A2]" : "text-slate-400"}`}
+          />
           <span>Today's Work Schedule</span>
-          <span className={`text-[11px] px-2 py-0.5 rounded-full font-extrabold ${
-            activeTab === 'today' ? 'bg-orange-100 text-orange-700' : 'bg-slate-200 text-slate-600'
-          }`}>
-            {(todayWork?.tasks?.length || 0) + (todayWork?.followUps?.length || 0)}
+          <span
+            className={`text-[11px] px-2 py-0.5 rounded-full font-extrabold ${
+              activeTab === "today"
+                ? "bg-orange-100 text-orange-700"
+                : "bg-slate-200 text-slate-600"
+            }`}
+          >
+            {(todayWork?.tasks?.length || 0) +
+              (todayWork?.followUps?.length || 0)}
           </span>
         </button>
 
         <button
-          onClick={() => setActiveTab('followups')}
+          onClick={() => setActiveTab("followups")}
           className={`flex-1 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
-            activeTab === 'followups'
-              ? 'bg-white text-[#33077C] shadow-sm border border-slate-200/50'
-              : 'text-slate-500 hover:text-slate-900'
+            activeTab === "followups"
+              ? "bg-white text-[#33077C] shadow-sm border border-slate-200/50"
+              : "text-slate-500 hover:text-slate-900"
           }`}
         >
-          <MessageSquare className={`w-4 h-4 ${activeTab === 'followups' ? 'text-purple-600' : 'text-slate-400'}`} />
+          <MessageSquare
+            className={`w-4 h-4 ${activeTab === "followups" ? "text-purple-600" : "text-slate-400"}`}
+          />
           <span>Lead Follow-up Tracking</span>
-          <span className={`text-[11px] px-2 py-0.5 rounded-full font-extrabold ${
-            activeTab === 'followups' ? 'bg-purple-100 text-purple-700' : 'bg-slate-200 text-slate-600'
-          }`}>
+          <span
+            className={`text-[11px] px-2 py-0.5 rounded-full font-extrabold ${
+              activeTab === "followups"
+                ? "bg-purple-100 text-purple-700"
+                : "bg-slate-200 text-slate-600"
+            }`}
+          >
             {leads.length}
           </span>
         </button>
 
         <button
-          onClick={() => setActiveTab('all')}
+          onClick={() => setActiveTab("all")}
           className={`flex-1 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
-            activeTab === 'all'
-              ? 'bg-white text-[#33077C] shadow-sm border border-slate-200/50'
-              : 'text-slate-500 hover:text-slate-900'
+            activeTab === "all"
+              ? "bg-white text-[#33077C] shadow-sm border border-slate-200/50"
+              : "text-slate-500 hover:text-slate-900"
           }`}
         >
-          <List className={`w-4 h-4 ${activeTab === 'all' ? 'text-blue-600' : 'text-slate-400'}`} />
+          <List
+            className={`w-4 h-4 ${activeTab === "all" ? "text-blue-600" : "text-slate-400"}`}
+          />
           <span>All Tasks</span>
-          <span className={`text-[11px] px-2 py-0.5 rounded-full font-extrabold ${
-            activeTab === 'all' ? 'bg-blue-100 text-blue-700' : 'bg-slate-200 text-slate-600'
-          }`}>
+          <span
+            className={`text-[11px] px-2 py-0.5 rounded-full font-extrabold ${
+              activeTab === "all"
+                ? "bg-blue-100 text-blue-700"
+                : "bg-slate-200 text-slate-600"
+            }`}
+          >
             {tasks.length}
           </span>
         </button>
       </div>
 
       {/* TAB 1: TODAY'S SCHEDULE */}
-      {activeTab === 'today' && (
+      {activeTab === "today" && (
         <div className="space-y-6 animate-in fade-in duration-150">
           {/* Section 1: Today's Tasks */}
           <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
@@ -403,7 +487,9 @@ export const TasksView: React.FC<TasksViewProps> = ({
                       <button
                         onClick={() => handleToggleTaskStatus(task)}
                         className={`p-1 rounded cursor-pointer ${
-                          task.status === 'Completed' ? 'text-emerald-600' : 'text-slate-300 hover:text-slate-600'
+                          task.status === "Completed"
+                            ? "text-emerald-600"
+                            : "text-slate-300 hover:text-slate-600"
                         }`}
                       >
                         <CheckCircle2 className="w-5 h-5" />
@@ -411,15 +497,20 @@ export const TasksView: React.FC<TasksViewProps> = ({
                       <div>
                         <span
                           className={`font-bold text-[13px] ${
-                            task.status === 'Completed'
-                              ? 'line-through text-slate-400'
-                              : 'text-slate-900'
+                            task.status === "Completed"
+                              ? "line-through text-slate-400"
+                              : "text-slate-900"
                           }`}
                         >
                           {task.title}
                         </span>
                         <span className="block text-xs text-slate-500 mt-0.5">
-                          Scope: <strong className="text-[#33077C]">{task.targetName}</strong> &bull; Assignee: <strong>{task.assignedStaffName}</strong>
+                          Scope:{" "}
+                          <strong className="text-[#33077C]">
+                            {task.targetName}
+                          </strong>{" "}
+                          &bull; Assignee:{" "}
+                          <strong>{task.assignedStaffName}</strong>
                         </span>
                       </div>
                     </div>
@@ -443,12 +534,13 @@ export const TasksView: React.FC<TasksViewProps> = ({
                   <span>Lead Follow-up Calls & Feedback Summary</span>
                 </h3>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Who followed the lead, current lead status, and feedback recorded
+                  Who followed the lead, current lead status, and feedback
+                  recorded
                 </p>
               </div>
               <button
                 type="button"
-                onClick={() => setActiveTab('followups')}
+                onClick={() => setActiveTab("followups")}
                 className="text-xs font-bold text-[#4309A2] hover:underline flex items-center gap-1 cursor-pointer"
               >
                 <span>View Full Tracking</span>
@@ -472,12 +564,17 @@ export const TasksView: React.FC<TasksViewProps> = ({
                           {lead.company}
                         </div>
                       </div>
-                      <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${
-                        lead.status === 'Converted' ? 'bg-emerald-50 text-emerald-700' :
-                        lead.status === 'Interested' ? 'bg-purple-50 text-purple-700' :
-                        lead.status === 'Onboarding' ? 'bg-cyan-50 text-cyan-700' :
-                        'bg-orange-50 text-orange-700'
-                      }`}>
+                      <span
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${
+                          lead.status === "Converted"
+                            ? "bg-emerald-50 text-emerald-700"
+                            : lead.status === "Interested"
+                              ? "bg-purple-50 text-purple-700"
+                              : lead.status === "Onboarding"
+                                ? "bg-cyan-50 text-cyan-700"
+                                : "bg-orange-50 text-orange-700"
+                        }`}
+                      >
                         {lead.status}
                       </span>
                     </div>
@@ -485,9 +582,16 @@ export const TasksView: React.FC<TasksViewProps> = ({
                     {/* Who Followed the Lead */}
                     <div className="flex items-center gap-2 text-xs text-slate-600 bg-white/80 p-2 rounded-xl border border-slate-100">
                       <UserCheck className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                      <span>Followed by: <strong className="text-slate-900">{lead.assignedStaffName || 'Staff'}</strong></span>
+                      <span>
+                        Followed by:{" "}
+                        <strong className="text-slate-900">
+                          {lead.assignedStaffName || "Staff"}
+                        </strong>
+                      </span>
                       {lead.contactDate && (
-                        <span className="text-[10px] text-slate-400">({lead.contactDate.split('T')[0]})</span>
+                        <span className="text-[10px] text-slate-400">
+                          ({lead.contactDate.split("T")[0]})
+                        </span>
                       )}
                     </div>
 
@@ -498,7 +602,11 @@ export const TasksView: React.FC<TasksViewProps> = ({
                         <span>Lead Feedback & Notes:</span>
                       </div>
                       <p className="text-xs text-slate-800 italic leading-relaxed">
-                        "{lead.feedback || lead.requirements || 'No call feedback logged yet.'}"
+                        "
+                        {lead.feedback ||
+                          lead.requirements ||
+                          "No call feedback logged yet."}
+                        "
                       </p>
                     </div>
 
@@ -506,24 +614,39 @@ export const TasksView: React.FC<TasksViewProps> = ({
                     <div className="flex items-center justify-between pt-2 border-t border-slate-200/60 gap-2">
                       <div className="text-[11px] text-slate-500 flex items-center gap-1">
                         <Clock className="w-3 h-3 text-slate-400" />
-                        <span>Next: {lead.nextFollowUpDate ? lead.nextFollowUpDate.split('T')[0] : 'Today'}</span>
+                        <span>
+                          Next:{" "}
+                          {lead.nextFollowUpDate
+                            ? lead.nextFollowUpDate.split("T")[0]
+                            : "Today"}
+                        </span>
                       </div>
 
                       <div className="flex items-center gap-1.5">
                         <div className="relative group">
                           <button
                             type="button"
-                            onClick={(e) => handleCopy(e, lead.phone || '', `today-${lead.id}-phone`)}
+                            onClick={(e) =>
+                              handleCopy(
+                                e,
+                                lead.phone || "",
+                                `today-${lead.id}-phone`,
+                              )
+                            }
                             className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 hover:bg-emerald-600 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
                           >
                             <Phone className="w-3.5 h-3.5" />
                           </button>
-                          <div className={`transition-all duration-200 pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 px-2.5 py-1 text-white text-[11px] font-semibold rounded-lg shadow-lg whitespace-nowrap z-30 ${
-                            copiedKey === `today-${lead.id}-phone`
-                              ? 'opacity-100 bg-emerald-600 scale-100'
-                              : 'opacity-0 group-hover:opacity-100 bg-slate-900'
-                          }`}>
-                            {copiedKey === `today-${lead.id}-phone` ? 'Phone number copied' : (lead.phone || 'No phone')}
+                          <div
+                            className={`transition-all duration-200 pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 px-2.5 py-1 text-white text-[11px] font-semibold rounded-lg shadow-lg whitespace-nowrap z-30 ${
+                              copiedKey === `today-${lead.id}-phone`
+                                ? "opacity-100 bg-emerald-600 scale-100"
+                                : "opacity-0 group-hover:opacity-100 bg-slate-900"
+                            }`}
+                          >
+                            {copiedKey === `today-${lead.id}-phone`
+                              ? "Phone number copied"
+                              : lead.phone || "No phone"}
                           </div>
                         </div>
                         <button
@@ -548,7 +671,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
       )}
 
       {/* TAB 2: DEDICATED LEAD FOLLOW-UP TRACKING VIEW */}
-      {activeTab === 'followups' && (
+      {activeTab === "followups" && (
         <div className="space-y-6 animate-in fade-in duration-150">
           {/* Filter & Search Bar */}
           <div className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-xs flex flex-col sm:flex-row items-center gap-3">
@@ -567,14 +690,14 @@ export const TasksView: React.FC<TasksViewProps> = ({
               value={leadStatusFilter}
               onChange={(val) => setLeadStatusFilter(val)}
               options={[
-                { value: 'ALL', label: 'All Lead Statuses' },
-                { value: 'New', label: 'New' },
-                { value: 'Contacted', label: 'Contacted' },
-                { value: 'Interested', label: 'Interested' },
-                { value: 'Follow-up', label: 'Follow-up' },
-                { value: 'Onboarding', label: 'Onboarding' },
-                { value: 'Converted', label: 'Converted' },
-                { value: 'Lost', label: 'Lost' },
+                { value: "ALL", label: "All Lead Statuses" },
+                { value: "New", label: "New" },
+                { value: "Contacted", label: "Contacted" },
+                { value: "Interested", label: "Interested" },
+                { value: "Follow-up", label: "Follow-up" },
+                { value: "Onboarding", label: "Onboarding" },
+                { value: "Converted", label: "Converted" },
+                { value: "Lost", label: "Lost" },
               ]}
               className="w-full sm:w-52 shrink-0"
               activeColor="emerald"
@@ -586,8 +709,13 @@ export const TasksView: React.FC<TasksViewProps> = ({
             {filteredLeadFollowups.length === 0 ? (
               <div className="col-span-full py-16 text-center text-slate-400 bg-white rounded-2xl border border-slate-200">
                 <MessageSquare className="w-10 h-10 mx-auto mb-2 opacity-30 text-purple-400" />
-                <p className="font-bold text-slate-700 text-sm">No lead follow-ups found</p>
-                <p className="text-xs text-slate-400 mt-0.5">Try searching with a different term or adjust the status filter.</p>
+                <p className="font-bold text-slate-700 text-sm">
+                  No lead follow-ups found
+                </p>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Try searching with a different term or adjust the status
+                  filter.
+                </p>
               </div>
             ) : (
               filteredLeadFollowups.map((lead) => (
@@ -603,16 +731,26 @@ export const TasksView: React.FC<TasksViewProps> = ({
                           {lead.company || lead.name}
                         </h4>
                         <p className="text-xs text-slate-500 font-medium mt-0.5">
-                          Contact: <strong className="text-slate-800">{lead.name}</strong> {lead.designation ? `(${lead.designation})` : ''}
+                          Contact:{" "}
+                          <strong className="text-slate-800">
+                            {lead.name}
+                          </strong>{" "}
+                          {lead.designation ? `(${lead.designation})` : ""}
                         </p>
                       </div>
-                      <span className={`px-3 py-1 rounded-full text-xs font-bold shrink-0 ${
-                        lead.status === 'Converted' ? 'bg-emerald-50 text-emerald-700' :
-                        lead.status === 'Interested' ? 'bg-purple-50 text-purple-700' :
-                        lead.status === 'Onboarding' ? 'bg-cyan-50 text-cyan-700' :
-                        lead.status === 'Lost' ? 'bg-rose-50 text-rose-700' :
-                        'bg-orange-50 text-orange-700'
-                      }`}>
+                      <span
+                        className={`px-3 py-1 rounded-full text-xs font-bold shrink-0 ${
+                          lead.status === "Converted"
+                            ? "bg-emerald-50 text-emerald-700"
+                            : lead.status === "Interested"
+                              ? "bg-purple-50 text-purple-700"
+                              : lead.status === "Onboarding"
+                                ? "bg-cyan-50 text-cyan-700"
+                                : lead.status === "Lost"
+                                  ? "bg-rose-50 text-rose-700"
+                                  : "bg-orange-50 text-orange-700"
+                        }`}
+                      >
                         {lead.status}
                       </span>
                     </div>
@@ -625,12 +763,19 @@ export const TasksView: React.FC<TasksViewProps> = ({
                           <span>Who Followed the Lead:</span>
                         </span>
                         <span className="font-extrabold text-[#33077C]">
-                          {lead.assignedStaffName || 'Alex Rivera'}
+                          {lead.assignedStaffName || "Alex Rivera"}
                         </span>
                       </div>
                       <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1 border-t border-slate-200/60">
-                        <span>Offering: <strong>{lead.interestedProductOrService || '—'}</strong></span>
-                        <span>Source: <strong>{lead.leadSource || 'Direct'}</strong></span>
+                        <span>
+                          Offering:{" "}
+                          <strong>
+                            {lead.interestedProductOrService || "—"}
+                          </strong>
+                        </span>
+                        <span>
+                          Source: <strong>{lead.leadSource || "Direct"}</strong>
+                        </span>
                       </div>
                     </div>
 
@@ -641,10 +786,16 @@ export const TasksView: React.FC<TasksViewProps> = ({
                           <MessageSquare className="w-3.5 h-3.5 text-amber-600" />
                           <span>What Lead Says (Feedback):</span>
                         </span>
-                        <span className="text-[10px] text-amber-700 font-semibold">Voice of Client</span>
+                        <span className="text-[10px] text-amber-700 font-semibold">
+                          Voice of Client
+                        </span>
                       </div>
                       <p className="text-xs text-slate-800 font-medium italic leading-relaxed bg-white/70 p-2 rounded-lg border border-amber-100">
-                        "{lead.feedback || lead.requirements || 'No feedback recorded yet. Click Log Feedback to add conversation notes.'}"
+                        "
+                        {lead.feedback ||
+                          lead.requirements ||
+                          "No feedback recorded yet. Click Log Feedback to add conversation notes."}
+                        "
                       </p>
                     </div>
 
@@ -655,7 +806,9 @@ export const TasksView: React.FC<TasksViewProps> = ({
                         <span>Next Follow-up:</span>
                       </span>
                       <span className="font-bold text-purple-700">
-                        {lead.nextFollowUpDate ? lead.nextFollowUpDate.split('T')[0] : 'Not Scheduled'}
+                        {lead.nextFollowUpDate
+                          ? lead.nextFollowUpDate.split("T")[0]
+                          : "Not Scheduled"}
                       </span>
                     </div>
                   </div>
@@ -667,17 +820,27 @@ export const TasksView: React.FC<TasksViewProps> = ({
                       <div className="relative group">
                         <button
                           type="button"
-                          onClick={(e) => handleCopy(e, lead.phone || '', `followup-${lead.id}-phone`)}
+                          onClick={(e) =>
+                            handleCopy(
+                              e,
+                              lead.phone || "",
+                              `followup-${lead.id}-phone`,
+                            )
+                          }
                           className="w-8.5 h-8.5 rounded-xl bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white flex items-center justify-center transition-all cursor-pointer shadow-2xs"
                         >
                           <Phone className="w-4 h-4" />
                         </button>
-                        <div className={`transition-all duration-200 pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 px-2.5 py-1 text-white text-[11px] font-semibold rounded-lg shadow-lg whitespace-nowrap z-30 ${
-                          copiedKey === `followup-${lead.id}-phone`
-                            ? 'opacity-100 bg-emerald-600 scale-100'
-                            : 'opacity-0 group-hover:opacity-100 bg-slate-900'
-                        }`}>
-                          {copiedKey === `followup-${lead.id}-phone` ? 'Phone number copied' : (lead.phone || 'No phone')}
+                        <div
+                          className={`transition-all duration-200 pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 px-2.5 py-1 text-white text-[11px] font-semibold rounded-lg shadow-lg whitespace-nowrap z-30 ${
+                            copiedKey === `followup-${lead.id}-phone`
+                              ? "opacity-100 bg-emerald-600 scale-100"
+                              : "opacity-0 group-hover:opacity-100 bg-slate-900"
+                          }`}
+                        >
+                          {copiedKey === `followup-${lead.id}-phone`
+                            ? "Phone number copied"
+                            : lead.phone || "No phone"}
                         </div>
                       </div>
 
@@ -685,17 +848,27 @@ export const TasksView: React.FC<TasksViewProps> = ({
                       <div className="relative group">
                         <button
                           type="button"
-                          onClick={(e) => handleCopy(e, lead.whatsapp || lead.phone || '', `followup-${lead.id}-wa`)}
+                          onClick={(e) =>
+                            handleCopy(
+                              e,
+                              lead.whatsapp || lead.phone || "",
+                              `followup-${lead.id}-wa`,
+                            )
+                          }
                           className="w-8.5 h-8.5 rounded-xl bg-emerald-50 hover:bg-emerald-600 text-emerald-600 hover:text-white flex items-center justify-center transition-all cursor-pointer shadow-2xs"
                         >
                           <MessageCircle className="w-4 h-4" />
                         </button>
-                        <div className={`transition-all duration-200 pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 px-2.5 py-1 text-white text-[11px] font-semibold rounded-lg shadow-lg whitespace-nowrap z-30 ${
-                          copiedKey === `followup-${lead.id}-wa`
-                            ? 'opacity-100 bg-emerald-600 scale-100'
-                            : 'opacity-0 group-hover:opacity-100 bg-slate-900'
-                        }`}>
-                          {copiedKey === `followup-${lead.id}-wa` ? 'WhatsApp number copied' : (lead.whatsapp || lead.phone || 'No WhatsApp')}
+                        <div
+                          className={`transition-all duration-200 pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 px-2.5 py-1 text-white text-[11px] font-semibold rounded-lg shadow-lg whitespace-nowrap z-30 ${
+                            copiedKey === `followup-${lead.id}-wa`
+                              ? "opacity-100 bg-emerald-600 scale-100"
+                              : "opacity-0 group-hover:opacity-100 bg-slate-900"
+                          }`}
+                        >
+                          {copiedKey === `followup-${lead.id}-wa`
+                            ? "WhatsApp number copied"
+                            : lead.whatsapp || lead.phone || "No WhatsApp"}
                         </div>
                       </div>
                     </div>
@@ -716,7 +889,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
       )}
 
       {/* TAB 3: ALL TASKS TABLE */}
-      {activeTab === 'all' && (
+      {activeTab === "all" && (
         <div className="space-y-4 animate-in fade-in duration-150">
           <div className="bg-white border border-slate-200/90 p-4 rounded-2xl shadow-xs flex flex-wrap items-center gap-3">
             <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
@@ -777,11 +950,26 @@ export const TasksView: React.FC<TasksViewProps> = ({
           title={`Log Call Feedback: ${selectedLeadForFeedback.company || selectedLeadForFeedback.name}`}
           maxWidth="md"
         >
-          <form noValidate onSubmit={handleSubmitFeedback(handleSaveFeedback)} className="space-y-4">
+          <form
+            noValidate
+            onSubmit={handleSubmitFeedback(handleSaveFeedback)}
+            className="space-y-4"
+          >
             <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200/80 text-xs space-y-1">
-              <div>Prospect: <strong>{selectedLeadForFeedback.name}</strong> ({selectedLeadForFeedback.company})</div>
-              <div>Staff Handler: <strong>{selectedLeadForFeedback.assignedStaffName || currentUser?.name}</strong></div>
-              <div>Phone: <strong>{selectedLeadForFeedback.phone}</strong></div>
+              <div>
+                Prospect: <strong>{selectedLeadForFeedback.name}</strong> (
+                {selectedLeadForFeedback.company})
+              </div>
+              <div>
+                Staff Handler:{" "}
+                <strong>
+                  {selectedLeadForFeedback.assignedStaffName ||
+                    currentUser?.name}
+                </strong>
+              </div>
+              <div>
+                Phone: <strong>{selectedLeadForFeedback.phone}</strong>
+              </div>
             </div>
 
             {/* What the lead said / Feedback */}
@@ -791,10 +979,12 @@ export const TasksView: React.FC<TasksViewProps> = ({
               </label>
               <textarea
                 rows={3}
-                {...registerFeedback('leadFeedback')}
+                {...registerFeedback("leadFeedback")}
                 placeholder="e.g. Client loved the demo, requested pricing discount for 20 seats and contract review..."
                 className={`w-full p-3 bg-white border rounded-xl text-xs text-slate-800 outline-none resize-none font-medium ${
-                  feedbackErrors.leadFeedback ? 'border-rose-500 focus:ring-2 focus:ring-rose-500/20' : 'border-slate-200 focus:border-[#4309A2] focus:ring-2 focus:ring-orange-500/10'
+                  feedbackErrors.leadFeedback
+                    ? "border-rose-500 focus:ring-2 focus:ring-rose-500/20"
+                    : "border-slate-200 focus:border-[#4309A2] focus:ring-2 focus:ring-orange-500/10"
                 }`}
               />
               <FormError message={feedbackErrors.leadFeedback?.message} />
@@ -807,7 +997,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                   Updated Lead Status
                 </label>
                 <select
-                  {...registerFeedback('newStatus')}
+                  {...registerFeedback("newStatus")}
                   className="w-full h-10 px-3 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-700 outline-none focus:border-[#4309A2]"
                 >
                   <option value="New">New</option>
@@ -828,7 +1018,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 </label>
                 <input
                   type="date"
-                  {...registerFeedback('nextDate')}
+                  {...registerFeedback("nextDate")}
                   className="w-full h-10 px-3 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-700 outline-none focus:border-[#4309A2]"
                 />
                 <FormError message={feedbackErrors.nextDate?.message} />
@@ -842,7 +1032,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
               </label>
               <input
                 type="text"
-                {...registerFeedback('nextAction')}
+                {...registerFeedback("nextAction")}
                 placeholder="e.g. Send revised contract with 10% annual billing discount"
                 className="w-full h-10 px-3 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-700 outline-none focus:border-[#4309A2]"
               />
@@ -862,7 +1052,9 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 disabled={isSavingFeedback}
                 className="h-11 px-6 bg-[#4309A2] hover:bg-[#e67e00] text-white font-bold rounded-xl text-sm cursor-pointer shadow-xs transition-all disabled:opacity-50 flex items-center justify-center gap-2 hover:scale-[1.02] active:scale-[0.98]"
               >
-                {isSavingFeedback ? 'Saving...' : 'Save Feedback & Update Status'}
+                {isSavingFeedback
+                  ? "Saving..."
+                  : "Save Feedback & Update Status"}
               </button>
             </div>
           </form>
@@ -879,7 +1071,22 @@ export const TasksView: React.FC<TasksViewProps> = ({
         }}
         initialTask={editingTask}
       />
+
+      <DeleteConfirmationModal
+        isOpen={Boolean(deleteTaskTarget)}
+        onClose={() => {
+          if (!isDeletingTask) {
+            setDeleteTaskTarget(null);
+            setDeleteTaskError(null);
+          }
+        }}
+        onConfirm={() => void handleConfirmDeleteTask()}
+        title="Delete Task"
+        entityName="Task"
+        recordName={deleteTaskTarget?.title}
+        isLoading={isDeletingTask}
+        error={deleteTaskError}
+      />
     </div>
   );
 };
-

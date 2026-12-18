@@ -1,7 +1,8 @@
 import { HistoryTimelineView } from "../../../components/common/HistoryTimelineView";
 import { CommonTableHead } from "../../../components/common/CommonTableHead";
+import { ManualDocNumberInput } from "../../../components/common/ManualDocNumberInput";
 import { SupplierSearchableSelect } from "../../../components/common/paginated-select";
-import { getNextPurchaseOrderNumber } from "../../../utils/documentNumbering";
+import { resolveDocumentNumberPreview } from "../../../utils/documentNumbering";
 import React, {
   useState,
   useMemo,
@@ -75,6 +76,7 @@ import {
   commercePurchaseRequestApi,
   mapApiPurchaseRequestToUi,
   baseApi,
+  useGetNumberingSettingsQuery,
 } from "../../../api";
 import {
   workPaymentOutApi,
@@ -107,6 +109,7 @@ import { Pagination } from "../../../components/common/Pagination";
 import { SearchBar } from "../../../components/common/SearchBar";
 import { FilterDropdown } from "../../../components/common/FilterDropdown";
 import { SearchableSelect } from "../../../components/common/SearchableSelect";
+import { ProductOptionRow } from "../../../components/common/paginated-select/ProductOptionRow";
 import { CustomSelect } from "../../../components/common/CustomSelect";
 import { exportTableToExcel } from "../../../utils/excelExport";
 import {
@@ -118,6 +121,8 @@ import {
   printTableReport,
   downloadBusinessDocument,
   DocumentPrintOptions,
+  formatDocumentDiscountCell,
+  formatDocumentTaxCell,
 } from "../../../utils/printUtils";
 import {
   calculateLineItem,
@@ -164,6 +169,13 @@ import {
 import { useNavigate, useLocation } from "react-router-dom";
 
 import { formatDate } from "../utils/dateUtils";
+import { useItemSettings } from "../inventory/ItemSettingsModal";
+import { resolvePartyWiseItemRate } from "../inventory/mrpPricingUtils";
+import { useSaleTaxConfig } from "../../../hooks/useSaleTaxConfig";
+import {
+  buildProductTaxSelectOptions,
+  buildTransactionGstRateOptions,
+} from "../../../api/platform/taxSettingsHelpers";
 import { SplitPaymentSection, makeSplitRowId } from "./SplitPaymentSection";
 import {
   activeSplitRows,
@@ -171,35 +183,17 @@ import {
   splitRowToPaymentFields,
   summarizeSplit,
   validateSplit,
+  SPLIT_PAYMENT_METHODS,
   SplitPaymentRow,
 } from "../../../utils/splitPayments";
+import { PaymentModeSelect } from "../../../components/common/PaymentModeSelect";
+import { AddBankAccountModal } from "../../../components/common/AddBankAccountModal";
+import {
+  useOrganizationBanks,
+  resolveBankAccountId,
+  resolvePaymentModeDisplayValue,
+} from "../../../hooks/useOrganizationBanks";
 import { DateInput } from "../../../components/common/DateInput";
-const UNIT_OPTIONS = [
-  "NONE",
-  "PCS",
-  "KG",
-  "BOX",
-  "LTR",
-  "BAG",
-  "PACK",
-  "DOZEN",
-  "CARTON",
-  "CAN",
-  "SET",
-  "QUINTAL",
-  "MTR",
-];
-
-const TAX_RATE_OPTIONS = [
-  { label: "Select Tax", rate: 0 },
-  { label: "Exempted (0%)", rate: 0 },
-  { label: "GST @ 0%", rate: 0 },
-  { label: "GST @ 0.25%", rate: 0.25 },
-  { label: "GST @ 3%", rate: 3 },
-  { label: "GST @ 5%", rate: 5 },
-  { label: "GST @ 18%", rate: 18 },
-  { label: "GST @ 40%", rate: 40 },
-];
 
 // -----------------------------------------------------------------------------
 // Validation (pure functions - no API calls, no state changes)
@@ -292,11 +286,6 @@ const validatePurchaseForm = (
     }),
   );
   form.items.forEach((it, i) => {
-    const freeErr = checkNumber(it.freeQuantity, "free quantity", {
-      allowZero: true,
-      optional: true,
-    });
-    if (freeErr) errors[`items.${i}.freeQuantity`] = freeErr;
     const saleErr = checkMoney(it.salePrice, "sale price", {
       allowZero: true,
       optional: true,
@@ -567,6 +556,15 @@ export const PurchaseOrderView: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const dispatch = useDispatch();
+  const { bankOptions } = useOrganizationBanks();
+  const [isAddBankModalOpen, setIsAddBankModalOpen] = useState(false);
+  const addBankTargetRef = useRef<((bankName: string) => void) | null>(null);
+  const openAddBankModal = (onSelect: (bankName: string) => void) => {
+    addBankTargetRef.current = onSelect;
+    setIsAddBankModalOpen(true);
+  };
+  const [itemSettings] = useItemSettings();
+  const { taxRates, enableGst, isLoaded: isTaxConfigLoaded } = useSaleTaxConfig();
   // Inline validation state (one error map per form / modal) and double-submit guards
   const formErr = useFieldErrors(); // purchase bill form
   const formPayErr = useFieldErrors(); // "Record Payment" modal inside the bill form
@@ -597,11 +595,6 @@ export const PurchaseOrderView: React.FC = () => {
 
   // Live API Integration State
   const [livePurchases, setLivePurchases] = useState<PurchaseOrder[]>([]);
-
-  // Computed next preview number based on currently loaded purchase bills / orders
-  const computedPreviewNo = useMemo(() => {
-    return getNextPurchaseOrderNumber(livePurchases);
-  }, [livePurchases]);
   const [isApiLoading, setIsApiLoading] = useState(false);
   const [isApiConnected, setIsApiConnected] = useState(false);
   const [apiErrorMessage, setApiErrorMessage] = useState<string | null>(null);
@@ -623,6 +616,23 @@ export const PurchaseOrderView: React.FC = () => {
 
   // Modals
   const [isFormModalOpen, setIsFormModalOpen] = useState(false);
+
+  const { data: firmNumberingRes } = useGetNumberingSettingsQuery(undefined, {
+    skip: !isFormModalOpen,
+  });
+
+  // Computed next preview number reflecting the new backend / Settings numbering format
+  const computedPreviewNo = useMemo(() => {
+    return resolveDocumentNumberPreview({
+      numberingData: firmNumberingRes?.data,
+      moduleKey: "purchase_bill",
+      moduleAliases: ["purchase_order"],
+      defaultPrefix: "PB-",
+      defaultPadWidth: 4,
+      existingRecords: livePurchases,
+      fieldKeys: ["purchaseNo", "poNo"],
+    });
+  }, [firmNumberingRes, livePurchases]);
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [historyPurchase, setHistoryPurchase] = useState<PurchaseOrder | null>(
@@ -666,7 +676,7 @@ export const PurchaseOrderView: React.FC = () => {
   const [recordAmount, setRecordAmount] = useState<number>(0);
   const [recordMethod, setRecordMethod] = useState<
     "Cash" | "UPI" | "Card" | "Bank Transfer" | "Credit" | "Other"
-  >("Bank Transfer");
+  >("Cash");
   const [recordNotes, setRecordNotes] = useState("");
 
   // Form Payment Modal State (for recording payment directly inside Create / Edit Purchase form)
@@ -900,6 +910,8 @@ export const PurchaseOrderView: React.FC = () => {
   // On-demand master data loader for form modal (products, suppliers, batches, purchase requests)
   // ONLY loaded when the user actually opens the Create / Edit purchase bill form modal.
   const hasLoadedFormMasterDataRef = useRef(false);
+  const [hasLoadedFormProducts, setHasLoadedFormProducts] = useState(false);
+  const fetchedMissingProductIdsRef = useRef<Set<string>>(new Set());
   const loadFormMasterData = useCallback(async () => {
     if (hasLoadedFormMasterDataRef.current) return;
     hasLoadedFormMasterDataRef.current = true;
@@ -946,6 +958,7 @@ export const PurchaseOrderView: React.FC = () => {
     } catch (err) {
       console.warn("Error loading form master data in Purchase Bills:", err);
     } finally {
+      setHasLoadedFormProducts(true);
       setIsLoadingRequests(false);
     }
   }, []);
@@ -976,6 +989,77 @@ export const PurchaseOrderView: React.FC = () => {
       loadFormMasterData();
     }
   }, [isFormModalOpen, loadFormMasterData]);
+
+  // Backfill salePrice (and fetch missing products if outside the first page) when items are prefilled
+  // via Convert from PR, selecting a PR before products finish loading, or editing an existing bill.
+  useEffect(() => {
+    if (!isFormModalOpen || formData.items.length === 0) return;
+
+    const byId = new Map<string, ApiProduct>();
+    const byName = new Map<string, ApiProduct>();
+    availableProducts.forEach((p) => {
+      byId.set(p.id, p);
+      const pName = (p.productName || (p as any).name || "").trim().toLowerCase();
+      if (pName && !byName.has(pName)) byName.set(pName, p);
+    });
+
+    let updated = false;
+    const nextItems = formData.items.map((it) => {
+      if (!it.productId && !it.productName) return it;
+      const prod =
+        (it.productId ? byId.get(it.productId) : undefined) ||
+        (it.productName
+          ? byName.get(it.productName.trim().toLowerCase())
+          : undefined);
+      if (!prod) return it;
+
+      const resolvedSale = Number(prod.salePrice ?? (prod as any).sellingPrice ?? 0);
+      const currentSale = Number(it.salePrice || 0);
+      if (currentSale <= 0 && resolvedSale > 0) {
+        updated = true;
+        return { ...it, salePrice: resolvedSale };
+      }
+      return it;
+    });
+
+    if (updated) {
+      setFormData((prev) => ({ ...prev, items: nextItems }));
+    }
+
+    if (!hasLoadedFormProducts) return;
+    const missingIds = Array.from(
+      new Set<string>(
+        formData.items
+          .filter(
+            (it) =>
+              it.productId &&
+              UUID_REGEX.test(it.productId) &&
+              !byId.has(it.productId) &&
+              !fetchedMissingProductIdsRef.current.has(it.productId),
+          )
+          .map((it) => it.productId),
+      ),
+    );
+    if (missingIds.length === 0) return;
+
+    missingIds.forEach((id) => fetchedMissingProductIdsRef.current.add(id));
+    Promise.allSettled(missingIds.map((id) => productApi.getProductById(id))).then(
+      (results) => {
+        const loaded = results
+          .filter(
+            (r): r is PromiseFulfilledResult<any> =>
+              r.status === "fulfilled" && Boolean(r.value?.data),
+          )
+          .map((r) => r.value.data as ApiProduct);
+        if (loaded.length === 0) return;
+        setAvailableProducts((prev) => {
+          const map = new Map<string, ApiProduct>(prev.map((p) => [p.id, p]));
+          loaded.forEach((p) => map.set(p.id, p));
+          return Array.from(map.values());
+        });
+      },
+    );
+  }, [isFormModalOpen, hasLoadedFormProducts, availableProducts, formData.items]);
 
   const formHasProductLine = formData.items.some((it) => !!it.productId);
   useEffect(() => {
@@ -1037,6 +1121,7 @@ export const PurchaseOrderView: React.FC = () => {
         value: string;
         label: string;
         subLabel?: string;
+        customContent?: React.ReactNode;
         badge?: string;
         unitCost: number;
         salePrice?: number;
@@ -1056,6 +1141,7 @@ export const PurchaseOrderView: React.FC = () => {
         subLabel: sku
           ? `SKU: ${sku} • Cost: ₹${prodCost} • Sale: ₹${prodSale}`
           : `Cost: ₹${prodCost} • Sale: ₹${prodSale}`,
+        customContent: <ProductOptionRow product={p} priceType="purchase" />,
         badge: sku || undefined,
         unitCost: prodCost,
         salePrice: prodSale,
@@ -1150,6 +1236,7 @@ export const PurchaseOrderView: React.FC = () => {
               productName: string;
               quantity: number;
               purchasePrice: number;
+              salePrice?: number;
               unit?: string;
             }[];
           };
@@ -1215,9 +1302,16 @@ export const PurchaseOrderView: React.FC = () => {
         const pPrice =
           it.purchasePrice ||
           matchingProd?.purchasePrice ||
+          (matchingProd as any)?.costPrice ||
           prodOpt?.unitCost ||
           0;
-        const sPrice = matchingProd?.salePrice || prodOpt?.salePrice || 0;
+        const sPrice = Number(
+          it.salePrice ??
+            matchingProd?.salePrice ??
+            (matchingProd as any)?.sellingPrice ??
+            prodOpt?.salePrice ??
+            0,
+        );
         const u = it.unit || matchingProd?.unit || prodOpt?.unit || "PCS";
         const qty = Math.max(1, it.quantity || 1);
         const itemTax = pPrice * qty * 0.18;
@@ -1270,11 +1364,11 @@ export const PurchaseOrderView: React.FC = () => {
           prData.dueDate ||
           new Date(Date.now() + 30 * 86400000).toISOString().split("T")[0],
         items: prefilledItems,
-        withGst: true,
+        withGst: enableGst,
         gstType: "intra_state",
         shipping: 0,
         otherCharges: 0,
-        paymentMethod: "Bank Transfer",
+        paymentMethod: "Cash",
         paymentTerms:
           toBillPaymentTerms(matchedSupplier?.paymentTerms) || "Net 30 Days",
         paidAmount: 0,
@@ -1565,7 +1659,7 @@ export const PurchaseOrderView: React.FC = () => {
       purchaseDate: new Date().toISOString().split("T")[0],
       dueDate: new Date(Date.now() + 30 * 86400000).toISOString().split("T")[0],
       items: [],
-      withGst: true,
+      withGst: enableGst,
       gstType: "intra_state",
       shipping: 0,
       otherCharges: 0,
@@ -1652,7 +1746,12 @@ export const PurchaseOrderView: React.FC = () => {
       gstType: po.gstType || "intra_state",
       shipping: po.shipping || 0,
       otherCharges: po.otherCharges || 0,
-      paymentMethod: po.paymentMethod || "Bank Transfer",
+      paymentMethod: resolvePaymentModeDisplayValue(
+        po.paymentMethod || "Cash",
+        po.bankAccountId,
+        bankOptions,
+        po.bankAccountName,
+      ),
       paymentTerms: toBillPaymentTerms(po.paymentTerms) || "Net 30 Days",
       paidAmount: po.paidAmount || 0,
       purchaseStatus: po.purchaseStatus,
@@ -1690,7 +1789,12 @@ export const PurchaseOrderView: React.FC = () => {
       gstType: po.gstType || "intra_state",
       shipping: po.shipping || 0,
       otherCharges: po.otherCharges || 0,
-      paymentMethod: po.paymentMethod || "Bank Transfer",
+      paymentMethod: resolvePaymentModeDisplayValue(
+        po.paymentMethod || "Cash",
+        po.bankAccountId,
+        bankOptions,
+        po.bankAccountName,
+      ),
       paymentTerms: toBillPaymentTerms(po.paymentTerms) || "Net 30 Days",
       paidAmount: 0,
       purchaseStatus: "Pending",
@@ -1880,7 +1984,9 @@ export const PurchaseOrderView: React.FC = () => {
         quantity: it.quantity,
         unitPrice: it.purchasePrice,
         discountPercent: (it as any).discountPercent,
+        discountAmount: (it as any).apiDiscountAmount,
         taxPercent: isGstActive ? it.taxPercent || 0 : 0,
+        taxAmount: isGstActive ? (it as any).apiTaxAmount : 0,
         total: it.total,
       })),
       subtotal: targetPo.subtotal || targetPo.subTotal,
@@ -2148,10 +2254,17 @@ export const PurchaseOrderView: React.FC = () => {
       const pPrice = Number(
         it.estimatedUnitPrice ||
           matchingProd?.purchasePrice ||
+          (matchingProd as any)?.costPrice ||
           prodOpt?.unitCost ||
           0,
       );
-      const sPrice = Number(matchingProd?.salePrice || prodOpt?.salePrice || 0);
+      const sPrice = Number(
+        (it as any).salePrice ??
+          matchingProd?.salePrice ??
+          (matchingProd as any)?.sellingPrice ??
+          prodOpt?.salePrice ??
+          0,
+      );
       const u =
         (it as any).unit || matchingProd?.unit || prodOpt?.unit || "PCS";
       const qty = Math.max(1, it.requestedQuantity || 1);
@@ -2421,33 +2534,53 @@ export const PurchaseOrderView: React.FC = () => {
     const firstRealBatch = batchOpts.find(
       (b) => b.value !== "__enter_custom_batch__",
     );
-    const autoBatch = firstRealBatch ? firstRealBatch.value : "";
+    const autoBatch = itemSettings.batchNoEnabled && firstRealBatch ? firstRealBatch.value : "";
+    const partyPurchaseRate = itemSettings.partyWiseItemRate
+      ? resolvePartyWiseItemRate(livePurchases, {
+          partyId: formData.supplierId,
+          partyName: formData.supplierName,
+          partyIdField: "supplierId",
+          partyNameField: "supplierName",
+          dateField: "purchaseDate",
+          priceField: "purchasePrice",
+          productId: option.value,
+        })
+      : null;
 
     setFormData((prev) => {
       const copy = [...prev.items];
       const item = { ...copy[index] };
+      const effectiveCost = partyPurchaseRate ?? option.unitCost;
       item.productId = option.value;
       item.productName = option.label;
       item.batch = autoBatch;
-      item.purchasePrice = option.unitCost;
+      item.purchasePrice = effectiveCost;
       item.salePrice =
         option.salePrice !== undefined ? option.salePrice : item.salePrice;
-      item.unit = option.unit || item.unit || "NONE";
+      item.unit = itemSettings.itemUnits ? option.unit || item.unit || "NONE" : "PCS";
 
-      // Auto-populate expiry date if found on the selected batch
-      const batchDetails = findBatchDetails(option.value, autoBatch);
-      if (batchDetails?.expDate) {
-        item.expDate = batchDetails.expDate;
+      // Auto-populate expiry date if found on the selected batch and Exp Date is enabled
+      if (itemSettings.expDateEnabled) {
+        const batchDetails = findBatchDetails(option.value, autoBatch);
+        if (batchDetails?.expDate) {
+          item.expDate = batchDetails.expDate;
+        }
       }
 
-      const sub = (item.quantity || 1) * option.unitCost;
+      if (!itemSettings.itemWiseDiscount) {
+        item.discountPercent = 0;
+        item.discountAmount = 0;
+      }
+
+      const sub = (item.quantity || 1) * effectiveCost;
       const disc =
-        item.discountAmount !== undefined && item.discountAmount > 0
-          ? item.discountAmount
-          : sub * ((item.discountPercent || 0) / 100);
-      const tax = prev.withGst
-        ? (sub - disc) * ((item.taxPercent || 18) / 100)
-        : 0;
+        itemSettings.itemWiseDiscount
+          ? item.discountAmount !== undefined && item.discountAmount > 0
+            ? item.discountAmount
+            : sub * ((item.discountPercent || 0) / 100)
+          : 0;
+      const taxPct = itemSettings.itemWiseTax ? item.taxPercent || 18 : 0;
+      const tax = prev.withGst ? (sub - disc) * (taxPct / 100) : 0;
       item.total = Math.round((sub - disc + tax) * 100) / 100;
       copy[index] = item;
       return { ...prev, items: copy };
@@ -2462,7 +2595,6 @@ export const PurchaseOrderView: React.FC = () => {
     const errKeyByField: Record<string, string> = {
       purchasePrice: "price",
       salePrice: "salePrice",
-      freeQuantity: "freeQuantity",
     };
     formErr.clearError(
       `items.${index}.${errKeyByField[field as string] || field}`,
@@ -2604,10 +2736,18 @@ export const PurchaseOrderView: React.FC = () => {
     splitAlreadyPaid,
     splitRows,
   );
+  const allowedPurchasePaymentMethods = useMemo(
+    () => [
+      ...SPLIT_PAYMENT_METHODS,
+      ...bankOptions.map((b) => b.value),
+    ],
+    [bankOptions],
+  );
   const splitValidation = validateSplit(
     calculatedTotals.grandTotal,
     splitAlreadyPaid,
     splitRows,
+    allowedPurchasePaymentMethods,
   );
 
   // Every time the form opens (or another bill is edited) it starts in Single mode with one empty entry
@@ -2646,7 +2786,11 @@ export const PurchaseOrderView: React.FC = () => {
         {
           ...newSplitRow(
             makeSplitRowId(),
-            (formData.paymentMethod as any) === "UPI" ? "UPI" : "Cash",
+            (allowedPurchasePaymentMethods as string[]).includes(
+              formData.paymentMethod || "",
+            )
+              ? (formData.paymentMethod as any)
+              : "Cash",
           ),
           amount: carried > 0 ? String(carried) : "",
         },
@@ -2739,7 +2883,7 @@ export const PurchaseOrderView: React.FC = () => {
           editingPurchase?.purchaseDate ||
           formData.purchaseDate,
         amount: Number(pm.amount) || 0,
-        paymentMode: pm.paymentMode || pm.paymentType || "Bank Transfer",
+        paymentMode: pm.paymentMode || pm.paymentType || "Cash",
         referenceNo: pm.referenceNo || purchaseRefInv || purchaseRefNo,
         notes: pm.notes || "",
         status: pm.status || "Completed",
@@ -2795,7 +2939,7 @@ export const PurchaseOrderView: React.FC = () => {
           ? remainingBalance
           : Number(formData.paidAmount) || calculatedTotals.grandTotal,
       date: new Date().toISOString().split("T")[0],
-      paymentType: formData.paymentMethod || "Bank Transfer",
+      paymentType: formData.paymentMethod || "Cash",
       transactionId: "",
       remarks: "",
     });
@@ -2950,7 +3094,7 @@ export const PurchaseOrderView: React.FC = () => {
           packingUnit: "",
           expDate: prod?.expDate || "",
           purchasePrice: l.unitPrice,
-          salePrice: Number(prod?.salePrice || 0),
+          salePrice: Number(prod?.salePrice ?? (prod as any)?.sellingPrice ?? 0),
           discountPercent: lineRes.discountPercent,
           discountAmount: lineRes.discountAmount,
           taxPercent: l.taxPercent,
@@ -3066,13 +3210,14 @@ export const PurchaseOrderView: React.FC = () => {
       };
     }
     for (const row of rows) {
-      const fields = splitRowToPaymentFields(row, po.purchaseNo);
+      const fields = splitRowToPaymentFields(row, po.purchaseNo, bankOptions);
       try {
         await workPaymentOutApi.createPaymentOut(
           mapUiToCreatePaymentOutPayload({
             supplierId: po.supplierId,
             purchaseOrderId: po.id,
             paymentType: fields.paymentType,
+            bankAccountId: fields.bankAccountId ?? null,
             amount: fields.amount,
             referenceNo: fields.referenceNo,
             notes: fields.notes,
@@ -3141,6 +3286,10 @@ export const PurchaseOrderView: React.FC = () => {
 
     try {
       if (editingPurchase) {
+        const resolvedBankId = resolveBankAccountId(
+          formData.paymentMethod,
+          bankOptions,
+        );
         // UPDATE existing purchase order via Work API
         const payload = mapUiToUpdatePurchaseOrderPayload(
           {
@@ -3148,6 +3297,8 @@ export const PurchaseOrderView: React.FC = () => {
             dueDate: formData.dueDate,
             expectedDeliveryDate: formData.dueDate,
             discount: calculatedTotals.discount,
+            paymentType: formData.paymentMethod || "Cash",
+            bankAccountId: !isSplitMode ? (resolvedBankId ?? null) : null,
             notes: formData.notes,
           },
           formData.items,
@@ -3180,7 +3331,7 @@ export const PurchaseOrderView: React.FC = () => {
             hasManualPayment: finalPaid > 0,
             paymentMethod:
               (formData.paymentMethod as any) ||
-              (finalPaid > 0 ? "Cash" : "Bank Transfer"),
+              "Cash",
             paymentTerms: formData.paymentTerms || mapped.paymentTerms,
             withGst: formData.withGst,
             gstType: formData.gstType,
@@ -3214,8 +3365,11 @@ export const PurchaseOrderView: React.FC = () => {
                 mapUiToCreatePaymentOutPayload({
                   supplierId: updatedPo.supplierId,
                   purchaseOrderId: updatedPo.id,
-                  paymentType: formData.paymentMethod || "Bank Transfer",
-                  paymentMode: formData.paymentMethod || "Bank Transfer",
+                  paymentType: formData.paymentMethod || "Cash",
+                  paymentMode: formData.paymentMethod || "Cash",
+                  bankAccountId:
+                    resolveBankAccountId(formData.paymentMethod, bankOptions) ??
+                    null,
                   amount: deltaAmount,
                   referenceNo:
                     formPaymentDetails.transactionId ||
@@ -3251,6 +3405,10 @@ export const PurchaseOrderView: React.FC = () => {
         fetchPurchaseOrders(true);
       } else {
         // CREATE new purchase order via Work API
+        const createBankId = resolveBankAccountId(
+          formData.paymentMethod,
+          bankOptions,
+        );
         const payload = mapUiToCreatePurchaseOrderPayload(
           {
             supplierId: targetSupplierId,
@@ -3260,6 +3418,8 @@ export const PurchaseOrderView: React.FC = () => {
             discount: calculatedTotals.discount,
             // In split mode the payments are recorded one by one after the bill is saved
             paidAmount: isSplitMode ? 0 : finalPaid,
+            paymentType: formData.paymentMethod || "Cash",
+            bankAccountId: !isSplitMode ? (createBankId ?? null) : null,
             notes: formData.notes,
           },
           formData.items,
@@ -3293,7 +3453,7 @@ export const PurchaseOrderView: React.FC = () => {
           hasManualPayment: finalPaid > 0,
           paymentMethod:
             (formData.paymentMethod as any) ||
-            (finalPaid > 0 ? "Cash" : "Bank Transfer"),
+            "Cash",
           paymentTerms: formData.paymentTerms || createdPo.paymentTerms,
           withGst: formData.withGst,
           gstType: formData.gstType,
@@ -3308,8 +3468,12 @@ export const PurchaseOrderView: React.FC = () => {
               const pRes = await workPaymentOutApi.createPaymentOut(
                 mapUiToCreatePaymentOutPayload({
                   supplierId: createdPo.supplierId,
-                  paymentType: formData.paymentMethod || "Bank Transfer",
-                  paymentMode: formData.paymentMethod || "Bank Transfer",
+                  purchaseOrderId: createdPo.id,
+                  paymentType: formData.paymentMethod || "Cash",
+                  paymentMode: formData.paymentMethod || "Cash",
+                  bankAccountId:
+                    resolveBankAccountId(formData.paymentMethod, bankOptions) ??
+                    null,
                   amount: finalPaid,
                   referenceNo:
                     formPaymentDetails.transactionId ||
@@ -3410,6 +3574,7 @@ export const PurchaseOrderView: React.FC = () => {
           );
         }
         void billDraft.finalize();
+        dispatch(baseApi.util.invalidateTags(["NumberingSetting"]));
         setIsFormModalOpen(false);
         fetchPurchaseOrders(true);
       }
@@ -3695,7 +3860,7 @@ export const PurchaseOrderView: React.FC = () => {
   const handleOpenPaymentModal = (po: PurchaseOrder) => {
     setSelectedPurchase(po);
     setRecordAmount(po.balance);
-    setRecordMethod("Bank Transfer");
+    setRecordMethod("Cash");
     setRecordNotes("");
     recordPayErr.reset();
     setIsPaymentModalOpen(true);
@@ -3740,6 +3905,8 @@ export const PurchaseOrderView: React.FC = () => {
               purchaseOrderId: selectedPurchase.id,
               paymentType: recordMethod,
               paymentMode: recordMethod,
+              bankAccountId:
+                resolveBankAccountId(recordMethod, bankOptions) ?? null,
               amount: recordAmount,
               referenceNo: recordNotes || selectedPurchase.purchaseNo,
               notes:
@@ -4001,14 +4168,14 @@ export const PurchaseOrderView: React.FC = () => {
                   : "Configure supplier procurement, product items, and payment breakdown"}
               </p>
             </div>
-            <div className="flex items-center gap-2.5 shrink-0">
+            <div className="flex items-center gap-3 shrink-0">
               <button
                 type="button"
                 onClick={() => navigate('/settings?tab=transaction')}
-                className="inline-flex items-center justify-center w-10 h-10 bg-white/10 hover:bg-white/20 text-white rounded-xl text-sm font-bold transition-all cursor-pointer shadow-sm hover:scale-[1.05] active:scale-[0.98]"
+                className="p-2 text-white/80 hover:text-white hover:bg-white/10 rounded-xl transition-all cursor-pointer active:scale-95"
                 title="Transaction Settings"
               >
-                <Settings className="w-5 h-5 text-white stroke-[2]" />
+                <Settings className="w-6 h-6 stroke-[2]" />
               </button>
               <button
                 type="button"
@@ -4246,22 +4413,20 @@ export const PurchaseOrderView: React.FC = () => {
 
                 <div>
                   <FormLabel>Purchase Bill No</FormLabel>
-                  <input
-                    type="text"
+                  <ManualDocNumberInput
+                    moduleKey="purchase_bill"
                     value={formData.purchaseBillManualNo}
                     maxLength={50}
-                    onChange={(e) =>
+                    sanitizeSuffix={(raw) => raw.replace(/[^a-zA-Z0-9-]/g, "")}
+                    onChange={(val) =>
                       setFormData((prev) => ({
                         ...prev,
-                        // letters, numbers and hyphens only (typing and pasting)
-                        purchaseBillManualNo: e.target.value.replace(
-                          /[^a-zA-Z0-9-]/g,
-                          "",
-                        ),
+                        purchaseBillManualNo: val,
                       }))
                     }
                     placeholder="Enter Purchase Bill No"
-                    className={FORM_INPUT_CLS}
+                    size="md"
+                    className="w-full"
                   />
                 </div>
               </div>
@@ -4342,7 +4507,8 @@ export const PurchaseOrderView: React.FC = () => {
               </div>
 
               {/* GST & Tax Configuration Bar */}
-              <div className="bg-gradient-to-r from-purple-50/70 via-indigo-50/40 to-slate-50 border border-purple-100/80 rounded-xl p-4 space-y-3 font-sans">
+              {(enableGst || formData.withGst) && (
+                <div className="bg-gradient-to-r from-purple-50/70 via-indigo-50/40 to-slate-50 border border-purple-100/80 rounded-xl p-4 space-y-3 font-sans">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                   <div>
                     <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-[#33077C] flex items-center gap-1.5">
@@ -4448,12 +4614,13 @@ export const PurchaseOrderView: React.FC = () => {
                     </span>
                   </div>
                 )}
-              </div>
+                </div>
+              )}
 
               {/* Product Items Table Matching Requested Column Spec */}
               <div className="border border-slate-200 rounded-[4px] overflow-hidden bg-white shadow-2xs">
                 <div className="overflow-x-auto max-w-full">
-                  <table className="w-full min-w-[1250px] text-xs border-collapse">
+                  <table className="w-full min-w-[1000px] text-xs border-collapse">
                     <thead>
                       <tr className="bg-[#33077C] text-white font-bold uppercase text-[11px] border-b border-[#33077C] tracking-wider select-none">
                         <th className="py-2.5 px-2.5 text-center border-r border-white/20 w-10 text-white/80 font-extrabold">
@@ -4467,18 +4634,6 @@ export const PurchaseOrderView: React.FC = () => {
                         </th>
                         <th className="py-2.5 px-2 text-center border-r border-white/20 w-20 text-white">
                           Quantity
-                        </th>
-                        <th className="py-2.5 px-2 text-center border-r border-white/20 w-20 text-white">
-                          Free Quantity
-                        </th>
-                        <th className="py-2.5 px-2 text-center border-r border-white/20 w-24 text-white">
-                          Unit
-                        </th>
-                        <th className="py-2.5 px-2 text-center border-r border-white/20 w-24 text-white">
-                          Packing Unit
-                        </th>
-                        <th className="py-2.5 px-2 text-center border-r border-white/20 min-w-[110px] text-white">
-                          Expiry Date
                         </th>
                         <th className="py-2.5 px-3 text-right border-r border-white/20 min-w-[130px] text-white">
                           <div>Purchase Price</div>
@@ -4518,7 +4673,7 @@ export const PurchaseOrderView: React.FC = () => {
                       {formData.items.length === 0 ? (
                         <tr>
                           <td
-                            colSpan={formData.withGst ? 15 : 13}
+                            colSpan={formData.withGst ? 12 : 10}
                             className="py-12 text-center bg-slate-50/40"
                           >
                             <p className="text-xs sm:text-[13px] text-slate-400 font-medium">
@@ -4699,94 +4854,7 @@ export const PurchaseOrderView: React.FC = () => {
                                 />
                               </td>
 
-                              {/* 5. Free Quantity */}
-                              <td className="py-3 px-2 border-r border-slate-200 align-top">
-                                <input
-                                  type="number"
-                                  min="0"
-                                  value={
-                                    it.freeQuantity === 0 ||
-                                    it.freeQuantity === undefined
-                                      ? ""
-                                      : it.freeQuantity
-                                  }
-                                  onKeyDown={handleNonNegativeKeyDown}
-                                  onChange={(e) =>
-                                    handleItemFieldChange(
-                                      idx,
-                                      "freeQuantity" as any,
-                                      Number(e.target.value),
-                                    )
-                                  }
-                                  className="w-full h-10 px-2 text-center bg-white hover:border-slate-400 focus:bg-white border border-slate-300 focus:border-[#33077C] focus:ring-2 focus:ring-[#33077C]/10 rounded-[4px] text-xs font-semibold text-emerald-700 outline-none shadow-2xs transition-all"
-                                />
-                                <FormError
-                                  message={
-                                    formErr.errors[`items.${idx}.freeQuantity`]
-                                  }
-                                />
-                              </td>
-
-                              {/* 6. Unit */}
-                              <td className="py-3 px-2 border-r border-slate-200 align-top">
-                                <CustomSelect
-                                  value={it.unit || "NONE"}
-                                  onChange={(val) =>
-                                    handleItemFieldChange(idx, "unit", val)
-                                  }
-                                  options={UNIT_OPTIONS.map((u) => ({
-                                    value: u,
-                                    label: u,
-                                  }))}
-                                  placeholder="NONE"
-                                  triggerClassName="!h-10 !rounded-[4px] !border !border-slate-300 hover:!border-slate-400 focus:!border-[#33077C] !bg-white shadow-2xs text-xs font-semibold uppercase justify-center"
-                                  size="sm"
-                                />
-                              </td>
-
-                              {/* 7. Packing Unit (Number input) */}
-                              <td className="py-3 px-2 border-r border-slate-200 align-top">
-                                <input
-                                  type="number"
-                                  min="0"
-                                  step="any"
-                                  value={
-                                    it.packingUnit === undefined ||
-                                    it.packingUnit === ""
-                                      ? ""
-                                      : it.packingUnit
-                                  }
-                                  onKeyDown={handleNonNegativeKeyDown}
-                                  onChange={(e) =>
-                                    handleItemFieldChange(
-                                      idx,
-                                      "packingUnit" as any,
-                                      e.target.value === ""
-                                        ? ""
-                                        : Number(e.target.value),
-                                    )
-                                  }
-                                  className="w-full h-10 px-2 text-center bg-white hover:border-slate-400 focus:bg-white border border-slate-300 focus:border-[#33077C] focus:ring-2 focus:ring-[#33077C]/10 rounded-[4px] text-xs font-bold text-slate-800 outline-none shadow-2xs transition-all"
-                                />
-                              </td>
-
-                              {/* 8. Expiry Date */}
-                              <td className="py-3 px-2 border-r border-slate-200 align-top">
-                                <DateInput
-                                  value={it.expDate || ""}
-                                  onChange={(v) =>
-                                    ((e) =>
-                                      handleItemFieldChange(
-                                        idx,
-                                        "expDate" as any,
-                                        e.target.value,
-                                      ))({ target: { value: v } } as any)
-                                  }
-                                  heightClass="h-10"
-                                />
-                              </td>
-
-                              {/* 9. Purchase Price (with and without tax separation) */}
+                              {/* 5. Purchase Price (with and without tax separation) */}
                               <td className="py-3 px-2 border-r border-slate-200 min-w-[150px] align-top">
                                 <div className="relative">
                                   {/* Read-only: the price comes from the product */}
@@ -4896,30 +4964,11 @@ export const PurchaseOrderView: React.FC = () => {
                                           Number(val),
                                         )
                                       }
-                                      options={[
-                                        // Several labels share a rate (0%), so list each rate once
-                                        ...Array.from(
-                                          new Set(
-                                            TAX_RATE_OPTIONS.map((t) => t.rate),
-                                          ),
-                                        ).map((rate) => ({
-                                          value: String(rate),
-                                          label: `${rate}%`,
-                                        })),
-                                        // A rate from an older slab (12%, 28% ...) stays selectable on existing documents.
-                                        ...(TAX_RATE_OPTIONS.some(
-                                          (t) =>
-                                            t.rate ===
-                                            Number(it.taxPercent || 0),
-                                        )
-                                          ? []
-                                          : [
-                                              {
-                                                value: String(it.taxPercent),
-                                                label: `${it.taxPercent}% (old slab)`,
-                                              },
-                                            ]),
-                                      ]}
+                                      options={buildTransactionGstRateOptions(
+                                        taxRates,
+                                        it.taxPercent,
+                                        !isTaxConfigLoaded,
+                                      )}
                                       placeholder="0%"
                                       triggerClassName="!h-10 !rounded-[4px] !border !border-slate-300 hover:!border-slate-400 focus:!border-[#33077C] !bg-white shadow-2xs text-xs font-semibold justify-center"
                                       size="sm"
@@ -5408,12 +5457,22 @@ export const PurchaseOrderView: React.FC = () => {
                             showErrors={splitShowErrors}
                             disabled={isSubmitting}
                             extraError={formErr.errors.paidAmount}
+                            bankOptions={bankOptions}
+                            onAddBankForRow={(rowId) =>
+                              openAddBankModal((bankName) => {
+                                setSplitRows((prev) =>
+                                  prev.map((r) =>
+                                    r.id === rowId ? { ...r, method: bankName } : r,
+                                  ),
+                                );
+                              })
+                            }
                           />
                         ) : (
                           <>
                             <div className="flex items-center justify-between text-xs">
                               <span className="font-semibold text-emerald-700">
-                                Paid to Supplier:
+                                Paid Amount:
                               </span>
                               <div className="relative">
                                 <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-emerald-600 font-bold text-xs">
@@ -5483,26 +5542,32 @@ export const PurchaseOrderView: React.FC = () => {
                               <span className="font-semibold text-slate-600">
                                 Payment Mode:
                               </span>
-                              <select
-                                value={formData.paymentMethod || "Cash"}
-                                disabled={isSubmitting}
-                                aria-label="Payment mode"
-                                {...fieldAttr("paymentMethod")}
-                                onChange={(e) => {
-                                  formErr.clearError("paymentMethod");
-                                  setFormData((prev) => ({
-                                    ...prev,
-                                    paymentMethod: e.target.value,
-                                  }));
-                                }}
-                                className="w-44 h-8.5 px-2.5 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] focus:ring-2 focus:ring-[#4309A2]/10 rounded-[6px] text-xs font-semibold text-slate-700 outline-none transition-all"
-                              >
-                                <option value="Cash">Cash</option>
-                                <option value="Bank Transfer">Bank Transfer</option>
-                                <option value="UPI">UPI</option>
-                                <option value="Card">Card</option>
-                                <option value="Cheque">Cheque</option>
-                              </select>
+                              <div className="w-44" {...fieldAttr("paymentMethod")}>
+                                <PaymentModeSelect
+                                  value={formData.paymentMethod || "Cash"}
+                                  disabled={isSubmitting}
+                                  onChange={(val) => {
+                                    formErr.clearError("paymentMethod");
+                                    setFormData((prev) => ({
+                                      ...prev,
+                                      paymentMethod: val,
+                                    }));
+                                  }}
+                                  baseMethods={["Cash", "Cheque"]}
+                                  bankOptions={bankOptions}
+                                  onAddBank={() =>
+                                    openAddBankModal((bankName) => {
+                                      formErr.clearError("paymentMethod");
+                                      setFormData((prev) => ({
+                                        ...prev,
+                                        paymentMethod: bankName,
+                                      }));
+                                    })
+                                  }
+                                  size="compact"
+                                  ariaLabel="Payment mode"
+                                />
+                              </div>
                             </div>
 
                             <div className="text-right">
@@ -5771,7 +5836,7 @@ export const PurchaseOrderView: React.FC = () => {
                         Payment Type <span className="text-rose-500">*</span>
                       </label>
                       <div {...fieldAttr("paymentType")}>
-                        <CustomSelect
+                        <PaymentModeSelect
                           value={formPaymentDetails.paymentType || "Cash"}
                           onChange={(val) => {
                             formPayErr.clearError("paymentType");
@@ -5780,17 +5845,23 @@ export const PurchaseOrderView: React.FC = () => {
                               paymentType: val as any,
                             }));
                           }}
-                          options={[
+                          baseMethods={[
                             { value: "Cash", label: "Cash" },
-                            {
-                              value: "Bank Transfer",
-                              label: "Bank Transfer / NEFT / RTGS",
-                            },
-                            { value: "UPI", label: "UPI / GPay / PhonePe" },
-                            { value: "Card", label: "Debit / Corporate Card" },
                             { value: "Credit", label: "Supplier Credit" },
                           ]}
+                          bankOptions={bankOptions}
+                          onAddBank={() =>
+                            openAddBankModal((bankName) => {
+                              formPayErr.clearError("paymentType");
+                              setFormPaymentDetails((prev) => ({
+                                ...prev,
+                                paymentType: bankName as any,
+                              }));
+                            })
+                          }
+                          size="lg"
                           placeholder="Select Payment Mode"
+                          ariaLabel="Payment type"
                         />
                       </div>
                       <FormError message={formPayErr.errors.paymentType} />
@@ -6090,30 +6161,34 @@ export const PurchaseOrderView: React.FC = () => {
                           Default customer price
                         </span>
                       </div>
-                      <div>
-                        <FormLabel>GST Tax Rate</FormLabel>
-                        <select
-                          value={quickProductForm.taxRate}
-                          onChange={(e) =>
-                            setQuickProductForm((prev) => ({
-                              ...prev,
-                              taxRate: e.target.value,
-                            }))
-                          }
-                          className={FORM_SELECT_CLS}
-                        >
-                          <option value="None">None (0%)</option>
-                          <option value="GST @ 0%">GST @ 0%</option>
-                          <option value="GST @ 0.25%">GST @ 0.25%</option>
-                          <option value="GST @ 3%">GST @ 3%</option>
-                          <option value="GST @ 5%">GST @ 5%</option>
-                          <option value="GST @ 18%">GST @ 18%</option>
-                          <option value="GST @ 40%">GST @ 40%</option>
-                        </select>
-                        <span className="text-[10px] text-slate-500 mt-0.5 block">
-                          Applicable tax rate
-                        </span>
-                      </div>
+                      {enableGst && (
+                        <div>
+                          <FormLabel>GST Tax Rate</FormLabel>
+                          <select
+                            value={quickProductForm.taxRate}
+                            onChange={(e) =>
+                              setQuickProductForm((prev) => ({
+                                ...prev,
+                                taxRate: e.target.value,
+                              }))
+                            }
+                            className={FORM_SELECT_CLS}
+                          >
+                            {buildProductTaxSelectOptions(
+                              taxRates,
+                              quickProductForm.taxRate,
+                              !isTaxConfigLoaded,
+                            ).map((opt) => (
+                              <option key={opt.value} value={opt.value}>
+                                {opt.label}
+                              </option>
+                            ))}
+                          </select>
+                          <span className="text-[10px] text-slate-500 mt-0.5 block">
+                            Applicable tax rate
+                          </span>
+                        </div>
+                      )}
                     </div>
                   </div>
 
@@ -6872,43 +6947,27 @@ export const PurchaseOrderView: React.FC = () => {
                           <th className="py-2.5 px-3">Product Name</th>
                           <th className="py-2.5 px-3 text-center">Batch No</th>
                           <th className="py-2.5 px-3 text-center">Quantity</th>
-                          <th className="py-2.5 px-3 text-center">
-                            Free Quantity
-                          </th>
-                          <th className="py-2.5 px-3 text-center">Unit</th>
-                          <th className="py-2.5 px-3 text-center">
-                            Packing Unit
-                          </th>
-                          <th className="py-2.5 px-3 text-center">
-                            Expiry Date
-                          </th>
                           <th className="py-2.5 px-3 text-right">
                             Purchase Price
                           </th>
                           <th className="py-2.5 px-3 text-right">Sale Price</th>
-                          <th className="py-2.5 px-3 text-center">
-                            Discount (%)
+                          <th className="py-2.5 px-3 text-right">
+                            Discount (₹)
                           </th>
-                          <th className="py-2.5 px-3 text-center">GST (%)</th>
+                          <th className="py-2.5 px-3 text-right">GST (₹)</th>
                           <th className="py-2.5 px-3 text-right">Amount</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
                         {selectedPurchase.items.map((it) => {
-                          const itemSub =
-                            (it.quantity || 1) * (it.purchasePrice || 0);
-                          const discAmt =
-                            it.discountAmount !== undefined &&
-                            it.discountAmount > 0
-                              ? it.discountAmount
-                              : itemSub * ((it.discountPercent || 0) / 100);
                           const taxRate =
                             selectedPurchase.withGst !== false
                               ? it.taxPercent || 0
                               : 0;
-                          const taxAmt =
+                          const apiDiscAmt = (it as any).apiDiscountAmount;
+                          const apiTaxAmt =
                             selectedPurchase.withGst !== false
-                              ? Math.max(0, itemSub - discAmt) * (taxRate / 100)
+                              ? (it as any).apiTaxAmount
                               : 0;
 
                           return (
@@ -6933,18 +6992,6 @@ export const PurchaseOrderView: React.FC = () => {
                               <td className="py-2.5 px-3 text-center font-bold text-purple-900">
                                 {it.quantity}
                               </td>
-                              <td className="py-2.5 px-3 text-center font-bold text-emerald-700">
-                                {it.freeQuantity || 0}
-                              </td>
-                              <td className="py-2.5 px-3 text-center text-slate-600 font-medium uppercase text-[11px]">
-                                {it.unit || "NONE"}
-                              </td>
-                              <td className="py-2.5 px-3 text-center text-slate-600 font-medium uppercase text-[11px]">
-                                {it.packingUnit || "NONE"}
-                              </td>
-                              <td className="py-2.5 px-3 text-center text-slate-600 font-mono text-[11px]">
-                                {it.expDate || "—"}
-                              </td>
                               <td className="py-2.5 px-3 text-right font-medium">
                                 <div>
                                   ₹
@@ -6967,20 +7014,27 @@ export const PurchaseOrderView: React.FC = () => {
                                   ? `₹${Number(it.salePrice).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`
                                   : "—"}
                               </td>
-                              <td className="py-2.5 px-3 text-center">
+                              <td className="py-2.5 px-3 text-right whitespace-nowrap">
                                 <span className="font-semibold text-slate-800">
-                                  {it.discountPercent}%
-                                </span>
-                                <span className="block text-[10px] text-slate-400">
-                                  ₹{discAmt.toFixed(2)}
+                                  {formatDocumentDiscountCell(
+                                    {
+                                      discountPercent: it.discountPercent,
+                                      discountAmount: apiDiscAmt,
+                                    },
+                                    "₹",
+                                  )}
                                 </span>
                               </td>
-                              <td className="py-2.5 px-3 text-center">
+                              <td className="py-2.5 px-3 text-right whitespace-nowrap">
                                 <span className="font-semibold text-slate-800">
-                                  {taxRate}%
-                                </span>
-                                <span className="block text-[10px] text-slate-400">
-                                  ₹{taxAmt.toFixed(2)}
+                                  {formatDocumentTaxCell(
+                                    {
+                                      taxPercent: taxRate,
+                                      taxAmount: apiTaxAmt,
+                                    },
+                                    selectedPurchase.withGst !== false,
+                                    "₹",
+                                  )}
                                 </span>
                               </td>
                               <td className="py-2.5 px-3 text-right font-bold text-slate-900">
@@ -7301,24 +7355,28 @@ export const PurchaseOrderView: React.FC = () => {
                     <FormError message={recordPayErr.errors.amount} />
                   </div>
 
-                  <div>
+                  <div {...fieldAttr("method")}>
                     <FormLabel required>Payment Mode</FormLabel>
-                    <select
+                    <PaymentModeSelect
                       value={recordMethod}
-                      {...fieldAttr("method")}
-                      onChange={(e) => {
+                      onChange={(val) => {
                         recordPayErr.clearError("method");
-                        setRecordMethod(e.target.value as any);
+                        setRecordMethod(val as any);
                       }}
-                      className={FORM_SELECT_CLS}
-                    >
-                      <option value="Bank Transfer">
-                        Bank Transfer / NEFT / RTGS
-                      </option>
-                      <option value="UPI">UPI</option>
-                      <option value="Card">Corporate Card</option>
-                      <option value="Cash">Cash</option>
-                    </select>
+                      baseMethods={[
+                        { value: "Cash", label: "Cash" },
+                        { value: "Cheque", label: "Cheque" },
+                      ]}
+                      bankOptions={bankOptions}
+                      onAddBank={() =>
+                        openAddBankModal((bankName) => {
+                          recordPayErr.clearError("method");
+                          setRecordMethod(bankName as any);
+                        })
+                      }
+                      size="md"
+                      ariaLabel="Payment mode"
+                    />
                   </div>
 
                   <div>
@@ -7576,6 +7634,19 @@ export const PurchaseOrderView: React.FC = () => {
         recordName={deleteTargetPo?.purchaseNo}
         isLoading={isDeletingPo}
         error={deletePoError}
+      />
+
+      <AddBankAccountModal
+        isOpen={isAddBankModalOpen}
+        onClose={() => {
+          setIsAddBankModalOpen(false);
+          addBankTargetRef.current = null;
+        }}
+        hasExistingBanks={bankOptions.length > 0}
+        onCreated={(bankName) => {
+          addBankTargetRef.current?.(bankName);
+          addBankTargetRef.current = null;
+        }}
       />
     </>
   );

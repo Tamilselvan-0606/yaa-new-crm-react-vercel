@@ -393,18 +393,25 @@ class ApiService {
   }
 
   // Auth: Delegated to centralized src/api/auth/authApi.ts
-  async login(email: string, password?: string): Promise<{ success: boolean; token: string; user: User }> {
-    const data = await authApi.login({ email, password });
+  async establishAuthSession(data: any): Promise<{ success: boolean; token: string; user: User }> {
     const token =
       data?.accessToken ||
       data?.data?.token ||
       data?.data?.accessToken ||
-      (data as any)?.token;
+      data?.token;
     const userObj = data?.user || data?.data?.user;
+    const orgObj = data?.data?.organization || data?.organization;
 
     if (token && userObj) {
+      const enrichedUserObj = orgObj
+        ? {
+            ...userObj,
+            organizationId: userObj.organizationId || orgObj.id,
+            organization: userObj.organization || orgObj,
+          }
+        : userObj;
       // An inactive / suspended organization or sub-organization must not get a session: every API call would fail.
-      const blocked = this.getBlockedAccountReason(userObj);
+      const blocked = this.getBlockedAccountReason(enrichedUserObj);
       if (blocked) {
         this.removeToken();
         try { await authApi.logout(); } catch { /* the session may not exist */ }
@@ -413,12 +420,21 @@ class ApiService {
       // The previous login's organization scope must not leak into this one (set before the user is mapped,
       // because mapping stores this login's own organization).
       this.clearOrganizationScope();
-      const appUser = this.mapApiUserToAppUser(userObj);
+      const appUser = this.mapApiUserToAppUser(enrichedUserObj);
+      if (data?.data?.subscription || data?.subscription) {
+        (appUser as any).subscription = data?.data?.subscription || data?.subscription;
+      }
+      if (data?.data?.requestedPlanCode || data?.requestedPlanCode) {
+        (appUser as any).requestedPlanCode = data?.data?.requestedPlanCode || data?.requestedPlanCode;
+      }
+      if (orgObj?.name && !(appUser as any).organizationName) {
+        (appUser as any).organizationName = orgObj.name;
+      }
       // A new session must never see another user's or organisation's cached responses.
       clearApiCache();
       this.setToken(token);
       this.setUserId(appUser.id);
-      await this.applyScopedSuite(appUser, userObj);
+      await this.applyScopedSuite(appUser, enrichedUserObj);
       localStorage.setItem(USER_CACHE_STORAGE_KEY, JSON.stringify(appUser));
       return {
         success: true,
@@ -426,7 +442,12 @@ class ApiService {
         user: appUser,
       };
     }
-    throw new Error('Invalid response from login API');
+    throw new Error('Invalid response from auth API');
+  }
+
+  async login(email: string, password?: string): Promise<{ success: boolean; token: string; user: User }> {
+    const data = await authApi.login({ email, password });
+    return this.establishAuthSession(data);
   }
 
   async refreshToken(): Promise<{ success: boolean; token: string; user: User }> {
@@ -929,7 +950,7 @@ class ApiService {
 
   // Reports (targets remote backend https://api.dev.crm.yaacreations.com)
   async getReports(): Promise<any> {
-    const res = await baseClient.get<any>('/commerce/sales/dashboard/modules').catch(() => ({ data: {} }));
+    const res = await baseClient.get<any>('/commerce/sales/dashboard').catch(() => ({ data: {} }));
     return res.data?.data || res.data;
   }
 

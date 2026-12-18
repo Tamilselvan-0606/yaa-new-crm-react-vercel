@@ -23,6 +23,7 @@ interface AuthState {
   // Actions
   initAuth: () => Promise<void>;
   login: (email: string, password?: string) => Promise<boolean>;
+  hydrateSessionFromAuthResponse: (data: any, toastMessage?: string) => Promise<boolean>;
   switchUser: (userId: string) => Promise<void>;
   logout: () => Promise<void>;
   refreshReminders: (type?: 'SALES' | 'CLIENT') => Promise<void>;
@@ -162,6 +163,50 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       });
       return false;
     }
+  },
+
+  hydrateSessionFromAuthResponse: async (data: any, toastMessage?: string) => {
+    const res = await api.establishAuthSession(data);
+    if (res.success && res.user) {
+      let sessionUser = res.user;
+      try {
+        const freshUser = await api.getCurrentUser();
+        if (freshUser) {
+          sessionUser = {
+            ...freshUser,
+            organizationId: freshUser.organizationId || res.user.organizationId,
+            organization: (freshUser as any).organization || (res.user as any).organization,
+            ...((res.user as any).subscription && !(freshUser as any).subscription
+              ? { subscription: (res.user as any).subscription }
+              : {}),
+            ...((res.user as any).requestedPlanCode && !(freshUser as any).requestedPlanCode
+              ? { requestedPlanCode: (res.user as any).requestedPlanCode }
+              : {}),
+            ...((res.user as any).organizationName && !(freshUser as any).organizationName
+              ? { organizationName: (res.user as any).organizationName }
+              : {}),
+          };
+          api.setUser(sessionUser);
+        }
+      } catch {
+        sessionUser = res.user;
+      }
+      const roleFlags = getRoleFlags(sessionUser.role);
+      set({
+        currentUser: sessionUser,
+        role: sessionUser.role,
+        ...roleFlags,
+        token: res.token,
+        isLoading: false,
+      });
+      if (toastMessage) {
+        toast.success(toastMessage);
+      }
+      reminderFetch.at = 0;
+      get().refreshReminders();
+      return true;
+    }
+    return false;
   },
 
   switchUser: async (userId: string) => {

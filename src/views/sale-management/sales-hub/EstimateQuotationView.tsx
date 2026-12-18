@@ -1,13 +1,25 @@
 import { ProductStockLabel } from "../../../components/common/ProductStockLabel";
-import { attachStockQty, appendZeroStockErrors } from "../../../utils/stockDisplay";
+import { attachStockQty } from "../../../utils/stockDisplay";
+import {
+  computeNegativeStockLineErrors,
+  computeSaleLineFromStock,
+  fetchSalesPickerStocks,
+  filterAvailableBatchesForSale,
+  isServiceStockItem,
+  mapStockApiItemToSalesPickerProduct,
+  syncMirroredLineDiscounts,
+} from "../../../utils/salesStockPricing";
+import { useStopSaleOnNegativeStock } from "../../../hooks/useStopSaleOnNegativeStock";
+import { useSyncedItemSettings } from "../../../hooks/useSyncedItemSettings";
 import { CommonTableHead } from "../../../components/common/CommonTableHead";
+import { ManualDocNumberInput } from "../../../components/common/ManualDocNumberInput";
 import { CustomerSearchableSelect } from "../../../components/common/paginated-select";
 import { DocumentLineageBadges } from "../../../components/common/DocumentLineageBadges";
 import {
   getConversionState,
   resolveConvertedTarget,
 } from "../../../utils/salesDocumentWorkflow";
-import { getNextEstimationNumber } from "../../../utils/documentNumbering";
+import { resolveDocumentNumberPreview } from "../../../utils/documentNumbering";
 import React, {
   useState,
   useMemo,
@@ -86,6 +98,15 @@ import {
 } from "../../../utils/documentDraftRestore";
 import { useNavigate } from "react-router-dom";
 import { useCompanyDocumentProfile } from "../../../hooks/useCompanyDocumentProfile";
+import { useMultiFirmEnabled } from "../../../hooks/useMultiFirmEnabled";
+import { useSaleTaxConfig } from "../../../hooks/useSaleTaxConfig";
+import {
+  FirmSelectField,
+  useActiveFirms,
+  resolveFirmDocumentProfile,
+  resolveRecordFirmDocument,
+  hydrateRecordFirmDetails,
+} from "./FirmSelectField";
 import { exportTableToExcel } from "../../../utils/excelExport";
 import {
   printTableReport,
@@ -93,6 +114,8 @@ import {
   downloadBusinessDocument,
   downloadTableReport,
   DocumentPrintOptions,
+  formatDocumentDiscountCell,
+  formatDocumentTaxCell,
 } from "../../../utils/printUtils";
 import {
   SaleActionDropdown,
@@ -111,9 +134,8 @@ import {
   mapApiCustomerToSalesCustomer,
   stockApi,
   mapApiStockToInventoryStockItem,
-  productApi,
-  ApiProduct,
   ApiStockBatch,
+  useGetNumberingSettingsQuery,
 } from "../../../api";
 import { isProductActive } from "../../../api/commerce/productApi";
 import {
@@ -177,13 +199,14 @@ import {
   checkRequiredSelection,
   checkTotalConsistency,
   extractApiFieldErrors,
+  extractApiStockErrorMessages,
   fieldAttr,
   getApiErrorMessage,
+  isStockRejectionApiError,
   isUuid,
   useFieldErrors,
   useRevalidateAfterSubmit,
   useSubmitGuard,
-  validateBatchStock,
   validateLineItems,
 } from "../../../utils/formValidation";
 import { useBatchStock } from "../../../hooks/useBatchStock";
@@ -425,17 +448,6 @@ const STATE_OPTIONS = [
   "Other",
 ];
 
-const TAX_RATE_OPTIONS = [
-  { label: "Select Tax", rate: 0 },
-  { label: "Exempted (0%)", rate: 0 },
-  { label: "GST @ 0%", rate: 0 },
-  { label: "GST @ 0.25%", rate: 0.25 },
-  { label: "GST @ 3%", rate: 3 },
-  { label: "GST @ 5%", rate: 5 },
-  { label: "GST @ 18%", rate: 18 },
-  { label: "GST @ 40%", rate: 40 },
-];
-
 const PERIOD_FILTER_OPTIONS = [
   { label: "All Time", value: "all" },
   { label: "Today", value: "today" },
@@ -522,6 +534,8 @@ export interface EstimateTabItem {
   formData: {
     customerId: string;
     partyName: string;
+    firmId?: string;
+    firmName?: string;
     customerPhone: string;
     customerEmail: string;
     customerCompany: string;
@@ -546,6 +560,9 @@ export interface EstimateTabItem {
 
 export const EstimateQuotationView: React.FC = () => {
   const companyProfile = useCompanyDocumentProfile();
+  const multiFirmEnabled = useMultiFirmEnabled();
+  const { enableGst, enablePlaceOfSupply } = useSaleTaxConfig();
+  const { firms: activeFirms } = useActiveFirms();
   const navigate = useNavigate();
   const {
     quotations,
@@ -580,7 +597,7 @@ export const EstimateQuotationView: React.FC = () => {
   // Live Commerce API State
   const [liveQuotations, setLiveQuotations] = useState<SaleQuotation[]>([]);
   const [liveStocks, setLiveStocks] = useState<InventoryStockItem[]>([]);
-  const [liveProducts, setLiveProducts] = useState<ApiProduct[]>([]);
+  const [liveProducts, setLiveProducts] = useState<any[]>([]);
   const [liveBatches, setLiveBatches] = useState<ApiStockBatch[]>([]);
   const [isApiLoading, setIsApiLoading] = useState(false);
   const [isApiConnected, setIsApiConnected] = useState<boolean | null>(null);
@@ -593,6 +610,8 @@ export const EstimateQuotationView: React.FC = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const fe = useFieldErrors();
   const { runOnce } = useSubmitGuard();
+  const { enforceStopSale } = useStopSaleOnNegativeStock();
+  const [itemSettings] = useSyncedItemSettings();
   const [isConverting, setIsConverting] = useState(false);
 
   // Convert Modal State
@@ -698,45 +717,12 @@ export const EstimateQuotationView: React.FC = () => {
   const [partySearchQuery, setPartySearchQuery] = useState("");
   const partySelectRef = useRef<HTMLDivElement>(null);
 
-  // Computed next preview number based on currently loaded estimations in the table
-  const computedPreviewNo = useMemo(() => {
-    const allKnown = liveQuotations.length > 0 ? liveQuotations : quotations;
-    return getNextEstimationNumber(allKnown);
-  }, [liveQuotations, quotations]);
-
-  // Sync preview number to newly opened initial form tab if empty
-  useEffect(() => {
-    if (!editingQuotation && computedPreviewNo) {
-      setFormData((prev) => {
-        if (!prev.quotationNo) {
-          return {
-            ...prev,
-            quotationNo: computedPreviewNo,
-          };
-        }
-        return prev;
-      });
-      setTabs((prevTabs) =>
-        prevTabs.map((t) => {
-          if (!t.editingQuotation && !t.formData.quotationNo) {
-            return {
-              ...t,
-              formData: {
-                ...t.formData,
-                quotationNo: computedPreviewNo,
-              },
-            };
-          }
-          return t;
-        }),
-      );
-    }
-  }, [computedPreviewNo, editingQuotation]);
-
   // Initial Form Data (No mock content, no default reference number)
   const [formData, setFormData] = useState({
     customerId: "",
     partyName: "",
+    firmId: "",
+    firmName: "",
     customerPhone: "",
     customerEmail: "",
     customerCompany: "",
@@ -770,6 +756,24 @@ export const EstimateQuotationView: React.FC = () => {
     terms: "",
   });
 
+  const { data: firmNumberingRes } = useGetNumberingSettingsQuery(
+    multiFirmEnabled && formData.firmId ? { firmId: formData.firmId } : undefined,
+    { skip: viewMode !== "form" },
+  );
+
+  // Computed next preview number reflecting the new backend / firm numbering format (e.g. EST-0001)
+  const computedPreviewNo = useMemo(() => {
+    const allKnown = liveQuotations.length > 0 ? liveQuotations : quotations;
+    return resolveDocumentNumberPreview({
+      numberingData: firmNumberingRes?.data,
+      moduleKey: "estimation",
+      defaultPrefix: "EST-",
+      defaultPadWidth: 4,
+      existingRecords: allKnown,
+      fieldKeys: ["quotationNo"],
+    });
+  }, [firmNumberingRes, liveQuotations, quotations]);
+
   // Multi-tab support for estimates
   const [activeTabId, setActiveTabId] = useState("tab_1");
   const [tabs, setTabs] = useState<EstimateTabItem[]>([
@@ -780,6 +784,8 @@ export const EstimateQuotationView: React.FC = () => {
       formData: {
         customerId: "",
         partyName: "",
+        firmId: "",
+        firmName: "",
         customerPhone: "",
         customerEmail: "",
         customerCompany: "",
@@ -1007,70 +1013,27 @@ export const EstimateQuotationView: React.FC = () => {
     isFetchingProductsRef.current = true;
     setIsLoadingProducts(true);
     try {
-      let prods: ApiProduct[] = [];
-
-      // 1. First attempt: pagination_required: false, page_size: 100
-      try {
-        const res = await productApi.getProducts({
-          activeOnly: true,
-          search: searchQuery?.trim() || undefined,
-          page_size: 100,
-          pagination_required: false,
-        });
-        const raw = Array.isArray(res?.data)
-          ? res.data
-          : Array.isArray((res?.data as any)?.items)
-            ? (res.data as any).items
-            : Array.isArray((res as any)?.items)
-              ? (res as any).items
-              : [];
-        if (raw.length > 0) {
-          prods = raw;
-        }
-      } catch (err) {
-        console.warn(
-          "Product load pagination_required:false error, falling back:",
-          err,
-        );
-      }
-
-      // 2. Second attempt if empty: pagination_required: true, page_no: 1, page_size: 100
-      if (prods.length === 0) {
-        try {
-          const res2 = await productApi.getProducts({
-            activeOnly: true,
-            page_no: 1,
-            page_size: 100,
-            pagination_required: true,
-            search: searchQuery?.trim() || undefined,
-            sortOrder: "desc",
-          });
-          const raw2 = Array.isArray(res2?.data)
-            ? res2.data
-            : Array.isArray((res2?.data as any)?.items)
-              ? (res2.data as any).items
-              : [];
-          if (raw2.length > 0) {
-            prods = raw2;
-          }
-        } catch (err2) {
-          console.warn("Product load pagination_required:true error:", err2);
-        }
-      }
-
-      const activeProds = prods.filter(isProductActive);
+      const { raw, items } = await fetchSalesPickerStocks(searchQuery);
+      const mappedStocks = raw.map(mapApiStockToInventoryStockItem);
       if (!searchQuery?.trim()) {
-        setLiveProducts(activeProds);
-      } else if (activeProds.length > 0) {
+        setLiveProducts(items);
+        setLiveStocks(mappedStocks);
+      } else if (items.length > 0) {
         setLiveProducts((prev) => {
-          const map = new Map<string, ApiProduct>();
+          const map = new Map<string, any>();
           prev.filter(isProductActive).forEach((p) => map.set(p.id, p));
-          activeProds.forEach((p) => map.set(p.id, p));
+          items.forEach((p) => map.set(p.id, p));
+          return Array.from(map.values());
+        });
+        setLiveStocks((prev) => {
+          const map = new Map<string, InventoryStockItem>();
+          prev.forEach((s) => map.set(s.productId || s.id, s));
+          mappedStocks.forEach((s) => map.set(s.productId || s.id, s));
           return Array.from(map.values());
         });
       }
     } catch (err) {
-      console.warn("Error fetching products in EstimateQuotationView:", err);
+      console.warn("Error fetching stocks in EstimateQuotationView:", err);
     } finally {
       setIsLoadingProducts(false);
       isFetchingProductsRef.current = false;
@@ -1115,11 +1078,11 @@ export const EstimateQuotationView: React.FC = () => {
   const ensureStocks = useCallback(() => {
     if (stockDataLoadedRef.current) return;
     stockDataLoadedRef.current = true;
-    stockApi
-      .getStocks({ pagination_required: false, page_size: 100 })
-      .then((res) => {
-        if (res.data && Array.isArray(res.data)) {
-          setLiveStocks(res.data.map(mapApiStockToInventoryStockItem));
+    fetchSalesPickerStocks()
+      .then(({ raw, items }) => {
+        if (raw.length > 0) {
+          setLiveStocks(raw.map(mapApiStockToInventoryStockItem));
+          setLiveProducts(items);
         }
       })
       .catch((err) => {
@@ -1266,62 +1229,40 @@ export const EstimateQuotationView: React.FC = () => {
         matchedStock.batches.forEach(addBatch);
       }
 
-      // 4. Default fallback batch so every selected product has batch options
-      if (resultBatches.length === 0) {
-        const cleanName = (productName || "")
-          .trim()
-          .replace(/[^a-zA-Z0-9]/g, "")
-          .toUpperCase();
-        const prefix = productCodeOrSku || cleanName.substring(0, 4) || "BAT";
-        resultBatches.push({
-          batchNo: `BAT-${prefix}-01`,
-          quantity: matchedStock?.inStock ?? 10,
-        });
-      }
-
       return resultBatches;
     };
 
-    // 1. Live Products from /commerce/products
-    liveProducts.forEach((p) => {
+    // 1. Items from GET /commerce/stocks?activeOnly=true (full pricing + stock + batches)
+    liveProducts.forEach((p: any) => {
       if (!isProductActive(p)) return;
-      const pid = String(p.id || "");
+      const pid = String(p.id || p.productId || "");
       if (pid && !seenIds.has(pid)) {
         seenIds.add(pid);
-        const sku = p.productCode || (p as any).sku || "";
-        const name = p.productName || (p as any).name || "Unnamed Product";
+        const sku = p.sku || p.productCode || "";
+        const name = p.productName || p.name || "Unnamed Product";
         const batches = getBatchesForProduct(
           pid,
           sku,
           name,
-          (p as any).stockBatches || (p as any).batches,
+          p.batches || p.stockBatches,
         );
         list.push({
+          ...p,
           productId: pid,
           id: pid,
           productName: name,
-          sku: sku,
-          unitPrice: Number(
-            p.salePrice ?? (p as any).sellingPrice ?? (p as any).unitPrice ?? 0,
-          ),
-          category:
-            (typeof p.category === "string"
-              ? p.category
-              : (p.category as any)?.name) || "",
-          unit: p.unit || "PCS",
-          taxPercent: extractTaxPercent(
-            (p as any).taxRate ?? (p as any).taxPercent,
-          ),
-          hsnCode: p.hsnCode || "",
-          imageUrl:
-            (p as any).images?.[0] ||
-            (p as any).image ||
-            (p as any).imageUrl ||
-            "",
+          name,
+          sku,
           batches,
-          status: p.status || "Active",
         });
       }
+    });
+
+    sourceStocks.forEach((s: any) => {
+      const pid = String(s.productId || s.id || "");
+      if (!pid || seenIds.has(pid)) return;
+      seenIds.add(pid);
+      list.push(mapStockApiItemToSalesPickerProduct(s));
     });
 
     return attachStockQty(list, sourceStocks).filter((s) => {
@@ -1352,11 +1293,12 @@ export const EstimateQuotationView: React.FC = () => {
     ensureBatches();
     let cancelled = false;
     stockApi
-      .getStocks({ pagination_required: false, page_size: 100 })
+      .getStocks({ activeOnly: true, pagination_required: false, page_size: 200 })
       .then((res) => {
         if (cancelled) return;
         if (res.data && Array.isArray(res.data) && res.data.length > 0) {
           setLiveStocks(res.data.map(mapApiStockToInventoryStockItem));
+          setLiveProducts(res.data.map(mapStockApiItemToSalesPickerProduct));
         }
       })
       .catch(() => {
@@ -1518,6 +1460,8 @@ export const EstimateQuotationView: React.FC = () => {
     return {
       customerId: "",
       partyName: "",
+      firmId: "",
+      firmName: "",
       customerPhone: "",
       customerEmail: "",
       customerCompany: "",
@@ -1530,7 +1474,7 @@ export const EstimateQuotationView: React.FC = () => {
         .toISOString()
         .split("T")[0],
       stateOfSupply: "33-Tamil Nadu",
-      withGst: true,
+      withGst: enableGst,
       gstType: "intra_state" as "intra_state" | "inter_state",
       items: initialRows,
       notes: "",
@@ -1614,8 +1558,7 @@ export const EstimateQuotationView: React.FC = () => {
 
   // Form Initializer (Opens Estimate #...)
   const handleOpenCreateForm = () => {
-    const nextPreviewNo = computedPreviewNo;
-    const initialData = createDefaultFormData(nextPreviewNo);
+    const initialData = createDefaultFormData("");
     setValidUptoDays("30");
     const firstTab: EstimateTabItem = {
       id: "tab_1",
@@ -1644,9 +1587,8 @@ export const EstimateQuotationView: React.FC = () => {
 
   // Add New Estimate Tab (clicks + button in tab bar)
   const handleAddNewTab = () => {
-    const nextPreviewNo = computedPreviewNo;
     const newTabId = `tab_${Date.now()}`;
-    const newFormData = createDefaultFormData(nextPreviewNo);
+    const newFormData = createDefaultFormData("");
     const newTab: EstimateTabItem = {
       id: newTabId,
       title: `New Estimate ${tabs.length + 1}`,
@@ -1779,12 +1721,16 @@ export const EstimateQuotationView: React.FC = () => {
         discountAmount: useAmt ? lineRes.discountAmount : 0,
         taxAmount: lineRes.taxAmount,
         total: lineRes.lineTotal,
-      };
+        isWholesaleApplied: Boolean((it as any).isWholesaleApplied),
+        _pricingFromStock: true,
+      } as any;
     });
 
     const editData = {
       customerId: targetQuot.customerId || "",
       partyName: targetQuot.partyName || "",
+      firmId: targetQuot.firmId || "",
+      firmName: targetQuot.firmName || "",
       customerPhone: targetQuot.customerPhone || "",
       customerEmail: targetQuot.customerEmail || "",
       customerCompany: targetQuot.customerCompany || "",
@@ -1855,51 +1801,74 @@ export const EstimateQuotationView: React.FC = () => {
   const handleSelectProduct = (index: number, prod: any) => {
     setFormData((prev) => {
       const newItems = [...prev.items];
-      const item = { ...newItems[index] };
+      const item = { ...newItems[index] } as any;
       const prevProductId = item.productId || "";
       item.productId = prod.productId || prod.id || "";
       item.productName = prod.productName || prod.name || "";
       item.sku = prod.sku || prod.productCode || "";
       item.itemCode = prod.sku || prod.productCode || "";
+      item.itemType = isServiceStockItem(prod) ? "Service" : "Product";
       item.category =
         prod.category || (prod as any).categoryName || item.category || "";
-      item.unitPrice = Number(
-        prod.unitPrice ?? prod.salePrice ?? prod.sellingPrice ?? 0,
-      );
       if (prod.unit && prod.unit !== "NONE") {
         item.unit = prod.unit;
       } else if (!item.unit || item.unit === "NONE") {
         item.unit = "PCS";
       }
-      // GST is applied only when the user picks a GST rate for the line. A product's own tax rate is NOT copied onto an estimate line.
       if (prod.hsnCode) {
         item.hsnCode = prod.hsnCode;
       }
       if (item.productId !== prevProductId) {
-        // New product: the old batch belongs to another product.
         item.batch = "";
+        item.batchId = undefined;
         item.isCustomBatch = false;
       }
-      const productBatches = prod.batches || [];
-      if (productBatches.length > 0 && !item.batch) {
-        const firstActive =
-          productBatches.find((b: any) => (b.quantity ?? 0) > 0) ||
-          productBatches[0];
-        item.batch = firstActive?.batchNo || "";
-        if (firstActive?.sellingPrice) {
-          item.unitPrice = Number(firstActive.sellingPrice);
-        }
+      const validBatches = filterAvailableBatchesForSale(prod.batches);
+      const firstActive =
+        prod.isBatchTracking !== false && validBatches.length > 0
+          ? validBatches[0]
+          : undefined;
+      if (firstActive && !item.batch) {
+        item.batch = firstActive.batchNo || "";
+        item.batchId =
+          firstActive.id && UUID_REGEX.test(String(firstActive.id))
+            ? String(firstActive.id)
+            : undefined;
       }
+      const chosenBatch =
+        validBatches.find((b: any) => b.batchNo === item.batch) || firstActive;
+      const computedLine = computeSaleLineFromStock(
+        prod,
+        Number(item.quantity) || 0,
+        {
+          chosenBatch,
+          itemWiseTaxEnabled: itemSettings.itemWiseTax,
+          itemWiseDiscountEnabled: itemSettings.itemWiseDiscount,
+          wholesaleEnabled: itemSettings.wholesalePrice,
+        },
+      );
+      const syncedDisc = syncMirroredLineDiscounts({
+        quantity: Number(item.quantity) || 0,
+        unitPrice: computedLine.unitPrice,
+        discountType: computedLine.discountType,
+        discountPercent: computedLine.discountPercent,
+        discountAmount: computedLine.discountAmount,
+      });
+      item.unitPrice = computedLine.unitPrice;
+      item.discountType = syncedDisc.discountType;
+      item.discountPercent = syncedDisc.discountPercent;
+      item.discountAmount = syncedDisc.discountAmount;
+      item.taxPercent = computedLine.taxPercent;
+      item.isWholesaleApplied = computedLine.isWholesaleApplied;
+      item._pricingFromStock = true;
+
       const isInclusive = priceTaxMode === "With Tax";
-      const useAmt =
-        item.discountType === "amount" ||
-        (Number(item.discountAmount) > 0 && Number(item.discountPercent) === 0);
       const lineRes = calculateLineItem(
         {
           quantity: Number(item.quantity) || 1,
           unitPrice: Number(item.unitPrice) || 0,
-          discountPercent: useAmt ? 0 : Number(item.discountPercent) || 0,
-          discountAmount: useAmt ? Number(item.discountAmount) || 0 : 0,
+          discountPercent: syncedDisc.calcDiscountPercent,
+          discountAmount: syncedDisc.calcDiscountAmount,
           taxPercent: item.taxPercent || 0,
           isTaxInclusive: isInclusive,
         },
@@ -2030,32 +1999,59 @@ export const EstimateQuotationView: React.FC = () => {
           item.productName = prod.productName;
           item.sku = prod.sku;
           item.itemCode = prod.sku;
+          (item as any).itemType = isServiceStockItem(prod) ? "Service" : "Product";
           item.category =
             (prod as any).category ||
             (prod as any).categoryName ||
             item.category ||
             "";
-          item.unitPrice = Number(prod.unitPrice) || 0;
           if (prod.unit && prod.unit !== "NONE") {
             item.unit = prod.unit;
           } else if (!item.unit || item.unit === "NONE") {
             item.unit = "PCS";
           }
-          // GST is applied only when the user picks a GST rate for the line. A product's own tax rate is NOT copied onto an estimate line.
           if ((prod as any).hsnCode) {
             item.hsnCode = (prod as any).hsnCode;
           }
           resetBatchOnProductChange();
-          const productBatches = (prod as any).batches || [];
-          if (productBatches.length > 0 && !item.batch) {
-            const firstActive =
-              productBatches.find((b: any) => (b.quantity ?? 0) > 0) ||
-              productBatches[0];
-            item.batch = firstActive?.batchNo || "";
-            if (firstActive?.sellingPrice) {
-              item.unitPrice = Number(firstActive.sellingPrice);
-            }
+          const validBatches = filterAvailableBatchesForSale((prod as any).batches);
+          const firstActive =
+            (prod as any).isBatchTracking !== false && validBatches.length > 0
+              ? validBatches[0]
+              : undefined;
+          if (firstActive && !item.batch) {
+            item.batch = firstActive.batchNo || "";
+            (item as any).batchId =
+              firstActive.id && UUID_REGEX.test(String(firstActive.id))
+                ? String(firstActive.id)
+                : undefined;
           }
+          const chosenBatch =
+            validBatches.find((b: any) => b.batchNo === item.batch) || firstActive;
+          const computedLine = computeSaleLineFromStock(
+            prod,
+            Number(item.quantity) || 0,
+            {
+              chosenBatch,
+              itemWiseTaxEnabled: itemSettings.itemWiseTax,
+              itemWiseDiscountEnabled: itemSettings.itemWiseDiscount,
+              wholesaleEnabled: itemSettings.wholesalePrice,
+            },
+          );
+          const syncedDisc = syncMirroredLineDiscounts({
+            quantity: Number(item.quantity) || 0,
+            unitPrice: computedLine.unitPrice,
+            discountType: computedLine.discountType,
+            discountPercent: computedLine.discountPercent,
+            discountAmount: computedLine.discountAmount,
+          });
+          item.unitPrice = computedLine.unitPrice;
+          item.discountType = syncedDisc.discountType;
+          item.discountPercent = syncedDisc.discountPercent;
+          item.discountAmount = syncedDisc.discountAmount;
+          item.taxPercent = computedLine.taxPercent;
+          (item as any).isWholesaleApplied = computedLine.isWholesaleApplied;
+          (item as any)._pricingFromStock = true;
         }
       } else if (field === "productName") {
         const query = String(value).trim().toLowerCase();
@@ -2072,32 +2068,59 @@ export const EstimateQuotationView: React.FC = () => {
           item.productName = matched.productName;
           item.sku = matched.sku;
           item.itemCode = matched.sku;
+          (item as any).itemType = isServiceStockItem(matched) ? "Service" : "Product";
           item.category =
             (matched as any).category ||
             (matched as any).categoryName ||
             item.category ||
             "";
-          item.unitPrice = Number(matched.unitPrice) || 0;
           if (matched.unit && matched.unit !== "NONE") {
             item.unit = matched.unit;
           } else if (!item.unit || item.unit === "NONE") {
             item.unit = "PCS";
           }
-          // GST is applied only when the user picks a GST rate for the line. A product's own tax rate is NOT copied onto an estimate line.
           if ((matched as any).hsnCode) {
             item.hsnCode = (matched as any).hsnCode;
           }
           resetBatchOnProductChange();
-          const productBatches = (matched as any).batches || [];
-          if (productBatches.length > 0 && !item.batch) {
-            const firstActive =
-              productBatches.find((b: any) => (b.quantity ?? 0) > 0) ||
-              productBatches[0];
-            item.batch = firstActive?.batchNo || "";
-            if (firstActive?.sellingPrice) {
-              item.unitPrice = Number(firstActive.sellingPrice);
-            }
+          const validBatches = filterAvailableBatchesForSale((matched as any).batches);
+          const firstActive =
+            (matched as any).isBatchTracking !== false && validBatches.length > 0
+              ? validBatches[0]
+              : undefined;
+          if (firstActive && !item.batch) {
+            item.batch = firstActive.batchNo || "";
+            (item as any).batchId =
+              firstActive.id && UUID_REGEX.test(String(firstActive.id))
+                ? String(firstActive.id)
+                : undefined;
           }
+          const chosenBatch =
+            validBatches.find((b: any) => b.batchNo === item.batch) || firstActive;
+          const computedLine = computeSaleLineFromStock(
+            matched,
+            Number(item.quantity) || 0,
+            {
+              chosenBatch,
+              itemWiseTaxEnabled: itemSettings.itemWiseTax,
+              itemWiseDiscountEnabled: itemSettings.itemWiseDiscount,
+              wholesaleEnabled: itemSettings.wholesalePrice,
+            },
+          );
+          const syncedDisc = syncMirroredLineDiscounts({
+            quantity: Number(item.quantity) || 0,
+            unitPrice: computedLine.unitPrice,
+            discountType: computedLine.discountType,
+            discountPercent: computedLine.discountPercent,
+            discountAmount: computedLine.discountAmount,
+          });
+          item.unitPrice = computedLine.unitPrice;
+          item.discountType = syncedDisc.discountType;
+          item.discountPercent = syncedDisc.discountPercent;
+          item.discountAmount = syncedDisc.discountAmount;
+          item.taxPercent = computedLine.taxPercent;
+          (item as any).isWholesaleApplied = computedLine.isWholesaleApplied;
+          (item as any)._pricingFromStock = true;
         }
       } else if (field === "itemCode" || field === "sku") {
         const query = String(value).trim().toLowerCase();
@@ -2112,32 +2135,59 @@ export const EstimateQuotationView: React.FC = () => {
           item.productName = matched.productName;
           item.sku = matched.sku;
           item.itemCode = matched.sku;
+          (item as any).itemType = isServiceStockItem(matched) ? "Service" : "Product";
           item.category =
             (matched as any).category ||
             (matched as any).categoryName ||
             item.category ||
             "";
-          item.unitPrice = Number(matched.unitPrice) || 0;
           if (matched.unit && matched.unit !== "NONE") {
             item.unit = matched.unit;
           } else if (!item.unit || item.unit === "NONE") {
             item.unit = "PCS";
           }
-          // GST is applied only when the user picks a GST rate for the line. A product's own tax rate is NOT copied onto an estimate line.
           if ((matched as any).hsnCode) {
             item.hsnCode = (matched as any).hsnCode;
           }
           resetBatchOnProductChange();
-          const productBatches = (matched as any).batches || [];
-          if (productBatches.length > 0 && !item.batch) {
-            const firstActive =
-              productBatches.find((b: any) => (b.quantity ?? 0) > 0) ||
-              productBatches[0];
-            item.batch = firstActive?.batchNo || "";
-            if (firstActive?.sellingPrice) {
-              item.unitPrice = Number(firstActive.sellingPrice);
-            }
+          const validBatches = filterAvailableBatchesForSale((matched as any).batches);
+          const firstActive =
+            (matched as any).isBatchTracking !== false && validBatches.length > 0
+              ? validBatches[0]
+              : undefined;
+          if (firstActive && !item.batch) {
+            item.batch = firstActive.batchNo || "";
+            (item as any).batchId =
+              firstActive.id && UUID_REGEX.test(String(firstActive.id))
+                ? String(firstActive.id)
+                : undefined;
           }
+          const chosenBatch =
+            validBatches.find((b: any) => b.batchNo === item.batch) || firstActive;
+          const computedLine = computeSaleLineFromStock(
+            matched,
+            Number(item.quantity) || 0,
+            {
+              chosenBatch,
+              itemWiseTaxEnabled: itemSettings.itemWiseTax,
+              itemWiseDiscountEnabled: itemSettings.itemWiseDiscount,
+              wholesaleEnabled: itemSettings.wholesalePrice,
+            },
+          );
+          const syncedDisc = syncMirroredLineDiscounts({
+            quantity: Number(item.quantity) || 0,
+            unitPrice: computedLine.unitPrice,
+            discountType: computedLine.discountType,
+            discountPercent: computedLine.discountPercent,
+            discountAmount: computedLine.discountAmount,
+          });
+          item.unitPrice = computedLine.unitPrice;
+          item.discountType = syncedDisc.discountType;
+          item.discountPercent = syncedDisc.discountPercent;
+          item.discountAmount = syncedDisc.discountAmount;
+          item.taxPercent = computedLine.taxPercent;
+          (item as any).isWholesaleApplied = computedLine.isWholesaleApplied;
+          (item as any)._pricingFromStock = true;
         }
       } else if (field === "batch") {
         item.batch = String(value || "");
@@ -2150,26 +2200,89 @@ export const EstimateQuotationView: React.FC = () => {
               (s.productId === item.productId || s.id === item.productId)) ||
             (query && s.productName.toLowerCase() === query),
         );
-        if (matched && (matched as any).batches) {
-          const selectedBatch = (matched as any).batches.find(
-            (b: any) => b.batchNo === value,
+        const hookBatches = item.productId ? batchStock.getBatches(item.productId) : [];
+        const selectedBatch =
+          hookBatches.find((b: any) => b.batchNo === value) ||
+          (matched as any)?.batches?.find((b: any) => b.batchNo === value);
+        (item as any).batchId =
+          selectedBatch?.id && UUID_REGEX.test(String(selectedBatch.id))
+            ? String(selectedBatch.id)
+            : undefined;
+        if (matched) {
+          const computedLine = computeSaleLineFromStock(
+            matched,
+            Number(item.quantity) || 0,
+            {
+              chosenBatch: selectedBatch,
+              itemWiseTaxEnabled: itemSettings.itemWiseTax,
+              itemWiseDiscountEnabled: itemSettings.itemWiseDiscount,
+              wholesaleEnabled: itemSettings.wholesalePrice,
+            },
           );
-          if (selectedBatch && selectedBatch.sellingPrice) {
-            item.unitPrice = Number(selectedBatch.sellingPrice);
-          }
+          const syncedDisc = syncMirroredLineDiscounts({
+            quantity: Number(item.quantity) || 0,
+            unitPrice: computedLine.unitPrice,
+            discountType: computedLine.discountType,
+            discountPercent: computedLine.discountPercent,
+            discountAmount: computedLine.discountAmount,
+          });
+          item.unitPrice = computedLine.unitPrice;
+          item.discountType = syncedDisc.discountType;
+          item.discountPercent = syncedDisc.discountPercent;
+          item.discountAmount = syncedDisc.discountAmount;
+          (item as any).isWholesaleApplied = computedLine.isWholesaleApplied;
+          (item as any)._pricingFromStock = true;
         }
+      } else if (field === "quantity" && (item as any)._pricingFromStock && item.productId) {
+        const matched = availableProducts.find(
+          (s) => s.productId === item.productId || s.id === item.productId,
+        );
+        if (matched) {
+          const hookBatches = batchStock.getBatches(item.productId);
+          const selectedBatch =
+            hookBatches.find((b: any) => b.batchNo === item.batch) ||
+            (matched as any)?.batches?.find((b: any) => b.batchNo === item.batch);
+          const nextQty = Number(value) || 0;
+          const computedLine = computeSaleLineFromStock(
+            matched,
+            nextQty,
+            {
+              chosenBatch: selectedBatch,
+              itemWiseTaxEnabled: itemSettings.itemWiseTax,
+              itemWiseDiscountEnabled: itemSettings.itemWiseDiscount,
+              wholesaleEnabled: itemSettings.wholesalePrice,
+            },
+          );
+          const syncedDisc = syncMirroredLineDiscounts({
+            quantity: nextQty,
+            unitPrice: computedLine.unitPrice,
+            discountType: computedLine.discountType,
+            discountPercent: computedLine.discountPercent,
+            discountAmount: computedLine.discountAmount,
+          });
+          item.unitPrice = computedLine.unitPrice;
+          item.discountType = syncedDisc.discountType;
+          item.discountPercent = syncedDisc.discountPercent;
+          item.discountAmount = syncedDisc.discountAmount;
+          (item as any).isWholesaleApplied = computedLine.isWholesaleApplied;
+        }
+      } else if (field === "unitPrice") {
+        (item as any)._pricingFromStock = false;
+        (item as any).isWholesaleApplied = false;
       }
 
       const isInclusive = priceTaxMode === "With Tax";
       let rawDiscPct = Number(item.discountPercent) || 0;
       let rawDiscAmt = Number(item.discountAmount) || 0;
       if (field === "discountPercent") {
+        (item as any)._pricingFromStock = false;
         item.discountType = "percent";
         rawDiscPct = Math.min(100, Math.max(0, Number(value) || 0));
         rawDiscAmt = 0;
         item.discountPercent = rawDiscPct;
         item.discountAmount = 0;
       } else if (field === "discountAmount") {
+        (item as any)._pricingFromStock = false;
         item.discountType = "amount";
         rawDiscPct = 0;
         rawDiscAmt = Math.max(0, Number(value) || 0);
@@ -2200,13 +2313,25 @@ export const EstimateQuotationView: React.FC = () => {
 
       item.quantity = lineRes.quantity;
       item.unitPrice = lineRes.unitPrice;
-      if (item.discountType === "amount") {
-        item.discountPercent = 0;
-        item.discountAmount = lineRes.discountAmount;
-      } else {
-        item.discountPercent = lineRes.discountPercent;
-        item.discountAmount = 0;
-      }
+      const mirrored = syncMirroredLineDiscounts({
+        quantity: lineRes.quantity,
+        unitPrice: lineRes.unitPrice,
+        discountType: item.discountType,
+        discountPercent:
+          item.discountType === "amount"
+            ? lineRes.quantity > 0
+              ? lineRes.discountPercent
+              : Number(item.discountPercent) || 0
+            : rawDiscPct,
+        discountAmount:
+          item.discountType === "amount"
+            ? lineRes.quantity > 0
+              ? lineRes.discountAmount
+              : rawDiscAmt
+            : rawDiscAmt,
+      });
+      item.discountPercent = mirrored.discountPercent;
+      item.discountAmount = mirrored.discountAmount;
       item.taxPercent = lineRes.taxPercent;
       item.taxAmount = lineRes.taxAmount;
       item.total = lineRes.lineTotal;
@@ -2306,27 +2431,32 @@ export const EstimateQuotationView: React.FC = () => {
     return matched?.stockQty;
   };
 
+  const getLineItemType = (
+    productId: string,
+    it: { itemType?: string },
+  ): string | undefined => {
+    if (it.itemType) return it.itemType;
+    const matched = availableProducts.find(
+      (pr: any) => pr.productId === productId || pr.id === productId,
+    );
+    return matched?.itemType;
+  };
+
   // Stock validation is used only when converting an estimate into Sale Order / Delivery Challan / Sales Invoice.
-  // Creating or editing an Estimation/Quotation itself allows zero-stock products.
+  // Creating or editing an Estimation/Quotation itself allows zero-stock / negative-stock products.
   const computeStockErrors = (
     items: Array<{
       productId?: string;
       productName?: string;
+      itemType?: string;
       batch?: string;
       quantity?: unknown;
     }>,
   ): FieldErrors => {
-    const errs = validateBatchStock(
-      items.map((it) => ({
-        productId: it.productId,
-        productName: it.productName,
-        batch: it.batch,
-        quantity: it.quantity,
-      })),
-      { getAvailable: (l) => batchStock.getAvailable(l.productId, l.batch) },
-    );
-    return appendZeroStockErrors(items, {
-      errors: errs,
+    return computeNegativeStockLineErrors(items, {
+      enforceStopSale,
+      getItemType: getLineItemType,
+      getBatchAvailable: (pid, batchNo) => batchStock.getAvailable(pid, batchNo),
       getProductStockQty,
     });
   };
@@ -2415,6 +2545,7 @@ export const EstimateQuotationView: React.FC = () => {
           date: formData.date || undefined,
           validUntil: formData.validUntil || undefined,
           customerId: formData.customerId || undefined,
+          firmId: multiFirmEnabled && formData.firmId ? formData.firmId : undefined,
           partyName: formData.partyName.trim(),
           customerPhone: formData.customerPhone
             ? formData.customerPhone.trim()
@@ -2468,6 +2599,7 @@ export const EstimateQuotationView: React.FC = () => {
           mapped.convertedToType = undefined;
           mapped.convertedAt = undefined;
           saveQuotation(mapped);
+          store.dispatch(baseApi.util.invalidateTags(["NumberingSetting"]));
           toast.success(`Estimate ${mapped.quotationNo} created successfully!`);
           void billDraft.finalize();
         }
@@ -2718,6 +2850,8 @@ export const EstimateQuotationView: React.FC = () => {
                 sourceId: quot.id,
                 sourceNo: quot.quotationNo,
                 customerId: quot.customerId,
+                firmId: multiFirmEnabled ? quot.firmId || "" : "",
+                firmName: multiFirmEnabled ? quot.firmName || "" : "",
                 customerCode:
                   quot.customerCode ||
                   customers.find((c) => c.id === quot.customerId)
@@ -2811,17 +2945,20 @@ export const EstimateQuotationView: React.FC = () => {
           }
         } catch (apiErr) {
           console.warn("Backend convertQuotation returned notice:", apiErr);
-          if (/stock|insufficient/i.test(getApiErrorMessage(apiErr, ""))) {
-            // Backend rejected for stock: show it inline in the modal and do not create anything locally.
+          if (isStockRejectionApiError(apiErr)) {
+            // Backend rejected for stock: show exact messages inline in the modal and do not create anything locally.
+            const stockMsgs = extractApiStockErrorMessages(apiErr);
             fe.merge({
               convertStock:
-                "Not enough stock is available in one of the batches. Please reduce the quantity on the estimate first.",
+                stockMsgs.join(" • ") ||
+                "Not enough stock is available. Please reduce the quantity on the estimate first.",
             });
             void batchStock.refresh(
               (quot.items || [])
                 .map((it) => it.productId)
                 .filter((id): id is string => !!id),
             );
+            void fetchLiveProducts();
             return;
           }
           // Any other failure: nothing was converted. Say so and stop. (It used to carry on, create a separate document
@@ -2884,6 +3021,8 @@ export const EstimateQuotationView: React.FC = () => {
               quot.validUntil ||
               new Date(Date.now() + 30 * 86400000).toISOString().split("T")[0],
             customerId: quot.customerId,
+            firmId: multiFirmEnabled ? quot.firmId : undefined,
+            firmName: multiFirmEnabled ? quot.firmName : undefined,
             customerCode:
               quot.customerCode ||
               customers.find((c) => c.id === quot.customerId)?.customerCode ||
@@ -2963,6 +3102,7 @@ export const EstimateQuotationView: React.FC = () => {
             baseApi.util.invalidateTags([
               { type: "Estimation", id: "LIST" },
               { type: "ProformaInvoice", id: "LIST" },
+              "NumberingSetting",
             ]),
           );
           toast.success(
@@ -2980,6 +3120,8 @@ export const EstimateQuotationView: React.FC = () => {
               quot.validUntil ||
               new Date(Date.now() + 15 * 86400000).toISOString().split("T")[0],
             customerId: quot.customerId,
+            firmId: multiFirmEnabled ? quot.firmId : undefined,
+            firmName: multiFirmEnabled ? quot.firmName : undefined,
             customerCode:
               quot.customerCode ||
               customers.find((c) => c.id === quot.customerId)?.customerCode ||
@@ -3033,7 +3175,17 @@ export const EstimateQuotationView: React.FC = () => {
                 oRes?.data?.orderNo || (oRes?.data as any)?.documentNo;
               if (backendNo) newOrder.orderNo = backendNo;
             } catch (createErr) {
-              console.warn("createOrder fallback:", createErr);
+              if (isStockRejectionApiError(createErr)) {
+                const stockMsgs = extractApiStockErrorMessages(createErr);
+                fe.merge({
+                  convertStock:
+                    stockMsgs.join(" • ") ||
+                    "Not enough stock is available to create the Sale Order.",
+                });
+                void fetchLiveProducts();
+                return;
+              }
+              throw createErr;
             }
           }
 
@@ -3061,6 +3213,7 @@ export const EstimateQuotationView: React.FC = () => {
             baseApi.util.invalidateTags([
               { type: "Estimation", id: "LIST" },
               { type: "SaleOrder", id: "LIST" },
+              "NumberingSetting",
             ]),
           );
           toast.success(
@@ -3099,6 +3252,8 @@ export const EstimateQuotationView: React.FC = () => {
               quot.validUntil ||
               new Date(Date.now() + 15 * 86400000).toISOString().split("T")[0],
             customerId: resolvedCustomerId || quot.customerId,
+            firmId: multiFirmEnabled ? quot.firmId : undefined,
+            firmName: multiFirmEnabled ? quot.firmName : undefined,
             customerCode:
               quot.customerCode ||
               customers.find(
@@ -3162,7 +3317,17 @@ export const EstimateQuotationView: React.FC = () => {
                 cRes?.data?.challanNo || (cRes?.data as any)?.documentNo;
               if (backendNo) newChallan.challanNo = backendNo;
             } catch (createErr) {
-              console.warn("createChallan fallback:", createErr);
+              if (isStockRejectionApiError(createErr)) {
+                const stockMsgs = extractApiStockErrorMessages(createErr);
+                fe.merge({
+                  convertStock:
+                    stockMsgs.join(" • ") ||
+                    "Not enough stock is available to create the Delivery Challan.",
+                });
+                void fetchLiveProducts();
+                return;
+              }
+              throw createErr;
             }
           }
 
@@ -3190,6 +3355,7 @@ export const EstimateQuotationView: React.FC = () => {
             baseApi.util.invalidateTags([
               { type: "Estimation", id: "LIST" },
               { type: "DeliveryChallan", id: "LIST" },
+              "NumberingSetting",
             ]),
           );
           toast.success(
@@ -3363,11 +3529,13 @@ export const EstimateQuotationView: React.FC = () => {
     const dupData = {
       customerId: item.customerId || "",
       partyName: item.partyName || "",
+      firmId: item.firmId || "",
+      firmName: item.firmName || "",
       customerPhone: item.customerPhone || "",
       customerEmail: item.customerEmail || "",
       customerCompany: item.customerCompany || "",
       billingAddress: item.billingAddress || "",
-      quotationNo: computedPreviewNo,
+      quotationNo: "",
       estimateManualNo: "",
       referenceNo: "",
       date: today,
@@ -3467,16 +3635,25 @@ export const EstimateQuotationView: React.FC = () => {
       const res = await quotationApi.getQuotationById(item.id);
       if (res && res.data) {
         const mapped = mapApiQuotationToSaleQuotation(res.data);
-        setPreviewQuotation({
-          ...mapped,
-          estimateManualNo:
-            mapped.estimateManualNo || item.estimateManualNo || "",
-        });
+        const hydrated = await hydrateRecordFirmDetails(
+          {
+            ...mapped,
+            estimateManualNo:
+              mapped.estimateManualNo || item.estimateManualNo || "",
+          },
+          activeFirms,
+          multiFirmEnabled,
+        );
+        setPreviewQuotation(hydrated);
       } else {
-        setPreviewQuotation(item);
+        setPreviewQuotation(
+          await hydrateRecordFirmDetails(item, activeFirms, multiFirmEnabled),
+        );
       }
     } catch {
-      setPreviewQuotation(item);
+      setPreviewQuotation(
+        await hydrateRecordFirmDetails(item, activeFirms, multiFirmEnabled),
+      );
     }
   };
 
@@ -3752,11 +3929,41 @@ export const EstimateQuotationView: React.FC = () => {
 
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
 
+  const activeFirmObj = useMemo(() => {
+    if (!multiFirmEnabled) return null;
+    if (formData.firmId) {
+      return activeFirms.find((f) => f.id === formData.firmId) || null;
+    }
+    if (formData.firmName) {
+      const target = formData.firmName.trim().toLowerCase();
+      return (
+        activeFirms.find((f) => f.name.trim().toLowerCase() === target) || null
+      );
+    }
+    return null;
+  }, [multiFirmEnabled, activeFirms, formData.firmId, formData.firmName]);
+
+  const activeCompanyProfile = useMemo(
+    () =>
+      resolveFirmDocumentProfile(
+        activeFirmObj,
+        companyProfile,
+        multiFirmEnabled,
+      ),
+    [activeFirmObj, companyProfile, multiFirmEnabled],
+  );
+
   const mapQuotationToDocumentPrintOptions = (
     quot: SaleQuotation,
   ): DocumentPrintOptions => {
     const isGstActive =
       quot.withGst !== false && Number(quot.taxAmount || 0) > 0;
+    const { profile: docProfile, firmDisplayName } = resolveRecordFirmDocument(
+      quot,
+      activeFirms,
+      companyProfile,
+      multiFirmEnabled,
+    );
     return {
       docTypeTitle: "ESTIMATE / QUOTATION",
       docNo: quot.quotationNo,
@@ -3773,12 +3980,12 @@ export const EstimateQuotationView: React.FC = () => {
             : quot.status === "Expired"
               ? "rose"
               : "slate",
-      companyName: companyProfile.companyName,
-      companySubtitle: companyProfile.companySubtitle,
-      companyAddress: companyProfile.companyAddress,
-      companyGstin: companyProfile.companyGstin,
-      companyPhone: companyProfile.companyPhone,
-      companyEmail: companyProfile.companyEmail,
+      companyName: docProfile.companyName,
+      companySubtitle: docProfile.companySubtitle,
+      companyAddress: docProfile.companyAddress,
+      companyGstin: docProfile.companyGstin,
+      companyPhone: docProfile.companyPhone,
+      companyEmail: docProfile.companyEmail,
       partyTitle: "Estimate For (Party Details)",
       partyName: quot.partyName,
       partyCompany: quot.customerCompany,
@@ -3787,6 +3994,7 @@ export const EstimateQuotationView: React.FC = () => {
       partyAddress: quot.billingAddress,
       extraMeta: [
         { label: "Estimate ID", value: quot.quotationNo },
+        ...(firmDisplayName ? [{ label: "Firm", value: firmDisplayName }] : []),
         ...(quot.estimateManualNo
           ? [{ label: "Estimate No", value: quot.estimateManualNo }]
           : []),
@@ -3806,7 +4014,12 @@ export const EstimateQuotationView: React.FC = () => {
         quantity: it.quantity,
         unitPrice: it.unitPrice,
         discountPercent: it.discountPercent,
+        discountAmount: (it as any).apiDiscountAmount,
         taxPercent: isGstActive ? it.taxPercent || 0 : 0,
+        taxAmount: isGstActive ? (it as any).apiTaxAmount : 0,
+        isWholesaleApplied:
+          Boolean(itemSettings.wholesalePrice) &&
+          Boolean((it as any).isWholesaleApplied),
         total: it.total,
       })),
       subtotal: quot.subtotal,
@@ -3837,16 +4050,20 @@ export const EstimateQuotationView: React.FC = () => {
       const res = await quotationApi.getQuotationById(quot.id);
       if (res && res.data) {
         const mapped = mapApiQuotationToSaleQuotation(res.data);
-        return {
-          ...mapped,
-          estimateManualNo:
-            mapped.estimateManualNo || quot.estimateManualNo || "",
-        };
+        return hydrateRecordFirmDetails(
+          {
+            ...mapped,
+            estimateManualNo:
+              mapped.estimateManualNo || quot.estimateManualNo || "",
+          },
+          activeFirms,
+          multiFirmEnabled,
+        );
       }
     } catch (err) {
       console.warn("Could not fetch latest quotation for print/download:", err);
     }
-    return quot;
+    return hydrateRecordFirmDetails(quot, activeFirms, multiFirmEnabled);
   };
 
   const handleDownloadQuotation = async (listQuot: SaleQuotation) => {
@@ -3969,6 +4186,15 @@ export const EstimateQuotationView: React.FC = () => {
               </p>
             </div>
           </div>
+
+          <button
+            type="button"
+            onClick={() => navigate('/settings?tab=transaction')}
+            className="p-2 text-slate-500 hover:text-[#33077C] hover:bg-purple-50 rounded-xl transition-all cursor-pointer active:scale-95 shrink-0"
+            title="Transaction Settings"
+          >
+            <Settings className="w-5 h-5 stroke-[2]" />
+          </button>
         </div>
 
         {/* Saved draft: resume prompt + autosave status */}
@@ -4080,6 +4306,25 @@ export const EstimateQuotationView: React.FC = () => {
                     )}
                   </div>
                 )}
+
+                {multiFirmEnabled && (
+                  <div className="mt-3">
+                    <FirmSelectField
+                      label="Firm"
+                      labelClassName="text-xs font-semibold text-slate-700"
+                      size="lg"
+                      value={formData.firmId}
+                      firmName={formData.firmName}
+                      onChange={(firmId, firm) =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          firmId,
+                          firmName: firm?.name || "",
+                        }))
+                      }
+                    />
+                  </div>
+                )}
               </div>
 
               {/* Right Column: Estimation No, Invoice Date, State of supply, Valid Upto */}
@@ -4091,9 +4336,9 @@ export const EstimateQuotationView: React.FC = () => {
                   </span>
                   <div className="w-40 sm:w-48 h-9 px-3 bg-purple-50/70 border border-purple-200/90 rounded-lg flex items-center justify-between text-xs sm:text-[13px] font-extrabold text-[#33077C] font-mono shadow-2xs">
                     <span>
-                      {editingQuotation?.quotationNo ||
-                        formData.quotationNo ||
-                        computedPreviewNo}
+                      {editingQuotation
+                        ? editingQuotation.quotationNo || formData.quotationNo
+                        : computedPreviewNo}
                     </span>
                   </div>
                 </div>
@@ -4102,17 +4347,19 @@ export const EstimateQuotationView: React.FC = () => {
                   <span className="font-medium text-slate-600 w-24 sm:w-auto text-right">
                     Estimation No
                   </span>
-                  <input
-                    type="text"
+                  <ManualDocNumberInput
+                    moduleKey="estimation"
+                    firmId={multiFirmEnabled ? formData.firmId : undefined}
                     value={formData.estimateManualNo}
-                    onChange={(e) =>
+                    onChange={(val) =>
                       setFormData({
                         ...formData,
-                        estimateManualNo: e.target.value,
+                        estimateManualNo: val,
                       })
                     }
-                    placeholder="Enter Estimation No"
-                    className="w-40 sm:w-48 h-9 px-3 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#33077C] rounded-lg text-xs font-semibold text-slate-800 outline-none transition-colors"
+                    placeholder="Estimation No"
+                    size="sm"
+                    className="w-40 sm:w-48"
                   />
                 </div>
                 {/* Estimation Date */}
@@ -4150,28 +4397,30 @@ export const EstimateQuotationView: React.FC = () => {
                 </div>
                 <FormError message={fe.errors.date} />
                 {/* State of Supply */}
-                <div className="flex items-center gap-4 w-full sm:w-auto justify-end">
-                  <span className="font-medium text-slate-600 w-24 sm:w-auto text-right">
-                    State of supply
-                  </span>
-                  <select
-                    value={formData.stateOfSupply}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        stateOfSupply: e.target.value,
-                        gstType: determineGstType(e.target.value),
-                      })
-                    }
-                    className="w-40 sm:w-48 h-9 px-2.5 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#33077C] rounded-lg text-xs font-semibold text-slate-800 outline-none cursor-pointer transition-colors"
-                  >
-                    {STATE_OPTIONS.map((st) => (
-                      <option key={st} value={st}>
-                        {st.replace(/^[0-9]+-/, "")}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                {enablePlaceOfSupply && (
+                  <div className="flex items-center gap-4 w-full sm:w-auto justify-end">
+                    <span className="font-medium text-slate-600 w-24 sm:w-auto text-right">
+                      State of supply
+                    </span>
+                    <select
+                      value={formData.stateOfSupply}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          stateOfSupply: e.target.value,
+                          gstType: determineGstType(e.target.value),
+                        })
+                      }
+                      className="w-40 sm:w-48 h-9 px-2.5 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#33077C] rounded-lg text-xs font-semibold text-slate-800 outline-none cursor-pointer transition-colors"
+                    >
+                      {STATE_OPTIONS.map((st) => (
+                        <option key={st} value={st}>
+                          {st.replace(/^[0-9]+-/, "")}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
                 {/* Valid Upto */}
                 <div className="flex items-center gap-4 w-full sm:w-auto justify-end">
                   <span className="font-medium text-slate-600 w-24 sm:w-auto text-right">
@@ -4460,8 +4709,12 @@ export const EstimateQuotationView: React.FC = () => {
                     type="button"
                     onClick={() => {
                       setShowShareFooterMenu(false);
+                      const shareQuotationNo =
+                        editingQuotation?.quotationNo ||
+                        formData.quotationNo ||
+                        computedPreviewNo;
                       const text = encodeURIComponent(
-                        `Estimate Quotation from YAA Mart\nQuotation: ${formData.quotationNo}\nParty: ${formData.partyName}\nAmount: ₹${formCalculations.grandTotal}`,
+                        `Estimate Quotation from YAA Mart\nQuotation: ${shareQuotationNo}\nParty: ${formData.partyName}\nAmount: ₹${formCalculations.grandTotal}`,
                       );
                       window.open(`https://wa.me/?text=${text}`, "_blank");
                     }}
@@ -4473,8 +4726,12 @@ export const EstimateQuotationView: React.FC = () => {
                     type="button"
                     onClick={() => {
                       setShowShareFooterMenu(false);
+                      const shareQuotationNo =
+                        editingQuotation?.quotationNo ||
+                        formData.quotationNo ||
+                        computedPreviewNo;
                       const subject = encodeURIComponent(
-                        `Estimate Quotation ${formData.quotationNo}`,
+                        `Estimate Quotation ${shareQuotationNo}`,
                       );
                       const body = encodeURIComponent(
                         `Dear ${formData.partyName},\n\nEstimated amount: ₹${formCalculations.grandTotal}`,
@@ -4554,16 +4811,7 @@ export const EstimateQuotationView: React.FC = () => {
               setActiveItemRowIndex(null);
             }}
             onProductCreated={(newProduct) => {
-              const effProduct = {
-                ...newProduct,
-                productId: newProduct.id,
-                productName: newProduct.productName || newProduct.name,
-                sku: newProduct.productCode || newProduct.sku,
-                unitPrice: newProduct.salePrice || newProduct.unitPrice || 0,
-                batches: newProduct.batchNo
-                  ? [{ batchNo: newProduct.batchNo }]
-                  : [],
-              };
+              const effProduct = mapStockApiItemToSalesPickerProduct(newProduct);
               setLiveProducts((prev) => [effProduct, ...prev]);
               if (
                 activeItemRowIndex !== null &&
@@ -5232,7 +5480,14 @@ export const EstimateQuotationView: React.FC = () => {
             <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2 border-b border-slate-200 pb-4">
               <div>
                 <h3 className="text-lg font-bold text-[#33077C]">
-                  {companyProfile.companyName}
+                  {
+                    resolveRecordFirmDocument(
+                      previewQuotation,
+                      activeFirms,
+                      companyProfile,
+                      multiFirmEnabled,
+                    ).profile.companyName
+                  }
                 </h3>
                 <p className="text-xs text-slate-500">Estimate / Quotation</p>
                 <div className="mt-2 text-xs">
@@ -5275,6 +5530,12 @@ export const EstimateQuotationView: React.FC = () => {
                     <th className="p-2.5 text-right w-24 text-white">
                       Rate (₹)
                     </th>
+                    <th className="p-2.5 text-right text-white">
+                      Discount (₹)
+                    </th>
+                    <th className="p-2.5 text-right text-white">
+                      GST (₹)
+                    </th>
                     <th className="p-2.5 text-right w-28 text-white">
                       Amount (₹)
                     </th>
@@ -5285,6 +5546,12 @@ export const EstimateQuotationView: React.FC = () => {
                     <tr key={idx}>
                       <td className="p-2.5 font-semibold text-slate-800">
                         {it.productName}
+                        {itemSettings.wholesalePrice &&
+                          Boolean((it as any).isWholesaleApplied) && (
+                            <span className="ml-1.5 inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
+                              Wholesale
+                            </span>
+                          )}
                       </td>
                       <td className="p-2.5 text-center font-mono font-bold text-[#33077C]">
                         {it.batch || "—"}
@@ -5292,6 +5559,32 @@ export const EstimateQuotationView: React.FC = () => {
                       <td className="p-2.5 text-center">{it.quantity}</td>
                       <td className="p-2.5 text-right">
                         ₹{Number(it.unitPrice).toLocaleString()}
+                      </td>
+                      <td className="p-2.5 text-right whitespace-nowrap">
+                        {formatDocumentDiscountCell(
+                          {
+                            discountPercent: it.discountPercent,
+                            discountAmount: (it as any).apiDiscountAmount,
+                          },
+                          "₹",
+                        )}
+                      </td>
+                      <td className="p-2.5 text-right whitespace-nowrap">
+                        {formatDocumentTaxCell(
+                          {
+                            taxPercent:
+                              previewQuotation.withGst !== false
+                                ? it.taxPercent || 0
+                                : 0,
+                            taxAmount:
+                              previewQuotation.withGst !== false
+                                ? (it as any).apiTaxAmount
+                                : 0,
+                          },
+                          previewQuotation.withGst !== false &&
+                            Number(previewQuotation.taxAmount || 0) > 0,
+                          "₹",
+                        )}
                       </td>
                       <td className="p-2.5 text-right font-bold">
                         ₹{Number(it.total).toLocaleString()}

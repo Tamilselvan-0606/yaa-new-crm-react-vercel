@@ -2,7 +2,7 @@ import React from "react";
 import type { SaleProductItem } from "../../../../store/useSalesManagementStore";
 import type { ApiStockBatch } from "../../../../api";
 import { type FieldErrors, fieldAttr } from "../../../../utils/formValidation";
-import { Loader2, ChevronDown, Search, X, Plus, Check, Trash2 } from "lucide-react";
+import { Loader2, ChevronDown, Search, X, Plus, Check, Trash2, Building2 } from "lucide-react";
 import { ProductStockLabel } from "../../../../components/common/ProductStockLabel";
 import { FormError } from "../../../../components/common/FormError";
 import { SearchableSelect } from "../../../../components/common/SearchableSelect";
@@ -10,6 +10,86 @@ import { GstRateSelect } from "../../../../components/common/GstRateSelect";
 import { handleNonNegativeKeyDown } from "../../utils/formUtils";
 import { getInitials, FORM_ERROR_INPUT_CLS } from "./salesInvoiceFormat";
 import type { SalesInvoiceFormData } from "./salesInvoiceTypes";
+import { useItemSettings } from "../../inventory/ItemSettingsModal";
+import { FirmSelectField } from "../FirmSelectField";
+import { useMultiFirmEnabled } from "../../../../hooks/useMultiFirmEnabled";
+import { useSaleTaxConfig } from "../../../../hooks/useSaleTaxConfig";
+import {
+  filterAvailableBatchesForSale,
+  isServiceStockItem,
+  resolveStockPickerPrice,
+  resolveStockTaxPercent,
+} from "../../../../utils/salesStockPricing";
+
+interface DecimalNumericInputProps
+  extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "type"> {
+  value: number;
+  onValueChange: (val: number) => void;
+  maxDecimals?: number;
+  maxValue?: number;
+}
+
+/** Controlled decimal input that preserves in-progress decimal typing (e.g. "0.", "10.0"). */
+const DecimalNumericInput: React.FC<DecimalNumericInputProps> = ({
+  value,
+  onValueChange,
+  maxDecimals = 2,
+  maxValue,
+  onBlur,
+  ...rest
+}) => {
+  const [text, setText] = React.useState(value ? String(value) : "");
+
+  React.useEffect(() => {
+    setText((cur) =>
+      (parseFloat(cur) || 0) === (Number(value) || 0)
+        ? cur
+        : value
+          ? String(value)
+          : "",
+    );
+  }, [value]);
+
+  return (
+    <input
+      {...rest}
+      type="text"
+      inputMode="decimal"
+      value={text}
+      onKeyDown={handleNonNegativeKeyDown}
+      onChange={(e) => {
+        let raw = e.target.value.replace(/[^0-9.]/g, "");
+        const parts = raw.split(".");
+        if (parts.length > 2) {
+          raw = `${parts[0]}.${parts.slice(1).join("")}`;
+        }
+        const dotIdx = raw.indexOf(".");
+        let clean =
+          dotIdx >= 0
+            ? `${raw.slice(0, dotIdx)}.${raw.slice(dotIdx + 1, dotIdx + 1 + maxDecimals)}`
+            : raw;
+        if (clean === "" || clean === ".") {
+          setText(clean);
+          onValueChange(0);
+          return;
+        }
+        let num = Math.max(0, parseFloat(clean) || 0);
+        if (maxValue !== undefined && num > maxValue) {
+          num = maxValue;
+          clean = String(maxValue);
+        }
+        setText(clean);
+        onValueChange(num);
+      }}
+      onBlur={(e) => {
+        const num = Math.max(0, parseFloat(text) || 0);
+        const finalNum = maxValue !== undefined ? Math.min(maxValue, num) : num;
+        setText(finalNum > 0 ? String(finalNum) : "");
+        onBlur?.(e);
+      }}
+    />
+  );
+};
 
 /** A selectable product in the invoice line-item dropdown (live product / stock records). */
 export interface InvoiceProductOption {
@@ -27,6 +107,16 @@ export interface InvoiceProductOption {
   stockQty?: number;
   imageUrl?: string;
   image?: string;
+  itemType?: "Product" | "Service" | string;
+  status?: string;
+  mrp?: number | null;
+  salePriceTaxType?: "Included" | "Excluded";
+  taxPercent?: number;
+  hasWholesale?: boolean;
+  wholesalePrice?: number | null;
+  minWholesaleQty?: number | null;
+  computed?: any;
+  batches?: any[];
 }
 
 interface InvoiceItemsTableProps {
@@ -94,6 +184,15 @@ export const InvoiceItemsTable: React.FC<InvoiceItemsTableProps> = ({
   handleRemoveItemRow,
   handleAddItemRow,
 }) => {
+  const [itemSettings] = useItemSettings();
+  const { enableGst, enableHsnSac } = useSaleTaxConfig();
+  const multiFirmEnabled = useMultiFirmEnabled();
+  const showBatchCol = Boolean(itemSettings.batchNoEnabled);
+  const showTaxCol = Boolean(itemSettings.itemWiseTax && enableGst);
+  const showDiscountCols = Boolean(itemSettings.itemWiseDiscount);
+  const visibleColumnCount =
+    5 + (showBatchCol ? 1 : 0) + (showTaxCol ? 1 : 0) + (showDiscountCols ? 2 : 0);
+
   return (
     <div className="pt-2 space-y-3">
       <div className="flex items-center justify-between gap-3">
@@ -108,82 +207,88 @@ export const InvoiceItemsTable: React.FC<InvoiceItemsTableProps> = ({
           <table className="w-full text-left text-xs table-fixed min-w-[1060px] border-collapse border border-slate-200">
             <colgroup>
               <col className="w-auto min-w-[240px]" />
-              <col className="w-[160px]" />
+              {showBatchCol && <col className="w-[160px]" />}
               <col className="w-[85px]" />
-              <col className="w-[105px]" />
+              {showTaxCol && <col className="w-[105px]" />}
               <col className="w-[110px]" />
-              <col className="w-[80px]" />
-              <col className="w-[110px]" />
+              {showDiscountCols && <col className="w-[80px]" />}
+              {showDiscountCols && <col className="w-[110px]" />}
               <col className="w-[120px]" />
               <col className="w-[70px]" />
             </colgroup>
             <thead>
               <tr className="bg-[#33077C] text-[11px] font-bold text-white tracking-wider uppercase">
                 <th
-                  rowSpan={2}
+                  rowSpan={showDiscountCols ? 2 : 1}
                   className="py-3 px-5 text-left border border-[#33077C]/40 bg-[#33077C] text-white align-middle"
                 >
                   PROJECTS
                 </th>
+                {showBatchCol && (
+                  <th
+                    rowSpan={showDiscountCols ? 2 : 1}
+                    className="py-3 px-3 text-center border border-[#33077C]/40 bg-[#33077C] text-white align-middle"
+                  >
+                    BATCH NO
+                  </th>
+                )}
                 <th
-                  rowSpan={2}
-                  className="py-3 px-3 text-center border border-[#33077C]/40 bg-[#33077C] text-white align-middle"
-                >
-                  BATCH NO
-                </th>
-                <th
-                  rowSpan={2}
+                  rowSpan={showDiscountCols ? 2 : 1}
                   className="py-3 px-2 text-center border border-[#33077C]/40 bg-[#33077C] text-white align-middle"
                 >
                   QTY
                 </th>
+                {showTaxCol && (
+                  <th
+                    rowSpan={showDiscountCols ? 2 : 1}
+                    className="py-3 px-2 text-center border border-[#33077C]/40 bg-[#33077C] text-white align-middle"
+                  >
+                    {formData.withGst ? "GST (%)" : "GST (0%)"}
+                  </th>
+                )}
                 <th
-                  rowSpan={2}
-                  className="py-3 px-2 text-center border border-[#33077C]/40 bg-[#33077C] text-white align-middle"
-                >
-                  {formData.withGst ? "GST (%)" : "GST (0%)"}
-                </th>
-                <th
-                  rowSpan={2}
+                  rowSpan={showDiscountCols ? 2 : 1}
                   className="py-3 px-2 text-center border border-[#33077C]/40 bg-[#33077C] text-white align-middle"
                 >
                   PRICE
                 </th>
+                {showDiscountCols && (
+                  <th
+                    colSpan={2}
+                    className="py-1.5 px-2 text-center border border-[#33077C]/40 bg-[#33077C] text-white"
+                  >
+                    <span className="text-[11px] font-bold">DISCOUNT</span>
+                  </th>
+                )}
                 <th
-                  colSpan={2}
-                  className="py-1.5 px-2 text-center border border-[#33077C]/40 bg-[#33077C] text-white"
-                >
-                  <span className="text-[11px] font-bold">
-                    DISCOUNT
-                  </span>
-                </th>
-                <th
-                  rowSpan={2}
+                  rowSpan={showDiscountCols ? 2 : 1}
                   className="py-3 px-2 text-center border border-[#33077C]/40 bg-[#33077C] text-white align-middle"
                 >
                   TOTAL
                 </th>
                 <th
-                  rowSpan={2}
+                  rowSpan={showDiscountCols ? 2 : 1}
                   className="py-3 px-2 text-center border border-[#33077C]/40 bg-[#33077C] text-white align-middle"
                 >
                   ACTION
                 </th>
               </tr>
-              <tr className="bg-[#33077C] text-[10px] font-bold text-purple-200 tracking-wider uppercase">
-                <th className="py-1.5 px-1 text-center border border-[#33077C]/40 bg-[#33077C]">
-                  %
-                </th>
-                <th className="py-1.5 px-2 text-center border border-[#33077C]/40 bg-[#33077C]">
-                  AMOUNT
-                </th>
-              </tr>
+              {showDiscountCols && (
+                <tr className="bg-[#33077C] text-[10px] font-bold text-purple-200 tracking-wider uppercase">
+                  <th className="py-1.5 px-1 text-center border border-[#33077C]/40 bg-[#33077C]">
+                    %
+                  </th>
+                  <th className="py-1.5 px-2 text-center border border-[#33077C]/40 bg-[#33077C]">
+                    AMOUNT
+                  </th>
+                </tr>
+              )}
             </thead>
             <tbody className="divide-y divide-slate-200 text-sm">
               {formData.items.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={9}
+                    colSpan={visibleColumnCount}
                     className="py-12 text-center bg-slate-50/40 border border-slate-200"
                   >
                     <p className="text-xs sm:text-[13px] text-slate-400 font-medium">
@@ -382,44 +487,50 @@ export const InvoiceItemsTable: React.FC<InvoiceItemsTableProps> = ({
                                 )}
                               </div>
 
-                              {isLoadingProducts &&
-                              matchingProducts.length === 0 ? (
-                                <div className="py-6 text-center text-slate-400 text-xs flex items-center justify-center gap-2">
-                                  <Loader2 className="w-4 h-4 animate-spin text-[#33077C]" />
-                                  <span>Loading products...</span>
-                                </div>
-                              ) : matchingProducts.length === 0 ? (
-                                <div className="py-6 px-3 text-center text-slate-400">
-                                  <p className="text-xs font-semibold text-slate-600">
-                                    No products found
-                                  </p>
-                                  <p className="text-[11px] text-slate-400 mt-0.5">
-                                    Try typing a different name,
-                                    category, or SKU
-                                  </p>
-                                  {productSearchQuery.trim() && (
-                                    <button
-                                      type="button"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        setActiveItemRowIndex(idx);
-                                        setOpenProductDropdownRow(
-                                          null,
-                                        );
-                                        setIsAddItemModalOpen(true);
-                                      }}
-                                      className="mt-2.5 inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-[#33077C] text-white text-[11px] font-bold hover:bg-[#4309A2] transition-colors"
-                                    >
-                                      <Plus className="w-3 h-3" />
-                                      <span>
-                                        Add "
-                                        {productSearchQuery.trim()}"
-                                      </span>
-                                    </button>
-                                  )}
-                                </div>
-                              ) : (
-                                matchingProducts.map((p: any) => {
+                              {(() => {
+                                const visibleProducts = matchingProducts;
+
+                                if (isLoadingProducts && visibleProducts.length === 0) {
+                                  return (
+                                    <div className="py-6 text-center text-slate-400 text-xs flex items-center justify-center gap-2">
+                                      <Loader2 className="w-4 h-4 animate-spin text-[#33077C]" />
+                                      <span>Loading products...</span>
+                                    </div>
+                                  );
+                                }
+
+                                if (visibleProducts.length === 0) {
+                                  return (
+                                    <div className="py-6 px-3 text-center text-slate-400">
+                                      <p className="text-xs font-semibold text-slate-600">
+                                        No products found
+                                      </p>
+                                      <p className="text-[11px] text-slate-400 mt-0.5">
+                                        Try typing a different name,
+                                        category, or SKU
+                                      </p>
+                                      {productSearchQuery.trim() && (
+                                        <button
+                                          type="button"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            setActiveItemRowIndex(idx);
+                                            setOpenProductDropdownRow(null);
+                                            setIsAddItemModalOpen(true);
+                                          }}
+                                          className="mt-2.5 inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-[#33077C] text-white text-[11px] font-bold hover:bg-[#4309A2] transition-colors"
+                                        >
+                                          <Plus className="w-3 h-3" />
+                                          <span>
+                                            Add "{productSearchQuery.trim()}"
+                                          </span>
+                                        </button>
+                                      )}
+                                    </div>
+                                  );
+                                }
+
+                                return visibleProducts.map((p: any) => {
                                   const isSelected =
                                     item.productId === p.id ||
                                     (item.productName &&
@@ -432,34 +543,33 @@ export const InvoiceItemsTable: React.FC<InvoiceItemsTableProps> = ({
                                     p.sku || p.code || "PRD";
                                   const pCategory = p.category;
                                   const pUnit = p.unit || "Pcs";
-                                  const pPrice = Number(
-                                    p.price || p.unitPrice || 0,
+                                  const pPrice = resolveStockPickerPrice(p);
+                                  const pIsService = isServiceStockItem(p);
+                                  const pGst = resolveStockTaxPercent(p);
+                                  const pMrp =
+                                    p.mrp !== null && p.mrp !== undefined && Number(p.mrp) > 0
+                                      ? Number(p.mrp)
+                                      : null;
+                                  const pTaxType = p.salePriceTaxType;
+                                  const wsMinQty = Number(p.minWholesaleQty ?? 0);
+                                  const wsUnitPrice = Number(
+                                    p.computed?.taxableWholesaleUnitPrice ??
+                                      (!p.computed && p.wholesalePrice ? p.wholesalePrice : 0),
                                   );
-                                  const isOutOfStock =
-                                    !isSelected &&
-                                    p.stockQty !== undefined &&
-                                    p.stockQty !== null &&
-                                    Number(p.stockQty) <= 0;
+                                  const showWsHint =
+                                    Boolean(itemSettings.wholesalePrice) &&
+                                    Boolean(p.hasWholesale) &&
+                                    wsMinQty > 0 &&
+                                    wsUnitPrice > 0;
 
                                   return (
                                     <div
                                       key={p.id}
-                                      onClick={() => {
-                                        if (isOutOfStock) return;
-                                        handleSelectProduct(idx, p);
-                                      }}
-                                      aria-disabled={isOutOfStock || undefined}
-                                      title={
-                                        isOutOfStock
-                                          ? "Out of stock — cannot be added to sales invoice"
-                                          : undefined
-                                      }
-                                      className={`w-full px-2.5 py-2 rounded-xl flex items-center justify-between gap-3 text-xs transition-colors text-left ${
-                                        isOutOfStock
-                                          ? "opacity-55 bg-slate-50/70 text-slate-400 cursor-not-allowed"
-                                          : isSelected
-                                            ? "bg-purple-50 text-[#33077C] font-semibold border border-purple-200/60 cursor-pointer"
-                                            : "hover:bg-slate-50/80 text-slate-800 cursor-pointer"
+                                      onClick={() => handleSelectProduct(idx, p)}
+                                      className={`w-full px-2.5 py-2 rounded-xl flex items-center justify-between gap-3 text-xs transition-colors text-left cursor-pointer ${
+                                        isSelected
+                                            ? "bg-purple-50 text-[#33077C] font-semibold border border-purple-200/60"
+                                            : "hover:bg-slate-50/80 text-slate-800"
                                       }`}
                                     >
                                       <div className="flex items-center gap-2.5 min-w-0 flex-1">
@@ -513,11 +623,32 @@ export const InvoiceItemsTable: React.FC<InvoiceItemsTableProps> = ({
                                             <span className="font-mono text-slate-600">
                                               SKU: {pSku}
                                             </span>
-                                            <ProductStockLabel
-                                              qty={p.stockQty}
-                                              unit={pUnit}
-                                            />
-                                            {p.hsnCode && (
+                                            {pIsService ? (
+                                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 font-semibold border border-indigo-200/60">
+                                                Service
+                                              </span>
+                                            ) : (
+                                              <ProductStockLabel
+                                                qty={p.stockQty ?? p.inStock}
+                                                unit={pUnit}
+                                              />
+                                            )}
+                                            {enableGst && pGst > 0 && (
+                                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-purple-50 text-[#33077C] font-semibold border border-purple-200/60">
+                                                GST {pGst}%
+                                              </span>
+                                            )}
+                                            {pTaxType && (
+                                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-medium">
+                                                {pTaxType === "Included" ? "Incl. Tax" : "Excl. Tax"}
+                                              </span>
+                                            )}
+                                            {showWsHint && (
+                                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-semibold border border-emerald-200/70">
+                                                Wholesale ≥ {wsMinQty}: ₹{wsUnitPrice.toLocaleString("en-IN", { maximumFractionDigits: 2 })}
+                                              </span>
+                                            )}
+                                            {enableHsnSac && p.hsnCode && (
                                               <span className="text-slate-400 font-mono text-[10px]">
                                                 • HSN: {p.hsnCode}
                                               </span>
@@ -526,21 +657,29 @@ export const InvoiceItemsTable: React.FC<InvoiceItemsTableProps> = ({
                                         </div>
                                       </div>
 
-                                      <div className="flex items-center gap-2 shrink-0">
-                                        <span className="font-bold text-[#33077C] text-xs">
-                                          ₹
-                                          {pPrice.toLocaleString(
-                                            "en-IN",
+                                      <div className="flex items-center gap-2 shrink-0 text-right">
+                                        <div>
+                                          <span className="font-bold text-[#33077C] text-xs block">
+                                            ₹
+                                            {pPrice.toLocaleString(
+                                              "en-IN",
+                                              { maximumFractionDigits: 2 },
+                                            )}
+                                          </span>
+                                          {pMrp !== null && (
+                                            <span className="text-[10px] text-slate-400 line-through block">
+                                              MRP ₹{pMrp.toLocaleString("en-IN")}
+                                            </span>
                                           )}
-                                        </span>
+                                        </div>
                                         {isSelected && (
                                           <Check className="w-4 h-4 text-[#33077C] stroke-[2.5]" />
                                         )}
                                       </div>
                                     </div>
                                   );
-                                })
-                              )}
+                                });
+                              })()}
                             </div>
                           </div>
                         )}
@@ -551,7 +690,8 @@ export const InvoiceItemsTable: React.FC<InvoiceItemsTableProps> = ({
                     </td>
 
                     {/* 2. Batch No */}
-                    <td className="px-3 py-3.5 align-top border border-slate-200">
+                    {showBatchCol && (
+                      <td className="px-3 py-3.5 align-top border border-slate-200">
                       {(() => {
                         if (!item.productId) {
                           return (
@@ -571,10 +711,14 @@ export const InvoiceItemsTable: React.FC<InvoiceItemsTableProps> = ({
                         const stockBatches = getStockBatches(
                           item.productId,
                         );
-                        const batches: any[] =
+                        const rawBatches: any[] =
                           stockBatches.length > 0
                             ? stockBatches
                             : prod?.batches || [];
+                        const batches = filterAvailableBatchesForSale(
+                          rawBatches,
+                          item.batch,
+                        );
                         if (batches.length > 0) {
                           const batchAvail = getBatchAvailable(
                             item.productId,
@@ -625,23 +769,18 @@ export const InvoiceItemsTable: React.FC<InvoiceItemsTableProps> = ({
                           />
                         );
                       })()}
-                    </td>
+                      </td>
+                    )}
 
                     {/* 2. QTY */}
                     <td className="px-2 py-3.5 align-top border border-slate-200">
-                      <input
-                        type="number"
-                        min="1"
-                        value={item.quantity === 0 ? "" : item.quantity || ""}
+                      <DecimalNumericInput
+                        value={item.quantity || 0}
+                        maxDecimals={3}
                         placeholder="0"
                         {...fieldAttr(`items.${idx}.quantity`)}
-                        onKeyDown={handleNonNegativeKeyDown}
-                        onChange={(e) =>
-                          handleItemFieldChange(
-                            idx,
-                            "quantity",
-                            Number(e.target.value),
-                          )
+                        onValueChange={(val) =>
+                          handleItemFieldChange(idx, "quantity", val)
                         }
                         className={`w-full h-10 px-2 bg-slate-50/70 hover:bg-white focus:bg-white border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] rounded-xl text-xs font-semibold text-center text-slate-800 focus:ring-3 focus:ring-[#4309A2]/10 outline-none shadow-2xs transition-all ${formErrors[`items.${idx}.quantity`] || liveStockErrors[`items.${idx}.quantity`] ? FORM_ERROR_INPUT_CLS : ""}`}
                       />
@@ -654,106 +793,110 @@ export const InvoiceItemsTable: React.FC<InvoiceItemsTableProps> = ({
                     </td>
 
                     {/* 3. GST (%) */}
-                    <td className="px-2 py-3.5 align-top border border-slate-200">
-                      <div {...fieldAttr(`items.${idx}.taxPercent`)}>
-                        <GstRateSelect
-                          disabled={!formData.withGst}
-                          error={Boolean(formErrors[`items.${idx}.taxPercent`])}
-                          value={formData.withGst ? item.taxPercent : 0}
-                          onChange={(rate) =>
-                            handleItemFieldChange(idx, "taxPercent", rate)
+                    {showTaxCol && (
+                      <td className="px-2 py-3.5 align-top border border-slate-200">
+                        <div {...fieldAttr(`items.${idx}.taxPercent`)}>
+                          <GstRateSelect
+                            disabled={!formData.withGst}
+                            error={Boolean(formErrors[`items.${idx}.taxPercent`])}
+                            value={formData.withGst ? item.taxPercent : 0}
+                            onChange={(rate) =>
+                              handleItemFieldChange(idx, "taxPercent", rate)
+                            }
+                          />
+                        </div>
+                        <FormError
+                          message={
+                            formErrors[`items.${idx}.taxPercent`]
                           }
                         />
-                      </div>
-                      <FormError
-                        message={
-                          formErrors[`items.${idx}.taxPercent`]
-                        }
-                      />
-                    </td>
+                      </td>
+                    )}
 
                     {/* 4. PRICE */}
                     <td className="px-2 py-3.5 align-top border border-slate-200">
-                      <input
-                        type="number"
-                        min="0"
-                        value={item.unitPrice === 0 ? "" : item.unitPrice || ""}
-                        placeholder="0"
+                      <DecimalNumericInput
+                        value={item.unitPrice || 0}
+                        maxDecimals={2}
+                        placeholder="0.00"
                         {...fieldAttr(`items.${idx}.price`)}
-                        onKeyDown={handleNonNegativeKeyDown}
-                        onChange={(e) =>
-                          handleItemFieldChange(
-                            idx,
-                            "unitPrice",
-                            Number(e.target.value),
-                          )
+                        onValueChange={(val) =>
+                          handleItemFieldChange(idx, "unitPrice", val)
                         }
                         className={`w-full h-10 px-2 bg-slate-50/70 hover:bg-white focus:bg-white border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] rounded-xl text-xs font-bold text-center text-slate-800 focus:ring-3 focus:ring-[#4309A2]/10 outline-none shadow-2xs transition-all ${formErrors[`items.${idx}.price`] ? FORM_ERROR_INPUT_CLS : ""}`}
                       />
+                      {itemSettings.wholesalePrice && Boolean((item as any).isWholesaleApplied) && (
+                        <div className="mt-1 flex justify-center">
+                          <span className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
+                            Wholesale
+                          </span>
+                        </div>
+                      )}
                       <FormError
                         message={formErrors[`items.${idx}.price`]}
                       />
                     </td>
 
                     {/* 5. DISCOUNT (%) */}
-                    <td className="px-1.5 py-3.5 align-top border border-slate-200">
-                      <input
-                        type="number"
-                        min="0"
-                        max="100"
-                        value={
-                          item.discountPercent === 0
-                            ? ""
-                            : item.discountPercent || ""
-                        }
-                        {...fieldAttr(`items.${idx}.discountPercent`)}
-                        onKeyDown={handleNonNegativeKeyDown}
-                        onChange={(e) =>
-                          handleItemFieldChange(
-                            idx,
-                            "discountPercent",
-                            Number(e.target.value),
-                          )
-                        }
-                        placeholder="0"
-                        className={`w-full h-10 px-1 bg-slate-50/70 hover:bg-white focus:bg-white border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] rounded-xl text-xs font-semibold text-center text-slate-800 focus:ring-3 focus:ring-[#4309A2]/10 outline-none shadow-2xs transition-all ${formErrors[`items.${idx}.discountPercent`] ? FORM_ERROR_INPUT_CLS : ""}`}
-                      />
-                      <FormError
-                        message={
-                          formErrors[`items.${idx}.discountPercent`]
-                        }
-                      />
-                    </td>
+                    {showDiscountCols && (
+                      <td className="px-1.5 py-3.5 align-top border border-slate-200">
+                        <DecimalNumericInput
+                          value={item.discountPercent || 0}
+                          maxDecimals={2}
+                          maxValue={100}
+                          disabled={
+                            Boolean(itemSettings.wholesalePrice) &&
+                            Boolean((item as any).isWholesaleApplied)
+                          }
+                          title={
+                            itemSettings.wholesalePrice && (item as any).isWholesaleApplied
+                              ? "Retail item discount does not apply on wholesale lines"
+                              : undefined
+                          }
+                          {...fieldAttr(`items.${idx}.discountPercent`)}
+                          onValueChange={(val) =>
+                            handleItemFieldChange(idx, "discountPercent", val)
+                          }
+                          placeholder="0"
+                          className={`w-full h-10 px-1 bg-slate-50/70 hover:bg-white focus:bg-white border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] rounded-xl text-xs font-semibold text-center text-slate-800 focus:ring-3 focus:ring-[#4309A2]/10 outline-none shadow-2xs transition-all disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed ${formErrors[`items.${idx}.discountPercent`] ? FORM_ERROR_INPUT_CLS : ""}`}
+                        />
+                        <FormError
+                          message={
+                            formErrors[`items.${idx}.discountPercent`]
+                          }
+                        />
+                      </td>
+                    )}
 
                     {/* 6. DISCOUNT (AMOUNT) */}
-                    <td className="px-1.5 py-3.5 align-top border border-slate-200">
-                      <input
-                        type="number"
-                        min="0"
-                        step="any"
-                        value={
-                          item.discountAmount === 0
-                            ? ""
-                            : item.discountAmount || ""
-                        }
-                        {...fieldAttr(`items.${idx}.discountAmount`)}
-                        onKeyDown={handleNonNegativeKeyDown}
-                        onChange={(e) =>
-                          handleItemFieldChange(
-                            idx,
-                            "discountAmount",
-                            Number(e.target.value),
-                          )
-                        }
-                        placeholder="0.00"
-                        className={`w-full h-10 px-2 bg-slate-50/70 hover:bg-white focus:bg-white border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] rounded-xl text-xs font-semibold text-center text-slate-800 focus:ring-3 focus:ring-[#4309A2]/10 outline-none shadow-2xs transition-all ${formErrors[`items.${idx}.discountAmount`] ? FORM_ERROR_INPUT_CLS : ""}`}
-                      />
-                      <FormError
-                        message={
-                          formErrors[`items.${idx}.discountAmount`]
-                        }
-                      />
-                    </td>
+                    {showDiscountCols && (
+                      <td className="px-1.5 py-3.5 align-top border border-slate-200">
+                        <DecimalNumericInput
+                          value={item.discountAmount || 0}
+                          maxDecimals={2}
+                          disabled={
+                            Boolean(itemSettings.wholesalePrice) &&
+                            Boolean((item as any).isWholesaleApplied)
+                          }
+                          title={
+                            itemSettings.wholesalePrice && (item as any).isWholesaleApplied
+                              ? "Retail item discount does not apply on wholesale lines"
+                              : undefined
+                          }
+                          {...fieldAttr(`items.${idx}.discountAmount`)}
+                          onValueChange={(val) =>
+                            handleItemFieldChange(idx, "discountAmount", val)
+                          }
+                          placeholder="0.00"
+                          className={`w-full h-10 px-2 bg-slate-50/70 hover:bg-white focus:bg-white border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] rounded-xl text-xs font-semibold text-center text-slate-800 focus:ring-3 focus:ring-[#4309A2]/10 outline-none shadow-2xs transition-all disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed ${formErrors[`items.${idx}.discountAmount`] ? FORM_ERROR_INPUT_CLS : ""}`}
+                        />
+                        <FormError
+                          message={
+                            formErrors[`items.${idx}.discountAmount`]
+                          }
+                        />
+                      </td>
+                    )}
 
                     {/* 6. TOTAL */}
                     <td className="px-2 py-3.5 align-top border border-slate-200">
@@ -789,19 +932,46 @@ export const InvoiceItemsTable: React.FC<InvoiceItemsTableProps> = ({
         </div>
       </div>
 
-      {/* + Add Item Button */}
-      <div className="pt-1">
-        <button
-          type="button"
-          onClick={handleAddItemRow}
-          className="h-10 px-5 bg-[#33077C] hover:bg-[#4309A2] text-white rounded-xl text-xs sm:text-[13px] font-bold flex items-center gap-2 transition-all shadow-md hover:shadow-lg active:scale-[0.98] cursor-pointer"
-        >
-          <Plus className="w-4 h-4 stroke-[2.5]" />
-          <span>Add Item</span>
-        </button>
-        <div {...fieldAttr("items")}>
-          <FormError message={formErrors.items} />
+      {/* + Add Item Button & Highlighted Firm Selector */}
+      <div className="pt-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <button
+            type="button"
+            onClick={handleAddItemRow}
+            className="h-10 px-5 bg-[#33077C] hover:bg-[#4309A2] text-white rounded-xl text-xs sm:text-[13px] font-bold flex items-center gap-2 transition-all shadow-md hover:shadow-lg active:scale-[0.98] cursor-pointer"
+          >
+            <Plus className="w-4 h-4 stroke-[2.5]" />
+            <span>Add Item</span>
+          </button>
+          <div {...fieldAttr("items")}>
+            <FormError message={formErrors.items} />
+          </div>
         </div>
+
+        {multiFirmEnabled && (
+          <div className="flex items-center gap-2.5 w-full sm:w-auto px-3 py-1.5 rounded-xl bg-gradient-to-r from-purple-50 via-indigo-50/70 to-purple-50 border border-purple-300 shadow-xs ring-2 ring-[#4309A2]/10">
+            <label className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#33077C] whitespace-nowrap">
+              <Building2 className="w-3.5 h-3.5 text-[#4309A2]" />
+              Firm
+            </label>
+            <div className="w-full sm:w-72">
+              <FirmSelectField
+                label=""
+                size="md"
+                triggerClassName="bg-white! hover:bg-white! border-purple-300! hover:border-[#4309A2]! shadow-2xs [&_input]:text-[#33077C]!"
+                value={formData.firmId}
+                firmName={formData.firmName}
+                onChange={(firmId, firm) =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    firmId,
+                    firmName: firm?.name || "",
+                  }))
+                }
+              />
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

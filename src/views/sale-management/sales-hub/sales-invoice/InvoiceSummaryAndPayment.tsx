@@ -7,6 +7,8 @@ import { FormError } from "../../../../components/common/FormError";
 import { handleNonNegativeKeyDown } from "../../utils/formUtils";
 import { SplitPaymentSection } from "../../purchase/SplitPaymentSection";
 import { SALES_SPLIT_PAYMENT_METHODS } from "../../../../utils/splitPayments";
+import { PaymentModeSelect } from "../../../../components/common/PaymentModeSelect";
+import type { OrganizationBankOption } from "../../../../hooks/useOrganizationBanks";
 import type {
   SplitPaymentRow,
   SplitSummary,
@@ -33,6 +35,9 @@ interface InvoiceSummaryAndPaymentProps {
   splitValidation: SplitValidation;
   splitShowErrors: boolean;
   isActionLoading: boolean;
+  bankOptions?: OrganizationBankOption[];
+  onAddBankSingle?: () => void;
+  onAddBankForSplitRow?: (rowId: string) => void;
 }
 
 /** Notes, charges / round-off, totals and payment (single or split) section of the invoice form. */
@@ -54,7 +59,36 @@ export const InvoiceSummaryAndPayment: React.FC<
   splitValidation,
   splitShowErrors,
   isActionLoading,
+  bankOptions = [],
+  onAddBankSingle,
+  onAddBankForSplitRow,
 }) => {
+  const [shippingText, setShippingText] = React.useState(
+    formData.shippingCharges ? String(formData.shippingCharges) : "",
+  );
+  React.useEffect(() => {
+    setShippingText((cur) =>
+      (parseFloat(cur) || 0) === (Number(formData.shippingCharges) || 0)
+        ? cur
+        : formData.shippingCharges
+          ? String(formData.shippingCharges)
+          : "",
+    );
+  }, [formData.shippingCharges]);
+
+  const [paidAmountText, setPaidAmountText] = React.useState(
+    formData.paidAmount ? String(formData.paidAmount) : "",
+  );
+  React.useEffect(() => {
+    setPaidAmountText((cur) =>
+      (parseFloat(cur) || 0) === (Number(formData.paidAmount) || 0)
+        ? cur
+        : formData.paidAmount
+          ? String(formData.paidAmount)
+          : "",
+    );
+  }, [formData.paidAmount]);
+
   const [roundOffText, setRoundOffText] = React.useState(
     formData.roundOff ? String(formData.roundOff) : "",
   );
@@ -252,38 +286,40 @@ export const InvoiceSummaryAndPayment: React.FC<
                 <input
                   type="text"
                   inputMode="decimal"
-                  value={
-                    formData.shippingCharges === 0
-                      ? ""
-                      : formData.shippingCharges
-                  }
-                  placeholder="0"
+                  value={shippingText}
+                  placeholder="0.00"
                   {...fieldAttr("shippingCharges")}
                   onKeyDown={handleNonNegativeKeyDown}
                   onChange={(e) => {
                     clearFormError("shippingCharges");
                     clearFormError("totals");
-                    const raw = e.target.value.replace(
-                      /[^0-9.]/g,
-                      "",
-                    );
-                    if (raw === "") {
+                    let raw = e.target.value.replace(/[^0-9.]/g, "");
+                    const parts = raw.split(".");
+                    if (parts.length > 2) {
+                      raw = `${parts[0]}.${parts.slice(1).join("")}`;
+                    }
+                    const dotIdx = raw.indexOf(".");
+                    const clean =
+                      dotIdx >= 0
+                        ? `${raw.slice(0, dotIdx)}.${raw.slice(dotIdx + 1, dotIdx + 3)}`
+                        : raw;
+                    setShippingText(clean);
+                    if (clean === "" || clean === ".") {
                       setFormData((prev) => ({
                         ...prev,
                         shippingCharges: 0,
                       }));
                       return;
                     }
-                    const parts = raw.split(".");
-                    const clean =
-                      parts.length > 2
-                        ? `${parts[0]}.${parts.slice(1).join("")}`
-                        : raw;
                     const num = Math.max(0, parseFloat(clean) || 0);
                     setFormData((prev) => ({
                       ...prev,
                       shippingCharges: num,
                     }));
+                  }}
+                  onBlur={() => {
+                    const num = Math.max(0, parseFloat(shippingText) || 0);
+                    setShippingText(num > 0 ? String(num) : "");
                   }}
                   className="w-28 h-9 text-right pl-6 pr-2.5 bg-white border-2 border-[#33077C] rounded-[6px] text-xs sm:text-sm font-bold text-slate-800 outline-none focus:ring-2 focus:ring-[#33077C]/20 shadow-2xs transition-all"
                 />
@@ -396,6 +432,8 @@ export const InvoiceSummaryAndPayment: React.FC<
                   disabled={isActionLoading}
                   extraError={formErrors.paidAmount}
                   methods={SALES_SPLIT_PAYMENT_METHODS}
+                  bankOptions={bankOptions}
+                  onAddBankForRow={onAddBankForSplitRow}
                 />
               ) : (
                 <>
@@ -411,23 +449,26 @@ export const InvoiceSummaryAndPayment: React.FC<
                         id="sales-invoice-paid-amount"
                         type="text"
                         inputMode="decimal"
-                        value={
-                          formData.paidAmount === 0
-                            ? ""
-                            : formData.paidAmount
-                        }
-                        placeholder="0"
+                        value={paidAmountText}
+                        placeholder="0.00"
                         {...fieldAttr("paidAmount")}
                         onKeyDown={handleNonNegativeKeyDown}
                         onChange={(e) => {
                           clearFormError("paidAmount");
                           clearFormError("paymentMethod");
                           clearFormError("totals");
-                          const raw = e.target.value.replace(
-                            /[^0-9.]/g,
-                            "",
-                          );
-                          if (raw === "") {
+                          let raw = e.target.value.replace(/[^0-9.]/g, "");
+                          const parts = raw.split(".");
+                          if (parts.length > 2) {
+                            raw = `${parts[0]}.${parts.slice(1).join("")}`;
+                          }
+                          const dotIdx = raw.indexOf(".");
+                          const cleanDecimals =
+                            dotIdx >= 0
+                              ? `${raw.slice(0, dotIdx)}.${raw.slice(dotIdx + 1, dotIdx + 3)}`
+                              : raw;
+                          if (cleanDecimals === "" || cleanDecimals === ".") {
+                            setPaidAmountText(cleanDecimals);
                             setFormData((prev) => ({
                               ...prev,
                               paidAmount: 0,
@@ -444,7 +485,7 @@ export const InvoiceSummaryAndPayment: React.FC<
                                         id: "ps_1",
                                         method:
                                           prev.paymentMethod ||
-                                          "Bank Transfer",
+                                          "Cash",
                                         amount: 0,
                                         referenceNo: "",
                                       },
@@ -452,17 +493,8 @@ export const InvoiceSummaryAndPayment: React.FC<
                             }));
                             return;
                           }
-                          const parts = raw.split(".");
-                          const clean =
-                            parts.length > 2
-                              ? `${parts[0]}.${parts.slice(1).join("")}`
-                              : raw;
-                          const cleanDecimals =
-                            parts.length === 2 && parts[1].length > 2
-                              ? `${parts[0]}.${parts[1].slice(0, 2)}`
-                              : clean;
                           let newAmount = parseFloat(cleanDecimals);
-                          let typed = cleanDecimals;
+                          let nextText = cleanDecimals;
                           if (isNaN(newAmount) || newAmount < 0) {
                             newAmount = 0;
                           }
@@ -474,16 +506,15 @@ export const InvoiceSummaryAndPayment: React.FC<
                             newAmount > invoiceTotal + 0.005
                           ) {
                             newAmount = invoiceTotal;
-                            typed = String(invoiceTotal);
+                            nextText = String(invoiceTotal);
                             mergeFormErrors({
                               paidAmount: `Paid amount cannot exceed the invoice total of ₹${invoiceTotal.toFixed(2)}.`,
                             });
                           }
+                          setPaidAmountText(nextText);
                           setFormData((prev) => ({
                             ...prev,
-                            paidAmount: typed.endsWith(".")
-                              ? (typed as any)
-                              : newAmount,
+                            paidAmount: newAmount,
                             paymentSplits:
                               prev.paymentSplits.length > 0
                                 ? [
@@ -497,7 +528,7 @@ export const InvoiceSummaryAndPayment: React.FC<
                                       id: "ps_1",
                                       method:
                                         prev.paymentMethod ||
-                                        "Bank Transfer",
+                                        "Cash",
                                       amount: newAmount,
                                       referenceNo: "",
                                     },
@@ -505,13 +536,11 @@ export const InvoiceSummaryAndPayment: React.FC<
                           }));
                         }}
                         onBlur={() => {
-                          const num = Math.max(
+                          const clamped = Math.max(
                             0,
-                            parseFloat(String(formData.paidAmount)) ||
-                              0,
+                            parseFloat(paidAmountText) || 0,
                           );
-                          // Normalise only; over-payment is reported inline on submit.
-                          const clamped = num;
+                          setPaidAmountText(clamped > 0 ? String(clamped) : "");
                           setFormData((prev) => ({
                             ...prev,
                             paidAmount: clamped,
@@ -528,7 +557,7 @@ export const InvoiceSummaryAndPayment: React.FC<
                                       id: "ps_1",
                                       method:
                                         prev.paymentMethod ||
-                                        "Bank Transfer",
+                                        "Cash",
                                       amount: clamped,
                                       referenceNo: "",
                                     },
@@ -536,6 +565,49 @@ export const InvoiceSummaryAndPayment: React.FC<
                           }));
                         }}
                         className="w-32 h-8.5 text-right pl-6 pr-2.5 bg-white border-2 border-emerald-600 focus:border-emerald-700 focus:ring-2 focus:ring-emerald-500/20 rounded-[6px] font-bold text-emerald-700 text-xs outline-none shadow-2xs transition-all"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-semibold text-slate-600">
+                      Payment Mode:
+                    </span>
+                    <div className="w-44" {...fieldAttr("paymentMethod")}>
+                      <PaymentModeSelect
+                        value={
+                          formData.paymentSplits[0]?.method ||
+                          formData.paymentMethod ||
+                          "Cash"
+                        }
+                        disabled={isActionLoading}
+                        onChange={(val) => {
+                          clearFormError("paymentMethod");
+                          setFormData((prev) => ({
+                            ...prev,
+                            paymentMethod: val as any,
+                            paymentSplits:
+                              prev.paymentSplits.length > 0
+                                ? [
+                                    {
+                                      ...prev.paymentSplits[0],
+                                      method: val as any,
+                                    },
+                                  ]
+                                : [
+                                    {
+                                      id: "ps_1",
+                                      method: val as any,
+                                      amount: prev.paidAmount || 0,
+                                      referenceNo: "",
+                                    },
+                                  ],
+                          }));
+                        }}
+                        baseMethods={SALES_SPLIT_PAYMENT_METHODS}
+                        bankOptions={bankOptions}
+                        onAddBank={onAddBankSingle}
+                        size="compact"
+                        ariaLabel="Payment mode"
                       />
                     </div>
                   </div>

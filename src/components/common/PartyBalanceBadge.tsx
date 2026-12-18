@@ -95,7 +95,7 @@ export const PartyBalanceBadge: React.FC<PartyBalanceBadgeProps> = ({
   }
 
   return (
-    <span className="text-[11px] sm:text-xs font-medium text-slate-500 whitespace-nowrap shrink-0">
+    <span className="text-[11px] leading-5 font-medium text-slate-500 whitespace-nowrap shrink-0">
       {label}:{' '}
       <span className="font-semibold text-emerald-600 font-mono">
         {formatPartyBalance(resolved)}

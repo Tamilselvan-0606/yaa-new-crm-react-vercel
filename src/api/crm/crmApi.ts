@@ -320,7 +320,7 @@ export const crmApi = baseApi.injectEndpoints({
     }),
 
     getReports: builder.query<any, void>({
-      query: () => '/commerce/sales/dashboard/modules',
+      query: () => '/commerce/sales/dashboard',
       providesTags: ['CrmReport'],
     }),
 

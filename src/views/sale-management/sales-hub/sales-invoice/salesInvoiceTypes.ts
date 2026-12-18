@@ -45,6 +45,8 @@ export interface SalesInvoiceFormData {
   saleStatus: SaleStatus;
   salesperson: string;
   notes: string;
+  firmId?: string;
+  firmName?: string;
 }
 
 /** Live totals shown in the invoice summary (derived from the form by calculateDocumentTotals). */

@@ -1,8 +1,24 @@
 import { ProductStockLabel } from "../../../components/common/ProductStockLabel";
-import { attachStockQty, appendZeroStockErrors } from "../../../utils/stockDisplay";
+import { attachStockQty } from "../../../utils/stockDisplay";
+import {
+  computeNegativeStockLineErrors,
+  computeSaleLineFromStock,
+  fetchSalesPickerStocks,
+  filterAvailableBatchesForSale,
+  isServiceStockItem,
+  mapStockApiItemToSalesPickerProduct,
+  syncMirroredLineDiscounts,
+} from "../../../utils/salesStockPricing";
+import { useStopSaleOnNegativeStock } from "../../../hooks/useStopSaleOnNegativeStock";
+import { useSyncedItemSettings } from "../../../hooks/useSyncedItemSettings";
 import { CommonTableHead } from "../../../components/common/CommonTableHead";
+import { ManualDocNumberInput } from "../../../components/common/ManualDocNumberInput";
 import { CustomerSearchableSelect } from "../../../components/common/paginated-select";
-import { getNextDeliveryChallanNumber } from "../../../utils/documentNumbering";
+import {
+  BulkAttachToSaleModal,
+  buildBulkConvertState,
+} from "./BulkAttachToSaleModal";
+import { resolveDocumentNumberPreview } from "../../../utils/documentNumbering";
 import React, {
   useState,
   useMemo,
@@ -90,8 +106,19 @@ import {
   printTableReport,
   downloadBusinessDocument,
   DocumentPrintOptions,
+  formatDocumentDiscountCell,
+  formatDocumentTaxCell,
 } from "../../../utils/printUtils";
 import { useCompanyDocumentProfile } from "../../../hooks/useCompanyDocumentProfile";
+import { useMultiFirmEnabled } from "../../../hooks/useMultiFirmEnabled";
+import { useSaleTaxConfig } from "../../../hooks/useSaleTaxConfig";
+import {
+  FirmSelectField,
+  useActiveFirms,
+  resolveFirmDocumentProfile,
+  resolveRecordFirmDocument,
+  hydrateRecordFirmDetails,
+} from "./FirmSelectField";
 import { exportTableToExcel } from "../../../utils/excelExport";
 import {
   SaleActionDropdown,
@@ -120,8 +147,8 @@ import {
   mapApiStockToInventoryStockItem,
   ApiStockBatch,
   unpackProducts,
-  clientProductApi,
   mapApiCustomerToSalesCustomer,
+  useGetNumberingSettingsQuery,
 } from "../../../api";
 import {
   recordDocumentConversion,
@@ -151,12 +178,13 @@ import {
   checkRequiredSelection,
   checkTotalConsistency,
   extractApiFieldErrors,
+  extractApiStockErrorMessages,
   fieldAttr,
   getApiErrorMessage,
+  isStockRejectionApiError,
   useFieldErrors,
   useRevalidateAfterSubmit,
   useSubmitGuard,
-  validateBatchStock,
   validateLineItems,
 } from "../../../utils/formValidation";
 import { useBatchStock } from "../../../hooks/useBatchStock";
@@ -186,32 +214,20 @@ const STOCK_REJECTED_MSG =
 const computeChallanStockErrors = (
   items: ExtendedChallanItem[],
   ctx: {
+    enforceStopSale?: boolean;
     resolveProductId: (it: ExtendedChallanItem) => string | undefined;
+    getItemType?: (productId: string, it: ExtendedChallanItem) => string | undefined;
     getAvailable?: (productId: string, batch: string) => number | null;
     getProductStockQty?: (productId: string) => number | null | undefined;
   },
 ): FieldErrors => {
-  const getAvailable = ctx.getAvailable;
-  const batchErrs = getAvailable
-    ? validateBatchStock(
-        items.map((it) => ({
-          productId: ctx.resolveProductId(it) || "",
-          productName: it.productName,
-          batch: it.batch,
-          quantity: it.quantity,
-        })),
-        {
-          getAvailable: (line) =>
-            line.productId && line.batch
-              ? getAvailable(line.productId, line.batch)
-              : null,
-        },
-      )
-    : {};
-  if (!ctx.getProductStockQty) return batchErrs;
-  return appendZeroStockErrors(items, {
-    errors: batchErrs,
-    resolveProductId: ctx.resolveProductId,
+  return computeNegativeStockLineErrors(items, {
+    enforceStopSale: ctx.enforceStopSale !== false,
+    resolveProductId: (it) => ctx.resolveProductId(it as ExtendedChallanItem),
+    getItemType: ctx.getItemType
+      ? (pid, it) => ctx.getItemType!(pid, it as ExtendedChallanItem)
+      : undefined,
+    getBatchAvailable: ctx.getAvailable,
     getProductStockQty: ctx.getProductStockQty,
   });
 };
@@ -242,9 +258,7 @@ const mapApiFieldsToForm = (
     if (m) {
       const row = rowIndexes[Number(m[1])] ?? Number(m[1]);
       const f = lineField[m[2]];
-      if (f === "quantity" && /stock|insufficient|available/i.test(message)) {
-        out[`items.${row}.quantity`] = STOCK_REJECTED_MSG;
-      } else if (f) out[`items.${row}.${f}`] = message;
+      if (f) out[`items.${row}.${f}`] = message || (f === "quantity" ? STOCK_REJECTED_MSG : message);
       else out.items = message;
     } else if (topLevel[path]) out[topLevel[path]] = message;
   });
@@ -267,11 +281,13 @@ const validateChallanForm = (
     items: ExtendedChallanItem[];
   },
   ctx: {
+    enforceStopSale?: boolean;
     resolveCustomerId: () => string | undefined;
     resolveProductId: (it: ExtendedChallanItem) => string | undefined;
+    getItemType?: (productId: string, it: ExtendedChallanItem) => string | undefined;
     /** Batch stock from the backend (null = unknown, never an error). */
     getAvailable?: (productId: string, batch: string) => number | null;
-    /** Overall product stock quantity (used to block 0-stock items even when unbatched). */
+    /** Overall product stock quantity (used when enforceStopSale is enabled). */
     getProductStockQty?: (productId: string) => number | null | undefined;
     finalAmount: number;
     roundOff: number;
@@ -464,17 +480,6 @@ const STATE_OPTIONS = [
   "Other",
 ];
 
-const TAX_RATE_OPTIONS = [
-  { label: "Select Tax", rate: 0 },
-  { label: "Exempted (0%)", rate: 0 },
-  { label: "GST @ 0%", rate: 0 },
-  { label: "GST @ 0.25%", rate: 0.25 },
-  { label: "GST @ 3%", rate: 3 },
-  { label: "GST @ 5%", rate: 5 },
-  { label: "GST @ 18%", rate: 18 },
-  { label: "GST @ 40%", rate: 40 },
-];
-
 const PERIOD_FILTER_OPTIONS = [
   { label: "This Month", value: "This Month" },
   { label: "Last 30 Days", value: "Last 30 Days" },
@@ -506,6 +511,8 @@ export interface ChallanTabItem {
   formData: {
     customerId: string;
     partyName: string;
+    firmId?: string;
+    firmName?: string;
     customerPhone: string;
     customerEmail: string;
     customerCompany: string;
@@ -540,6 +547,9 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
   initialMode = "list",
 }) => {
   const companyProfile = useCompanyDocumentProfile();
+  const multiFirmEnabled = useMultiFirmEnabled();
+  const { enableGst, enablePlaceOfSupply } = useSaleTaxConfig();
+  const { firms: activeFirms } = useActiveFirms();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const dispatch = useAppDispatch();
@@ -551,31 +561,6 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
 
   // Delivery Challan State with LocalStorage Cache (purging any mock records)
   const [challans, setChallans] = useState<DeliveryChallanRecord[]>([]);
-
-  // Computed next preview number based on currently loaded delivery challans
-  const computedPreviewNo = useMemo(() => {
-    return getNextDeliveryChallanNumber(challans);
-  }, [challans]);
-
-  // Sync preview number to newly opened initial form tab if empty
-  useEffect(() => {
-    if (computedPreviewNo) {
-      setTabs((prevTabs) =>
-        prevTabs.map((t) => {
-          if (!t.editingChallan && !t.formData.challanNo) {
-            return {
-              ...t,
-              formData: {
-                ...t.formData,
-                challanNo: computedPreviewNo,
-              },
-            };
-          }
-          return t;
-        }),
-      );
-    }
-  }, [computedPreviewNo]);
 
   const persistChallans = (updated: DeliveryChallanRecord[]) => {
     setChallans(updated.filter((c) => !isMockChallan(c)));
@@ -593,6 +578,8 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
   const [isActionLoading, setIsActionLoading] = useState(false);
   const fe = useFieldErrors();
   const { runOnce } = useSubmitGuard();
+  const { enforceStopSale } = useStopSaleOnNegativeStock();
+  const [itemSettings] = useSyncedItemSettings();
   // Batch-wise stock (backend data, cached per product). Single source for stock shown/validated here.
   const {
     loadProduct: loadBatchStock,
@@ -662,9 +649,6 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
 
   // Bulk Convert Modal State
   const [isBulkConvertModalOpen, setIsBulkConvertModalOpen] = useState(false);
-  const [selectedBulkChallanIds, setSelectedBulkChallanIds] = useState<
-    string[]
-  >([]);
 
   // Delete Modal State
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
@@ -724,89 +708,39 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
   const [isLoadingProducts, setIsLoadingProducts] = useState(false);
   const isFetchingProductsRef = useRef(false);
 
-  // Fetch live products with multi-source fallback (Commerce products, client products, stocks)
+  // Single-call billing item loader via GET /commerce/stocks?activeOnly=true
   const fetchLiveProducts = useCallback(async (searchQuery?: string) => {
     if (isFetchingProductsRef.current) return;
     isFetchingProductsRef.current = true;
     setIsLoadingProducts(true);
     try {
-      let prods: any[] = [];
-
-      // 1. First attempt: standard pagination_required: true
-      try {
-        const res = await productApi.getProducts({
-          activeOnly: true,
-          page_no: 1,
-          page_size: 100,
-          pagination_required: true,
-          search: searchQuery?.trim() || undefined,
-          sortOrder: "desc",
-        });
-        const raw = unpackProducts(res);
-        if (raw.length > 0) prods = raw;
-      } catch (err) {
-        console.warn("Product load pagination_required:true error:", err);
-      }
-
-      // 2. Second attempt: pagination_required: false
-      if (prods.length === 0) {
-        try {
-          const res2 = await productApi.getProducts({
-            activeOnly: true,
-            search: searchQuery?.trim() || undefined,
-            page_size: 100,
-            pagination_required: false,
-          });
-          const raw2 = unpackProducts(res2);
-          if (raw2.length > 0) prods = raw2;
-        } catch (err2) {
-          console.warn("Product load pagination_required:false error:", err2);
-        }
-      }
-
-      // 3. Third attempt: clientProductApi (platform products)
-      if (prods.length === 0) {
-        try {
-          const cRes = await clientProductApi.getProducts({
-            page: 1,
-            limit: 100,
-            search: searchQuery?.trim() || undefined,
-          });
-          const cItems = unpackProducts(cRes).filter(isProductActive);
-          if (cItems.length > 0) {
-            prods = cItems.map((cp: any) => ({
-              id: cp.id,
-              productId: cp.id,
-              productName: cp.name || cp.productName,
-              productCode: cp.code || cp.sku,
-              salePrice: cp.plans?.[0]?.price || cp.price || 0,
-              unit: "PCS",
-              category: cp.tagline || "General",
-            }));
-          }
-        } catch (cErr) {
-          console.warn("clientProductApi load fallback error:", cErr);
-        }
-      }
-
-      const activeProds = prods.filter(isProductActive);
+      const { raw, items } = await fetchSalesPickerStocks(searchQuery);
+      const mappedStocks = raw.map(mapApiStockToInventoryStockItem);
       if (!searchQuery?.trim()) {
-        setLiveProducts(activeProds);
-      } else if (activeProds.length > 0) {
+        setLiveProducts(items);
+        setLiveStocks(mappedStocks);
+        setStocksList(mappedStocks);
+      } else if (items.length > 0) {
         setLiveProducts((prev) => {
-          const map = new Map<string, ApiProduct>();
+          const map = new Map<string, any>();
           prev.filter(isProductActive).forEach((p) => map.set(p.id, p));
-          activeProds.forEach((p) => map.set(p.id, p));
+          items.forEach((p) => map.set(p.id, p));
+          return Array.from(map.values());
+        });
+        setLiveStocks((prev) => {
+          const map = new Map<string, InventoryStockItem>();
+          prev.forEach((s) => map.set(s.productId || s.id, s));
+          mappedStocks.forEach((s) => map.set(s.productId || s.id, s));
           return Array.from(map.values());
         });
       }
     } catch (err) {
-      console.warn("Failed to search products in DeliveryChallanView:", err);
+      console.warn("Failed to search stocks in DeliveryChallanView:", err);
     } finally {
       setIsLoadingProducts(false);
       isFetchingProductsRef.current = false;
     }
-  }, []);
+  }, [setStocksList]);
 
   // Click outside to close product popover
   useEffect(() => {
@@ -898,15 +832,12 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
     if (hasLoadedStockDataRef.current) return;
     hasLoadedStockDataRef.current = true;
     try {
-      const stockRes = await stockApi.getStocks({
-        pagination_required: false,
-        page_size: 100,
-      });
-      const rawStocks = unpackProducts(stockRes);
-      if (rawStocks.length > 0) {
-        const mapped = rawStocks.map(mapApiStockToInventoryStockItem);
+      const { raw, items } = await fetchSalesPickerStocks();
+      if (raw.length > 0) {
+        const mapped = raw.map(mapApiStockToInventoryStockItem);
         setLiveStocks(mapped);
         setStocksList(mapped);
+        setLiveProducts(items);
       }
     } catch (e) {
       console.warn("Stock load error in DeliveryChallanView:", e);
@@ -1109,50 +1040,34 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
   const allStockItems = useMemo(() => {
     const map = new Map<string, any>();
 
-    // 1. Live Products from /commerce/products
-    liveProducts.forEach((p) => {
+    // 1. Items from GET /commerce/stocks?activeOnly=true (full pricing + stock + batches)
+    liveProducts.forEach((p: any) => {
       if (!isProductActive(p)) return;
-      const pid = String(p.id || "");
+      const pid = String(p.id || p.productId || "");
       if (!pid) return;
-      let tax = 5;
-      if (typeof (p as any).taxPercent === "number") {
-        tax = (p as any).taxPercent;
-      } else if (p.taxRate) {
-        const parsed = parseFloat(String(p.taxRate).replace(/[^0-9.]/g, ""));
-        if (!isNaN(parsed)) tax = parsed;
-      }
-      const sku = p.productCode || (p as any).sku || "";
-      const name = p.productName || (p as any).name || "Unnamed Product";
+      const sku = p.sku || p.productCode || "";
+      const name = p.productName || p.name || "Unnamed Product";
       const batches = getBatchesForProduct(
         pid,
         sku,
         name,
-        (p as any).batches || (p as any).stockBatches,
+        p.batches || p.stockBatches,
       );
       map.set(pid, {
+        ...p,
         id: pid,
         productId: pid,
         productName: name,
-        sku: sku,
-        unitPrice: Number(
-          p.salePrice ??
-            (p as any).sellingPrice ??
-            (p as any).price ??
-            (p as any).unitPrice ??
-            0,
-        ),
-        unit: p.unit || "PCS",
-        taxPercent: tax,
-        hsnCode: p.hsnCode || "",
-        category: p.category || "",
-        imageUrl:
-          (p as any).images?.[0] ||
-          (p as any).image ||
-          (p as any).imageUrl ||
-          "",
+        name,
+        sku,
         batches,
-        status: (p as any).status || "Active",
       });
+    });
+
+    (liveStocks || []).forEach((s: any) => {
+      const pid = String(s.productId || s.id || "");
+      if (!pid || map.has(pid)) return;
+      map.set(pid, mapStockApiItemToSalesPickerProduct(s));
     });
 
     return attachStockQty(Array.from(map.values()), liveStocks).filter(
@@ -1190,12 +1105,14 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
     }
     let cancelled = false;
     stockApi
-      .getStocks({ pagination_required: false, page_size: 100 })
+      .getStocks({ activeOnly: true, pagination_required: false, page_size: 200 })
       .then((res) => {
         if (cancelled) return;
         const raw = unpackProducts(res);
-        if (raw.length > 0)
+        if (raw.length > 0) {
           setLiveStocks(raw.map(mapApiStockToInventoryStockItem));
+          setLiveProducts(raw.map(mapStockApiItemToSalesPickerProduct));
+        }
       })
       .catch(() => {
         /* keep the quantities already shown */
@@ -1232,27 +1149,68 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
     loadBatchStock(newProductId);
     updateActiveTabFormData((prev) => {
       const updatedItems = [...prev.items];
-      const existing = updatedItems[index];
-      const target: ExtendedChallanItem = {
+      const existing = updatedItems[index] as any;
+      const validBatches = filterAvailableBatchesForSale(product.batches);
+      const activeBatch =
+        product.isBatchTracking !== false && validBatches.length > 0
+          ? validBatches[0]
+          : undefined;
+      const computedLine = computeSaleLineFromStock(
+        product,
+        Number(existing.quantity) || 0,
+        {
+          chosenBatch: activeBatch,
+          itemWiseTaxEnabled: itemSettings.itemWiseTax,
+          itemWiseDiscountEnabled: itemSettings.itemWiseDiscount,
+          wholesaleEnabled: itemSettings.wholesalePrice,
+        },
+      );
+
+      const syncedDisc = syncMirroredLineDiscounts({
+        quantity: Number(existing.quantity) || 0,
+        unitPrice: computedLine.unitPrice,
+        discountType: computedLine.discountType,
+        discountPercent: computedLine.discountPercent,
+        discountAmount: computedLine.discountAmount,
+      });
+
+      const target: any = {
         ...existing,
         productId: newProductId,
         productName: product.productName || product.name || "",
         sku: product.sku || product.productCode || "",
+        itemType: isServiceStockItem(product) ? "Service" : "Product",
         unit: product.unit && product.unit !== "NONE" ? product.unit : "PCS",
         category: product.category || "",
         hsnCode: product.hsnCode || "",
-        unitPrice: Number(product.unitPrice ?? product.price ?? product.salePrice ?? 0),
-        batch: oldProductId !== newProductId ? "" : existing.batch,
+        unitPrice: computedLine.unitPrice,
+        discountType: syncedDisc.discountType,
+        discountPercent: syncedDisc.discountPercent,
+        discountAmount: syncedDisc.discountAmount,
+        taxPercent: computedLine.taxPercent,
+        isWholesaleApplied: computedLine.isWholesaleApplied,
+        batch:
+          oldProductId !== newProductId
+            ? itemSettings.batchNoEnabled && activeBatch
+              ? activeBatch.batchNo
+              : ""
+            : existing.batch,
+        batchId:
+          oldProductId !== newProductId
+            ? itemSettings.batchNoEnabled &&
+              activeBatch?.id &&
+              UUID_REGEX.test(String(activeBatch.id))
+              ? String(activeBatch.id)
+              : undefined
+            : existing.batchId,
+        _pricingFromStock: true,
       };
-      const useAmt =
-        target.discountType === "amount" ||
-        (Number(target.discountAmount) > 0 && Number(target.discountPercent) === 0);
       const lineRes = calculateLineItem(
         {
           quantity: Number(target.quantity) || 1,
           unitPrice: target.unitPrice,
-          discountPercent: useAmt ? 0 : target.discountPercent,
-          discountAmount: useAmt ? target.discountAmount : 0,
+          discountPercent: syncedDisc.calcDiscountPercent,
+          discountAmount: syncedDisc.calcDiscountAmount,
           taxPercent: target.taxPercent,
         },
         { withGst: prev.withGst, gstType: prev.gstType },
@@ -1270,6 +1228,8 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
     return {
       customerId: "",
       partyName: "",
+      firmId: "",
+      firmName: "",
       customerPhone: "",
       customerEmail: "",
       customerCompany: "",
@@ -1281,7 +1241,7 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
       invoiceDate: new Date().toISOString().split("T")[0],
       dueDate: new Date(Date.now() + 7 * 86400000).toISOString().split("T")[0],
       stateOfSupply: "33-Tamil Nadu",
-      withGst: true,
+      withGst: enableGst,
       gstType: "intra_state" as "intra_state" | "inter_state",
       items: [
         {
@@ -1331,6 +1291,25 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
     return tabs.find((t) => t.id === activeTabId) || tabs[0];
   }, [tabs, activeTabId]);
 
+  const { data: firmNumberingRes } = useGetNumberingSettingsQuery(
+    multiFirmEnabled && activeTab?.formData?.firmId
+      ? { firmId: activeTab.formData.firmId }
+      : undefined,
+    { skip: viewMode !== "form" },
+  );
+
+  // Computed next preview number reflecting the new backend / firm numbering format (e.g. DC-0001)
+  const computedPreviewNo = useMemo(() => {
+    return resolveDocumentNumberPreview({
+      numberingData: firmNumberingRes?.data,
+      moduleKey: "delivery_challan",
+      defaultPrefix: "DC-",
+      defaultPadWidth: 4,
+      existingRecords: challans,
+      fieldKeys: ["challanNo"],
+    });
+  }, [firmNumberingRes, challans]);
+
   // An existing document (edit / convert / duplicate) already has items: load stock so quantities and validation work.
   const activeTabHasItems = Boolean(
     activeTab?.formData?.items?.some((i: any) => i.productId || i.productName),
@@ -1358,7 +1337,6 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
   // Add Tab
   const handleAddNewTab = () => {
     const nextNum = tabs.length + 1;
-    const nextPreviewNo = computedPreviewNo;
     const newTabId = `tab-${Date.now()}`;
     const newTab: ChallanTabItem = {
       id: newTabId,
@@ -1367,7 +1345,7 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
           ? "New Delivery Challan"
           : `New Delivery Challan ${nextNum}`,
       num: nextNum,
-      formData: createEmptyFormData(nextNum, nextPreviewNo),
+      formData: createEmptyFormData(nextNum, ""),
       editingChallan: null,
       enableRoundOff: true,
       manualRoundOff: null,
@@ -1394,8 +1372,7 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
   const handleOpenCreateForm = () => {
     loadMasterData();
     const nextNum = tabs.length;
-    const nextPreviewNo = computedPreviewNo;
-    const newForm = createEmptyFormData(nextNum, nextPreviewNo);
+    const newForm = createEmptyFormData(nextNum, "");
     const newTabId = `tab-${Date.now()}`;
     setTabs([
       {
@@ -1440,6 +1417,8 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
       formData: {
         customerId: challan.customerId,
         partyName: challan.partyName,
+        firmId: challan.firmId || "",
+        firmName: challan.firmName || "",
         customerPhone: challan.customerPhone || "",
         customerEmail: challan.customerEmail || "",
         customerCompany: challan.customerCompany || "",
@@ -1487,6 +1466,8 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
               discountAmount: useAmt ? lineRes.discountAmount : 0,
               taxAmount: lineRes.taxAmount,
               total: lineRes.lineTotal,
+              isWholesaleApplied: Boolean((it as any).isWholesaleApplied),
+              _pricingFromStock: true,
             };
           });
         })(),
@@ -1554,7 +1535,7 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
   ) => {
     updateActiveTabFormData((prev) => {
       const updatedItems = [...prev.items];
-      const target = { ...updatedItems[index], [field]: value };
+      const target = { ...updatedItems[index], [field]: value } as any;
 
       if (field === "productId") {
         const foundStock = allStockItems.find(
@@ -1566,26 +1547,136 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
             (s.sku && s.sku.toLowerCase() === String(value).toLowerCase()),
         );
         if (foundStock) {
+          const validBatches = filterAvailableBatchesForSale(foundStock.batches);
+          const activeBatch =
+            foundStock.isBatchTracking !== false && validBatches.length > 0
+              ? validBatches[0]
+              : undefined;
+          const computedLine = computeSaleLineFromStock(
+            foundStock,
+            Number(target.quantity) || 0,
+            {
+              chosenBatch: activeBatch,
+              itemWiseTaxEnabled: itemSettings.itemWiseTax,
+              itemWiseDiscountEnabled: itemSettings.itemWiseDiscount,
+              wholesaleEnabled: itemSettings.wholesalePrice,
+            },
+          );
           target.productId = (foundStock as any).productId || foundStock.id;
           target.productName = foundStock.productName;
-          target.unitPrice = foundStock.unitPrice || 0;
+          target.itemType = isServiceStockItem(foundStock) ? "Service" : "Product";
+          target.unitPrice = computedLine.unitPrice;
           target.unit = foundStock.unit || "PCS";
           target.category = foundStock.category;
           target.sku = foundStock.sku;
-          target.hsnCode = foundStock.hsnCode || (target as any).hsnCode || "";
-          // GST is applied only when the user picks a GST rate for the line; a product's own tax rate is not copied onto the line.
+          target.hsnCode = foundStock.hsnCode || target.hsnCode || "";
+          target.taxPercent = computedLine.taxPercent;
+          target.isWholesaleApplied = computedLine.isWholesaleApplied;
+          const syncedProdDisc = syncMirroredLineDiscounts({
+            quantity: Number(target.quantity) || 0,
+            unitPrice: computedLine.unitPrice,
+            discountType: computedLine.discountType,
+            discountPercent: computedLine.discountPercent,
+            discountAmount: computedLine.discountAmount,
+          });
+          target.discountType = syncedProdDisc.discountType;
+          target.discountPercent = syncedProdDisc.discountPercent;
+          target.discountAmount = syncedProdDisc.discountAmount;
+          target.batch = itemSettings.batchNoEnabled && activeBatch ? activeBatch.batchNo : "";
+          target.batchId =
+            itemSettings.batchNoEnabled &&
+            activeBatch?.id &&
+            UUID_REGEX.test(String(activeBatch.id))
+              ? String(activeBatch.id)
+              : undefined;
+          target._pricingFromStock = true;
         }
+      } else if (field === "batch") {
+        const prod = allStockItems.find(
+          (s: any) => s.productId === target.productId || s.id === target.productId,
+        );
+        const liveBatchesForRow = getStockBatches(target.productId);
+        const selectedBatch =
+          liveBatchesForRow.find((b: any) => b.batchNo === String(value)) ||
+          prod?.batches?.find((b: any) => b.batchNo === String(value));
+        target.batchId =
+          selectedBatch?.id && UUID_REGEX.test(String(selectedBatch.id))
+            ? String(selectedBatch.id)
+            : undefined;
+        if (prod) {
+          const computedLine = computeSaleLineFromStock(
+            prod,
+            Number(target.quantity) || 0,
+            {
+              chosenBatch: selectedBatch,
+              itemWiseTaxEnabled: itemSettings.itemWiseTax,
+              itemWiseDiscountEnabled: itemSettings.itemWiseDiscount,
+              wholesaleEnabled: itemSettings.wholesalePrice,
+            },
+          );
+          const syncedDisc = syncMirroredLineDiscounts({
+            quantity: Number(target.quantity) || 0,
+            unitPrice: computedLine.unitPrice,
+            discountType: computedLine.discountType,
+            discountPercent: computedLine.discountPercent,
+            discountAmount: computedLine.discountAmount,
+          });
+          target.unitPrice = computedLine.unitPrice;
+          target.discountType = syncedDisc.discountType;
+          target.discountPercent = syncedDisc.discountPercent;
+          target.discountAmount = syncedDisc.discountAmount;
+          target.isWholesaleApplied = computedLine.isWholesaleApplied;
+          target._pricingFromStock = true;
+        }
+      } else if (field === "quantity" && target._pricingFromStock && target.productId) {
+        const prod = allStockItems.find(
+          (s: any) => s.productId === target.productId || s.id === target.productId,
+        );
+        if (prod) {
+          const liveBatchesForRow = getStockBatches(target.productId);
+          const selectedBatch =
+            liveBatchesForRow.find((b: any) => b.batchNo === target.batch) ||
+            prod?.batches?.find((b: any) => b.batchNo === target.batch);
+          const nextQty = Number(value) || 0;
+          const computedLine = computeSaleLineFromStock(
+            prod,
+            nextQty,
+            {
+              chosenBatch: selectedBatch,
+              itemWiseTaxEnabled: itemSettings.itemWiseTax,
+              itemWiseDiscountEnabled: itemSettings.itemWiseDiscount,
+              wholesaleEnabled: itemSettings.wholesalePrice,
+            },
+          );
+          const syncedDisc = syncMirroredLineDiscounts({
+            quantity: nextQty,
+            unitPrice: computedLine.unitPrice,
+            discountType: computedLine.discountType,
+            discountPercent: computedLine.discountPercent,
+            discountAmount: computedLine.discountAmount,
+          });
+          target.unitPrice = computedLine.unitPrice;
+          target.discountType = syncedDisc.discountType;
+          target.discountPercent = syncedDisc.discountPercent;
+          target.discountAmount = syncedDisc.discountAmount;
+          target.isWholesaleApplied = computedLine.isWholesaleApplied;
+        }
+      } else if (field === "unitPrice") {
+        target._pricingFromStock = false;
+        target.isWholesaleApplied = false;
       }
 
       let rawDiscPct = Number(target.discountPercent) || 0;
       let rawDiscAmt = Number(target.discountAmount) || 0;
       if (field === "discountPercent") {
+        target._pricingFromStock = false;
         target.discountType = "percent";
         rawDiscPct = Math.min(100, Math.max(0, Number(value) || 0));
         rawDiscAmt = 0;
         target.discountPercent = rawDiscPct;
         target.discountAmount = 0;
       } else if (field === "discountAmount") {
+        target._pricingFromStock = false;
         target.discountType = "amount";
         rawDiscPct = 0;
         rawDiscAmt = Math.max(0, Number(value) || 0);
@@ -1615,13 +1706,25 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
 
       target.quantity = lineRes.quantity;
       target.unitPrice = lineRes.unitPrice;
-      if (target.discountType === "amount") {
-        target.discountPercent = 0;
-        target.discountAmount = lineRes.discountAmount;
-      } else {
-        target.discountPercent = lineRes.discountPercent;
-        target.discountAmount = 0;
-      }
+      const mirrored = syncMirroredLineDiscounts({
+        quantity: lineRes.quantity,
+        unitPrice: lineRes.unitPrice,
+        discountType: target.discountType,
+        discountPercent:
+          target.discountType === "amount"
+            ? lineRes.quantity > 0
+              ? lineRes.discountPercent
+              : Number(target.discountPercent) || 0
+            : rawDiscPct,
+        discountAmount:
+          target.discountType === "amount"
+            ? lineRes.quantity > 0
+              ? lineRes.discountAmount
+              : rawDiscAmt
+            : rawDiscAmt,
+      });
+      target.discountPercent = mirrored.discountPercent;
+      target.discountAmount = mirrored.discountAmount;
       target.taxPercent = lineRes.taxPercent;
       target.taxAmount = lineRes.taxAmount;
       target.total = lineRes.lineTotal;
@@ -1815,10 +1918,23 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
     return matched?.stockQty;
   };
 
+  const getLineItemType = (
+    productId: string,
+    it: ExtendedChallanItem,
+  ): string | undefined => {
+    if (it.itemType) return it.itemType;
+    const matched = allStockItems.find(
+      (s: any) => s.productId === productId || s.id === productId,
+    );
+    return matched?.itemType;
+  };
+
   const computeChallanErrors = () =>
     validateChallanForm(activeTab.formData, {
+      enforceStopSale,
       resolveCustomerId: resolveCustomerIdForForm,
       resolveProductId: resolveProductIdForItem,
+      getItemType: getLineItemType,
       getAvailable: getBatchAvailable,
       getProductStockQty,
       finalAmount: currentCalculations.finalAmount,
@@ -1830,6 +1946,7 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
     currentCalculations,
     allStockItems,
     getBatchAvailable,
+    enforceStopSale,
   ]);
 
   // LIVE stock errors (explicit exception to submit-first): shown under the Qty cell as soon as
@@ -1837,12 +1954,14 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
   const liveStockErrors = useMemo(
     () =>
       computeChallanStockErrors(activeTab.formData.items, {
+        enforceStopSale,
         resolveProductId: resolveProductIdForItem,
+        getItemType: getLineItemType,
         getAvailable: getBatchAvailable,
         getProductStockQty,
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [activeTab.formData.items, getBatchAvailable, allStockItems],
+    [activeTab.formData.items, getBatchAvailable, allStockItems, enforceStopSale],
   );
 
   // Load batch stock once per product already on the form (edit / converted / reopened rows).
@@ -1983,6 +2102,8 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
           referenceNo: form.referenceNo,
           invoiceDate: form.invoiceDate,
           customerId: resolvedCustomerId,
+          firmId: multiFirmEnabled && form.firmId ? form.firmId : undefined,
+          firmName: multiFirmEnabled && form.firmName ? form.firmName : undefined,
           partyName: form.partyName,
           customerPhone: form.customerPhone,
           customerEmail: form.customerEmail,
@@ -2035,6 +2156,7 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
           toast.success(
             `Delivery Challan ${finalChallanNo} created successfully!`,
           );
+          dispatch(baseApi.util.invalidateTags(["NumberingSetting"]));
           void billDraft.finalize();
         }
 
@@ -2093,33 +2215,32 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
           extractApiFieldErrors(err),
           rowIdx,
         );
-        const apiMessage = String(
-          err?.response?.data?.error?.message ??
-            err?.data?.error?.message ??
-            err?.message ??
-            "",
-        );
         const stockRejected =
-          /(insufficient|not enough|out of)\s+stock|stock.*(insufficient|not enough|exceed)/i.test(
-            apiMessage,
-          );
+          isStockRejectionApiError(err) ||
+          Object.keys(apiFieldErrors).some((k) => k.endsWith(".quantity"));
+        const stockMessages = stockRejected ? extractApiStockErrorMessages(err) : [];
         if (stockRejected) {
           // Stock changed on the server: show fresh figures and flag the quantity inline.
           void refreshBatchStock(stockProductIds);
+          void fetchLiveProducts();
           if (
             !Object.keys(apiFieldErrors).some((k) => k.endsWith(".quantity"))
           ) {
             const target =
               rowIdx.find((i) => form.items[i]?.batch) ?? rowIdx[0];
             if (target !== undefined)
-              apiFieldErrors[`items.${target}.quantity`] = STOCK_REJECTED_MSG;
+              apiFieldErrors[`items.${target}.quantity`] =
+                stockMessages[0] || STOCK_REJECTED_MSG;
           }
         }
         if (Object.keys(apiFieldErrors).length > 0) {
           fe.merge(apiFieldErrors);
+          if (stockMessages.length > 1) {
+            toast.error(stockMessages.join(" • "));
+          }
         } else {
           toast.error(
-            getApiErrorMessage(err, "Failed to save delivery challan"),
+            stockMessages[0] || getApiErrorMessage(err, "Failed to save delivery challan"),
           );
         }
       } finally {
@@ -2181,6 +2302,8 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
           sourceId: challan.id,
           sourceNo: challan.challanNo,
           customerId: challan.customerId,
+          firmId: multiFirmEnabled ? challan.firmId || "" : "",
+          firmName: multiFirmEnabled ? challan.firmName || "" : "",
           customerName: challan.partyName,
           customerCompany: challan.customerCompany,
           customerPhone: challan.customerPhone,
@@ -2334,6 +2457,8 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
       formData: {
         customerId: item.customerId,
         partyName: item.partyName,
+        firmId: item.firmId || "",
+        firmName: item.firmName || "",
         customerPhone: item.customerPhone || "",
         customerEmail: item.customerEmail || "",
         customerCompany: item.customerCompany || "",
@@ -2370,120 +2495,139 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
     toast.success(`Duplicated ${item.challanNo} into create form.`);
   };
 
-  // Bulk Convert Handler (POST /commerce/challans/bulk-convert)
-  const handleBulkConvertToSale = () =>
-    runOnce(async () => {
-      const openChallansToConvert = challans.filter(
-        (c) => selectedBulkChallanIds.includes(c.id) && c.status === "Open",
+  const fetchBulkAttachChallans = useCallback(
+    async ({
+      customerId,
+      from,
+      to,
+    }: {
+      customerId?: string;
+      from?: string;
+      to?: string;
+    }): Promise<DeliveryChallanRecord[]> => {
+      const res = await commerceDeliveryChallanApi.getChallans({
+        pagination_required: false,
+        customerId,
+        from,
+        to,
+      });
+      return (res?.data || [])
+        .map(mapApiDeliveryChallanToRecord)
+        .filter((c) => !isMockChallan(c));
+    },
+    [],
+  );
+
+  // Bulk Attach -> Combine selected Delivery Challans into Sales Invoice creation form
+  const handleAttachChallansToSale = async (
+    selectedChallans: DeliveryChallanRecord[],
+    selectedCustomer: ApiCustomer | null,
+  ): Promise<boolean> => {
+    const eligibleChallans = selectedChallans.filter(
+      (c) =>
+        (c.status === "Open" || c.status === "Delivered") &&
+        !getChallanStages(c).isInvoiceConverted,
+    );
+    if (eligibleChallans.length === 0) {
+      toast.error(
+        "Please select at least one open or delivered delivery challan to attach",
       );
-      if (openChallansToConvert.length === 0) {
-        toast.error(
-          "Please select at least one open delivery challan to convert",
-        );
-        return;
-      }
-      const blocked = openChallansToConvert
+      return false;
+    }
+
+    setIsActionLoading(true);
+    try {
+      const hydratedChallans = await Promise.all(
+        eligibleChallans.map(async (challan) => {
+          if ((challan.items || []).length === 0 && UUID_REGEX.test(challan.id)) {
+            try {
+              const detail = await commerceDeliveryChallanApi.getChallanById(
+                challan.id,
+              );
+              if (detail?.data) {
+                return mapApiDeliveryChallanToRecord(detail.data);
+              }
+            } catch {
+              // Fall back to list record if detail fetch fails
+            }
+          }
+          return challan;
+        }),
+      );
+
+      const blocked = hydratedChallans
         .map((c) => ({ c, msg: getConvertBlocker(c) }))
         .find((x) => x.msg);
       if (blocked) {
         toast.error(blocked.msg as string);
-        return;
+        return false;
       }
 
-      try {
-        setIsActionLoading(true);
-        const validUuids = openChallansToConvert
-          .map((c) => c.id)
-          .filter((id) => UUID_REGEX.test(id));
-
-        if (validUuids.length > 0) {
-          try {
-            const res = await commerceDeliveryChallanApi.bulkConvertChallans({
-              challanIds: validUuids,
-            });
-            const convertedCount =
-              res?.data?.converted?.length ?? validUuids.length;
-            const failedCount = res?.data?.failed?.length ?? 0;
-
-            if (convertedCount > 0) {
-              toast.success(
-                `Successfully converted ${convertedCount} delivery challan(s) to sales invoices!`,
-              );
+      const convertFrom = buildBulkConvertState(
+        "Challan",
+        hydratedChallans,
+        selectedCustomer
+          ? {
+              id: selectedCustomer.id,
+              name: selectedCustomer.name,
+              company: selectedCustomer.company,
+              phone: selectedCustomer.phone,
+              email: selectedCustomer.email,
+              billingAddress:
+                selectedCustomer.billingAddress || selectedCustomer.address,
             }
-            if (failedCount > 0) {
-              toast.warning(
-                `${failedCount} delivery challan(s) could not be converted.`,
-              );
-            }
-          } catch (apiErr) {
-            // Let the outer handler show the error and keep the dialog open.
-            throw apiErr;
-          }
-        } else {
-          toast.success(
-            `Converted ${openChallansToConvert.length} delivery challans to Sales Invoices!`,
-          );
-        }
+          : undefined,
+      );
 
-        const convertedChallanMap = new Map<string, string>();
-
-        openChallansToConvert.forEach((challan) => {
-          const invNo = "";
-
-          convertedChallanMap.set(challan.id, invNo);
-          convertedChallanMap.set(challan.challanNo, invNo);
-
-          recordDocumentConversion({
-            fromType: "Challan",
-            fromNo: challan.challanNo,
-            toType: "Invoice",
-            toNo: invNo,
-          });
-        });
-
-        const updated = challans.map((c) => {
-          const invNo =
-            convertedChallanMap.get(c.id) ||
-            convertedChallanMap.get(c.challanNo);
-          if (invNo) {
-            return {
-              ...c,
-              status: "Converted" as const,
-              convertedToInvoiceNo: invNo,
-              convertedAt: new Date().toISOString(),
-            };
-          }
-          return c;
-        });
-        persistChallans(updated);
-
-        dispatch(
-          baseApi.util.invalidateTags([
-            { type: "DeliveryChallan", id: "LIST" },
-            { type: "SalesInvoice", id: "LIST" },
-          ]),
-        );
-
-        setIsBulkConvertModalOpen(false);
-        setSelectedBulkChallanIds([]);
-        await fetchDeliveryChallans();
-      } catch (err: any) {
-        console.error("Bulk convert failed:", err);
-        toast.error(
-          getApiErrorMessage(err, "Failed to bulk convert delivery challans"),
-        );
-      } finally {
-        setIsActionLoading(false);
-      }
-    });
+      setIsBulkConvertModalOpen(false);
+      navigate("/sale-management/sales/sale", {
+        state: { convertFrom },
+      });
+      return true;
+    } finally {
+      setIsActionLoading(false);
+    }
+  };
 
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
+
+  const activeFirmObj = useMemo(() => {
+    if (!multiFirmEnabled) return null;
+    const fId = activeTab?.formData?.firmId;
+    const fName = activeTab?.formData?.firmName;
+    if (fId) {
+      return activeFirms.find((f) => f.id === fId) || null;
+    }
+    if (fName) {
+      const target = fName.trim().toLowerCase();
+      return (
+        activeFirms.find((f) => f.name.trim().toLowerCase() === target) || null
+      );
+    }
+    return null;
+  }, [multiFirmEnabled, activeFirms, activeTab?.formData?.firmId, activeTab?.formData?.firmName]);
+
+  const activeCompanyProfile = useMemo(
+    () =>
+      resolveFirmDocumentProfile(
+        activeFirmObj,
+        companyProfile,
+        multiFirmEnabled,
+      ),
+    [activeFirmObj, companyProfile, multiFirmEnabled],
+  );
 
   const buildChallanDocumentOptions = (
     item: DeliveryChallanRecord,
   ): DocumentPrintOptions => {
     const isGstActive =
       item.withGst !== false && Number(item.taxAmount || 0) > 0;
+    const { profile: docProfile, firmDisplayName } = resolveRecordFirmDocument(
+      item,
+      activeFirms,
+      companyProfile,
+      multiFirmEnabled,
+    );
     return {
       docTypeTitle: "DELIVERY CHALLAN",
       docNo: item.challanNo,
@@ -2496,12 +2640,12 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
           : item.status === "Cancelled"
             ? "rose"
             : "purple",
-      companyName: companyProfile.companyName,
-      companySubtitle: companyProfile.companySubtitle,
-      companyAddress: companyProfile.companyAddress || undefined,
-      companyGstin: companyProfile.companyGstin || undefined,
-      companyPhone: companyProfile.companyPhone || undefined,
-      companyEmail: companyProfile.companyEmail || undefined,
+      companyName: docProfile.companyName,
+      companySubtitle: docProfile.companySubtitle,
+      companyAddress: docProfile.companyAddress || undefined,
+      companyGstin: docProfile.companyGstin || undefined,
+      companyPhone: docProfile.companyPhone || undefined,
+      companyEmail: docProfile.companyEmail || undefined,
       partyTitle: "Consignee / Customer",
       partyName: item.partyName,
       partyCompany: item.customerCompany,
@@ -2510,6 +2654,7 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
       partyAddress: item.billingAddress,
       extraMeta: [
         { label: "Challan ID", value: item.challanNo },
+        ...(firmDisplayName ? [{ label: "Firm", value: firmDisplayName }] : []),
         ...(item.deliveryChallanManualNo
           ? [{ label: "Challan No", value: item.deliveryChallanManualNo }]
           : []),
@@ -2535,7 +2680,12 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
         quantity: it.quantity,
         unitPrice: it.unitPrice,
         discountPercent: it.discountPercent,
+        discountAmount: (it as any).apiDiscountAmount,
         taxPercent: isGstActive ? it.taxPercent || 0 : 0,
+        taxAmount: isGstActive ? (it as any).apiTaxAmount : 0,
+        isWholesaleApplied:
+          Boolean(itemSettings.wholesalePrice) &&
+          Boolean((it as any).isWholesaleApplied),
         total: it.total,
       })),
       subtotal: item.subtotal,
@@ -2569,18 +2719,22 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
       const res = await commerceDeliveryChallanApi.getChallanById(item.id);
       if (res?.success && res.data) {
         const mapped = mapApiDeliveryChallanToRecord(res.data);
-        return {
-          ...mapped,
-          deliveryChallanManualNo:
-            mapped.deliveryChallanManualNo ||
-            item.deliveryChallanManualNo ||
-            "",
-        };
+        return hydrateRecordFirmDetails(
+          {
+            ...mapped,
+            deliveryChallanManualNo:
+              mapped.deliveryChallanManualNo ||
+              item.deliveryChallanManualNo ||
+              "",
+          },
+          activeFirms,
+          multiFirmEnabled,
+        );
       }
     } catch (err) {
       console.warn("Could not fetch latest challan for print/download:", err);
     }
-    return item;
+    return hydrateRecordFirmDetails(item, activeFirms, multiFirmEnabled);
   };
 
   const handlePrintChallan = async (item: DeliveryChallanRecord) => {
@@ -3010,6 +3164,15 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
               </p>
             </div>
           </div>
+
+          <button
+            type="button"
+            onClick={() => navigate('/settings?tab=transaction')}
+            className="p-2 text-slate-500 hover:text-[#33077C] hover:bg-purple-50 rounded-xl transition-all cursor-pointer active:scale-95 shrink-0"
+            title="Transaction Settings"
+          >
+            <Settings className="w-5 h-5 stroke-[2]" />
+          </button>
         </div>
 
         {/* Saved draft: resume prompt + autosave status */}
@@ -3152,6 +3315,25 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
                     </button>
                   </div>
                 )}
+
+                {multiFirmEnabled && (
+                  <div className="mt-3">
+                    <FirmSelectField
+                      label="Firm"
+                      labelClassName="text-xs font-semibold text-slate-700"
+                      size="lg"
+                      value={activeTab.formData.firmId}
+                      firmName={activeTab.formData.firmName}
+                      onChange={(firmId, firm) =>
+                        updateActiveTabFormData((prev) => ({
+                          ...prev,
+                          firmId,
+                          firmName: firm?.name || "",
+                        }))
+                      }
+                    />
+                  </div>
+                )}
               </div>
 
               {/* Right Column: Challan No, Challan Date & State of supply */}
@@ -3163,9 +3345,10 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
                   </span>
                   <div className="w-40 sm:w-48 h-9 px-3 bg-purple-50/70 border border-purple-200/90 rounded-lg flex items-center justify-between text-xs sm:text-[13px] font-extrabold text-[#33077C] font-mono shadow-2xs">
                     <span>
-                      {activeTab.editingChallan?.challanNo ||
-                        activeTab.formData.challanNo ||
-                        computedPreviewNo}
+                      {activeTab.editingChallan
+                        ? activeTab.editingChallan.challanNo ||
+                          activeTab.formData.challanNo
+                        : computedPreviewNo}
                     </span>
                   </div>
                 </div>
@@ -3175,17 +3358,19 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
                   <label className="font-medium text-slate-600 w-24 sm:w-auto text-right">
                     Challan No
                   </label>
-                  <input
-                    type="text"
+                  <ManualDocNumberInput
+                    moduleKey="delivery_challan"
+                    firmId={multiFirmEnabled ? activeTab.formData.firmId : undefined}
                     value={activeTab.formData.deliveryChallanManualNo || ""}
-                    onChange={(e) =>
+                    onChange={(val) =>
                       updateActiveTabFormData((prev) => ({
                         ...prev,
-                        deliveryChallanManualNo: e.target.value,
+                        deliveryChallanManualNo: val,
                       }))
                     }
-                    placeholder="Enter Challan No"
-                    className="w-40 sm:w-48 h-9 px-3 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#33077C] rounded-lg text-xs font-semibold text-slate-800 outline-none transition-colors"
+                    placeholder="Challan No"
+                    size="sm"
+                    className="w-40 sm:w-48"
                   />
                 </div>
 
@@ -3217,28 +3402,30 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
                 )}
 
                 {/* State of supply */}
-                <div className="flex items-center gap-4 w-full sm:w-auto justify-end">
-                  <label className="font-medium text-slate-600 w-24 sm:w-auto text-right">
-                    State of supply
-                  </label>
-                  <select
-                    value={activeTab.formData.stateOfSupply}
-                    onChange={(e) =>
-                      updateActiveTabFormData((prev) => ({
-                        ...prev,
-                        stateOfSupply: e.target.value,
-                        gstType: determineGstType(e.target.value),
-                      }))
-                    }
-                    className="w-40 sm:w-48 h-9 px-3 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#33077C] rounded-lg text-xs font-semibold text-slate-800 outline-none cursor-pointer transition-colors"
-                  >
-                    {STATE_OPTIONS.map((st) => (
-                      <option key={st} value={st}>
-                        {st.replace(/^[0-9]+-/, "")}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                {enablePlaceOfSupply && (
+                  <div className="flex items-center gap-4 w-full sm:w-auto justify-end">
+                    <label className="font-medium text-slate-600 w-24 sm:w-auto text-right">
+                      State of supply
+                    </label>
+                    <select
+                      value={activeTab.formData.stateOfSupply}
+                      onChange={(e) =>
+                        updateActiveTabFormData((prev) => ({
+                          ...prev,
+                          stateOfSupply: e.target.value,
+                          gstType: determineGstType(e.target.value),
+                        }))
+                      }
+                      className="w-40 sm:w-48 h-9 px-3 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#33077C] rounded-lg text-xs font-semibold text-slate-800 outline-none cursor-pointer transition-colors"
+                    >
+                      {STATE_OPTIONS.map((st) => (
+                        <option key={st} value={st}>
+                          {st.replace(/^[0-9]+-/, "")}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -3255,7 +3442,6 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
               <SalesDocumentItemsTable
                 items={activeTab.formData.items as SalesDocumentLineItem[]}
                 withGst={activeTab.formData.withGst}
-                restrictZeroStock={true}
                 formErrors={fe.errors}
                 liveStockErrors={liveStockErrors}
                 openProductDropdownRow={openProductDropdownRow}
@@ -3596,10 +3782,11 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
             dispatch(
               baseApi.util.invalidateTags(["Product", "Stock", "Batch"]),
             );
-            setLiveProducts((prev) => [newProd, ...prev]);
+            const mappedNew = mapStockApiItemToSalesPickerProduct(newProd);
+            setLiveProducts((prev) => [mappedNew, ...prev]);
             loadMasterData();
             if (activeItemRowIndex !== null) {
-              handleSelectProduct(activeItemRowIndex, newProd);
+              handleSelectProduct(activeItemRowIndex, mappedNew);
             }
           }}
         />
@@ -3812,16 +3999,6 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
               variant="secondary"
               size="md"
               onClick={() => {
-                const openChallans = challans.filter(
-                  (c) => c.status === "Open" || c.status === "Delivered",
-                );
-                if (openChallans.length === 0) {
-                  toast.info(
-                    "No open or delivered challans available for bulk conversion.",
-                  );
-                  return;
-                }
-                setSelectedBulkChallanIds(openChallans.map((c) => c.id));
                 setIsBulkConvertModalOpen(true);
               }}
               className="text-rose-600 border-rose-200 hover:bg-rose-50 hover:border-rose-300"
@@ -4199,136 +4376,15 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
         />
       )}
 
-      {/* 7. Bulk Convert To Sale Modal */}
-      {isBulkConvertModalOpen && (
-        <Modal
-          isOpen={isBulkConvertModalOpen}
-          onClose={() => setIsBulkConvertModalOpen(false)}
-          title="Bulk Convert Delivery Challans to Sale Invoices"
-          subtitle="Select open delivery challans to convert into confirmed sales"
-          maxWidth="2xl"
-          headerGradient={true}
-        >
-          <div className="p-6 space-y-4">
-            <div className="flex items-center justify-between pb-2 border-b border-slate-200">
-              <span className="text-xs font-bold text-slate-600 uppercase">
-                Open Delivery Challans (
-                {challans.filter((c) => c.status === "Open").length})
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  const openIds = challans
-                    .filter((c) => c.status === "Open")
-                    .map((c) => c.id);
-                  if (selectedBulkChallanIds.length === openIds.length) {
-                    setSelectedBulkChallanIds([]);
-                  } else {
-                    setSelectedBulkChallanIds(openIds);
-                  }
-                }}
-                className="text-xs font-bold text-[#33077C] hover:underline cursor-pointer"
-              >
-                {selectedBulkChallanIds.length ===
-                challans.filter((c) => c.status === "Open").length
-                  ? "Deselect All"
-                  : "Select All"}
-              </button>
-            </div>
-
-            <div className="max-h-64 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-xl">
-              {challans.filter((c) => c.status === "Open").length === 0 ? (
-                <div className="p-6 text-center text-xs text-slate-400 font-medium">
-                  No open delivery challans available for conversion.
-                </div>
-              ) : (
-                challans
-                  .filter((c) => c.status === "Open")
-                  .map((challan) => {
-                    const isChecked = selectedBulkChallanIds.includes(
-                      challan.id,
-                    );
-                    return (
-                      <label
-                        key={challan.id}
-                        className="flex items-center justify-between p-3 hover:bg-purple-50/40 cursor-pointer transition-colors"
-                      >
-                        <div className="flex items-center gap-3">
-                          <input
-                            type="checkbox"
-                            checked={isChecked}
-                            onChange={(e) => {
-                              if (e.target.checked) {
-                                setSelectedBulkChallanIds((prev) => [
-                                  ...prev,
-                                  challan.id,
-                                ]);
-                              } else {
-                                setSelectedBulkChallanIds((prev) =>
-                                  prev.filter((id) => id !== challan.id),
-                                );
-                              }
-                            }}
-                            className="w-4 h-4 rounded text-[#33077C] focus:ring-[#33077C]"
-                          />
-                          <div>
-                            <p className="text-xs font-bold text-slate-900">
-                              {challan.partyName}
-                            </p>
-                            <p className="text-[11px] text-slate-500 font-mono">
-                              {challan.challanNo} •{" "}
-                              {isoToDdmmyyyy(challan.invoiceDate)}
-                            </p>
-                          </div>
-                        </div>
-                        <div className="text-right">
-                          <span className="text-xs font-black text-slate-900">
-                            ₹
-                            {challan.amount.toLocaleString("en-IN", {
-                              minimumFractionDigits: 2,
-                            })}
-                          </span>
-                        </div>
-                      </label>
-                    );
-                  })
-              )}
-            </div>
-
-            <div className="pt-3 border-t border-slate-200 flex items-center justify-between">
-              <span className="text-xs text-slate-500 font-medium">
-                {selectedBulkChallanIds.length} delivery challan(s) selected
-              </span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsBulkConvertModalOpen(false)}
-                  className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  disabled={
-                    selectedBulkChallanIds.length === 0 || isActionLoading
-                  }
-                  onClick={handleBulkConvertToSale}
-                  className="px-5 py-2 rounded-xl bg-[#33077C] hover:bg-[#4309A2] disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5 shadow-md shadow-[#33077C]/20 cursor-pointer"
-                >
-                  {isActionLoading ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <ShoppingCart className="w-4 h-4" />
-                  )}
-                  <span>
-                    Convert Selected ({selectedBulkChallanIds.length})
-                  </span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </Modal>
-      )}
+      {/* 7. Bulk Convert To Sale Modal (Select challans to attach) */}
+      <BulkAttachToSaleModal
+        isOpen={isBulkConvertModalOpen}
+        onClose={() => setIsBulkConvertModalOpen(false)}
+        docKind="Challan"
+        initialDocs={challans}
+        fetchDocuments={fetchBulkAttachChallans}
+        onAttach={handleAttachChallansToSale}
+      />
 
       {/* 8. Preview / Print Modal */}
       {previewChallan && (
@@ -4344,18 +4400,28 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
         >
           <div className="p-6 sm:p-8 space-y-6 bg-white text-slate-800 font-sans">
             <div className="flex justify-between items-start border-b border-slate-200 pb-6">
-              <div>
-                <h2 className="text-2xl font-black text-[#33077C]">
-                  {companyProfile.companyName}
-                </h2>
-                <p className="text-xs text-slate-500 mt-1">
-                  {companyProfile.companyAddress}
-                </p>
-                <p className="text-xs text-slate-500">
-                  GSTIN: {companyProfile.companyGstin} | Phone:{" "}
-                  {companyProfile.companyPhone}
-                </p>
-              </div>
+              {(() => {
+                const previewProfile = resolveRecordFirmDocument(
+                  previewChallan,
+                  activeFirms,
+                  companyProfile,
+                  multiFirmEnabled,
+                ).profile;
+                return (
+                  <div>
+                    <h2 className="text-2xl font-black text-[#33077C]">
+                      {previewProfile.companyName}
+                    </h2>
+                    <p className="text-xs text-slate-500 mt-1">
+                      {previewProfile.companyAddress}
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      GSTIN: {previewProfile.companyGstin} | Phone:{" "}
+                      {previewProfile.companyPhone}
+                    </p>
+                  </div>
+                );
+              })()}
               <div className="text-right">
                 <span className="inline-block px-3 py-1 rounded-lg bg-purple-100 text-[#33077C] font-black text-xs uppercase tracking-wider mb-2">
                   DELIVERY CHALLAN
@@ -4432,7 +4498,8 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
                       Dispatched Qty
                     </th>
                     <th className="p-2.5 text-right text-white">Unit Price</th>
-                    <th className="p-2.5 text-right text-white">Tax (%)</th>
+                    <th className="p-2.5 text-right text-white">Discount (₹)</th>
+                    <th className="p-2.5 text-right text-white">GST (₹)</th>
                     <th className="p-2.5 text-right text-white">Total (₹)</th>
                   </tr>
                 </thead>
@@ -4442,6 +4509,12 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
                       <td className="p-2.5 text-slate-400">{i + 1}</td>
                       <td className="p-2.5 font-bold text-slate-800">
                         {it.productName}
+                        {itemSettings.wholesalePrice &&
+                          Boolean((it as any).isWholesaleApplied) && (
+                            <span className="ml-1.5 inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
+                              Wholesale
+                            </span>
+                          )}
                       </td>
                       <td className="p-2.5 text-center font-mono font-bold text-[#33077C]">
                         {it.batch || "—"}
@@ -4452,8 +4525,31 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
                       <td className="p-2.5 text-right">
                         ₹{Number(it.unitPrice || 0).toLocaleString("en-IN")}
                       </td>
-                      <td className="p-2.5 text-right">
-                        {it.taxPercent || 0}%
+                      <td className="p-2.5 text-right whitespace-nowrap">
+                        {formatDocumentDiscountCell(
+                          {
+                            discountPercent: it.discountPercent,
+                            discountAmount: (it as any).apiDiscountAmount,
+                          },
+                          "₹",
+                        )}
+                      </td>
+                      <td className="p-2.5 text-right whitespace-nowrap">
+                        {formatDocumentTaxCell(
+                          {
+                            taxPercent:
+                              previewChallan.withGst !== false
+                                ? it.taxPercent || 0
+                                : 0,
+                            taxAmount:
+                              previewChallan.withGst !== false
+                                ? (it as any).apiTaxAmount
+                                : 0,
+                          },
+                          previewChallan.withGst !== false &&
+                            Number(previewChallan.taxAmount || 0) > 0,
+                          "₹",
+                        )}
                       </td>
                       <td className="p-2.5 text-right font-bold">
                         ₹

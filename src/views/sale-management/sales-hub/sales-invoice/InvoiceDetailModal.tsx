@@ -10,12 +10,20 @@ import {
 } from "lucide-react";
 import { formatDate } from "../../utils/dateUtils";
 import type { SaleTransaction } from "../../../../store/useSalesManagementStore";
+import type { CompanyDocumentProfile } from "../../../../hooks/useCompanyDocumentProfile";
 import { Modal } from "../../../../components/common/Modal";
+import {
+  formatDocumentDiscountCell,
+  formatDocumentTaxCell,
+} from "../../../../utils/printUtils";
+import { useItemSettings } from "../../inventory/ItemSettingsModal";
 
 interface InvoiceDetailModalProps {
   sale: SaleTransaction | null;
   isOpen: boolean;
   isDownloadingPdf: boolean;
+  companyProfile?: CompanyDocumentProfile;
+  firmDisplayName?: string;
   onClose: () => void;
   onNavigate: (path: string) => void;
   onPrint: (sale: SaleTransaction) => void | Promise<void>;
@@ -27,12 +35,26 @@ export const InvoiceDetailModal: React.FC<InvoiceDetailModalProps> = ({
   sale,
   isOpen,
   isDownloadingPdf,
+  companyProfile,
+  firmDisplayName,
   onClose,
   onNavigate,
   onPrint,
   onDownload,
 }) => {
+  const [itemSettings] = useItemSettings();
   if (!sale) return null;
+  const headerName = companyProfile?.companyName || sale.firmName || "";
+  const headerSubtitle = companyProfile?.companySubtitle || "";
+  const headerAddress = companyProfile?.companyAddress || "";
+  const headerGstin = companyProfile?.companyGstin || "";
+  const headerPhone = companyProfile?.companyPhone || "";
+  const headerEmail = companyProfile?.companyEmail || "";
+  const headerContactParts = [
+    headerGstin ? `GSTIN: ${headerGstin}` : "",
+    headerPhone ? `Phone: ${headerPhone}` : "",
+    headerEmail ? `Email: ${headerEmail}` : "",
+  ].filter(Boolean);
   return (
     <Modal
       isOpen={isOpen}
@@ -112,17 +134,35 @@ export const InvoiceDetailModal: React.FC<InvoiceDetailModalProps> = ({
         </div>
 
         {/* Printable Invoice Header */}
-        <div className="flex justify-between items-start">
+        <div className="flex justify-between items-start gap-4">
           <div>
-            <h2 className="text-xl font-black text-[#33077C] tracking-tight">
-              Yaa Creations Inc.
-            </h2>
-            <p className="text-xs text-slate-500 mt-0.5 font-medium">
-              Enterprise Sales & Logistics Division
-            </p>
-            <p className="text-xs text-slate-500">
-              support@yaacreations.com | +91 98765 43210
-            </p>
+            {headerName && (
+              <h2 className="text-xl font-black text-[#33077C] tracking-tight">
+                {headerName}
+              </h2>
+            )}
+            {headerSubtitle && (
+              <p className="text-xs text-slate-500 mt-0.5 font-medium">
+                {headerSubtitle}
+              </p>
+            )}
+            {headerAddress && (
+              <p className="text-xs text-slate-500 mt-0.5">
+                {headerAddress}
+              </p>
+            )}
+            {headerContactParts.length > 0 && (
+              <p className="text-xs text-slate-500 mt-0.5">
+                {headerContactParts.join(" | ")}
+              </p>
+            )}
+            {firmDisplayName && (
+              <div className="mt-1.5">
+                <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-purple-50 text-[#33077C] border border-purple-200 text-[11px] font-bold">
+                  Firm: {firmDisplayName}
+                </span>
+              </div>
+            )}
           </div>
           <div className="text-right">
             <div className="text-base font-extrabold text-[#33077C]">
@@ -195,8 +235,8 @@ export const InvoiceDetailModal: React.FC<InvoiceDetailModalProps> = ({
                   <th className="py-2.5 px-3 text-center">Batch No</th>
                   <th className="py-2.5 px-3 text-center">Qty</th>
                   <th className="py-2.5 px-3 text-right">Unit Price</th>
-                  <th className="py-2.5 px-3 text-center">Disc</th>
-                  <th className="py-2.5 px-3 text-center">GST%</th>
+                  <th className="py-2.5 px-3 text-right">Discount (₹)</th>
+                  <th className="py-2.5 px-3 text-right">GST (₹)</th>
                   <th className="py-2.5 px-3 text-right">Total</th>
                 </tr>
               </thead>
@@ -211,6 +251,11 @@ export const InvoiceDetailModal: React.FC<InvoiceDetailModalProps> = ({
                       {it.sku && (
                         <span className="text-slate-400 font-normal ml-1">
                           ({it.sku})
+                        </span>
+                      )}
+                      {itemSettings.wholesalePrice && Boolean(it.isWholesaleApplied) && (
+                        <span className="ml-1.5 inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
+                          Wholesale
                         </span>
                       )}
                     </td>
@@ -231,13 +276,28 @@ export const InvoiceDetailModal: React.FC<InvoiceDetailModalProps> = ({
                     <td className="py-2.5 px-3 text-right">
                       ₹{it.unitPrice.toLocaleString("en-IN")}
                     </td>
-                    <td className="py-2.5 px-3 text-center">
-                      {it.discountPercent || 0}%
+                    <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                      {formatDocumentDiscountCell(
+                        {
+                          discountPercent: it.discountPercent,
+                          discountAmount: (it as any).apiDiscountAmount,
+                        },
+                        "₹",
+                      )}
                     </td>
-                    <td className="py-2.5 px-3 text-center">
-                      {sale.withGst !== false
-                        ? `${it.taxPercent}%`
-                        : "0% (Exempt)"}
+                    <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                      {formatDocumentTaxCell(
+                        {
+                          taxPercent:
+                            sale.withGst !== false ? it.taxPercent : 0,
+                          taxAmount:
+                            sale.withGst !== false
+                              ? (it as any).apiTaxAmount
+                              : 0,
+                        },
+                        sale.withGst !== false,
+                        "₹",
+                      )}
                     </td>
                     <td className="py-2.5 px-3 text-right font-bold text-slate-900">
                       ₹

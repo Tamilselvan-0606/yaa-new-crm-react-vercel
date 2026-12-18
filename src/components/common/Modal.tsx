@@ -12,7 +12,7 @@ interface ModalProps {
   subtitle?: React.ReactNode;
   headerRightSlot?: React.ReactNode;
   children: React.ReactNode;
-  maxWidth?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl' | '5xl';
+  maxWidth?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl' | '5xl' | 'full';
   headerGradient?: boolean;
   showBackIcon?: boolean;
   hideCloseButton?: boolean;
@@ -84,6 +84,7 @@ export const Modal: React.FC<ModalProps> = ({
       ? { zIndex: 50 + orderRef.current }
       : undefined;
 
+  const isFullScreen = maxWidth === 'full';
   const maxWidthClass = {
     sm: 'max-w-md',
     md: 'max-w-lg',
@@ -93,13 +94,16 @@ export const Modal: React.FC<ModalProps> = ({
     '3xl': 'max-w-5xl',
     '4xl': 'max-w-6xl',
     '5xl': 'max-w-7xl',
+    full: 'max-w-none',
   }[maxWidth];
 
   return createPortal(
     <div
       id="modal-backdrop"
       style={computedZIndexStyle}
-      className={`fixed inset-0 ${zIndex} flex items-center justify-center p-2.5 sm:p-4 bg-slate-950/60 backdrop-blur-xs animate-fade-in`}
+      className={`fixed inset-0 ${zIndex} flex items-center justify-center ${
+        isFullScreen ? 'p-0' : 'p-2.5 sm:p-4'
+      } bg-slate-950/60 backdrop-blur-xs animate-fade-in`}
       onClick={(e) => {
         if (closeOnOutsideClick && e.target === e.currentTarget) {
           onClose();
@@ -108,9 +112,13 @@ export const Modal: React.FC<ModalProps> = ({
     >
       <div
         id="modal-container"
-        className={`relative w-full ${maxWidthClass} bg-white rounded-xl sm:rounded-2xl shadow-2xl ${
+        className={`relative w-full ${maxWidthClass} bg-white shadow-2xl ${
+          isFullScreen
+            ? 'h-[100dvh] max-h-[100dvh] rounded-none'
+            : 'rounded-xl sm:rounded-2xl max-h-[93dvh] sm:max-h-[90dvh]'
+        } ${
           headerGradient ? 'border-none' : 'border border-slate-200/80'
-        } overflow-hidden transition-all duration-200 transform scale-100 flex flex-col max-h-[93dvh] sm:max-h-[90dvh]`}
+        } overflow-hidden transition-all duration-200 transform scale-100 flex flex-col`}
       >
         {/* Modal Header */}
         <div

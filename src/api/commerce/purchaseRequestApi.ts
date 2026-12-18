@@ -291,7 +291,7 @@ export const commercePurchaseRequestEndpoints = baseApi.injectEndpoints({
         method: 'POST',
         body: payload,
       }),
-      invalidatesTags: [{ type: 'PurchaseRequest', id: 'LIST' }],
+      invalidatesTags: [{ type: 'PurchaseRequest', id: 'LIST' }, 'Dashboard'],
     }),
 
     updateCommercePurchaseRequest: builder.mutation<
@@ -306,6 +306,7 @@ export const commercePurchaseRequestEndpoints = baseApi.injectEndpoints({
       invalidatesTags: (_result, _error, { id }) => [
         { type: 'PurchaseRequest', id },
         { type: 'PurchaseRequest', id: 'LIST' },
+        'Dashboard',
       ],
     }),
 
@@ -321,6 +322,7 @@ export const commercePurchaseRequestEndpoints = baseApi.injectEndpoints({
       invalidatesTags: (_result, _error, { id }) => [
         { type: 'PurchaseRequest', id },
         { type: 'PurchaseRequest', id: 'LIST' },
+        'Dashboard',
       ],
     }),
 
@@ -332,6 +334,7 @@ export const commercePurchaseRequestEndpoints = baseApi.injectEndpoints({
       invalidatesTags: (_result, _error, id) => [
         { type: 'PurchaseRequest', id },
         { type: 'PurchaseRequest', id: 'LIST' },
+        'Dashboard',
       ],
     }),
   }),

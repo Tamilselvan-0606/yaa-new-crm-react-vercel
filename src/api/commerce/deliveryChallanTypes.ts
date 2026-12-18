@@ -14,8 +14,10 @@ export interface ApiDeliveryChallanItem {
   productName: string;
   sku?: string | null;
   batch?: string | null;
+  batchId?: string | null;
   quantity: number;
   unitPrice: number;
+  isWholesaleApplied?: boolean;
   discountPercent?: number;
   taxPercent?: number;
   discountAmount?: number;
@@ -213,8 +215,12 @@ export interface CreateDeliveryChallanItemPayload {
   productId: string;
   productName?: string;
   sku?: string;
+  batch?: string;
+  batchNo?: string;
+  batchId?: string;
   quantity: number;
   unitPrice: number;
+  isWholesaleApplied?: boolean;
   discountPercent?: number;
   taxPercent?: number;
 }
@@ -229,6 +235,7 @@ export interface CreateDeliveryChallanPayload {
   invoiceDate?: string;
   dueDate?: string;
   customerId?: string;
+  firmId?: string;
   partyName: string;
   customerCompany?: string;
   customerPhone?: string;

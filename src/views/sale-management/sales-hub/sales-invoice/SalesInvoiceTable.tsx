@@ -431,6 +431,34 @@ export const SalesInvoiceTable: React.FC<SalesInvoiceTableProps> = ({
                               },
                             },
                             {
+                              label: "Delivery Challan",
+                              variant: "challan",
+                              disabled: sale.saleStatus === "Cancelled",
+                              onClick: () => {
+                                navigate(
+                                  "/sale-management/sales/challan/new",
+                                  {
+                                    state: {
+                                      convertFrom: {
+                                        sourceType: "Invoice",
+                                        sourceId: sale.id,
+                                        sourceNo: sale.invoiceNo,
+                                        customerId: sale.customerId,
+                                        customerName: sale.customerName,
+                                        customerPhone: sale.customerPhone,
+                                        customerEmail: sale.customerEmail,
+                                        billingAddress: sale.billingAddress,
+                                        items: sale.items,
+                                      },
+                                    },
+                                  },
+                                );
+                                toast.info(
+                                  `Creating Delivery Challan from Invoice ${sale.invoiceNo}`,
+                                );
+                              },
+                            },
+                            {
                               label: "Cancel Invoice",
                               variant: "cancel",
                               dividerBefore: true,

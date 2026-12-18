@@ -1,6 +1,7 @@
 import { fetchAllReportRows, runReport } from "../../../utils/reportData";
 import { HistoryTimelineView } from "../../../components/common/HistoryTimelineView";
 import { CommonTableHead } from "../../../components/common/CommonTableHead";
+import { ManualDocNumberInput } from "../../../components/common/ManualDocNumberInput";
 import { CustomerSearchableSelect } from "../../../components/common/paginated-select";
 import React, {
   useState,
@@ -9,6 +10,8 @@ import React, {
   useRef,
   useCallback,
 } from "react";
+import { createPortal } from "react-dom";
+import { useNavigate } from "react-router-dom";
 import {
   Plus,
   Search,
@@ -35,6 +38,8 @@ import {
   FileCheck2,
   Download,
   Phone,
+  Settings,
+  Info,
 } from "lucide-react";
 import {
   useSalesManagementStore,
@@ -50,6 +55,14 @@ import { Pagination } from "../../../components/common/Pagination";
 import { SearchBar } from "../../../components/common/SearchBar";
 import { FilterDropdown } from "../../../components/common/FilterDropdown";
 import { useCompanyDocumentProfile } from "../../../hooks/useCompanyDocumentProfile";
+import { useMultiFirmEnabled } from "../../../hooks/useMultiFirmEnabled";
+import {
+  FirmSelectField,
+  useActiveFirms,
+  resolveFirmDocumentProfile,
+  resolveRecordFirmDocument,
+  hydrateRecordFirmDetails,
+} from "./FirmSelectField";
 import { exportTableToExcel } from "../../../utils/excelExport";
 import {
   printTableReport,
@@ -72,7 +85,7 @@ import {
 import { IMAGE_FILE_ACCEPT, validateImageFile } from "../utils/imageUpload";
 import { SaleActionDropdown } from "../utils/SaleActionDropdown";
 import { toast } from "../../../utils/toast";
-import { getNextPaymentInNumber } from "../../../utils/documentNumbering";
+import { resolveDocumentNumberPreview } from "../../../utils/documentNumbering";
 import {
   isValidIndianPhone,
   normalizeIndianPhoneTo10Digits,
@@ -104,8 +117,6 @@ import {
   mapSalePaymentInToApiPayload,
   UUID_REGEX,
   PaymentInFilterParams,
-  CommercePaymentType,
-  normalizeCommercePaymentType,
 } from "../../../api/commerce/paymentInApi";
 import {
   customerApi,
@@ -115,7 +126,17 @@ import {
   commerceInvoiceApi,
   mapApiInvoiceToSaleTransaction,
 } from "../../../api/commerce/invoiceApi";
+import { useGetNumberingSettingsQuery } from "../../../api/platform/numberingApi";
 import { DateInput } from "../../../components/common/DateInput";
+import { PaymentModeSelect } from "../../../components/common/PaymentModeSelect";
+import { AddBankAccountModal } from "../../../components/common/AddBankAccountModal";
+import {
+  buildOrganizationBankOptions,
+  resolveBankAccountId,
+  resolvePaymentModeDisplayValue,
+  useOrganizationBanks,
+} from "../../../hooks/useOrganizationBanks";
+import { SALES_SPLIT_PAYMENT_METHODS } from "../../../utils/splitPayments";
 
 // Helper for DD/MM/YYYY <-> YYYY-MM-DD
 const isoToDdmmyyyy = (iso?: string): string => {
@@ -202,15 +223,40 @@ function numberToWords(num: number): string {
   return `${str} Rupees Only`;
 }
 
-// Default payment type options strictly aligned with backend enum
-const DEFAULT_PAYMENT_TYPES: CommercePaymentType[] = [
-  "Cash",
-  "Bank Transfer",
-  "Cheque",
-  "UPI",
-  "Card",
-  "Online Payment",
-];
+const resolveFormPaymentMode = (
+  item: SalePaymentIn,
+  bankOptions: Array<{
+    id: string;
+    value: string;
+    label: string;
+    bankName: string;
+    accountDisplayName: string;
+    isDefault?: boolean;
+    raw: any;
+  }>,
+): string => {
+  if (item.bankAccountId) {
+    return resolvePaymentModeDisplayValue(
+      item.paymentType,
+      item.bankAccountId,
+      bankOptions,
+      item.bankAccountName,
+    );
+  }
+  const rawType = (item.paymentType || "Cash").trim();
+  const noteMatch = (item.description || item.notes || "").match(
+    /(?:Payment Mode|Bank Account):\s*([^).\n]+)/i,
+  );
+  if (noteMatch?.[1]) {
+    const candidate = noteMatch[1].trim();
+    const matchedBank = bankOptions.find(
+      (b) => b.value.toLowerCase() === candidate.toLowerCase(),
+    );
+    if (matchedBank) return matchedBank.value;
+    if (rawType.toLowerCase() === "bank transfer") return candidate;
+  }
+  return rawType || "Cash";
+};
 
 // Quick Date Range Presets
 const PERIOD_OPTIONS = [
@@ -225,8 +271,48 @@ const PERIOD_OPTIONS = [
 ];
 
 export const PaymentInView: React.FC = () => {
+  const navigate = useNavigate();
   const companyProfile = useCompanyDocumentProfile();
+  const multiFirmEnabled = useMultiFirmEnabled();
+  const { firms: activeFirms } = useActiveFirms();
   const dispatch = useAppDispatch();
+
+  // Settings Drawer State
+  const [isSettingsDrawerOpen, setIsSettingsDrawerOpen] = useState(false);
+  const [discountDuringPayments, setDiscountDuringPayments] = useState(() => {
+    try {
+      const saved = localStorage.getItem("paymentInDiscountDuringPayments");
+      return saved ? JSON.parse(saved) : false;
+    } catch {
+      return false;
+    }
+  });
+  const [linkPaymentsToInvoices, setLinkPaymentsToInvoices] = useState(() => {
+    try {
+      const saved = localStorage.getItem("paymentInLinkPaymentsToInvoices");
+      return saved ? JSON.parse(saved) : false;
+    } catch {
+      return false;
+    }
+  });
+
+  const handleToggleDiscount = (val: boolean) => {
+    setDiscountDuringPayments(val);
+    try {
+      localStorage.setItem("paymentInDiscountDuringPayments", JSON.stringify(val));
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleToggleLinkPayments = (val: boolean) => {
+    setLinkPaymentsToInvoices(val);
+    try {
+      localStorage.setItem("paymentInLinkPaymentsToInvoices", JSON.stringify(val));
+    } catch {
+      // ignore
+    }
+  };
   const { savePaymentIn, deletePaymentIn: deleteStorePaymentIn } =
     useSalesManagementStore();
   // Customers and invoices shown in the UI come only from the Commerce API
@@ -240,7 +326,6 @@ export const PaymentInView: React.FC = () => {
   const [isSaving, setIsSaving] = useState(false);
   const payFE = useFieldErrors();
   const quickFE = useFieldErrors();
-  const typeFE = useFieldErrors();
   const saveGuard = useSubmitGuard();
   const deleteGuard = useSubmitGuard();
   const quickCustomerGuard = useSubmitGuard();
@@ -299,12 +384,17 @@ export const PaymentInView: React.FC = () => {
   const [newCustomerPhone, setNewCustomerPhone] = useState("");
   const [newCustomerCompany, setNewCustomerCompany] = useState("");
 
-  // Custom Payment Types list
-  const [availablePaymentTypes, setAvailablePaymentTypes] = useState<string[]>(
-    () => DEFAULT_PAYMENT_TYPES,
+  // Organization Bank Accounts & Add Bank modal state (matching Sales Invoice Payment Mode dropdown)
+  const { banks, bankOptions } = useOrganizationBanks();
+  const [isAddBankModalOpen, setIsAddBankModalOpen] = useState(false);
+
+  const allowedPaymentModes = useMemo(
+    () => [
+      ...SALES_SPLIT_PAYMENT_METHODS,
+      ...bankOptions.map((b) => b.value),
+    ],
+    [bankOptions],
   );
-  const [isAddPaymentTypeOpen, setIsAddPaymentTypeOpen] = useState(false);
-  const [newPaymentTypeName, setNewPaymentTypeName] = useState("");
 
   // Form State for Create / Edit Modal
   const [formPartySearchOpen, setFormPartySearchOpen] = useState(false);
@@ -313,6 +403,8 @@ export const PaymentInView: React.FC = () => {
   const [selectedCustomerObj, setSelectedCustomerObj] = useState<
     SalesCustomer | any | null
   >(null);
+  const [formFirmId, setFormFirmId] = useState("");
+  const [formFirmName, setFormFirmName] = useState("");
   const [selectedInvoiceId, setSelectedInvoiceId] = useState("");
   const [selectedInvoiceNo, setSelectedInvoiceNo] = useState("");
   const [formPaymentType, setFormPaymentType] = useState<string>("Cash");
@@ -329,10 +421,23 @@ export const PaymentInView: React.FC = () => {
   const [formDescription, setFormDescription] = useState("");
   const [imageAttachment, setImageAttachment] = useState<string | null>(null);
 
-  // Computed next preview number based on currently loaded payment receipts
+  const { data: firmNumberingRes } = useGetNumberingSettingsQuery(
+    multiFirmEnabled && formFirmId ? { firmId: formFirmId } : undefined,
+    { skip: !isCreateModalOpen },
+  );
+
+  // Computed next preview number reflecting the new backend / firm numbering format (e.g. PIN-0001)
   const computedPreviewNo = useMemo(() => {
-    return getNextPaymentInNumber(paymentIns);
-  }, [paymentIns]);
+    return resolveDocumentNumberPreview({
+      numberingData: firmNumberingRes?.data,
+      moduleKey: "payment_in",
+      moduleAliases: ["payment"],
+      defaultPrefix: "PIN-",
+      defaultPadWidth: 4,
+      existingRecords: paymentIns,
+      fieldKeys: ["receiptNo"],
+    });
+  }, [firmNumberingRes, paymentIns]);
 
   // 3-Dots Action Dropdown & Share Dropdown & History State
   const [activeDropdownId, setActiveDropdownId] = useState<string | null>(null);
@@ -666,6 +771,8 @@ export const PaymentInView: React.FC = () => {
     setEditingPaymentIn(null);
     setSelectedCustomerId(customer?.id || "");
     setSelectedCustomerObj(customer || null);
+    setFormFirmId("");
+    setFormFirmName("");
     setSelectedInvoiceId("");
     setSelectedInvoiceNo("");
     setFormPartyQuery(customer ? customer.name : "");
@@ -714,6 +821,8 @@ export const PaymentInView: React.FC = () => {
     }
     setEditingPaymentIn(item);
     setSelectedCustomerId(item.customerId || "");
+    setFormFirmId(multiFirmEnabled ? item.firmId || "" : "");
+    setFormFirmName(multiFirmEnabled ? item.firmName || "" : "");
     const foundCust = customers.find(
       (c) =>
         c.id === item.customerId ||
@@ -723,13 +832,7 @@ export const PaymentInView: React.FC = () => {
     setSelectedInvoiceId(item.invoiceId || "");
     setSelectedInvoiceNo(item.invoiceNo || "");
     setFormPartyQuery(item.partyName);
-    const initialPaymentType = normalizeCommercePaymentType(
-      item.paymentType || "Cash",
-    );
-    setFormPaymentType(initialPaymentType);
-    if (!availablePaymentTypes.includes(initialPaymentType)) {
-      setAvailablePaymentTypes((prev) => [...prev, initialPaymentType]);
-    }
+    setFormPaymentType(resolveFormPaymentMode(item, bankOptions));
     setFormReceiptNo(item.receiptNo);
     setFormPaymentInManualNo(item.paymentInManualNo || "");
     setFormDate(
@@ -758,6 +861,10 @@ export const PaymentInView: React.FC = () => {
     const inv = sales.find((s) => s.id === invId);
     if (inv) {
       setSelectedInvoiceNo(inv.invoiceNo);
+      if (multiFirmEnabled && (inv.firmId || inv.firmName)) {
+        setFormFirmId(inv.firmId || "");
+        setFormFirmName(inv.firmName || "");
+      }
       // Keep customer, amount and remarks in sync with the chosen invoice
       if (selectedCustomerId !== inv.customerId) {
         setSelectedCustomerId(inv.customerId);
@@ -889,39 +996,6 @@ export const PaymentInView: React.FC = () => {
     }
   };
 
-  // Handle Add Custom Payment Type
-  const validateTypeName = (): FieldErrors => {
-    const formatted = newPaymentTypeName.trim();
-    const typeErr =
-      checkRequiredText(formatted, "payment type name") ||
-      (availablePaymentTypes.some(
-        (t) => t.toLowerCase() === formatted.toLowerCase(),
-      )
-        ? "This payment type already exists. Please choose it from the list."
-        : null);
-    return collectErrors([["typeName", typeErr]]);
-  };
-  useRevalidateAfterSubmit(typeFE, validateTypeName, [
-    newPaymentTypeName,
-    availablePaymentTypes,
-  ]);
-  useEffect(() => {
-    typeFE.reset();
-  }, [isAddPaymentTypeOpen, typeFE.reset]);
-
-  const handleAddPaymentType = () => {
-    const formatted = newPaymentTypeName.trim();
-    if (!typeFE.validateAll(validateTypeName())) return;
-    const updated = [...availablePaymentTypes, formatted];
-    setAvailablePaymentTypes(updated);
-    setFormPaymentType(formatted as PaymentInType);
-    payFE.clearError("paymentType");
-    setIsAddPaymentTypeOpen(false);
-    setNewPaymentTypeName("");
-    typeFE.reset();
-    toast.success(`Payment type "${formatted}" added`);
-  };
-
   // Handle Image Upload
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -950,50 +1024,61 @@ export const PaymentInView: React.FC = () => {
 
   const mapPaymentInToDocumentPrintOptions = (
     item: SalePaymentIn,
-  ): DocumentPrintOptions => ({
-    docTypeTitle: "PAYMENT IN RECEIPT",
-    docNo: item.receiptNo,
-    docDate: isoToDdmmyyyy(item.date),
-    status: item.status || "",
-    statusColor: "emerald",
-    companyName: companyProfile.companyName,
-    companySubtitle: companyProfile.companySubtitle,
-    companyAddress: companyProfile.companyAddress,
-    companyGstin: companyProfile.companyGstin,
-    companyPhone: companyProfile.companyPhone,
-    companyEmail: companyProfile.companyEmail,
-    partyTitle: "Received From (Customer)",
-    partyName: item.partyName,
-    partyPhone: item.customerPhone,
-    partyCompany: item.customerCompany,
-    extraMeta: [
-      { label: "Payment In ID", value: item.receiptNo },
-      ...(item.paymentInManualNo
-        ? [{ label: "Payment In No", value: item.paymentInManualNo }]
-        : []),
-      ...(item.paymentType
-        ? [{ label: "Payment Mode", value: item.paymentType }]
-        : []),
-      ...(item.invoiceNo
-        ? [{ label: "Linked Invoice", value: item.invoiceNo }]
-        : []),
-    ],
-    items: [
-      {
-        name: `Payment Received${item.invoiceNo ? ` against Invoice #${item.invoiceNo}` : ""}`,
-        quantity: 1,
-        unitPrice: item.receivedAmount,
-        total: item.receivedAmount,
-        remarks: item.description || item.notes || undefined,
-      },
-    ],
-    grandTotal: item.receivedAmount,
-    paidAmount: item.receivedAmount,
-    balance: 0,
-    paidAmountLabel: "Amount Received",
-    notes: item.description || item.notes,
-    primarySignatoryLabel: "Authorized Signatory (Cashier / Accounts)",
-  });
+  ): DocumentPrintOptions => {
+    const { profile: itemProfile, firmDisplayName } = resolveRecordFirmDocument(
+      item,
+      activeFirms,
+      companyProfile,
+      multiFirmEnabled,
+    );
+    return {
+      docTypeTitle: "PAYMENT IN RECEIPT",
+      docNo: item.receiptNo,
+      docDate: isoToDdmmyyyy(item.date),
+      status: item.status || "",
+      statusColor: "emerald",
+      companyName: itemProfile.companyName,
+      companySubtitle: itemProfile.companySubtitle,
+      companyAddress: itemProfile.companyAddress,
+      companyGstin: itemProfile.companyGstin,
+      companyPhone: itemProfile.companyPhone,
+      companyEmail: itemProfile.companyEmail,
+      partyTitle: "Received From (Customer)",
+      partyName: item.partyName,
+      partyPhone: item.customerPhone,
+      partyCompany: item.customerCompany,
+      extraMeta: [
+        { label: "Payment In ID", value: item.receiptNo },
+        ...(firmDisplayName
+          ? [{ label: "Firm", value: firmDisplayName }]
+          : []),
+        ...(item.paymentInManualNo
+          ? [{ label: "Payment In No", value: item.paymentInManualNo }]
+          : []),
+        ...(item.paymentType
+          ? [{ label: "Payment Mode", value: item.paymentType }]
+          : []),
+        ...(item.invoiceNo
+          ? [{ label: "Linked Invoice", value: item.invoiceNo }]
+          : []),
+      ],
+      items: [
+        {
+          name: `Payment Received${item.invoiceNo ? ` against Invoice #${item.invoiceNo}` : ""}`,
+          quantity: 1,
+          unitPrice: item.receivedAmount,
+          total: item.receivedAmount,
+          remarks: item.description || item.notes || undefined,
+        },
+      ],
+      grandTotal: item.receivedAmount,
+      paidAmount: item.receivedAmount,
+      balance: 0,
+      paidAmountLabel: "Amount Received",
+      notes: item.description || item.notes,
+      primarySignatoryLabel: "Authorized Signatory (Cashier / Accounts)",
+    };
+  };
 
   const handleDownloadReceipt = async (item: SalePaymentIn) => {
     if (isDownloadingPdf) return;
@@ -1024,6 +1109,11 @@ export const PaymentInView: React.FC = () => {
           );
         }
       }
+      activeItem = await hydrateRecordFirmDetails(
+        activeItem,
+        activeFirms,
+        multiFirmEnabled,
+      );
       const options = mapPaymentInToDocumentPrintOptions(activeItem);
       await downloadBusinessDocument(
         options,
@@ -1060,6 +1150,11 @@ export const PaymentInView: React.FC = () => {
       }
     }
     try {
+      activeItem = await hydrateRecordFirmDetails(
+        activeItem,
+        activeFirms,
+        multiFirmEnabled,
+      );
       await printBusinessDocument(
         mapPaymentInToDocumentPrintOptions(activeItem),
       );
@@ -1179,6 +1274,8 @@ export const PaymentInView: React.FC = () => {
   const handleDuplicatePayment = (item: SalePaymentIn) => {
     setEditingPaymentIn(null);
     setSelectedCustomerId(item.customerId || "");
+    setFormFirmId(multiFirmEnabled ? item.firmId || "" : "");
+    setFormFirmName(multiFirmEnabled ? item.firmName || "" : "");
     const foundCust = customers.find(
       (c) =>
         c.id === item.customerId ||
@@ -1188,13 +1285,7 @@ export const PaymentInView: React.FC = () => {
     setSelectedInvoiceId(item.invoiceId || "");
     setSelectedInvoiceNo(item.invoiceNo || "");
     setFormPartyQuery(item.partyName);
-    const initialPaymentType = normalizeCommercePaymentType(
-      item.paymentType || "Cash",
-    );
-    setFormPaymentType(initialPaymentType);
-    if (!availablePaymentTypes.includes(initialPaymentType)) {
-      setAvailablePaymentTypes((prev) => [...prev, initialPaymentType]);
-    }
+    setFormPaymentType(resolveFormPaymentMode(item, bankOptions));
     setFormReceiptNo("");
     setFormPaymentInManualNo("");
     setFormDate(new Date().toISOString().split("T")[0]);
@@ -1230,8 +1321,18 @@ export const PaymentInView: React.FC = () => {
 
     if (!formPaymentType || !formPaymentType.trim()) {
       errs.paymentType = "Please select a payment mode.";
-    } else if (!availablePaymentTypes.includes(formPaymentType)) {
-      errs.paymentType = "Please choose the payment mode from the list.";
+    } else {
+      const normalizedMode = formPaymentType.trim().toLowerCase();
+      const isValidMode =
+        allowedPaymentModes.some((m) => m.toLowerCase() === normalizedMode) ||
+        Boolean(
+          editingPaymentIn?.paymentType &&
+            editingPaymentIn.paymentType.trim().toLowerCase() ===
+              normalizedMode,
+        );
+      if (!isValidMode) {
+        errs.paymentType = "Please choose the payment mode from the list.";
+      }
     }
 
     const amountErr = checkMoney(formReceivedAmount, "received amount");
@@ -1306,7 +1407,7 @@ export const PaymentInView: React.FC = () => {
     formReceivedAmount,
     selectedInvoiceId,
     paymentIns,
-    availablePaymentTypes,
+    allowedPaymentModes,
     sales,
     editingPaymentIn,
   ]);
@@ -1335,6 +1436,10 @@ export const PaymentInView: React.FC = () => {
 
         setIsSaving(true);
         try {
+          const resolvedBankId = resolveBankAccountId(
+            formPaymentType,
+            bankOptions,
+          );
           const payload = mapSalePaymentInToApiPayload({
             customerId:
               matchedCustomer?.id && UUID_REGEX.test(matchedCustomer.id)
@@ -1346,9 +1451,13 @@ export const PaymentInView: React.FC = () => {
             customerPhone: matchedCustomer?.phone || undefined,
             customerCompany: matchedCustomer?.company || undefined,
             date: formDate,
-            paymentType: normalizeCommercePaymentType(formPaymentType),
+            paymentType: formPaymentType,
+            bankAccountId:
+              resolvedBankId ?? (editingPaymentIn ? null : undefined),
             receivedAmount: amountNum,
             paymentInManualNo: formPaymentInManualNo.trim() || undefined,
+            firmId: multiFirmEnabled && formFirmId ? formFirmId : undefined,
+            firmName: multiFirmEnabled ? formFirmName.trim() || undefined : undefined,
             referenceNo: formReferenceNo.trim() || undefined,
             description: formDescription.trim() || undefined,
             notes: formDescription.trim() || undefined,
@@ -1398,6 +1507,7 @@ export const PaymentInView: React.FC = () => {
               { type: "Customer", id: "LIST" },
               "Collection",
               "Dashboard",
+              ...(!editingPaymentIn ? (["NumberingSetting"] as const) : []),
             ]),
           );
 
@@ -1433,7 +1543,7 @@ export const PaymentInView: React.FC = () => {
     [
       sales,
       paymentIns,
-      availablePaymentTypes,
+      allowedPaymentModes,
       selectedCustomerId,
       formPartyQuery,
       formReceivedAmount,
@@ -1748,6 +1858,19 @@ export const PaymentInView: React.FC = () => {
           >
             Add Payment-In
           </Button>
+
+          <button
+            type="button"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setIsSettingsDrawerOpen(true);
+            }}
+            className="p-2 text-slate-500 hover:text-[#33077C] hover:bg-purple-50 rounded-xl transition-all cursor-pointer active:scale-95 shrink-0"
+            title="Payment-In Settings"
+          >
+            <Settings className="w-5 h-5 stroke-[2] pointer-events-none" />
+          </button>
         </div>
       </div>
 
@@ -1879,7 +2002,7 @@ export const PaymentInView: React.FC = () => {
             <FilterDropdown
               options={[
                 { label: "Payment Mode : All", value: "All" },
-                ...availablePaymentTypes.map((t) => ({ label: t, value: t })),
+                ...allowedPaymentModes.map((t) => ({ label: t, value: t })),
               ]}
               value={pendingPaymentType}
               onChange={(val) => {
@@ -2281,6 +2404,20 @@ export const PaymentInView: React.FC = () => {
           headerGradient={true}
           showBackIcon={true}
           hideCloseButton={true}
+          headerRightSlot={
+            <button
+              type="button"
+              onClick={() => {
+                setIsCreateModalOpen(false);
+                setEditingPaymentIn(null);
+                navigate('/settings?tab=transaction');
+              }}
+              className="p-1.5 rounded-xl text-white/80 hover:text-white hover:bg-white/20 transition-all cursor-pointer flex items-center justify-center shrink-0 active:scale-95"
+              title="Transaction Settings"
+            >
+              <Settings className="w-5 h-5 stroke-[2]" />
+            </button>
+          }
           onBack={() => setIsCreateModalOpen(false)}
         >
           <form
@@ -2334,6 +2471,22 @@ export const PaymentInView: React.FC = () => {
                   <FormError message={payFE.errors.customer} />
                 </div>
 
+                {/* Firm */}
+                {multiFirmEnabled && (
+                  <div>
+                    <FirmSelectField
+                      label="Firm"
+                      size="lg"
+                      value={formFirmId}
+                      firmName={formFirmName}
+                      onChange={(firmId, firm) => {
+                        setFormFirmId(firmId);
+                        setFormFirmName(firm?.name || "");
+                      }}
+                    />
+                  </div>
+                )}
+
                 {/* Receipt No */}
                 <div>
                   <FormLabel>Payment In S.No</FormLabel>
@@ -2354,17 +2507,35 @@ export const PaymentInView: React.FC = () => {
                 {/* Payment In No (manual) */}
                 <div>
                   <FormLabel>Payment In No</FormLabel>
-                  <input
-                    type="text"
+                  <ManualDocNumberInput
+                    moduleKey="payment_in"
+                    firmId={multiFirmEnabled ? formFirmId : undefined}
                     value={formPaymentInManualNo}
-                    onChange={(e) => setFormPaymentInManualNo(e.target.value)}
+                    onChange={(val) => setFormPaymentInManualNo(val)}
                     placeholder="Enter Payment In No"
-                    className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#33077C] rounded-xl text-xs sm:text-[13px] font-semibold text-slate-800 outline-none transition-colors"
+                    size="md"
+                    className="w-full"
                   />
                 </div>
 
-                {/* Linked Invoice Selector */}
+                {/* Date */}
                 <div>
+                  <FormLabel required>Payment Date</FormLabel>
+                  <DateInput
+                    value={formDate}
+                    onChange={(v) =>
+                      ((e) => {
+                        setFormDate(e.target.value);
+                        payFE.clearError("date");
+                      })({ target: { value: v } } as any)
+                    }
+                    data-field="date"
+                  />
+                  <FormError message={payFE.errors.date} />
+                </div>
+
+                {/* Linked Invoice Selector */}
+                <div className="sm:col-span-2">
                   <FormLabel required>Linked Invoice</FormLabel>
                   <select
                     value={selectedInvoiceId}
@@ -2389,44 +2560,27 @@ export const PaymentInView: React.FC = () => {
                   <FormError message={payFE.errors.invoice} />
                 </div>
 
-                {/* Date */}
-                <div>
-                  <FormLabel required>Payment Date</FormLabel>
-                  <DateInput
-                    value={formDate}
-                    onChange={(v) =>
-                      ((e) => {
-                        setFormDate(e.target.value);
-                        payFE.clearError("date");
-                      })({ target: { value: v } } as any)
-                    }
-                    data-field="date"
-                  />
-                  <FormError message={payFE.errors.date} />
-                </div>
-
                 {/* Payment Mode / Type */}
-                <div>
+                <div data-field="paymentType">
                   <div className="flex items-center justify-between mb-1.5">
                     <FormLabel required className="mb-0">
                       Payment Mode
                     </FormLabel>
                   </div>
-                  <select
+                  <PaymentModeSelect
                     value={formPaymentType}
-                    data-field="paymentType"
-                    onChange={(e) => {
-                      setFormPaymentType(e.target.value as PaymentInType);
+                    onChange={(val) => {
+                      setFormPaymentType(val as PaymentInType);
                       payFE.clearError("paymentType");
                     }}
-                    className={FORM_SELECT_CLS}
-                  >
-                    {availablePaymentTypes.map((type) => (
-                      <option key={type} value={type}>
-                        {type}
-                      </option>
-                    ))}
-                  </select>
+                    baseMethods={SALES_SPLIT_PAYMENT_METHODS}
+                    bankOptions={bankOptions}
+                    onAddBank={() => setIsAddBankModalOpen(true)}
+                    error={Boolean(payFE.errors.paymentType)}
+                    size="lg"
+                    className="w-full"
+                    ariaLabel="Payment Mode"
+                  />
                   <FormError message={payFE.errors.paymentType} />
                 </div>
               </div>
@@ -2686,65 +2840,24 @@ export const PaymentInView: React.FC = () => {
       )}
 
       {/* ========================================================================= */}
-      {/* 7. ADD CUSTOM PAYMENT TYPE MODAL                                          */}
+      {/* 7. ADD BANK ACCOUNT MODAL                                                 */}
       {/* ========================================================================= */}
-      {isAddPaymentTypeOpen && (
-        <Modal
-          isOpen={isAddPaymentTypeOpen}
-          onClose={() => setIsAddPaymentTypeOpen(false)}
-          title="Add Custom Payment Type"
-          subtitle="Add custom payment channel or bank"
-          maxWidth="md"
-          headerGradient={true}
-          showBackIcon={true}
-          hideCloseButton={true}
-          onBack={() => setIsAddPaymentTypeOpen(false)}
-        >
-          <form
-            noValidate
-            onSubmit={(e) => {
-              e.preventDefault();
-              handleAddPaymentType();
-            }}
-            className="p-2 space-y-4 text-xs sm:text-sm pt-3"
-          >
-            <div>
-              <FormLabel required>Payment Type Name</FormLabel>
-              <input
-                type="text"
-                value={newPaymentTypeName}
-                data-field="typeName"
-                onChange={(e) => {
-                  setNewPaymentTypeName(e.target.value);
-                  typeFE.clearError("typeName");
-                }}
-                placeholder="e.g. RTGS / NEFT or Google Pay"
-                className={FORM_INPUT_CLS}
-              />
-              <FormError message={typeFE.errors.typeName} />
-            </div>
-
-            <div className="flex justify-end gap-3 pt-4 border-t border-slate-100">
-              <Button
-                variant="secondary"
-                size="md"
-                type="button"
-                onClick={() => setIsAddPaymentTypeOpen(false)}
-              >
-                Cancel
-              </Button>
-              <Button
-                variant="primary"
-                size="md"
-                type="submit"
-                className="bg-[#33077C] hover:bg-[#280563]"
-              >
-                Add Type
-              </Button>
-            </div>
-          </form>
-        </Modal>
-      )}
+      <AddBankAccountModal
+        isOpen={isAddBankModalOpen}
+        onClose={() => setIsAddBankModalOpen(false)}
+        hasExistingBanks={bankOptions.length > 0}
+        onCreated={(bankName, createdBank) => {
+          const nextBanks = banks.some((b) => b.id === createdBank.id)
+            ? banks
+            : [...banks, createdBank];
+          const resolvedLabel =
+            buildOrganizationBankOptions(nextBanks).find(
+              (o) => o.id === createdBank.id,
+            )?.value || bankName;
+          setFormPaymentType(resolvedLabel as PaymentInType);
+          payFE.clearError("paymentType");
+        }}
+      />
 
       {/* ========================================================================= */}
       {/* 8. VIEW RECEIPT VOUCHER MODAL                                            */}
@@ -3024,6 +3137,103 @@ export const PaymentInView: React.FC = () => {
         isLoading={isDeletingPayment}
         error={deletePaymentError}
       />
+
+      {/* ==========================================
+          PAYMENT-IN SETTINGS SIDE DRAWER
+         ========================================== */}
+      {isSettingsDrawerOpen &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div className="fixed inset-0 z-[9999] flex justify-end font-sans">
+            {/* Backdrop */}
+            <div
+              className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity animate-in fade-in"
+              onClick={() => setIsSettingsDrawerOpen(false)}
+            />
+
+            {/* Drawer Panel */}
+            <div className="relative w-full max-w-sm sm:max-w-md bg-white shadow-2xl h-full flex flex-col z-10 animate-in slide-in-from-right duration-200">
+              {/* Drawer Header */}
+              <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200">
+                <h3 className="text-sm sm:text-base font-bold text-slate-900">
+                  Payment-In Settings
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setIsSettingsDrawerOpen(false)}
+                  className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                >
+                  <X className="w-5 h-5 stroke-[2]" />
+                </button>
+              </div>
+
+              {/* Drawer Content */}
+              <div className="flex-1 overflow-y-auto">
+                {/* Category: General Header Bar */}
+                <div className="bg-slate-100/70 px-5 py-2">
+                  <span className="text-xs font-semibold text-slate-700">
+                    General
+                  </span>
+                </div>
+
+                {/* Items List matching reference image */}
+                <div className="px-5 py-3 space-y-4">
+                  <label className="flex items-center gap-3 cursor-pointer select-none group text-slate-700 hover:text-slate-900">
+                    <input
+                      type="checkbox"
+                      checked={discountDuringPayments}
+                      onChange={(e) => handleToggleDiscount(e.target.checked)}
+                      className="w-4 h-4 rounded border-slate-300 text-[#33077C] focus:ring-[#33077C] accent-[#33077C] cursor-pointer"
+                    />
+                    <span className="text-xs sm:text-[13px] font-medium flex items-center gap-1.5 flex-1">
+                      Discount during Payments
+                      <span
+                        title="Enable cash discount or rebate deduction during receipt settlement"
+                        className="inline-flex text-slate-400 hover:text-slate-600 transition-colors cursor-help"
+                      >
+                        <Info className="w-3.5 h-3.5" />
+                      </span>
+                    </span>
+                  </label>
+
+                  <label className="flex items-center gap-3 cursor-pointer select-none group text-slate-700 hover:text-slate-900">
+                    <input
+                      type="checkbox"
+                      checked={linkPaymentsToInvoices}
+                      onChange={(e) => handleToggleLinkPayments(e.target.checked)}
+                      className="w-4 h-4 rounded border-slate-300 text-[#33077C] focus:ring-[#33077C] accent-[#33077C] cursor-pointer"
+                    />
+                    <span className="text-xs sm:text-[13px] font-medium flex items-center gap-1.5 flex-1">
+                      Link Payments to Invoices
+                      <span
+                        title="Map customer receipts against specific outstanding sales invoices"
+                        className="inline-flex text-slate-400 hover:text-slate-600 transition-colors cursor-help"
+                      >
+                        <Info className="w-3.5 h-3.5" />
+                      </span>
+                    </span>
+                  </label>
+                </div>
+              </div>
+
+              {/* Drawer Footer with "More Settings" */}
+              <div className="p-4 border-t border-slate-200 bg-slate-50/60 flex items-center justify-center">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsSettingsDrawerOpen(false);
+                    navigate("/settings?tab=transaction");
+                  }}
+                  className="inline-flex items-center gap-2 text-xs sm:text-[13px] font-bold text-slate-700 hover:text-[#33077C] transition-colors cursor-pointer py-1 px-3"
+                >
+                  <Settings className="w-4 h-4 stroke-[2]" />
+                  <span>More Settings</span>
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 };

@@ -8,6 +8,8 @@ export interface SearchableOption {
   value: string;
   label: string;
   subLabel?: string;
+  subContent?: React.ReactNode;
+  customContent?: React.ReactNode;
   badge?: string;
   disabled?: boolean;
   data?: any;
@@ -148,7 +150,9 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
     const spaceAbove = rect.top;
     const openUpward = spaceBelow < 250 && spaceAbove > spaceBelow;
     const viewportWidth = window.innerWidth;
-    const menuWidth = Math.min(Math.max(rect.width, 240), Math.max(160, viewportWidth - 16));
+    const hasRichOptions = normalizedOptions.some((o) => Boolean(o.customContent));
+    const minMenuWidth = hasRichOptions ? 380 : 300;
+    const menuWidth = Math.min(Math.max(rect.width, minMenuWidth), Math.max(160, viewportWidth - 16));
     const clampedLeft = Math.max(8, Math.min(rect.left, viewportWidth - menuWidth - 8));
 
     setDropdownPos({
@@ -444,27 +448,40 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
                           : 'text-slate-700 hover:bg-purple-50/60 hover:text-[#33077C] font-medium'
                       }`}
                     >
-                      <div className="flex-1 min-w-0">
-                        <div className="truncate text-xs font-bold">
-                          {opt.label}
-                        </div>
-                        {opt.subLabel && (
-                          <div className="text-[11px] text-slate-400 font-normal truncate mt-0.5">
-                            {opt.subLabel}
+                      {opt.customContent ? (
+                        <>
+                          <div className="flex-1 min-w-0">{opt.customContent}</div>
+                          {isSelected && (
+                            <Check className="w-4 h-4 text-[#33077C] stroke-[2.5] shrink-0 ml-1" />
+                          )}
+                        </>
+                      ) : (
+                        <>
+                          <div className="flex-1 min-w-0">
+                            <div className="truncate text-xs font-bold">
+                              {opt.label}
+                            </div>
+                            {opt.subContent ? (
+                              <div className="mt-1">{opt.subContent}</div>
+                            ) : opt.subLabel ? (
+                              <div className="text-[11px] text-slate-400 font-normal truncate mt-0.5">
+                                {opt.subLabel}
+                              </div>
+                            ) : null}
                           </div>
-                        )}
-                      </div>
 
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        {opt.badge && (
-                          <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-purple-50 text-[#33077C] border border-purple-200">
-                            {opt.badge}
-                          </span>
-                        )}
-                        {isSelected && (
-                          <Check className="w-4 h-4 text-[#33077C] stroke-[2.5]" />
-                        )}
-                      </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {opt.badge && (
+                              <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-purple-50 text-[#33077C] border border-purple-200">
+                                {opt.badge}
+                              </span>
+                            )}
+                            {isSelected && (
+                              <Check className="w-4 h-4 text-[#33077C] stroke-[2.5]" />
+                            )}
+                          </div>
+                        </>
+                      )}
                     </button>
                   );
                 })

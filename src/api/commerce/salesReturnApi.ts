@@ -1,4 +1,5 @@
 import { baseClient, baseApi } from '../baseApi';
+import { extractDocumentFirmFields } from './firmApi';
 import {
   SalesReturn,
   SalesReturnItem,
@@ -99,6 +100,7 @@ export const mapApiSalesReturnToSalesReturn = (apiRet: ApiSalesReturn): SalesRet
     returnStatus: normalizedReturnStatus,
     rejectionReason: apiRet.rejectionReason || undefined,
     notes: apiRet.notes || undefined,
+    ...extractDocumentFirmFields(apiRet),
     createdAt: apiRet.createdAt || new Date().toISOString(),
     updatedAt: apiRet.updatedAt || new Date().toISOString(),
   };
@@ -122,6 +124,9 @@ export const mapSalesReturnToApiPayload = (
       returnQuantity: Math.max(1, Number(it.returnQuantity) || 1),
       reason: it.reason || 'Defective',
     };
+    if (it.unitPrice !== undefined && it.unitPrice !== null && Number.isFinite(Number(it.unitPrice))) {
+      itm.unitPrice = Math.max(0, Number(it.unitPrice));
+    }
     if (it.productName && it.productName.trim()) {
       itm.productName = it.productName.trim();
     }
@@ -157,6 +162,9 @@ export const mapSalesReturnToApiPayload = (
   }
   if (ret.customerId && UUID_REGEX.test(ret.customerId)) {
     payload.customerId = ret.customerId;
+  }
+  if (ret.firmId && UUID_REGEX.test(ret.firmId)) {
+    payload.firmId = ret.firmId;
   }
   if (ret.customerName && ret.customerName.trim()) {
     payload.customerName = ret.customerName.trim();
@@ -244,7 +252,9 @@ export const commerceSalesReturnEndpoints = baseApi.injectEndpoints({
 
         { type: 'CustomerLedger' },
         'SalesRepresentative',
+        'CashInHand',
         'Dashboard',
+        'SalesReport',
       ],
     }),
 
@@ -265,7 +275,9 @@ export const commerceSalesReturnEndpoints = baseApi.injectEndpoints({
 
         { type: 'CustomerLedger' },
         'SalesRepresentative',
+        'CashInHand',
         'Dashboard',
+        'SalesReport',
       ],
     }),
 
@@ -285,7 +297,9 @@ export const commerceSalesReturnEndpoints = baseApi.injectEndpoints({
 
         { type: 'CustomerLedger' },
         'SalesRepresentative',
+        'CashInHand',
         'Dashboard',
+        'SalesReport',
       ],
     }),
 
@@ -302,7 +316,9 @@ export const commerceSalesReturnEndpoints = baseApi.injectEndpoints({
 
         { type: 'CustomerLedger' },
         'SalesRepresentative',
+        'CashInHand',
         'Dashboard',
+        'SalesReport',
       ],
     }),
 
@@ -323,7 +339,9 @@ export const commerceSalesReturnEndpoints = baseApi.injectEndpoints({
 
         { type: 'CustomerLedger' },
         'SalesRepresentative',
+        'CashInHand',
         'Dashboard',
+        'SalesReport',
       ],
     }),
   }),

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { readCalculatedTotals, pickNumber, definedOnly } from '../../utils/apiCalculatedValues';
+import { GmailIcon } from '../../utils/shareUtils';
 import { useNavigate, useLocation, useParams } from 'react-router-dom';
 import {
   Plus,
@@ -619,6 +620,8 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
   const [openActionMenuId, setOpenActionMenuId] = useState<string | null>(null);
   const [actionDropdownPos, setActionDropdownPos] = useState<{ top?: number; bottom?: number; right: number } | null>(null);
   const [isActionStatusSubmenuOpen, setIsActionStatusSubmenuOpen] = useState(false);
+  const [openSendMenuId, setOpenSendMenuId] = useState<string | null>(null);
+  const [isPreviewSendMenuOpen, setIsPreviewSendMenuOpen] = useState(false);
   const [editingQuoteId, setEditingQuoteId] = useState<string | null>(null);
   const [newEstimateNumber, setNewEstimateNumber] = useState('');
   const [quotationManualNumber, setQuotationManualNumber] = useState('');
@@ -648,6 +651,7 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
         setOpenActionMenuId(null);
         setActionDropdownPos(null);
         setIsActionStatusSubmenuOpen(false);
+        setOpenSendMenuId(null);
       }
       if (!target.closest('.status-dropdown-btn') && !target.closest('.status-dropdown-popup')) {
         setActiveStatusDropdownId(null);
@@ -663,6 +667,7 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
         setOpenActionMenuId(null);
         setActionDropdownPos(null);
         setIsActionStatusSubmenuOpen(false);
+        setOpenSendMenuId(null);
       }
       if (activeStatusDropdownId) {
         setActiveStatusDropdownId(null);
@@ -1744,6 +1749,82 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
     }
   };
 
+  const resolveQuoteRecipient = (q: Quotation) => {
+    const matchedClient = availableClients.find(
+      (c) =>
+        (q.customerId && c.id === q.customerId) ||
+        (q.customerName && c.name.trim().toLowerCase() === q.customerName.trim().toLowerCase()),
+    );
+    return {
+      name: q.customerName || matchedClient?.name || 'Customer',
+      email: q.customerEmail || matchedClient?.email || 'customer@example.com',
+      phone: q.customerPhone || matchedClient?.phone || '',
+      senderName:
+        (isPlatformAdmin && viewSeller?.name) ||
+        quotationFromCompany ||
+        activeOrgDetails?.name ||
+        'Our Company',
+    };
+  };
+
+  const renderWhatsAppCircleIcon = () => (
+    <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
+      <path
+        fill="#25D366"
+        d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.816 9.816 0 0 0 12.04 2z"
+      />
+      <path
+        fill="#FFF"
+        d="M17.52 14.33c-.23-.12-1.36-.67-1.57-.75-.21-.08-.36-.12-.51.12-.15.23-.6 0.75-.73.9-.13.15-.27.17-.5.06-.23-.12-.98-.36-1.87-1.15-.69-.62-1.16-1.38-1.3-1.61-.13-.23-.01-.36.1-.47.11-.11.23-.27.35-.4.12-.13.15-.23.23-.38.08-.15.04-.29-.02-.4-.06-.12-.51-1.24-.7-1.7-.19-.45-.38-.39-.51-.39-.13-.01-.29-.01-.44-.01-.15 0-.4.06-.61.29-.21.23-.8.78-.8 1.9 0 1.12.82 2.21.93 2.36.12.15 1.6 2.45 3.88 3.44.54.23.97.37 1.3.48.55.17 1.05.15 1.45.09.44-.07 1.36-.56 1.55-1.1.19-.54.19-1.01.13-1.1-.06-.1-.2-.16-.43-.27z"
+      />
+    </svg>
+  );
+
+  const handleSendQuoteViaGmail = (q: Quotation) => {
+    const rec = resolveQuoteRecipient(q);
+    const quoteLink = `${window.location.origin}/#/quotes?view=${q.id}`;
+    const subject = encodeURIComponent(`${singularTerm} #${q.estimateNumber} from ${rec.senderName}`);
+    const body = encodeURIComponent(
+      `Dear ${rec.name},\n\n` +
+      `Please find your ${lowerSingularTerm} #${q.estimateNumber} for the amount of ₹${Number(q.amount || 0).toFixed(2)}.\n\n` +
+      `📄 View / Download ${singularTerm} PDF Online:\n${quoteLink}\n\n` +
+      `Thank you for doing business with us!\n\n` +
+      `Best regards,\n${rec.senderName}`
+    );
+    window.open(`https://mail.google.com/mail/?view=cm&fs=1&to=${rec.email}&su=${subject}&body=${body}`, '_blank');
+    showToast('success', 'Gmail Opened', `Drafted ${lowerSingularTerm} #${q.estimateNumber} in Gmail with direct PDF link.`);
+  };
+
+  const handleSendQuoteViaWhatsApp = (q: Quotation) => {
+    const rec = resolveQuoteRecipient(q);
+    const rawPhone = (rec.phone || '').replace(/[^0-9]/g, '');
+    const cleanPhone = rawPhone.length === 10 ? `91${rawPhone}` : rawPhone;
+    const quoteLink = `${window.location.origin}/#/quotes?view=${q.id}`;
+
+    const messageText =
+      `*${singularTerm.toUpperCase()}*\n\n` +
+      `Hello *${rec.name}*,\n` +
+      `Here is your ${lowerSingularTerm} *#${q.estimateNumber}* from *${rec.senderName}*.\n\n` +
+      `• *Amount:* ₹${Number(q.amount || 0).toFixed(2)}\n` +
+      `• *Date:* ${q.date}\n` +
+      `• *Due Date:* ${q.expiryDate || '-'}\n` +
+      `• *Status:* ${q.status}\n\n` +
+      `📄 *Click here to View / Download ${singularTerm} PDF:*\n${quoteLink}\n\n` +
+      `Thank you for your business!\n*${rec.senderName}*`;
+
+    const encodedText = encodeURIComponent(messageText);
+    const targetUrl = cleanPhone
+      ? `https://web.whatsapp.com/send?phone=${cleanPhone}&text=${encodedText}`
+      : `https://web.whatsapp.com/send?text=${encodedText}`;
+
+    window.open(targetUrl, '_blank');
+    showToast(
+      'success',
+      'WhatsApp Opened',
+      `Direct WhatsApp chat for ${rec.name} (${cleanPhone ? `+${cleanPhone}` : 'customer'}) is open with your ${lowerSingularTerm} details pre-typed.`
+    );
+  };
+
   const getStatusBadge = (status: Quotation['status']) => {
     const s = (status || '').toUpperCase();
     let pill = 'bg-slate-100 text-slate-700 border-slate-300';
@@ -1852,6 +1933,72 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
           </div>
 
           <div className="flex items-center gap-3">
+            {isSuperAdmin && (
+              <div className="relative inline-flex items-center">
+                <div className="inline-flex items-center bg-white rounded-xl shadow-sm hover:shadow-md transition-all overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => handleSendQuoteViaWhatsApp(activeQuote)}
+                    className="inline-flex items-center justify-center gap-2 h-10 px-4.5 text-[#33077C] hover:bg-slate-100 text-sm font-bold transition-all cursor-pointer"
+                  >
+                    <Send className="w-4 h-4 text-[#33077C]" />
+                    <span>Send</span>
+                  </button>
+
+                  <div className="w-[1px] h-6 bg-slate-200" />
+
+                  <button
+                    type="button"
+                    onClick={() => setIsPreviewSendMenuOpen(!isPreviewSendMenuOpen)}
+                    className={`h-10 px-2.5 flex items-center justify-center transition-colors cursor-pointer ${
+                      isPreviewSendMenuOpen ? 'bg-slate-100 text-[#33077C]' : 'text-[#33077C] hover:bg-slate-100'
+                    }`}
+                    title="Send options (Gmail & WhatsApp)"
+                  >
+                    <MoreVertical className="w-4 h-4 stroke-[2.5]" />
+                  </button>
+                </div>
+
+                {isPreviewSendMenuOpen && (
+                  <>
+                    <div
+                      className="fixed inset-0 z-[99]"
+                      onClick={() => setIsPreviewSendMenuOpen(false)}
+                    />
+                    <div className="absolute top-12 right-0 w-52 bg-white rounded-2xl shadow-2xl border border-slate-100 p-2 z-[100] animate-in fade-in zoom-in-95 duration-100 text-left">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsPreviewSendMenuOpen(false);
+                          handleSendQuoteViaGmail(activeQuote);
+                        }}
+                        className="w-full flex items-center gap-3 px-3 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50 transition-colors rounded-xl cursor-pointer"
+                      >
+                        <div className="w-7 h-7 rounded-full bg-slate-100 flex items-center justify-center shrink-0 shadow-2xs">
+                          <GmailIcon className="w-4 h-4 shrink-0" />
+                        </div>
+                        <span className="font-semibold text-slate-800 text-[13px]">Send via Gmail</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsPreviewSendMenuOpen(false);
+                          handleSendQuoteViaWhatsApp(activeQuote);
+                        }}
+                        className="w-full flex items-center gap-3 px-3 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50 transition-colors rounded-xl cursor-pointer"
+                      >
+                        <div className="w-7 h-7 rounded-full bg-emerald-50 flex items-center justify-center shrink-0 shadow-2xs">
+                          {renderWhatsAppCircleIcon()}
+                        </div>
+                        <span className="font-semibold text-slate-800 text-[13px]">Send via WhatsApp</span>
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+
             <button
               type="button"
               disabled={isGeneratingPdf}
@@ -3186,7 +3333,7 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
                               } else {
                                 const rect = e.currentTarget.getBoundingClientRect();
                                 const spaceBelow = window.innerHeight - rect.bottom;
-                                const dropdownHeight = 230;
+                                const dropdownHeight = 275;
 
                                 if (spaceBelow < dropdownHeight && rect.top > dropdownHeight) {
                                   // Open upwards if not enough space below
@@ -3303,6 +3450,7 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
                 setOpenActionMenuId(null);
                 setActionDropdownPos(null);
                 setIsActionStatusSubmenuOpen(false);
+                setOpenSendMenuId(null);
                 handleDuplicateQuote(targetQuote);
               }}
               className="w-full flex items-center gap-3 px-2.5 py-2.5 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer group whitespace-nowrap"
@@ -3312,6 +3460,80 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
               </span>
               <span className="group-hover:text-slate-900 transition-colors text-[13px] whitespace-nowrap">Duplicate</span>
             </button>
+
+            {/* 3b. Send with Channels (Gmail & WhatsApp) */}
+            {isSuperAdmin && (
+              <div className="relative">
+                <div className="flex items-center justify-between rounded-xl hover:bg-slate-50 transition-colors group">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenActionMenuId(null);
+                      setActionDropdownPos(null);
+                      setIsActionStatusSubmenuOpen(false);
+                      setOpenSendMenuId(null);
+                      handleSendQuoteViaWhatsApp(targetQuote);
+                    }}
+                    className="flex-1 flex items-center gap-3 px-2.5 py-2.5 text-slate-800 cursor-pointer"
+                  >
+                    <div className="w-7 h-7 rounded-full bg-[#0EA5E9] text-white flex items-center justify-center shrink-0 shadow-xs">
+                      <Send className="w-3.5 h-3.5 stroke-[2.5]" />
+                    </div>
+                    <span className="font-semibold text-slate-800 text-[13px]">Send</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setOpenSendMenuId(openSendMenuId === targetQuote.id ? null : targetQuote.id);
+                    }}
+                    className={`p-1.5 mr-1.5 rounded-lg transition-all cursor-pointer ${
+                      openSendMenuId === targetQuote.id
+                        ? 'bg-[#33077C] text-white'
+                        : 'text-slate-400 hover:text-slate-700 hover:bg-slate-200/60'
+                    }`}
+                    title="Send options (Gmail & WhatsApp)"
+                  >
+                    <MoreVertical className="w-4 h-4 stroke-[2.5]" />
+                  </button>
+                </div>
+
+                {openSendMenuId === targetQuote.id && (
+                  <div className="mt-1 mb-1.5 p-1.5 bg-slate-50 rounded-xl border border-slate-200/80 shadow-inner space-y-1 animate-in fade-in duration-100">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpenActionMenuId(null);
+                        setActionDropdownPos(null);
+                        setIsActionStatusSubmenuOpen(false);
+                        setOpenSendMenuId(null);
+                        handleSendQuoteViaGmail(targetQuote);
+                      }}
+                      className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg hover:bg-white text-slate-700 text-xs font-semibold transition-all cursor-pointer shadow-2xs hover:shadow-xs"
+                    >
+                      <GmailIcon className="w-4 h-4 shrink-0" />
+                      <span>Send via Gmail</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpenActionMenuId(null);
+                        setActionDropdownPos(null);
+                        setIsActionStatusSubmenuOpen(false);
+                        setOpenSendMenuId(null);
+                        handleSendQuoteViaWhatsApp(targetQuote);
+                      }}
+                      className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg hover:bg-white text-slate-700 text-xs font-semibold transition-all cursor-pointer shadow-2xs hover:shadow-xs"
+                    >
+                      {renderWhatsAppCircleIcon()}
+                      <span>Send via WhatsApp</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* 4. Convert to Proforma */}
             {targetQuote.status !== 'DECLINED' && targetQuote.status !== 'EXPIRED' && (

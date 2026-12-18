@@ -58,6 +58,8 @@ export interface SubOrganizationApiItem {
   branchesCount?: number;
   membersCount?: number;
   logo?: string;
+  signature?: string;
+  signatureUrl?: string;
 }
 
 export interface SubOrganizationPagination {
@@ -140,6 +142,8 @@ export interface CreateSubOrganizationRequest {
   subOrganizationSupport?: boolean;
   subscriptionPlan?: string;
   logo?: string;
+  signature?: string;
+  signatureUrl?: string;
   status?: string;
   user?: {
     email?: string;
@@ -179,6 +183,8 @@ export interface UpdateSubOrganizationRequest {
   subOrganizationSupport?: boolean;
   subscriptionPlan?: string;
   logo?: string;
+  signature?: string;
+  signatureUrl?: string;
   status?: string;
   user?: {
     email?: string;

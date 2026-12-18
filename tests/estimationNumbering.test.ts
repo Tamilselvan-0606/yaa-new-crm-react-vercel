@@ -13,6 +13,7 @@ import {
   getNextPaymentInNumber,
   getNextPaymentOutNumber,
   getNextSalesReturnNumber,
+  resolveDocumentNumberPreview,
 } from '../src/utils/documentNumbering';
 
 describe('Document Sequential Numbering Across All Modules', () => {
@@ -187,6 +188,195 @@ describe('Document Sequential Numbering Across All Modules', () => {
     assert.equal(
       getNextSalesReturnNumber([{ returnNo: 'RET-2026-0004' }]),
       'RET-2026-0005'
+    );
+  });
+
+  it('14. Resolves new-format Estimation S.No. preview from Settings and ignores legacy year-scoped IDs', () => {
+    const mixedRecords = [
+      { quotationNo: 'EST-0001' },
+      { quotationNo: 'EST-2026-0012' },
+      { quotationNo: 'EST-2026-0011' },
+    ];
+    const legacyOnlyRecords = [
+      { quotationNo: 'EST-2026-0012' },
+      { quotationNo: 'EST-2026-0011' },
+    ];
+
+    // Prefers nextFormatted from GET /settings/numbering
+    assert.equal(
+      resolveDocumentNumberPreview({
+        numberingData: {
+          transactionPrefixes: {
+            estimation: {
+              prefix: 'EST-',
+              startingNumber: 1,
+              nextNumber: 2,
+              padWidth: 4,
+              nextFormatted: 'EST-0002',
+            },
+          },
+        },
+        moduleKey: 'estimation',
+        defaultPrefix: 'EST-',
+        defaultPadWidth: 4,
+        existingRecords: mixedRecords,
+        fieldKeys: ['quotationNo'],
+      }),
+      'EST-0002'
+    );
+
+    // Formats prefix + nextNumber + padWidth when nextFormatted is omitted
+    assert.equal(
+      resolveDocumentNumberPreview({
+        numberingData: {
+          transactionPrefixes: {
+            estimation: {
+              prefix: 'EST-',
+              startingNumber: 1,
+              nextNumber: 5,
+              padWidth: 4,
+            },
+          },
+        },
+        moduleKey: 'estimation',
+        defaultPrefix: 'EST-',
+        defaultPadWidth: 4,
+        existingRecords: mixedRecords,
+        fieldKeys: ['quotationNo'],
+      }),
+      'EST-0005'
+    );
+
+    // Fallback when Settings numbering has not loaded yet: increments new-format rows only
+    assert.equal(
+      resolveDocumentNumberPreview({
+        numberingData: null,
+        moduleKey: 'estimation',
+        defaultPrefix: 'EST-',
+        defaultPadWidth: 4,
+        existingRecords: mixedRecords,
+        fieldKeys: ['quotationNo'],
+      }),
+      'EST-0002'
+    );
+
+    // Fallback when only legacy EST-2026-xxxx rows exist: starts at EST-0001 instead of EST-2026-0013
+    assert.equal(
+      resolveDocumentNumberPreview({
+        numberingData: null,
+        moduleKey: 'estimation',
+        defaultPrefix: 'EST-',
+        defaultPadWidth: 4,
+        existingRecords: legacyOnlyRecords,
+        fieldKeys: ['quotationNo'],
+      }),
+      'EST-0001'
+    );
+  });
+
+  it('15. Resolves new-format previews with backend aliases across Sales Hub and Purchase modules', () => {
+    const backendNumbering = {
+      transactionPrefixes: {
+        proforma_invoice: { prefix: 'PI-', startingNumber: 1, nextNumber: 1, padWidth: 4, nextFormatted: 'PI-0001' },
+        sale_order: { prefix: 'SO-', startingNumber: 1, nextNumber: 3, padWidth: 4, nextFormatted: 'SO-0003' },
+        delivery_challan: { prefix: 'DC-', startingNumber: 1, nextNumber: 1, padWidth: 4, nextFormatted: 'DC-0001' },
+        sale_invoice: { prefix: 'INV-', startingNumber: 1, nextNumber: 42, padWidth: 4, nextFormatted: 'INV-0042' },
+        payment_in: { prefix: 'PIN-', startingNumber: 1, nextNumber: 1, padWidth: 4, nextFormatted: 'PIN-0001' },
+        sale_return: { prefix: 'SR-', startingNumber: 1, nextNumber: 2, padWidth: 4, nextFormatted: 'SR-0002' },
+        purchase_bill: { prefix: 'PB-', startingNumber: 1, nextNumber: 4, padWidth: 4, nextFormatted: 'PB-0004' },
+        purchase_return: { prefix: 'PR-', startingNumber: 1, nextNumber: 1, padWidth: 4, nextFormatted: 'PR-0001' },
+        payment_out: { prefix: 'POUT-', startingNumber: 1, nextNumber: 1, padWidth: 4, nextFormatted: 'POUT-0001' },
+      },
+    };
+
+    assert.equal(
+      resolveDocumentNumberPreview({
+        numberingData: backendNumbering,
+        moduleKey: 'proforma_invoice',
+        moduleAliases: ['proforma'],
+        defaultPrefix: 'PI-',
+        defaultPadWidth: 4,
+        existingRecords: [{ proformaNo: 'PI-2026-0004' }],
+        fieldKeys: ['proformaNo'],
+      }),
+      'PI-0001'
+    );
+
+    assert.equal(
+      resolveDocumentNumberPreview({
+        numberingData: backendNumbering,
+        moduleKey: 'sales_order',
+        moduleAliases: ['sale_order'],
+        defaultPrefix: 'SO-',
+        defaultPadWidth: 4,
+        existingRecords: [{ orderNo: 'SO-2026-0008' }],
+        fieldKeys: ['orderNo'],
+      }),
+      'SO-0003'
+    );
+
+    assert.equal(
+      resolveDocumentNumberPreview({
+        numberingData: backendNumbering,
+        moduleKey: 'sales_return',
+        moduleAliases: ['sale_return'],
+        defaultPrefix: 'SR-',
+        defaultPadWidth: 4,
+        existingRecords: [{ returnNo: 'RET-2026-0004' }],
+        fieldKeys: ['returnNo'],
+      }),
+      'SR-0002'
+    );
+
+    assert.equal(
+      resolveDocumentNumberPreview({
+        numberingData: backendNumbering,
+        moduleKey: 'payment_in',
+        moduleAliases: ['payment'],
+        defaultPrefix: 'PIN-',
+        defaultPadWidth: 4,
+        existingRecords: [{ receiptNo: 'REC-2026-0004' }],
+        fieldKeys: ['receiptNo'],
+      }),
+      'PIN-0001'
+    );
+
+    assert.equal(
+      resolveDocumentNumberPreview({
+        numberingData: backendNumbering,
+        moduleKey: 'purchase_bill',
+        moduleAliases: ['purchase_order'],
+        defaultPrefix: 'PB-',
+        defaultPadWidth: 4,
+        existingRecords: [{ purchaseNo: 'PO-2026-0009' }],
+        fieldKeys: ['purchaseNo', 'poNo'],
+      }),
+      'PB-0004'
+    );
+
+    assert.equal(
+      resolveDocumentNumberPreview({
+        numberingData: null,
+        moduleKey: 'purchase_request',
+        defaultPrefix: 'PR-',
+        defaultPadWidth: 4,
+        existingRecords: [{ requestNo: 'PR-2026-0007' }],
+        fieldKeys: ['requestNo'],
+      }),
+      'PR-0001'
+    );
+
+    assert.equal(
+      resolveDocumentNumberPreview({
+        numberingData: null,
+        moduleKey: 'payment_out',
+        moduleAliases: ['payment'],
+        defaultPrefix: 'POUT-',
+        defaultPadWidth: 4,
+        existingRecords: [{ paymentNo: 'PAY-2026-0010' }],
+        fieldKeys: ['paymentNo'],
+      }),
+      'POUT-0001'
     );
   });
 });

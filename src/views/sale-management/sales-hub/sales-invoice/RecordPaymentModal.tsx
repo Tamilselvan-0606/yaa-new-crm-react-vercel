@@ -10,6 +10,9 @@ import { FormError } from "../../../../components/common/FormError";
 import { DateInput } from "../../../../components/common/DateInput";
 import { type FieldErrors, fieldAttr } from "../../../../utils/formValidation";
 import { FormLabel, FORM_INPUT_CLS } from "../../utils/formUtils";
+import { PaymentModeSelect } from "../../../../components/common/PaymentModeSelect";
+import { SALES_SPLIT_PAYMENT_METHODS } from "../../../../utils/splitPayments";
+import type { OrganizationBankOption } from "../../../../hooks/useOrganizationBanks";
 
 interface RecordPaymentModalProps {
   sale: SaleTransaction | null;
@@ -31,6 +34,8 @@ interface RecordPaymentModalProps {
   onDateChange: (isoDate: string) => void;
   onNotesChange: (notes: string) => void;
   onViewInvoice: () => void;
+  bankOptions?: OrganizationBankOption[];
+  onAddBankForSplit?: (index: number) => void;
 }
 
 /** "Add Payment" dialog: single or split payments recorded against an invoice. */
@@ -50,6 +55,8 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
   onDateChange,
   onNotesChange,
   onViewInvoice,
+  bankOptions = [],
+  onAddBankForSplit,
 }) => {
   if (!selectedSale) return null;
   return (
@@ -122,28 +129,22 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
                     className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 p-2.5 sm:p-0 bg-slate-50 sm:bg-transparent rounded-lg border border-slate-200/80 sm:border-0"
                   >
                     {/* Method Select */}
-                    <div className="w-full sm:w-40 shrink-0">
-                      <select
-                        {...fieldAttr(`payment.${sIdx}.method`)}
+                    <div className="w-full sm:w-44 shrink-0" {...fieldAttr(`payment.${sIdx}.method`)}>
+                      <PaymentModeSelect
                         value={split.method}
-                        onChange={(e) =>
-                          onSplitChange(
-                            sIdx,
-                            "method",
-                            e.target.value,
-                          )
+                        onChange={(val) =>
+                          onSplitChange(sIdx, "method", val)
                         }
-                        className="w-full h-10 px-3 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] focus:ring-2 focus:ring-[#4309A2]/10 rounded-lg text-xs sm:text-[13px] font-medium text-slate-700 outline-none transition-all cursor-pointer shadow-2xs"
-                      >
-                        <option value="Bank Transfer">Bank Transfer</option>
-                        <option value="Cash">Cash</option>
-                        <option value="UPI">UPI</option>
-                        <option value="Card">Card</option>
-                        <option value="Cheque">Cheque</option>
-                        <option value="Online Payment">
-                          Online Payment
-                        </option>
-                      </select>
+                        baseMethods={SALES_SPLIT_PAYMENT_METHODS}
+                        bankOptions={bankOptions}
+                        onAddBank={
+                          onAddBankForSplit
+                            ? () => onAddBankForSplit(sIdx)
+                            : undefined
+                        }
+                        size="md"
+                        ariaLabel="Payment method"
+                      />
                       <FormError
                         message={
                           paymentFormErrors[`payment.${sIdx}.method`]

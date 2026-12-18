@@ -1,4 +1,4 @@
-import { hasRealBatchNo } from '../../../api/commerce/stockApi';
+import { hasRealBatchNo } from "../../../api/commerce/stockApi";
 import {
   CommonTableHead,
   CommonTableTh,
@@ -11,6 +11,7 @@ import React, {
   useLayoutEffect,
   useCallback,
 } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Package,
   Plus,
@@ -59,7 +60,6 @@ import { fetchAllReportRows, runReport } from "../../../utils/reportData";
 import { SaleActionDropdown } from "../utils/SaleActionDropdown";
 import { useStatusConfirm } from "../utils/useStatusConfirm";
 import { BATCH_PREFIX, cleanBatchNo } from "../utils/textUtils";
-import { BatchPrefixInput } from "../utils/BatchPrefixInput";
 import { DeleteConfirmationModal } from "../../../components/common/DeleteConfirmationModal";
 import {
   baseClient,
@@ -88,18 +88,31 @@ import {
   FORM_INPUT_CLS,
   FORM_INPUT_ERROR_CLS,
   FORM_SELECT_CLS,
+  FORM_SELECT_ERROR_CLS,
   FORM_TEXTAREA_CLS,
   handleNonNegativeKeyDown,
 } from "../utils/formUtils";
 import { IMAGE_FILE_ACCEPT, validateImageFile } from "../utils/imageUpload";
 import { AddCategoryModal } from "./AddCategoryModal";
 import { AddSubcategoryModal } from "./AddSubcategoryModal";
-import { ItemSettingsModal, useItemSettings } from "./ItemSettingsModal";
+import { useItemSettings } from "./ItemSettingsModal";
+import { useSaleTaxConfig } from "../../../hooks/useSaleTaxConfig";
+import { buildProductTaxSelectOptions } from "../../../api/platform/taxSettingsHelpers";
+import { MrpPricingCard } from "./MrpPricingCard";
+import { ItemDynamicSettingsFields } from "./ItemDynamicSettingsFields";
+import {
+  buildSanitizedMrpMeta,
+  createMrpFieldHandlers,
+  loadProductMrpMeta,
+  saveProductMrpMeta,
+  validateItemCustomFields,
+} from "./mrpPricingUtils";
 import { FormError } from "../../../components/common/FormError";
 import {
   useSubmitGuard,
   collectErrors,
   checkRequiredSelection,
+  checkIncludedTaxRateRequirement,
   checkMoney,
   checkNotGreaterThan,
   checkPercent,
@@ -109,6 +122,7 @@ import {
   extractApiFieldErrors,
   getApiErrorMessage,
 } from "../../../utils/formValidation";
+import { normalizeKnownBackendMessage } from "../../../utils/apiErrorMessage";
 
 // Standard Industry Master Units (empty - units strictly loaded from live API)
 export const DEFAULT_COMMERCE_UNITS: Array<{
@@ -134,6 +148,10 @@ export interface ProductFormValues {
   category: string;
   subcategory?: string;
   itemImage: string;
+  mrp?: string | number;
+  discOnMrpForSale?: string | number;
+  discOnMrpForWholesale?: string | number;
+  calculateTaxOnMrp?: boolean;
   salePrice: string | number;
   salePriceTaxType: "Excluded" | "Included";
   discountValue: string | number;
@@ -154,6 +172,13 @@ export interface ProductFormValues {
   batchNo?: string;
   mfgDate?: string;
   expDate?: string;
+  modelNo?: string;
+  size?: string;
+  batchMrp?: string | number;
+  serialNo?: string;
+  manufacturingCost?: string | number;
+  rawMaterialNotes?: string;
+  customFieldValues?: Record<string, string>;
 }
 
 /** Formats API tax type ("Included" / "Excluded") for UI display ("With Tax" / "Without Tax"). */
@@ -172,6 +197,10 @@ export const defaultProductFormValues: ProductFormValues = {
   category: "",
   subcategory: "",
   itemImage: "",
+  mrp: "",
+  discOnMrpForSale: "",
+  discOnMrpForWholesale: "",
+  calculateTaxOnMrp: true,
   salePrice: "",
   salePriceTaxType: "Excluded",
   discountValue: "",
@@ -192,6 +221,13 @@ export const defaultProductFormValues: ProductFormValues = {
   batchNo: BATCH_PREFIX,
   mfgDate: "",
   expDate: "",
+  modelNo: "",
+  size: "",
+  batchMrp: "",
+  serialNo: "",
+  manufacturingCost: "",
+  rawMaterialNotes: "",
+  customFieldValues: {},
 };
 
 export interface ProductItem {
@@ -246,17 +282,6 @@ export interface ProductItem {
 
   status: "Active" | "Inactive";
 }
-
-const TAX_RATE_OPTIONS = [
-  { label: "None", value: "None" },
-  { label: "Exempted", value: "Exempted" },
-  { label: "GST @ 0%", value: "GST @ 0%" },
-  { label: "GST @ 0.25%", value: "GST @ 0.25%" },
-  { label: "GST @ 3%", value: "GST @ 3%" },
-  { label: "GST @ 5%", value: "GST @ 5%" },
-  { label: "GST @ 18%", value: "GST @ 18%" },
-  { label: "GST @ 40%", value: "GST @ 40%" },
-];
 
 // =========================================================================
 // PRODUCT THUMBNAIL WITH RESILIENT FALLBACK COMPONENT
@@ -646,7 +671,10 @@ export const UnitSelectField: React.FC<UnitSelectProps> = ({
 
   useEffect(() => {
     const handleOutside = (e: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+      if (
+        dropdownRef.current &&
+        !dropdownRef.current.contains(e.target as Node)
+      ) {
         setIsOpen(false);
       }
     };
@@ -956,10 +984,13 @@ export const SubcategorySelectField: React.FC<SubcategorySelectProps> = ({
 };
 
 export const InventoryProductsView: React.FC = () => {
+  const navigate = useNavigate();
   // Categories List State (dynamically populated via commerce category API)
   const [categories, setCategories] = useState<string[]>([]);
   // Categories with their ids (the AI suggests an id of an existing category; the form itself works with names).
-  const [masterCategories, setMasterCategories] = useState<{ id: string; name: string }[]>([]);
+  const [masterCategories, setMasterCategories] = useState<
+    { id: string; name: string }[]
+  >([]);
   // "Suggested by AI: …" notice, shown until the modal closes.
 
   // Master Subcategories List State (dynamically populated via commerce subcategory master API)
@@ -1073,13 +1104,19 @@ export const InventoryProductsView: React.FC = () => {
         itemType?: string;
         status?: string;
         page?: number;
-      }
+      },
     ) => {
       const targetPage = overrides?.page ?? page;
-      const targetSearch = overrides?.search !== undefined ? overrides.search : appliedSearch;
-      const targetCategory = overrides?.category !== undefined ? overrides.category : appliedCategory;
-      const targetType = overrides?.itemType !== undefined ? overrides.itemType : appliedType;
-      const targetStatus = overrides?.status !== undefined ? overrides.status : appliedStatus;
+      const targetSearch =
+        overrides?.search !== undefined ? overrides.search : appliedSearch;
+      const targetCategory =
+        overrides?.category !== undefined
+          ? overrides.category
+          : appliedCategory;
+      const targetType =
+        overrides?.itemType !== undefined ? overrides.itemType : appliedType;
+      const targetStatus =
+        overrides?.status !== undefined ? overrides.status : appliedStatus;
       const fetchKey = `${targetPage}_${pageSize}_${targetSearch.trim()}_${targetCategory}_${targetType}_${targetStatus}`;
 
       // Skip redundant re-fetching of identical parameters
@@ -1163,7 +1200,9 @@ export const InventoryProductsView: React.FC = () => {
   /**
    * Fetch live categories to populate dropdowns in Add/Edit modal and filter (strictly on-demand)
    */
-  const [inactiveCategoryNames, setInactiveCategoryNames] = useState<string[]>([]);
+  const [inactiveCategoryNames, setInactiveCategoryNames] = useState<string[]>(
+    [],
+  );
   const fetchLiveCategories = useCallback(async () => {
     if (isFetchingCategoriesRef.current) return;
     isFetchingCategoriesRef.current = true;
@@ -1175,12 +1214,18 @@ export const InventoryProductsView: React.FC = () => {
       if (res?.success && Array.isArray(res.data) && res.data.length > 0) {
         setMasterCategories(
           res.data
-            .map((c) => ({ id: c.id, name: (c.categoryName || c.name || "").trim() }))
+            .map((c) => ({
+              id: c.id,
+              name: (c.categoryName || c.name || "").trim(),
+            }))
             .filter((c) => c.id && c.name),
         );
         setInactiveCategoryNames(
           res.data
-            .filter((c) => String((c as any).status || "").toLowerCase() === "inactive")
+            .filter(
+              (c) =>
+                String((c as any).status || "").toLowerCase() === "inactive",
+            )
             .map((c) => (c.categoryName || c.name || "").trim()),
         );
         const catNames = res.data
@@ -1459,16 +1504,16 @@ export const InventoryProductsView: React.FC = () => {
         setApiUnits(list);
         const currentVals = getValues();
         if (!currentVals.baseUnitId && currentVals.unit) {
-          const matched =
-            list.find(
-              (u) =>
-                (currentVals.unit &&
-                  (u.shortCode?.toUpperCase() === currentVals.unit.toUpperCase() ||
-                    u.name?.toUpperCase() === currentVals.unit.toUpperCase())),
-            );
+          const matched = list.find(
+            (u) =>
+              currentVals.unit &&
+              (u.shortCode?.toUpperCase() === currentVals.unit.toUpperCase() ||
+                u.name?.toUpperCase() === currentVals.unit.toUpperCase()),
+          );
           if (matched) {
             setValue("baseUnitId", matched.id);
-            if (!currentVals.unit) setValue("unit", matched.shortCode || matched.name);
+            if (!currentVals.unit)
+              setValue("unit", matched.shortCode || matched.name);
             setSelectedBaseUnit(formatUnitOption(matched));
           }
         }
@@ -1648,14 +1693,31 @@ export const InventoryProductsView: React.FC = () => {
 
   // Image Upload reference & reactive local state
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const taxRateContainerRef = useRef<HTMLDivElement>(null);
   const [itemImageState, setItemImageState] = useState<string>("");
   const [isUploadingImage, setIsUploadingImage] = useState<boolean>(false);
   // Modal States for Add Category, Add Subcategory, and Item Settings
   const [isAddCategoryModalOpen, setIsAddCategoryModalOpen] = useState(false);
   const [isAddSubcategoryModalOpen, setIsAddSubcategoryModalOpen] =
     useState(false);
-  const [itemSettings, setItemSettings] = useItemSettings();
-  const [isItemSettingsOpen, setIsItemSettingsOpen] = useState(false);
+  const [rawItemSettings] = useItemSettings();
+  const {
+    taxRates,
+    enableGst,
+    enableHsnSac,
+    isLoaded: isTaxConfigLoaded,
+  } = useSaleTaxConfig();
+  const itemSettings = useMemo(
+    () => ({
+      ...rawItemSettings,
+      itemWiseTax: Boolean(rawItemSettings.itemWiseTax && enableGst),
+      hsnSacCode: Boolean(rawItemSettings.hsnSacCode && enableHsnSac),
+    }),
+    [rawItemSettings, enableGst, enableHsnSac],
+  );
+  const [customFieldErrors, setCustomFieldErrors] = useState<
+    Record<string, string>
+  >({});
 
   // React Hook Form instance for Add / Edit Item Modal
   const {
@@ -1793,8 +1855,7 @@ export const InventoryProductsView: React.FC = () => {
     setValue,
   ]);
 
-  useEffect(() => {
-  }, [isModalOpen]);
+  useEffect(() => {}, [isModalOpen]);
 
   const handleOpenAddModal = (
     defaultType?: "Product" | "Service" | React.MouseEvent,
@@ -1818,13 +1879,16 @@ export const InventoryProductsView: React.FC = () => {
       itemType: type as "Product" | "Service",
       productCode: "", // generated by the server on save
       description: "",
-      unit: defaultUnitObj ? defaultUnitObj.shortCode || defaultUnitObj.name : "",
+      unit: defaultUnitObj
+        ? defaultUnitObj.shortCode || defaultUnitObj.name
+        : "",
       baseUnitId: defaultUnitObj?.id,
       secondaryUnitId: undefined,
       secondaryUnit: undefined,
       category: "",
       subcategory: "",
       itemImage: "",
+      calculateTaxOnMrp: Boolean(itemSettings.calculateTaxOnMrp),
     });
     setIsModalOpen(true);
   };
@@ -1878,6 +1942,8 @@ export const InventoryProductsView: React.FC = () => {
     const resolvedImg = cachedImg || currentImg;
     setItemImageState(resolvedImg);
 
+    const savedMrpMeta = loadProductMrpMeta(prod.id, prod.productCode);
+
     reset({
       itemType: prod.itemType,
       productCode: prod.productCode,
@@ -1903,6 +1969,12 @@ export const InventoryProductsView: React.FC = () => {
       category: prod.category || "",
       subcategory: prod.subcategory || "",
       itemImage: resolvedImg,
+      mrp: savedMrpMeta?.mrp ?? "",
+      discOnMrpForSale: savedMrpMeta?.discOnMrpForSale ?? "",
+      discOnMrpForWholesale: savedMrpMeta?.discOnMrpForWholesale ?? "",
+      calculateTaxOnMrp:
+        savedMrpMeta?.calculateTaxOnMrp ??
+        Boolean(itemSettings.calculateTaxOnMrp),
       salePrice: prod.salePrice || "",
       salePriceTaxType: prod.salePriceTaxType || "Excluded",
       discountValue: prod.discountValue || "",
@@ -1926,6 +1998,13 @@ export const InventoryProductsView: React.FC = () => {
       batchNo: prod.batchNo || "",
       mfgDate: prod.mfgDate || "",
       expDate: prod.expDate || "",
+      modelNo: savedMrpMeta?.modelNo ?? "",
+      size: savedMrpMeta?.size ?? "",
+      batchMrp: savedMrpMeta?.batchMrp ?? "",
+      serialNo: savedMrpMeta?.serialNo ?? "",
+      manufacturingCost: savedMrpMeta?.manufacturingCost ?? "",
+      rawMaterialNotes: savedMrpMeta?.rawMaterialNotes ?? "",
+      customFieldValues: savedMrpMeta?.customFieldValues || {},
     });
     setIsModalOpen(true);
   };
@@ -2044,7 +2123,8 @@ export const InventoryProductsView: React.FC = () => {
     const checks: Array<[string, string | null]> = [
       [
         "unit",
-        itemSettings.itemUnits && (!(data.unit || "").trim() || data.unit === "None")
+        itemSettings.itemUnits &&
+        (!(data.unit || "").trim() || data.unit === "None")
           ? "Please select a unit."
           : null,
       ],
@@ -2075,7 +2155,7 @@ export const InventoryProductsView: React.FC = () => {
           optional: true,
         }),
       ],
-      ["discountValue", discountErr],
+      ["discountValue", itemSettings.itemWiseDiscount ? discountErr : null],
       [
         "purchasePrice",
         checkMoney(data.purchasePrice, "purchase price", {
@@ -2090,31 +2170,50 @@ export const InventoryProductsView: React.FC = () => {
           ),
       ],
       [
-        "atPrice",
-        checkMoney(data.atPrice, "stock valuation price", {
-          allowZero: true,
-          optional: true,
+        "taxRate",
+        checkIncludedTaxRateRequirement({
+          itemWiseTax: itemSettings.itemWiseTax,
+          taxRate: data.taxRate,
+          salePriceTaxType: data.salePriceTaxType,
+          hasWholesale: Boolean(itemSettings.wholesalePrice && data.hasWholesale),
+          wholesaleTaxType: data.wholesaleTaxType,
+          purchasePriceTaxType: data.purchasePriceTaxType,
         }),
+      ],
+      [
+        "atPrice",
+        itemSettings.stockMaintenance
+          ? checkMoney(data.atPrice, "stock valuation price", {
+              allowZero: true,
+              optional: true,
+            })
+          : null,
       ],
       [
         "minStockAlert",
-        checkNumber(data.minStockAlert, "minimum stock level", {
-          allowZero: true,
-          optional: true,
-          maxDecimals: 0,
-        }),
+        itemSettings.stockMaintenance
+          ? checkNumber(data.minStockAlert, "minimum stock level", {
+              allowZero: true,
+              optional: true,
+              maxDecimals: itemSettings.quantityDecimalPlaces,
+            })
+          : null,
       ],
       [
         "expDate",
-        checkDateAfter(
-          data.expDate,
-          data.mfgDate,
-          "expiry date",
-          "manufacturing date",
-        ),
+        itemSettings.stockMaintenance &&
+        itemSettings.expDateEnabled &&
+        itemSettings.mfgDateEnabled
+          ? checkDateAfter(
+              data.expDate,
+              data.mfgDate,
+              "expiry date",
+              "manufacturing date",
+            )
+          : null,
       ],
     ];
-    if (data.hasWholesale) {
+    if (data.hasWholesale && itemSettings.wholesalePrice) {
       checks.push(
         [
           "wholesalePrice",
@@ -2134,7 +2233,7 @@ export const InventoryProductsView: React.FC = () => {
           checkNumber(data.minWholesaleQty, "minimum wholesale quantity", {
             allowZero: true,
             optional: true,
-            maxDecimals: 0,
+            maxDecimals: itemSettings.quantityDecimalPlaces,
           }),
         ],
       );
@@ -2150,6 +2249,7 @@ export const InventoryProductsView: React.FC = () => {
     "salePrice",
     "discountValue",
     "purchasePrice",
+    "taxRate",
     "openingStock",
     "atPrice",
     "minStockAlert",
@@ -2205,6 +2305,12 @@ export const InventoryProductsView: React.FC = () => {
     formData.minWholesaleQty,
     formData.hasWholesale,
     formData.purchasePrice,
+    formData.salePriceTaxType,
+    formData.wholesaleTaxType,
+    formData.purchasePriceTaxType,
+    formData.taxRate,
+    itemSettings.itemWiseTax,
+    itemSettings.wholesalePrice,
     formData.atPrice,
     formData.minStockAlert,
     formData.mfgDate,
@@ -2215,9 +2321,23 @@ export const InventoryProductsView: React.FC = () => {
   useEffect(() => {
     if (!isModalOpen) {
       clearErrors();
+      setCustomFieldErrors({});
       setImageFileError(null);
     }
   }, [isModalOpen, clearErrors]);
+
+  useLayoutEffect(() => {
+    if (!isModalOpen || !isSubmitted) return;
+    setCustomFieldErrors(
+      validateItemCustomFields(getValues("customFieldValues"), itemSettings),
+    );
+  }, [
+    isModalOpen,
+    isSubmitted,
+    formData.customFieldValues,
+    itemSettings,
+    getValues,
+  ]);
 
   // Unit dialog starts clean every time it opens or closes
   useEffect(() => {
@@ -2235,6 +2355,15 @@ export const InventoryProductsView: React.FC = () => {
           message: extra[k],
         });
     });
+    setCustomFieldErrors(
+      validateItemCustomFields(getValues("customFieldValues"), itemSettings),
+    );
+    if (extra.taxRate && taxRateContainerRef.current) {
+      taxRateContainerRef.current.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      });
+    }
   };
 
   const handleSaveItem = (
@@ -2244,13 +2373,27 @@ export const InventoryProductsView: React.FC = () => {
     saveGuard.runOnce(async () => {
       const data = formValuesParam || getValues();
       const validationErrors = validateProductForm(data);
-      if (Object.keys(validationErrors).length > 0) {
+      const cfValidationErrors = validateItemCustomFields(
+        data.customFieldValues,
+        itemSettings,
+      );
+      setCustomFieldErrors(cfValidationErrors);
+      if (
+        Object.keys(validationErrors).length > 0 ||
+        Object.keys(cfValidationErrors).length > 0
+      ) {
         Object.keys(validationErrors).forEach((k) =>
           setError(k as keyof ProductFormValues, {
             type: "manual",
             message: validationErrors[k],
           }),
         );
+        if (validationErrors.taxRate && taxRateContainerRef.current) {
+          taxRateContainerRef.current.scrollIntoView({
+            behavior: "smooth",
+            block: "center",
+          });
+        }
         return;
       }
       if (
@@ -2265,19 +2408,34 @@ export const InventoryProductsView: React.FC = () => {
         return;
       }
       let saveSucceeded = false;
-      // Map backend field errors onto the form; fall back to a toast for anything else.
+      // Map backend field errors onto the form; fall back to a toast for anything else or unmounted fields.
       const reportSaveError = (apiErr: any, fallback: string) => {
         const apiFields = extractApiFieldErrors(apiErr);
         let mappedAny = false;
+        let hasTaxRateError = false;
         for (const [k, v] of Object.entries(apiFields)) {
           const field = k === "name" ? "productName" : k;
+          if (field === "taxRate" && !itemSettings.itemWiseTax) {
+            setError("root", { type: "server", message: v });
+            hasTaxRateError = true;
+            continue;
+          }
           if (field in defaultProductFormValues) {
             setError(field as keyof ProductFormValues, {
               type: "server",
               message: v,
             });
             mappedAny = true;
+            if (field === "taxRate") hasTaxRateError = true;
           }
+        }
+        if (hasTaxRateError) {
+          taxRateContainerRef.current?.scrollIntoView({
+            behavior: "smooth",
+            block: "center",
+          });
+          toast.error(apiFields.taxRate || getApiErrorMessage(apiErr, fallback));
+          return;
         }
         // Backend field errors are shown inline; anything else is an API error toast.
         if (!mappedAny) toast.error(getApiErrorMessage(apiErr, fallback));
@@ -2363,7 +2521,9 @@ export const InventoryProductsView: React.FC = () => {
             u.id === effUnit ||
             u.shortCode?.toUpperCase() === effUnit.toUpperCase() ||
             u.name?.toUpperCase() === effUnit.toUpperCase() ||
-            formatUnitOption(u).toUpperCase().includes(`(${effUnit.toUpperCase()})`),
+            formatUnitOption(u)
+              .toUpperCase()
+              .includes(`(${effUnit.toUpperCase()})`),
         );
         if (matched) {
           effBaseUnitId = matched.id;
@@ -2377,13 +2537,26 @@ export const InventoryProductsView: React.FC = () => {
         }
       }
 
-      payload.unit = effUnit;
-      if (effBaseUnitId) payload.baseUnitId = effBaseUnitId;
-      if (data.secondaryUnitId) payload.secondaryUnitId = data.secondaryUnitId;
-      if (data.category && data.category.trim())
-        payload.category = data.category.trim();
-      if (data.subcategory && data.subcategory.trim())
-        payload.subcategory = data.subcategory.trim();
+      if (itemSettings.itemUnits) {
+        payload.unit = effUnit;
+        if (effBaseUnitId) payload.baseUnitId = effBaseUnitId;
+        if (data.secondaryUnitId)
+          payload.secondaryUnitId = data.secondaryUnitId;
+      } else {
+        payload.unit = effUnit || "PCS";
+      }
+      if (itemSettings.itemCategory) {
+        if (data.category && data.category.trim())
+          payload.category = data.category.trim();
+        if (data.subcategory && data.subcategory.trim())
+          payload.subcategory = data.subcategory.trim();
+      }
+      if (!itemSettings.hsnSacCode) {
+        delete payload.hsnCode;
+      }
+      if (!itemSettings.description) {
+        delete payload.description;
+      }
 
       const effImg = finalImageUrl || imageBase64Data;
       if (effImg && effImg.trim()) {
@@ -2394,11 +2567,12 @@ export const InventoryProductsView: React.FC = () => {
 
       if (data.salePrice !== "" && data.salePrice !== undefined) {
         payload.salePrice = Number(data.salePrice) || 0;
-        if (data.salePriceTaxType)
+        if (itemSettings.itemWiseTax && data.salePriceTaxType)
           payload.salePriceTaxType = data.salePriceTaxType;
       }
 
       if (
+        itemSettings.itemWiseDiscount &&
         data.discountValue !== "" &&
         data.discountValue !== undefined &&
         Number(data.discountValue) > 0
@@ -2407,12 +2581,12 @@ export const InventoryProductsView: React.FC = () => {
         if (data.discountType) payload.discountType = data.discountType;
       }
 
-      if (data.hasWholesale) {
+      if (itemSettings.wholesalePrice && data.hasWholesale) {
         payload.hasWholesale = true;
         if (data.wholesalePrice !== "" && data.wholesalePrice !== undefined) {
           payload.wholesalePrice = Number(data.wholesalePrice) || 0;
         }
-        if (data.wholesaleTaxType)
+        if (itemSettings.itemWiseTax && data.wholesaleTaxType)
           payload.wholesaleTaxType = data.wholesaleTaxType;
         if (data.minWholesaleQty !== "" && data.minWholesaleQty !== undefined) {
           payload.minWholesaleQty = Number(data.minWholesaleQty) || 0;
@@ -2421,43 +2595,54 @@ export const InventoryProductsView: React.FC = () => {
 
       if (data.purchasePrice !== "" && data.purchasePrice !== undefined) {
         payload.purchasePrice = Number(data.purchasePrice) || 0;
-        if (data.purchasePriceTaxType)
+        if (itemSettings.itemWiseTax && data.purchasePriceTaxType)
           payload.purchasePriceTaxType = data.purchasePriceTaxType;
       }
 
-      if (data.taxRate && data.taxRate !== "None" && data.taxRate.trim()) {
+      if (
+        itemSettings.itemWiseTax &&
+        data.taxRate &&
+        data.taxRate !== "None" &&
+        data.taxRate.trim()
+      ) {
         payload.taxRate = data.taxRate;
       }
 
-      if (data.openingStock !== "" && data.openingStock !== undefined) {
-        payload.openingStock = Number(data.openingStock) || 0;
-        if (data.atPrice !== "" && data.atPrice !== undefined) {
-          payload.atPrice = Number(data.atPrice) || 0;
+      if (itemSettings.stockMaintenance) {
+        if (data.openingStock !== "" && data.openingStock !== undefined) {
+          payload.openingStock = Number(data.openingStock) || 0;
+          if (data.atPrice !== "" && data.atPrice !== undefined) {
+            payload.atPrice = Number(data.atPrice) || 0;
+          }
+          if (data.asOfDate) payload.asOfDate = data.asOfDate;
         }
-        if (data.asOfDate) payload.asOfDate = data.asOfDate;
-      }
 
-      if (
-        data.minStockAlert !== "" &&
-        data.minStockAlert !== undefined &&
-        Number(data.minStockAlert) > 0
-      ) {
-        payload.minStockAlert = Number(data.minStockAlert);
-      }
+        if (
+          data.minStockAlert !== "" &&
+          data.minStockAlert !== undefined &&
+          Number(data.minStockAlert) > 0
+        ) {
+          payload.minStockAlert = Number(data.minStockAlert);
+        }
 
-      if (data.location && data.location.trim()) {
-        payload.location = data.location.trim();
-      }
+        if (data.location && data.location.trim()) {
+          payload.location = data.location.trim();
+        }
 
-      const hasBatch = Boolean(data.isBatchTracking || cleanBatchNo(data.batchNo));
-      if (hasBatch) {
-        payload.isBatchTracking = true;
-        if (cleanBatchNo(data.batchNo))
-          payload.batchNo = cleanBatchNo(data.batchNo);
-        if (data.mfgDate && data.mfgDate.trim())
-          payload.mfgDate = data.mfgDate.trim();
-        if (data.expDate && data.expDate.trim())
-          payload.expDate = data.expDate.trim();
+        const batchVal = itemSettings.batchNoEnabled
+          ? cleanBatchNo(data.batchNo)
+          : "";
+        const mfgVal = itemSettings.mfgDateEnabled ? data.mfgDate?.trim() : "";
+        const expVal = itemSettings.expDateEnabled ? data.expDate?.trim() : "";
+        const hasBatch = Boolean(
+          data.isBatchTracking || batchVal || mfgVal || expVal,
+        );
+        if (hasBatch && (batchVal || mfgVal || expVal)) {
+          payload.isBatchTracking = true;
+          if (batchVal) payload.batchNo = batchVal;
+          if (mfgVal) payload.mfgDate = mfgVal;
+          if (expVal) payload.expDate = expVal;
+        }
       }
 
       if (finalStatus) payload.status = finalStatus;
@@ -2502,6 +2687,23 @@ export const InventoryProductsView: React.FC = () => {
                 if (res.data.itemImage)
                   saveProductImageToCache(res.data.itemImage, effBase64);
               }
+              const existingMeta = loadProductMrpMeta(
+                editingProduct.id,
+                finalCode,
+                res.data.id,
+                res.data.productCode,
+                res.data.sku,
+              );
+              saveProductMrpMeta(
+                [
+                  editingProduct.id,
+                  finalCode,
+                  res.data.id,
+                  res.data.productCode,
+                  res.data.sku,
+                ],
+                buildSanitizedMrpMeta(data, itemSettings, existingMeta),
+              );
 
               setProducts((prev) =>
                 prev.map((p) =>
@@ -2569,6 +2771,10 @@ export const InventoryProductsView: React.FC = () => {
                 if (res.data.itemImage)
                   saveProductImageToCache(res.data.itemImage, effBase64);
               }
+              saveProductMrpMeta(
+                [res.data.id, res.data.productCode, res.data.sku, finalCode],
+                buildSanitizedMrpMeta(data, itemSettings),
+              );
 
               setProducts((prev) => [
                 {
@@ -2983,6 +3189,16 @@ export const InventoryProductsView: React.FC = () => {
           optional: true,
         }),
       );
+      addRowError(
+        row.id,
+        "taxRate",
+        checkIncludedTaxRateRequirement({
+          itemWiseTax: itemSettings.itemWiseTax,
+          taxRate: it.taxRate,
+          salePriceTaxType: it.salePriceTaxType || "Excluded",
+          purchasePriceTaxType: it.purchasePriceTaxType || "Excluded",
+        }),
+      );
       if (!rawBlank(it.discountValue)) {
         if ((it.discountType || "Percentage") === "Percentage") {
           addRowError(
@@ -3113,17 +3329,34 @@ export const InventoryProductsView: React.FC = () => {
           > = {};
           failedList.forEach((f: any) => {
             const firstErr = f.errors?.[0];
+            const firstMsg =
+              normalizeKnownBackendMessage(
+                firstErr?.message,
+                errData?.error?.code,
+                firstErr?.field,
+              ) ||
+              firstErr?.message ||
+              "Validation error";
             errorsMap[f.id] = {
               productCode: f.productCode || f.id,
               field: firstErr?.field || "discountValue",
-              message: firstErr?.message || "Validation error",
+              message: firstMsg,
             };
           });
           setBulkRowErrors(errorsMap);
           setBulkTab("Pricing");
           const errorDetails = failedList
             .map((f: any) => {
-              const itemMsg = f.errors?.map((e: any) => e.message).join(", ");
+              const itemMsg = f.errors
+                ?.map(
+                  (e: any) =>
+                    normalizeKnownBackendMessage(
+                      e.message,
+                      errData?.error?.code,
+                      e.field,
+                    ) || e.message,
+                )
+                .join(", ");
               return `${f.productCode || f.id}: ${itemMsg || "Validation error"}`;
             })
             .join("; ");
@@ -3266,7 +3499,10 @@ export const InventoryProductsView: React.FC = () => {
     );
   };
 
-  const fetchProductReportPage = async (reportPage: number, reportPageSize: number) => {
+  const fetchProductReportPage = async (
+    reportPage: number,
+    reportPageSize: number,
+  ) => {
     const res = await productApi.getProducts({
       page_no: reportPage,
       page_size: reportPageSize,
@@ -3356,7 +3592,7 @@ export const InventoryProductsView: React.FC = () => {
       filename: `Inventory_Products_Report_${new Date().toISOString().split("T")[0]}`,
       sheetName: "Products",
       title: "YAA CREATIONS CRM - PRODUCTS INVENTORY",
-      subtitle: `Total Items: ${filteredProducts.length} | Generated: ${new Date().toLocaleDateString('en-GB')}`,
+      subtitle: `Total Items: ${filteredProducts.length} | Generated: ${new Date().toLocaleDateString("en-GB")}`,
       columns: [
         { header: "#", key: "sNo", align: "center", width: 8 },
         { header: "Type", key: "itemType", align: "center", width: 12 },
@@ -3507,6 +3743,7 @@ export const InventoryProductsView: React.FC = () => {
           <Button
             variant="secondary"
             size="md"
+            disabled={!itemSettings.enableItem}
             className="flex-1 sm:flex-initial justify-center"
             onClick={() => setIsBulkUploadOpen(true)}
             icon={<Upload className="w-4 h-4 text-[#33077C]" />}
@@ -3523,8 +3760,9 @@ export const InventoryProductsView: React.FC = () => {
               {/* Left Button: + Add Item */}
               <button
                 type="button"
+                disabled={!itemSettings.enableItem}
                 onClick={handleOpenAddModal}
-                className="h-10 sm:h-11 px-4 sm:px-5 flex-1 sm:flex-initial flex items-center justify-center gap-2 text-xs sm:text-sm font-bold text-white transition-colors cursor-pointer select-none rounded-l-xl whitespace-nowrap shrink-0"
+                className="h-10 sm:h-11 px-4 sm:px-5 flex-1 sm:flex-initial flex items-center justify-center gap-2 text-xs sm:text-sm font-bold text-white transition-colors cursor-pointer select-none rounded-l-xl whitespace-nowrap shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <Plus className="w-4 h-4 text-white stroke-[2.5] shrink-0" />
                 <span className="whitespace-nowrap">Add Item</span>
@@ -3663,23 +3901,28 @@ export const InventoryProductsView: React.FC = () => {
         }}
         filterSlot={
           <div className="flex flex-wrap items-center gap-2.5">
-            <div
-              onClickCapture={() => {
-                if (categories.length === 0) {
-                  fetchLiveCategories();
-                }
-              }}
-            >
-              <FilterDropdown
-                options={[
-                  { label: "Category : All", value: "ALL" },
-                  ...filterCategoryOptions.map((c) => ({ label: c, value: c })),
-                ]}
-                value={pendingCategory}
-                onChange={(val) => setPendingCategory(val)}
-                placeholder="Category : All"
-              />
-            </div>
+            {itemSettings.itemCategory && (
+              <div
+                onClickCapture={() => {
+                  if (categories.length === 0) {
+                    fetchLiveCategories();
+                  }
+                }}
+              >
+                <FilterDropdown
+                  options={[
+                    { label: "Category : All", value: "ALL" },
+                    ...filterCategoryOptions.map((c) => ({
+                      label: c,
+                      value: c,
+                    })),
+                  ]}
+                  value={pendingCategory}
+                  onChange={(val) => setPendingCategory(val)}
+                  placeholder="Category : All"
+                />
+              </div>
+            )}
             <FilterDropdown
               options={[
                 { label: "Status : All", value: "ALL" },
@@ -3707,275 +3950,358 @@ export const InventoryProductsView: React.FC = () => {
         }
       />
 
+      {/* Notice when Enable Item is disabled in Item Settings */}
+      {!itemSettings.enableItem && (
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-medium">
+          <span>
+            Items are currently disabled in <strong>Item Settings</strong>. Turn
+            on the <strong>Enable Item</strong> checkbox to add or manage
+            inventory items.
+          </span>
+          <button
+            type="button"
+            onClick={() => navigate("/settings?tab=item_settings")}
+            className="px-3 py-1.5 rounded-lg bg-[#33077C] text-white text-xs font-bold cursor-pointer hover:bg-[#4309A2]"
+          >
+            Open Item Settings
+          </button>
+        </div>
+      )}
+
       {/* 4. Products Table */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse border border-slate-200 min-w-[980px]">
-            <CommonTableHead
-              columns={[
-                { label: "ITEM CODE", align: "left", minWidth: "120px" },
-                { label: "ITEM NAME", align: "left", minWidth: "160px" },
-                { label: "CATEGORY", align: "left", minWidth: "140px" },
-                { label: "SUBCATEGORY", align: "left", minWidth: "140px" },
-                { label: "SALE PRICE", align: "right", minWidth: "120px" },
-                { label: "PURCHASE PRICE", align: "right", minWidth: "120px" },
-                { label: "STOCK / UNIT", align: "center", minWidth: "120px" },
-                { label: "STATUS", align: "center", width: "120px" },
-                { label: "ACTIONS", align: "center", width: "90px" },
-              ]}
-            />
-            <tbody className="divide-y divide-slate-200 text-xs sm:text-[13px] text-slate-700">
-              {isLoading ? (
-                <tr>
-                  <td
-                    colSpan={9}
-                    className="py-16 text-center text-slate-400 font-medium"
-                  >
-                    <div className="flex flex-col items-center justify-center gap-2">
-                      <Loader2 className="w-7 h-7 text-[#33077C] animate-spin" />
-                      <span className="text-xs text-slate-500 font-semibold">
-                        Loading products &amp; services...
-                      </span>
-                    </div>
-                  </td>
-                </tr>
-              ) : pagedProducts.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={9}
-                    className="py-12 text-center text-slate-400 font-medium"
-                  >
-                    <div className="flex flex-col items-center justify-center gap-1.5">
-                      <Package className="w-8 h-8 text-slate-300 stroke-[1.5]" />
-                      <span className="text-sm font-semibold text-slate-600">
-                        No products or services found
-                      </span>
-                      <p className="text-xs text-slate-400">
-                        {appliedSearch ||
-                        appliedCategory !== "ALL" ||
-                        appliedType !== "ALL" ||
-                        appliedStatus !== "ALL"
-                          ? "Try resetting the search or filter query."
-                          : 'Get started by clicking "+ Add Item" above.'}
-                      </p>
-                    </div>
-                  </td>
-                </tr>
-              ) : (
-                pagedProducts.map((item, index) => {
-                  const isDropdownOpen = activeDropdownId === item.id;
-                  const hasLiveStock =
-                    item.currentStock !== undefined ||
-                    item.inStock !== undefined;
-                  const liveStock =
-                    item.currentStock !== undefined
-                      ? item.currentStock
-                      : item.inStock;
-                  const displayStock = hasLiveStock
-                    ? (liveStock ?? 0)
-                    : item.openingStock;
-                  const isOutOfStock = hasLiveStock && displayStock === 0;
-                  const isLowStock = displayStock <= (item.minStockAlert || 5);
-                  const isSelected = selectedIds.includes(item.id);
-
-                  return (
-                    <tr
-                      key={item.id}
-                      className={`hover:bg-purple-50/30 transition-colors border-b border-slate-200 ${
-                        isSelected ? "bg-purple-50/50" : ""
-                      }`}
-                    >
-                      {/* ITEM CODE */}
-                      <td className="py-4 px-5 font-semibold text-slate-800 border-r border-slate-200 whitespace-nowrap">
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-bold text-[#33077C]">
-                            {item.productCode}
+          {(() => {
+            const visibleColumnCount =
+              6 +
+              (itemSettings.itemCategory ? 2 : 0) +
+              (itemSettings.stockMaintenance ? 1 : 0);
+            return (
+              <table className="w-full text-left border-collapse border border-slate-200 min-w-[980px]">
+                <CommonTableHead
+                  columns={[
+                    { label: "ITEM CODE", align: "left", minWidth: "120px" },
+                    { label: "ITEM NAME", align: "left", minWidth: "160px" },
+                    ...(itemSettings.itemCategory
+                      ? [
+                          {
+                            label: "CATEGORY",
+                            align: "left" as const,
+                            minWidth: "140px",
+                          },
+                          {
+                            label: "SUBCATEGORY",
+                            align: "left" as const,
+                            minWidth: "140px",
+                          },
+                        ]
+                      : []),
+                    { label: "SALE PRICE", align: "right", minWidth: "120px" },
+                    {
+                      label: "PURCHASE PRICE",
+                      align: "right",
+                      minWidth: "120px",
+                    },
+                    ...(itemSettings.stockMaintenance
+                      ? [
+                          {
+                            label: "STOCK / UNIT",
+                            align: "center" as const,
+                            minWidth: "120px",
+                          },
+                        ]
+                      : []),
+                    { label: "STATUS", align: "center", width: "120px" },
+                    { label: "ACTIONS", align: "center", width: "90px" },
+                  ]}
+                />
+                <tbody className="divide-y divide-slate-200 text-xs sm:text-[13px] text-slate-700">
+                  {isLoading ? (
+                    <tr>
+                      <td
+                        colSpan={visibleColumnCount}
+                        className="py-16 text-center text-slate-400 font-medium"
+                      >
+                        <div className="flex flex-col items-center justify-center gap-2">
+                          <Loader2 className="w-7 h-7 text-[#33077C] animate-spin" />
+                          <span className="text-xs text-slate-500 font-semibold">
+                            Loading products &amp; services...
                           </span>
-                          {item.hsnCode && (
-                            <span className="text-[10px] bg-slate-100 text-slate-500 font-normal px-1.5 py-0.5 rounded">
-                              HSN: {item.hsnCode}
-                            </span>
-                          )}
                         </div>
-                      </td>
-
-                      {/* ITEM NAME */}
-                      <td className="py-4 px-5 font-semibold text-slate-800 border-r border-slate-200">
-                        <div className="flex items-center gap-3">
-                          <ProductThumbnail
-                            src={
-                              item.itemImage || item.image || item.imageBase64
-                            }
-                            fallbackSrc={item.imageBase64 || item.image}
-                            productId={item.id}
-                            productCode={item.productCode}
-                            alt={item.productName}
-                            size="sm"
-                          />
-                          <div>
-                            <div className="font-bold text-slate-900 leading-snug">
-                              {item.productName}
-                            </div>
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              {item.unit && (
-                                <span className="text-[11px] font-medium text-slate-400">
-                                  Unit: {item.unit}
-                                </span>
-                              )}
-                              {item.isBatchTracking && (
-                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-purple-50 text-[#33077C] border border-purple-200">
-                                  <Tag className="w-2.5 h-2.5" />
-                                  Batch Tracked
-                                  {item.batchNo ? `: ${item.batchNo}` : ""}
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                      </td>
-
-                      {/* CATEGORY */}
-                      <td className="py-4 px-5 font-medium text-slate-700 border-r border-slate-200">
-                        {item.category || "-"}
-                      </td>
-
-                      {/* SUBCATEGORY */}
-                      <td className="py-4 px-5 font-medium text-slate-700 border-r border-slate-200">
-                        {item.subcategory ? (
-                          <span className="px-2.5 py-1 rounded-md bg-purple-50/60 text-[#33077C] font-semibold text-xs border border-purple-200/60 inline-block">
-                            {item.subcategory}
-                          </span>
-                        ) : (
-                          <span className="text-slate-400 font-normal italic">
-                            -
-                          </span>
-                        )}
-                      </td>
-
-                      {/* SALE PRICE */}
-                      <td className="py-4 px-5 font-bold text-slate-800 border-r border-slate-200 text-right whitespace-nowrap">
-                        <div className="text-[#33077C] font-black">
-                          ₹{Number(item.salePrice).toLocaleString("en-IN")}
-                        </div>
-                        <div className="text-[10px] font-normal text-slate-400">
-                          {formatTaxTypeLabel(item.salePriceTaxType)}
-                        </div>
-                      </td>
-
-                      {/* PURCHASE PRICE */}
-                      <td className="py-4 px-5 font-medium text-slate-600 border-r border-slate-200 text-right whitespace-nowrap">
-                        {item.purchasePrice ? (
-                          <>
-                            <div>
-                              ₹
-                              {Number(item.purchasePrice).toLocaleString(
-                                "en-IN",
-                              )}
-                            </div>
-                            <div className="text-[10px] font-normal text-slate-400">
-                              {formatTaxTypeLabel(item.purchasePriceTaxType)}
-                            </div>
-                          </>
-                        ) : (
-                          "-"
-                        )}
-                      </td>
-
-                      {/* STOCK / UNIT */}
-                      <td className="py-4 px-5 text-center border-r border-slate-200">
-                        <div className="inline-flex flex-col items-center">
-                          <span
-                            className={`font-bold px-2 py-0.5 rounded-md text-xs ${
-                              isOutOfStock
-                                ? "bg-rose-100 text-rose-700 border border-rose-300"
-                                : isLowStock
-                                  ? "bg-amber-50 text-amber-700 border border-amber-200"
-                                  : "text-slate-800"
-                            }`}
-                          >
-                            {displayStock} {item.unit}
-                          </span>
-                          {isOutOfStock ? (
-                            <span className="text-[10px] font-bold text-rose-600 mt-0.5">
-                              Out of Stock
-                            </span>
-                          ) : isLowStock ? (
-                            <span className="text-[10px] font-bold text-amber-600 mt-0.5">
-                              Low Stock
-                            </span>
-                          ) : null}
-                          {hasLiveStock &&
-                            item.openingStock !== undefined &&
-                            item.openingStock !== displayStock && (
-                              <span
-                                className="text-[10px] text-slate-400 font-medium mt-0.5"
-                                title="Opening stock registered during product creation"
-                              >
-                                Opening: {item.openingStock}
-                              </span>
-                            )}
-                        </div>
-                      </td>
-
-                      {/* STATUS */}
-                      <td className="py-4 px-5 text-center border-r border-slate-200">
-                        <span
-                          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] sm:text-xs font-semibold ${
-                            item.status === "Active"
-                              ? "bg-emerald-50 text-emerald-700 border border-emerald-200/80"
-                              : "bg-slate-100 text-slate-600 border border-slate-200"
-                          }`}
-                        >
-                          <span
-                            className={`w-1.5 h-1.5 rounded-full ${
-                              item.status === "Active"
-                                ? "bg-emerald-500"
-                                : "bg-slate-400"
-                            }`}
-                          />
-                          {item.status}
-                        </span>
-                      </td>
-
-                      {/* ACTIONS */}
-                      <td className="py-4 px-3 text-center">
-                        <SaleActionDropdown
-                          items={[
-                            {
-                              label: "View Details",
-                              variant: "view",
-                              onClick: () => handleOpenDetailModal(item),
-                            },
-                            {
-                              label: "Edit",
-                              variant: "edit",
-                              onClick: () => handleOpenEditModal(item),
-                            },
-                            {
-                              label:
-                                item.status === "Active"
-                                  ? "Deactivate"
-                                  : "Activate",
-                              variant:
-                                item.status === "Active"
-                                  ? "deactivate"
-                                  : "activate",
-                              onClick: () => handleToggleStatus(item),
-                            },
-                            {
-                              label: "Delete",
-                              variant: "delete",
-                              onClick: () => handleDeleteProduct(item.id),
-                            },
-                          ]}
-                        />
                       </td>
                     </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
+                  ) : pagedProducts.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={visibleColumnCount}
+                        className="py-12 text-center text-slate-400 font-medium"
+                      >
+                        <div className="flex flex-col items-center justify-center gap-1.5">
+                          <Package className="w-8 h-8 text-slate-300 stroke-[1.5]" />
+                          <span className="text-sm font-semibold text-slate-600">
+                            No products or services found
+                          </span>
+                          <p className="text-xs text-slate-400">
+                            {appliedSearch ||
+                            appliedCategory !== "ALL" ||
+                            appliedType !== "ALL" ||
+                            appliedStatus !== "ALL"
+                              ? "Try resetting the search or filter query."
+                              : 'Get started by clicking "+ Add Item" above.'}
+                          </p>
+                        </div>
+                      </td>
+                    </tr>
+                  ) : (
+                    pagedProducts.map((item, index) => {
+                      const isDropdownOpen = activeDropdownId === item.id;
+                      const mrpMeta = itemSettings.mrpEnabled
+                        ? loadProductMrpMeta(item.id, item.productCode)
+                        : null;
+                      const hasLiveStock =
+                        item.currentStock !== undefined ||
+                        item.inStock !== undefined;
+                      const liveStock =
+                        item.currentStock !== undefined
+                          ? item.currentStock
+                          : item.inStock;
+                      const displayStock = hasLiveStock
+                        ? (liveStock ?? 0)
+                        : item.openingStock;
+                      const isOutOfStock = hasLiveStock && displayStock === 0;
+                      const isLowStock =
+                        displayStock <= (item.minStockAlert || 5);
+                      const isSelected = selectedIds.includes(item.id);
+
+                      return (
+                        <tr
+                          key={item.id}
+                          className={`hover:bg-purple-50/30 transition-colors border-b border-slate-200 ${
+                            isSelected ? "bg-purple-50/50" : ""
+                          }`}
+                        >
+                          {/* ITEM CODE */}
+                          <td className="py-4 px-5 font-semibold text-slate-800 border-r border-slate-200 whitespace-nowrap">
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-bold text-[#33077C]">
+                                {item.productCode}
+                              </span>
+                              {itemSettings.hsnSacCode && item.hsnCode && (
+                                <span className="text-[10px] bg-slate-100 text-slate-500 font-normal px-1.5 py-0.5 rounded">
+                                  HSN: {item.hsnCode}
+                                </span>
+                              )}
+                            </div>
+                          </td>
+
+                          {/* ITEM NAME */}
+                          <td className="py-4 px-5 font-semibold text-slate-800 border-r border-slate-200">
+                            <div className="flex items-center gap-3">
+                              <ProductThumbnail
+                                src={
+                                  item.itemImage ||
+                                  item.image ||
+                                  item.imageBase64
+                                }
+                                fallbackSrc={item.imageBase64 || item.image}
+                                productId={item.id}
+                                productCode={item.productCode}
+                                alt={item.productName}
+                                size="sm"
+                              />
+                              <div>
+                                <div className="font-bold text-slate-900 leading-snug">
+                                  {item.productName}
+                                </div>
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  {itemSettings.itemUnits && item.unit && (
+                                    <span className="text-[11px] font-medium text-slate-400">
+                                      Unit: {item.unit}
+                                    </span>
+                                  )}
+                                  {itemSettings.stockMaintenance &&
+                                    itemSettings.batchNoEnabled &&
+                                    item.isBatchTracking && (
+                                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-purple-50 text-[#33077C] border border-purple-200">
+                                        <Tag className="w-2.5 h-2.5" />
+                                        Batch Tracked
+                                        {item.batchNo
+                                          ? `: ${item.batchNo}`
+                                          : ""}
+                                      </span>
+                                    )}
+                                </div>
+                              </div>
+                            </div>
+                          </td>
+
+                          {/* CATEGORY */}
+                          {itemSettings.itemCategory && (
+                            <td className="py-4 px-5 font-medium text-slate-700 border-r border-slate-200">
+                              {item.category || "-"}
+                            </td>
+                          )}
+
+                          {/* SUBCATEGORY */}
+                          {itemSettings.itemCategory && (
+                            <td className="py-4 px-5 font-medium text-slate-700 border-r border-slate-200">
+                              {item.subcategory ? (
+                                <span className="px-2.5 py-1 rounded-md bg-purple-50/60 text-[#33077C] font-semibold text-xs border border-purple-200/60 inline-block">
+                                  {item.subcategory}
+                                </span>
+                              ) : (
+                                <span className="text-slate-400 font-normal italic">
+                                  -
+                                </span>
+                              )}
+                            </td>
+                          )}
+
+                          {/* SALE PRICE */}
+                          <td className="py-4 px-5 font-bold text-slate-800 border-r border-slate-200 text-right whitespace-nowrap">
+                            <div className="text-[#33077C] font-black">
+                              ₹{Number(item.salePrice).toLocaleString("en-IN")}
+                            </div>
+                            {itemSettings.mrpEnabled && mrpMeta?.mrp && (
+                              <div className="text-[10px] font-medium text-slate-500">
+                                {itemSettings.mrpLabel?.trim() || "MRP"}: ₹
+                                {Number(mrpMeta.mrp).toLocaleString("en-IN")}
+                              </div>
+                            )}
+                            {itemSettings.itemWiseTax && (
+                              <div className="text-[10px] font-normal text-slate-400">
+                                {formatTaxTypeLabel(item.salePriceTaxType)}
+                              </div>
+                            )}
+                          </td>
+
+                          {/* PURCHASE PRICE */}
+                          <td className="py-4 px-5 font-medium text-slate-600 border-r border-slate-200 text-right whitespace-nowrap">
+                            {item.purchasePrice ? (
+                              <>
+                                <div>
+                                  ₹
+                                  {Number(item.purchasePrice).toLocaleString(
+                                    "en-IN",
+                                  )}
+                                </div>
+                                {itemSettings.itemWiseTax && (
+                                  <div className="text-[10px] font-normal text-slate-400">
+                                    {formatTaxTypeLabel(
+                                      item.purchasePriceTaxType,
+                                    )}
+                                  </div>
+                                )}
+                              </>
+                            ) : (
+                              "-"
+                            )}
+                          </td>
+
+                          {/* STOCK / UNIT */}
+                          {itemSettings.stockMaintenance && (
+                            <td className="py-4 px-5 text-center border-r border-slate-200">
+                              <div className="inline-flex flex-col items-center">
+                                <span
+                                  className={`font-bold px-2 py-0.5 rounded-md text-xs ${
+                                    itemSettings.showLowStockDialog &&
+                                    isOutOfStock
+                                      ? "bg-rose-100 text-rose-700 border border-rose-300"
+                                      : itemSettings.showLowStockDialog &&
+                                          isLowStock
+                                        ? "bg-amber-50 text-amber-700 border border-amber-200"
+                                        : "text-slate-800"
+                                  }`}
+                                >
+                                  {displayStock}{" "}
+                                  {itemSettings.itemUnits ? item.unit : ""}
+                                </span>
+                                {itemSettings.showLowStockDialog &&
+                                isOutOfStock ? (
+                                  <span className="text-[10px] font-bold text-rose-600 mt-0.5">
+                                    Out of Stock
+                                  </span>
+                                ) : itemSettings.showLowStockDialog &&
+                                  isLowStock ? (
+                                  <span className="text-[10px] font-bold text-amber-600 mt-0.5">
+                                    Low Stock
+                                  </span>
+                                ) : null}
+                                {hasLiveStock &&
+                                  item.openingStock !== undefined &&
+                                  item.openingStock !== displayStock && (
+                                    <span
+                                      className="text-[10px] text-slate-400 font-medium mt-0.5"
+                                      title="Opening stock registered during product creation"
+                                    >
+                                      Opening: {item.openingStock}
+                                    </span>
+                                  )}
+                              </div>
+                            </td>
+                          )}
+
+                          {/* STATUS */}
+                          <td className="py-4 px-5 text-center border-r border-slate-200">
+                            <span
+                              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] sm:text-xs font-semibold ${
+                                item.status === "Active"
+                                  ? "bg-emerald-50 text-emerald-700 border border-emerald-200/80"
+                                  : "bg-slate-100 text-slate-600 border border-slate-200"
+                              }`}
+                            >
+                              <span
+                                className={`w-1.5 h-1.5 rounded-full ${
+                                  item.status === "Active"
+                                    ? "bg-emerald-500"
+                                    : "bg-slate-400"
+                                }`}
+                              />
+                              {item.status}
+                            </span>
+                          </td>
+
+                          {/* ACTIONS */}
+                          <td className="py-4 px-3 text-center">
+                            <SaleActionDropdown
+                              items={[
+                                {
+                                  label: "View Details",
+                                  variant: "view",
+                                  onClick: () => handleOpenDetailModal(item),
+                                },
+                                {
+                                  label: "Edit",
+                                  variant: "edit",
+                                  onClick: () => handleOpenEditModal(item),
+                                },
+                                {
+                                  label:
+                                    item.status === "Active"
+                                      ? "Deactivate"
+                                      : "Activate",
+                                  variant:
+                                    item.status === "Active"
+                                      ? "deactivate"
+                                      : "activate",
+                                  onClick: () => handleToggleStatus(item),
+                                },
+                                {
+                                  label: "Delete",
+                                  variant: "delete",
+                                  onClick: () => handleDeleteProduct(item.id),
+                                },
+                              ]}
+                            />
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            );
+          })()}
         </div>
       </div>
 
@@ -4041,7 +4367,10 @@ export const InventoryProductsView: React.FC = () => {
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setIsItemSettingsOpen(true)}
+                  onClick={() => {
+                    setIsModalOpen(false);
+                    navigate("/settings?tab=item_settings");
+                  }}
                   className="p-1.5 rounded-xl text-white/85 hover:text-white hover:bg-white/15 transition-colors cursor-pointer"
                   title="Item Settings"
                   aria-label="Item Settings"
@@ -4068,7 +4397,9 @@ export const InventoryProductsView: React.FC = () => {
                         })
                       }
                       categories={categories.filter(
-                        (c) => !inactiveCategoryNames.includes(c.trim()) || c === formData.category,
+                        (c) =>
+                          !inactiveCategoryNames.includes(c.trim()) ||
+                          c === formData.category,
                       )}
                       onOpenAddCategoryModal={() =>
                         setIsAddCategoryModalOpen(true)
@@ -4101,7 +4432,13 @@ export const InventoryProductsView: React.FC = () => {
                 )}
 
                 {/* 1.3 Item Name */}
-                <div className={itemSettings.itemCategory ? "md:col-span-4" : "md:col-span-10"}>
+                <div
+                  className={
+                    itemSettings.itemCategory
+                      ? "md:col-span-4"
+                      : "md:col-span-10"
+                  }
+                >
                   <FormLabel required>Item Name</FormLabel>
                   <input
                     type="text"
@@ -4163,177 +4500,242 @@ export const InventoryProductsView: React.FC = () => {
                       ? "md:col-span-6"
                       : "md:col-span-4";
                 return (
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-start">
-                {/* 2.1 Item HSN */}
-                {itemSettings.hsnSacCode && (
-                  <div className={row2ColCls}>
-                    <FormLabel>Item HSN</FormLabel>
-                    <div className="relative">
+                  <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-start">
+                    {/* 2.1 Item HSN */}
+                    {itemSettings.hsnSacCode && (
+                      <div className={row2ColCls}>
+                        <FormLabel>Item HSN</FormLabel>
+                        <div className="relative">
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            placeholder="Enter Item HSN"
+                            value={formData.hsnCode}
+                            onChange={(e) =>
+                              setFormData({
+                                ...formData,
+                                hsnCode: sanitizeHsnCodeInput(e.target.value),
+                              })
+                            }
+                            className={FORM_INPUT_CLS}
+                          />
+                        </div>
+                      </div>
+                    )}
+                    {/* 2.1 Select Unit Button */}
+                    {itemSettings.itemUnits && (
+                      <div className={row2ColCls}>
+                        <UnitSelectField
+                          value={formData.baseUnitId || ""}
+                          options={allAvailableUnits.map((u) => ({
+                            id: u.id,
+                            label: formatUnitOption(u),
+                          }))}
+                          error={errors.unit?.message}
+                          onOpen={loadUnits}
+                          onSelect={(id) => {
+                            const u = allAvailableUnits.find(
+                              (x) => x.id === id,
+                            );
+                            if (!u) return;
+                            setSelectedBaseUnit(formatUnitOption(u));
+                            setFormData({
+                              ...formData,
+                              unit: u.shortCode || u.name || "",
+                              baseUnitId: u.id,
+                            });
+                          }}
+                          onOpenAddUnit={() => {
+                            loadUnits();
+                            if (formData.baseUnitId) {
+                              const matched = allAvailableUnits.find(
+                                (u) => u.id === formData.baseUnitId,
+                              );
+                              if (matched)
+                                setSelectedBaseUnit(formatUnitOption(matched));
+                            } else if (
+                              formData.unit &&
+                              formData.unit !== "None"
+                            ) {
+                              const matched = allAvailableUnits.find(
+                                (u) =>
+                                  u.shortCode?.toUpperCase() ===
+                                    formData.unit.toUpperCase() ||
+                                  u.name?.toUpperCase() ===
+                                    formData.unit.toUpperCase() ||
+                                  formatUnitOption(u)
+                                    .toUpperCase()
+                                    .includes(
+                                      `(${formData.unit.toUpperCase()})`,
+                                    ),
+                              );
+                              if (matched)
+                                setSelectedBaseUnit(formatUnitOption(matched));
+                              else setSelectedBaseUnit(formData.unit);
+                            } else {
+                              setSelectedBaseUnit("");
+                            }
+
+                            if (formData.secondaryUnitId) {
+                              const matchedSec = allAvailableUnits.find(
+                                (u) => u.id === formData.secondaryUnitId,
+                              );
+                              if (matchedSec)
+                                setSelectedSecondaryUnit(
+                                  formatUnitOption(matchedSec),
+                                );
+                            } else if (
+                              formData.secondaryUnit &&
+                              formData.secondaryUnit !== "None"
+                            ) {
+                              const matchedSec = allAvailableUnits.find(
+                                (u) =>
+                                  u.shortCode?.toUpperCase() ===
+                                    formData.secondaryUnit?.toUpperCase() ||
+                                  u.name?.toUpperCase() ===
+                                    formData.secondaryUnit?.toUpperCase(),
+                              );
+                              if (matchedSec)
+                                setSelectedSecondaryUnit(
+                                  formatUnitOption(matchedSec),
+                                );
+                              else setSelectedSecondaryUnit("None");
+                            } else {
+                              setSelectedSecondaryUnit("None");
+                            }
+                            setIsUnitModalOpen(true);
+                          }}
+                        />
+                        <FormError message={errors.unit?.message} showIcon />
+                      </div>
+                    )}
+
+                    {/* 2.2 Add Item Image */}
+                    <div className={row2ColCls}>
+                      {/* Invisible label keeps the button level with the HSN and Unit inputs, whatever errors show below them */}
+                      {(itemSettings.hsnSacCode || itemSettings.itemUnits) && (
+                        <FormLabel
+                          className="hidden md:block invisible"
+                          aria-hidden="true"
+                        >
+                          Item Image
+                        </FormLabel>
+                      )}
                       <input
-                        type="text"
-                        inputMode="numeric"
-                        placeholder="Enter Item HSN"
-                        value={formData.hsnCode}
-                        onChange={(e) =>
-                          setFormData({ ...formData, hsnCode: sanitizeHsnCodeInput(e.target.value) })
-                        }
-                        className={FORM_INPUT_CLS}
-                      />
-                    </div>
-                  </div>
-                )}
-                {/* 2.1 Select Unit Button */}
-                {itemSettings.itemUnits && (
-                  <div className={row2ColCls}>
-                    <UnitSelectField
-                      value={formData.baseUnitId || ""}
-                      options={allAvailableUnits.map((u) => ({ id: u.id, label: formatUnitOption(u) }))}
-                      error={errors.unit?.message}
-                      onOpen={loadUnits}
-                      onSelect={(id) => {
-                        const u = allAvailableUnits.find((x) => x.id === id);
-                        if (!u) return;
-                        setSelectedBaseUnit(formatUnitOption(u));
-                        setFormData({ ...formData, unit: u.shortCode || u.name || "", baseUnitId: u.id });
-                      }}
-                      onOpenAddUnit={() => {
-                        loadUnits();
-                        if (formData.baseUnitId) {
-                          const matched = allAvailableUnits.find(
-                            (u) => u.id === formData.baseUnitId,
-                          );
-                          if (matched)
-                            setSelectedBaseUnit(formatUnitOption(matched));
-                        } else if (formData.unit && formData.unit !== "None") {
-                          const matched = allAvailableUnits.find(
-                            (u) =>
-                              u.shortCode?.toUpperCase() ===
-                                formData.unit.toUpperCase() ||
-                              u.name?.toUpperCase() ===
-                                formData.unit.toUpperCase() ||
-                              formatUnitOption(u)
-                                .toUpperCase()
-                                .includes(`(${formData.unit.toUpperCase()})`),
-                          );
-                          if (matched)
-                            setSelectedBaseUnit(formatUnitOption(matched));
-                          else setSelectedBaseUnit(formData.unit);
-                        } else {
-                          setSelectedBaseUnit("");
-                        }
-
-                        if (formData.secondaryUnitId) {
-                          const matchedSec = allAvailableUnits.find(
-                            (u) => u.id === formData.secondaryUnitId,
-                          );
-                          if (matchedSec)
-                            setSelectedSecondaryUnit(
-                              formatUnitOption(matchedSec),
-                            );
-                        } else if (
-                          formData.secondaryUnit &&
-                          formData.secondaryUnit !== "None"
-                        ) {
-                          const matchedSec = allAvailableUnits.find(
-                            (u) =>
-                              u.shortCode?.toUpperCase() ===
-                                formData.secondaryUnit?.toUpperCase() ||
-                              u.name?.toUpperCase() ===
-                                formData.secondaryUnit?.toUpperCase(),
-                          );
-                          if (matchedSec)
-                            setSelectedSecondaryUnit(
-                              formatUnitOption(matchedSec),
-                            );
-                          else setSelectedSecondaryUnit("None");
-                        } else {
-                          setSelectedSecondaryUnit("None");
-                        }
-                        setIsUnitModalOpen(true);
-                      }}
-                    />
-                    <FormError message={errors.unit?.message} showIcon />
-                  </div>
-                )}
-
-                {/* 2.2 Add Item Image */}
-                <div className={row2ColCls}>
-                  {/* Invisible label keeps the button level with the HSN and Unit inputs, whatever errors show below them */}
-                  {(itemSettings.hsnSacCode || itemSettings.itemUnits) && (
-                    <FormLabel className="hidden md:block invisible" aria-hidden="true">
-                      Item Image
-                    </FormLabel>
-                  )}
-                  <input
-                    type="file"
-                    ref={fileInputRef}
-                    accept={IMAGE_FILE_ACCEPT}
-                    onClick={(e) => {
-                      (e.currentTarget as HTMLInputElement).value = "";
-                    }}
-                    onChange={handleImageUpload}
-                    className="hidden"
-                  />
-                  {isUploadingImage ? (
-                    <div className="w-full h-11 px-3 bg-[#33077C]/5 border border-[#33077C]/20 rounded-xl flex items-center justify-center gap-2 text-xs font-bold text-[#33077C]">
-                      <Loader2 className="w-4 h-4 animate-spin text-[#33077C]" />
-                      <span>Processing image...</span>
-                    </div>
-                  ) : itemImageState || formData.itemImage ? (
-                    <div className="min-h-11 flex items-center gap-2">
-                      <ProductThumbnail
-                        src={itemImageState || formData.itemImage}
-                        fallbackSrc={itemImageState}
-                        productId={editingProduct?.id}
-                        productCode={editingProduct?.productCode}
-                        alt="Preview"
-                        size="md"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => fileInputRef.current?.click()}
-                        className="text-xs text-[#33077C] hover:underline font-bold cursor-pointer"
-                      >
-                        Change Image
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setItemImageState("");
-                          setImageFileError(null);
-                          setValue("itemImage", "", {
-                            shouldValidate: isSubmitted,
-                            shouldDirty: true,
-                          });
-                          setFormData({ ...formData, itemImage: "" });
-                          if (fileInputRef.current)
-                            fileInputRef.current.value = "";
+                        type="file"
+                        ref={fileInputRef}
+                        accept={IMAGE_FILE_ACCEPT}
+                        onClick={(e) => {
+                          (e.currentTarget as HTMLInputElement).value = "";
                         }}
-                        className="text-slate-400 hover:text-rose-500 p-1 cursor-pointer"
-                        title="Remove image"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
+                        onChange={handleImageUpload}
+                        className="hidden"
+                      />
+                      {isUploadingImage ? (
+                        <div className="w-full h-11 px-3 bg-[#33077C]/5 border border-[#33077C]/20 rounded-xl flex items-center justify-center gap-2 text-xs font-bold text-[#33077C]">
+                          <Loader2 className="w-4 h-4 animate-spin text-[#33077C]" />
+                          <span>Processing image...</span>
+                        </div>
+                      ) : itemImageState || formData.itemImage ? (
+                        <div className="min-h-11 flex items-center gap-2">
+                          <ProductThumbnail
+                            src={itemImageState || formData.itemImage}
+                            fallbackSrc={itemImageState}
+                            productId={editingProduct?.id}
+                            productCode={editingProduct?.productCode}
+                            alt="Preview"
+                            size="md"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => fileInputRef.current?.click()}
+                            className="text-xs text-[#33077C] hover:underline font-bold cursor-pointer"
+                          >
+                            Change Image
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setItemImageState("");
+                              setImageFileError(null);
+                              setValue("itemImage", "", {
+                                shouldValidate: isSubmitted,
+                                shouldDirty: true,
+                              });
+                              setFormData({ ...formData, itemImage: "" });
+                              if (fileInputRef.current)
+                                fileInputRef.current.value = "";
+                            }}
+                            className="text-slate-400 hover:text-rose-500 p-1 cursor-pointer"
+                            title="Remove image"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => fileInputRef.current?.click()}
+                          className="w-full h-11 px-3 bg-white hover:bg-[#33077C]/5 border border-slate-300 hover:border-[#33077C]/40 text-[#33077C] rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer shadow-2xs flex items-center justify-center gap-2"
+                        >
+                          <ImageIcon className="w-4 h-4 text-[#33077C]" />
+                          <span>Add Item Image</span>
+                        </button>
+                      )}
+                      <FormError
+                        message={imageFileError || errors.itemImage?.message}
+                        showIcon
+                      />
                     </div>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => fileInputRef.current?.click()}
-                      className="w-full h-11 px-3 bg-white hover:bg-[#33077C]/5 border border-slate-300 hover:border-[#33077C]/40 text-[#33077C] rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer shadow-2xs flex items-center justify-center gap-2"
-                    >
-                      <ImageIcon className="w-4 h-4 text-[#33077C]" />
-                      <span>Add Item Image</span>
-                    </button>
-                  )}
-                  <FormError message={imageFileError || errors.itemImage?.message} showIcon />
-                </div>
-              </div>
+                  </div>
                 );
               })()}
 
               {/* PRICING */}
               {
                 <div className="space-y-4 animate-in fade-in duration-100">
+                  <MrpPricingCard
+                    itemSettings={itemSettings}
+                    itemType={formData.itemType}
+                    mrp={formData.mrp}
+                    discOnMrpForSale={formData.discOnMrpForSale}
+                    discOnMrpForWholesale={formData.discOnMrpForWholesale}
+                    taxRate={
+                      itemSettings.itemWiseTax ? formData.taxRate : undefined
+                    }
+                    calculateTaxOnMrp={Boolean(
+                      formData.calculateTaxOnMrp ??
+                      itemSettings.calculateTaxOnMrp,
+                    )}
+                    {...createMrpFieldHandlers({
+                      itemSettings,
+                      getValues,
+                      setValue,
+                      shouldValidate: isSubmitted,
+                      onSalePriceAutoUpdated: (nextSalePrice) => {
+                        if (
+                          !isAtPriceManuallyEdited.current ||
+                          !getValues("atPrice") ||
+                          Number(getValues("atPrice")) === 0
+                        ) {
+                          setValue("atPrice", nextSalePrice as any, {
+                            shouldValidate: isSubmitted,
+                          });
+                        }
+                      },
+                    })}
+                    saleDiscError={
+                      Number(formData.discOnMrpForSale) > 100
+                        ? "Discount cannot exceed 100%"
+                        : undefined
+                    }
+                    wholesaleDiscError={
+                      Number(formData.discOnMrpForWholesale) > 100
+                        ? "Discount cannot exceed 100%"
+                        : undefined
+                    }
+                  />
+
                   {/* Card 1: Sale Price & Wholesale Price */}
                   <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs space-y-5">
                     {/* 1.1 Sale Price Row */}
@@ -4470,146 +4872,153 @@ export const InventoryProductsView: React.FC = () => {
                     </div>
 
                     {/* 1.2 Wholesale Price Section */}
-                    {formData.itemType === "Product" && itemSettings.wholesalePrice && (
-                      <div className="pt-2 border-t border-slate-100">
-                        <div className="flex items-center gap-3 mb-2">
-                          <span className="text-xs font-bold text-slate-700">
-                            Wholesale Price
-                          </span>
-                          {formData.hasWholesale ? (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setValue("hasWholesale", false);
-                                setValue("wholesalePrice", "");
-                                setValue("minWholesaleQty", "");
-                              }}
-                              className="text-xs font-semibold text-slate-500 hover:text-rose-600 flex items-center gap-1 transition-colors cursor-pointer"
-                            >
-                              <MinusCircle className="w-3.5 h-3.5 text-slate-400" />
-                              <span>Remove</span>
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => setValue("hasWholesale", true)}
-                              className="text-xs font-bold text-[#33077C] hover:text-[#4309A2] flex items-center gap-1 transition-colors cursor-pointer"
-                            >
-                              <Plus className="w-3.5 h-3.5 text-[#33077C]" />
-                              <span>Add Wholesale Price</span>
-                            </button>
-                          )}
-                        </div>
-
-                        {formData.hasWholesale && (
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-3 animate-in fade-in duration-100">
-                            {/* Wholesale Price + Tax Type */}
-                            <div className="flex flex-col">
-                              <FormLabel>Wholesale Price</FormLabel>
-                              <div
-                                className={`relative flex items-center h-11 bg-white rounded-xl transition-all ${
-                                  errors.wholesalePrice
-                                    ? "border border-rose-400 focus-within:border-rose-500 focus-within:ring-4 focus-within:ring-rose-500/10"
-                                    : "border border-slate-200 hover:border-slate-300 focus-within:border-[#4309A2] focus-within:ring-4 focus-within:ring-[#4309A2]/10"
-                                }`}
+                    {formData.itemType === "Product" &&
+                      itemSettings.wholesalePrice && (
+                        <div className="pt-2 border-t border-slate-100">
+                          <div className="flex items-center gap-3 mb-2">
+                            <span className="text-xs font-bold text-slate-700">
+                              Wholesale Price
+                            </span>
+                            {formData.hasWholesale ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setValue("hasWholesale", false);
+                                  setValue("wholesalePrice", "");
+                                  setValue("minWholesaleQty", "");
+                                }}
+                                className="text-xs font-semibold text-slate-500 hover:text-rose-600 flex items-center gap-1 transition-colors cursor-pointer"
                               >
-                                <input
-                                  type="text"
-                                  inputMode="decimal"
-                                  placeholder="0.00"
-                                  {...register("wholesalePrice", {
-                                    validate: (val) =>
-                                      val === "" ||
-                                      val === undefined ||
-                                      Number(val) >= 0 ||
-                                      "Please enter a valid wholesale price (0 or more).",
-                                  })}
-                                  onKeyDown={(e) =>
-                                    handleNumberOnlyKeyDown(e, true)
-                                  }
-                                  onInput={(e) => {
-                                    e.currentTarget.value =
-                                      e.currentTarget.value
-                                        .replace(/[^0-9.]/g, "")
-                                        .replace(/(\..*?)\..*/g, "$1");
-                                  }}
-                                  className="flex-1 min-w-0 h-full px-3 sm:px-4 bg-transparent text-xs sm:text-[13px] font-medium text-slate-800 placeholder:text-slate-400 outline-none"
-                                />
-                                {itemSettings.itemWiseTax && (
-                                  <select
-                                    value={formData.wholesaleTaxType}
-                                    onChange={(e) =>
-                                      setValue(
-                                        "wholesaleTaxType",
-                                        e.target.value as "Excluded" | "Included",
-                                      )
+                                <MinusCircle className="w-3.5 h-3.5 text-slate-400" />
+                                <span>Remove</span>
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setValue("hasWholesale", true)}
+                                className="text-xs font-bold text-[#33077C] hover:text-[#4309A2] flex items-center gap-1 transition-colors cursor-pointer"
+                              >
+                                <Plus className="w-3.5 h-3.5 text-[#33077C]" />
+                                <span>Add Wholesale Price</span>
+                              </button>
+                            )}
+                          </div>
+
+                          {formData.hasWholesale && (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-3 animate-in fade-in duration-100">
+                              {/* Wholesale Price + Tax Type */}
+                              <div className="flex flex-col">
+                                <FormLabel>Wholesale Price</FormLabel>
+                                <div
+                                  className={`relative flex items-center h-11 bg-white rounded-xl transition-all ${
+                                    errors.wholesalePrice
+                                      ? "border border-rose-400 focus-within:border-rose-500 focus-within:ring-4 focus-within:ring-rose-500/10"
+                                      : "border border-slate-200 hover:border-slate-300 focus-within:border-[#4309A2] focus-within:ring-4 focus-within:ring-[#4309A2]/10"
+                                  }`}
+                                >
+                                  <input
+                                    type="text"
+                                    inputMode="decimal"
+                                    placeholder="0.00"
+                                    {...register("wholesalePrice", {
+                                      validate: (val) =>
+                                        val === "" ||
+                                        val === undefined ||
+                                        Number(val) >= 0 ||
+                                        "Please enter a valid wholesale price (0 or more).",
+                                    })}
+                                    onKeyDown={(e) =>
+                                      handleNumberOnlyKeyDown(e, true)
                                     }
-                                    className="shrink-0 h-full px-2.5 sm:px-3 bg-slate-50 border-l border-slate-200 text-xs font-medium text-slate-700 outline-none cursor-pointer hover:bg-slate-100 rounded-r-xl"
-                                  >
-                                    <option value="Excluded">Without Tax</option>
-                                    <option value="Included">With Tax</option>
-                                  </select>
+                                    onInput={(e) => {
+                                      e.currentTarget.value =
+                                        e.currentTarget.value
+                                          .replace(/[^0-9.]/g, "")
+                                          .replace(/(\..*?)\..*/g, "$1");
+                                    }}
+                                    className="flex-1 min-w-0 h-full px-3 sm:px-4 bg-transparent text-xs sm:text-[13px] font-medium text-slate-800 placeholder:text-slate-400 outline-none"
+                                  />
+                                  {itemSettings.itemWiseTax && (
+                                    <select
+                                      value={formData.wholesaleTaxType}
+                                      onChange={(e) =>
+                                        setValue(
+                                          "wholesaleTaxType",
+                                          e.target.value as
+                                            | "Excluded"
+                                            | "Included",
+                                        )
+                                      }
+                                      className="shrink-0 h-full px-2.5 sm:px-3 bg-slate-50 border-l border-slate-200 text-xs font-medium text-slate-700 outline-none cursor-pointer hover:bg-slate-100 rounded-r-xl"
+                                    >
+                                      <option value="Excluded">
+                                        Without Tax
+                                      </option>
+                                      <option value="Included">With Tax</option>
+                                    </select>
+                                  )}
+                                </div>
+                                {errors.wholesalePrice && (
+                                  <p className="flex items-center gap-1 text-[11px] font-medium text-rose-500 mt-1">
+                                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                                    <span>{errors.wholesalePrice.message}</span>
+                                  </p>
                                 )}
                               </div>
-                              {errors.wholesalePrice && (
-                                <p className="flex items-center gap-1 text-[11px] font-medium text-rose-500 mt-1">
-                                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                                  <span>{errors.wholesalePrice.message}</span>
-                                </p>
-                              )}
-                            </div>
 
-                            {/* Minimum Wholesale Qty */}
-                            <div className="flex flex-col">
-                              <FormLabel>Min Wholesale Qty</FormLabel>
-                              <div
-                                className={`relative flex items-center h-11 bg-white rounded-xl pr-3 transition-all ${
-                                  errors.minWholesaleQty
-                                    ? "border border-rose-400 focus-within:border-rose-500 focus-within:ring-4 focus-within:ring-rose-500/10"
-                                    : "border border-slate-200 hover:border-slate-300 focus-within:border-[#4309A2] focus-within:ring-4 focus-within:ring-[#4309A2]/10"
-                                }`}
-                              >
-                                <input
-                                  type="text"
-                                  inputMode="numeric"
-                                  placeholder="0"
-                                  {...register("minWholesaleQty", {
-                                    validate: (val) =>
-                                      val === "" ||
-                                      val === undefined ||
-                                      Number(val) >= 0 ||
-                                      "Please enter the minimum wholesale quantity as a whole number.",
-                                  })}
-                                  onKeyDown={(e) =>
-                                    handleNumberOnlyKeyDown(e, false)
-                                  }
-                                  onInput={(e) => {
-                                    e.currentTarget.value =
-                                      e.currentTarget.value.replace(
-                                        /[^0-9]/g,
-                                        "",
-                                      );
-                                  }}
-                                  className="flex-1 min-w-0 h-full px-3 sm:px-4 bg-transparent text-xs sm:text-[13px] font-medium text-slate-800 placeholder:text-slate-400 outline-none"
-                                />
+                              {/* Minimum Wholesale Qty */}
+                              <div className="flex flex-col">
+                                <FormLabel>Min Wholesale Qty</FormLabel>
                                 <div
-                                  title="Minimum order quantity for wholesale pricing to apply"
-                                  className="text-slate-400 hover:text-[#33077C] cursor-help"
+                                  className={`relative flex items-center h-11 bg-white rounded-xl pr-3 transition-all ${
+                                    errors.minWholesaleQty
+                                      ? "border border-rose-400 focus-within:border-rose-500 focus-within:ring-4 focus-within:ring-rose-500/10"
+                                      : "border border-slate-200 hover:border-slate-300 focus-within:border-[#4309A2] focus-within:ring-4 focus-within:ring-[#4309A2]/10"
+                                  }`}
                                 >
-                                  <Info className="w-4 h-4" />
+                                  <input
+                                    type="text"
+                                    inputMode="numeric"
+                                    placeholder="0"
+                                    {...register("minWholesaleQty", {
+                                      validate: (val) =>
+                                        val === "" ||
+                                        val === undefined ||
+                                        Number(val) >= 0 ||
+                                        "Please enter the minimum wholesale quantity as a whole number.",
+                                    })}
+                                    onKeyDown={(e) =>
+                                      handleNumberOnlyKeyDown(e, false)
+                                    }
+                                    onInput={(e) => {
+                                      e.currentTarget.value =
+                                        e.currentTarget.value.replace(
+                                          /[^0-9]/g,
+                                          "",
+                                        );
+                                    }}
+                                    className="flex-1 min-w-0 h-full px-3 sm:px-4 bg-transparent text-xs sm:text-[13px] font-medium text-slate-800 placeholder:text-slate-400 outline-none"
+                                  />
+                                  <div
+                                    title="Minimum order quantity for wholesale pricing to apply"
+                                    className="text-slate-400 hover:text-[#33077C] cursor-help"
+                                  >
+                                    <Info className="w-4 h-4" />
+                                  </div>
                                 </div>
+                                {errors.minWholesaleQty && (
+                                  <p className="flex items-center gap-1 text-[11px] font-medium text-rose-500 mt-1">
+                                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                                    <span>
+                                      {errors.minWholesaleQty.message}
+                                    </span>
+                                  </p>
+                                )}
                               </div>
-                              {errors.minWholesaleQty && (
-                                <p className="flex items-center gap-1 text-[11px] font-medium text-rose-500 mt-1">
-                                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                                  <span>{errors.minWholesaleQty.message}</span>
-                                </p>
-                              )}
                             </div>
-                          </div>
-                        )}
-                      </div>
-                    )}
+                          )}
+                        </div>
+                      )}
                   </div>
 
                   {/* Card 2 & 3: Purchase Price & Taxes */}
@@ -4690,31 +5099,54 @@ export const InventoryProductsView: React.FC = () => {
 
                     {/* Taxes Card */}
                     {itemSettings.itemWiseTax && (
-                      <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+                      <div
+                        ref={taxRateContainerRef}
+                        className={`bg-white rounded-2xl border p-5 shadow-xs ${
+                          errors.taxRate
+                            ? "border-rose-300 bg-rose-50/20"
+                            : "border-slate-200"
+                        }`}
+                      >
                         <div>
-                          <FormLabel>Taxes</FormLabel>
-                          <select
-                            value={formData.taxRate}
-                            onChange={(e) =>
-                              setFormData({
-                                ...formData,
-                                taxRate: e.target.value,
-                              })
+                          <FormLabel
+                            required={
+                              formData.salePriceTaxType === "Included" ||
+                              formData.purchasePriceTaxType === "Included" ||
+                              (itemSettings.wholesalePrice &&
+                                Boolean(formData.hasWholesale) &&
+                                formData.wholesaleTaxType === "Included")
                             }
-                            className={FORM_SELECT_CLS}
                           >
-                            {TAX_RATE_OPTIONS.map((tax) => (
+                            Taxes
+                          </FormLabel>
+                          <select
+                            value={formData.taxRate || "None"}
+                            onChange={(e) => {
+                              setValue("taxRate", e.target.value, {
+                                shouldDirty: true,
+                              });
+                              if (errors.taxRate) clearErrors("taxRate");
+                            }}
+                            className={
+                              errors.taxRate
+                                ? FORM_SELECT_ERROR_CLS
+                                : FORM_SELECT_CLS
+                            }
+                          >
+                            {buildProductTaxSelectOptions(
+                              taxRates,
+                              formData.taxRate,
+                              !isTaxConfigLoaded,
+                            ).map((tax) => (
                               <option key={tax.value} value={tax.value}>
                                 {tax.label}
                               </option>
                             ))}
-                            {formData.taxRate &&
-                              !TAX_RATE_OPTIONS.some((t) => t.value === formData.taxRate) && (
-                                <option value={formData.taxRate}>
-                                  {formData.taxRate} (old slab)
-                                </option>
-                              )}
                           </select>
+                          <FormError
+                            message={errors.taxRate?.message}
+                            showIcon
+                          />
                         </div>
                       </div>
                     )}
@@ -4725,10 +5157,12 @@ export const InventoryProductsView: React.FC = () => {
               {/* DESCRIPTION (controlled by Item Settings -> Description) */}
               {itemSettings.description && (
                 <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
-                  <FormLabel>Description</FormLabel>
+                  <FormLabel>
+                    {itemSettings.descriptionLabel?.trim() || "Description"}
+                  </FormLabel>
                   <textarea
                     rows={2}
-                    placeholder="Enter item description..."
+                    placeholder={`Enter ${(itemSettings.descriptionLabel?.trim() || "Description").toLowerCase()}...`}
                     {...register("description")}
                     className={FORM_TEXTAREA_CLS}
                   />
@@ -4736,148 +5170,141 @@ export const InventoryProductsView: React.FC = () => {
               )}
 
               {/* STOCK (always shown below pricing; products only when Stock maintenance is enabled) */}
-              {formData.itemType === "Product" && itemSettings.stockMaintenance && (
-                <div className="space-y-4 pt-1 animate-in fade-in duration-100">
-                  {/* Min Stock To Maintain | Location */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    {/* 1. Min Stock To Maintain */}
-                    <div>
-                      <FormLabel>Min Stock To Maintain</FormLabel>
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        placeholder="0"
-                        {...register("minStockAlert", {
-                          validate: (val) =>
-                            val === "" ||
-                            val === undefined ||
-                            Number(val) >= 0 ||
-                            "Please enter the minimum stock level as a whole number.",
-                        })}
-                        onKeyDown={(e) => handleNumberOnlyKeyDown(e, false)}
-                        onInput={(e) => {
-                          e.currentTarget.value = e.currentTarget.value.replace(
-                            /[^0-9]/g,
-                            "",
-                          );
-                        }}
-                        className={
-                          errors.minStockAlert
-                            ? FORM_INPUT_ERROR_CLS
-                            : FORM_INPUT_CLS
-                        }
-                      />
-                      {errors.minStockAlert && (
-                        <p className="flex items-center gap-1 text-[11px] font-medium text-rose-500 mt-1">
-                          <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                          <span>{errors.minStockAlert.message}</span>
-                        </p>
-                      )}
-                    </div>
-
-                    {/* 2. Location */}
-                    <div>
-                      <FormLabel>Location</FormLabel>
-                      <input
-                        type="text"
-                        placeholder="e.g. Warehouse A"
-                        {...register("location", {
-                          validate: (val) =>
-                            !val ||
-                            /^[A-Za-z\s&'.-]+$/.test(String(val).trim()) ||
-                            "The location can contain only letters and spaces.",
-                        })}
-                        onKeyDown={handleTextOnlyKeyDown}
-                        onInput={(e) => {
-                          e.currentTarget.value = e.currentTarget.value.replace(
-                            /[^A-Za-z\s&'.-]/g,
-                            "",
-                          );
-                        }}
-                        className={
-                          errors.location
-                            ? FORM_INPUT_ERROR_CLS
-                            : FORM_INPUT_CLS
-                        }
-                      />
-                      {errors.location && (
-                        <p className="flex items-center gap-1 text-[11px] font-medium text-rose-500 mt-1">
-                          <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                          <span>{errors.location.message}</span>
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Row 3: Batch & Lot Tracking Card */}
-                  <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
-                    <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-xl bg-[#33077C]/10 text-[#33077C] flex items-center justify-center font-bold shrink-0">
-                        <Tag className="w-4.5 h-4.5 text-[#33077C]" />
-                      </div>
+              {formData.itemType === "Product" &&
+                itemSettings.stockMaintenance && (
+                  <div className="space-y-4 pt-1 animate-in fade-in duration-100">
+                    {/* Min Stock To Maintain | Location */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      {/* 1. Min Stock To Maintain */}
                       <div>
-                        <h4 className="text-xs sm:text-sm font-bold text-slate-900">
-                          Batch & Lot Tracking
-                        </h4>
-                        <p className="text-[11px] text-slate-500 font-medium mt-0.5">
-                          Batch/lot number and expiry date tracking for
-                          inventory management.
-                        </p>
+                        <FormLabel>Min Stock To Maintain</FormLabel>
+                        <input
+                          type="text"
+                          inputMode={
+                            itemSettings.quantityDecimalPlaces > 0
+                              ? "decimal"
+                              : "numeric"
+                          }
+                          placeholder={
+                            itemSettings.quantityDecimalPlaces > 0
+                              ? (0).toFixed(itemSettings.quantityDecimalPlaces)
+                              : "0"
+                          }
+                          {...register("minStockAlert", {
+                            validate: (val) =>
+                              val === "" ||
+                              val === undefined ||
+                              Number(val) >= 0 ||
+                              "Please enter a valid minimum stock level.",
+                          })}
+                          onKeyDown={(e) =>
+                            handleNumberOnlyKeyDown(
+                              e,
+                              itemSettings.quantityDecimalPlaces > 0,
+                            )
+                          }
+                          onInput={(e) => {
+                            e.currentTarget.value =
+                              itemSettings.quantityDecimalPlaces > 0
+                                ? e.currentTarget.value
+                                    .replace(/[^0-9.]/g, "")
+                                    .replace(/(\..*?)\..*/g, "$1")
+                                : e.currentTarget.value.replace(/[^0-9]/g, "");
+                          }}
+                          className={
+                            errors.minStockAlert
+                              ? FORM_INPUT_ERROR_CLS
+                              : FORM_INPUT_CLS
+                          }
+                        />
+                        {itemSettings.showLowStockDialog && (
+                          <span className="text-[10px] text-slate-400 mt-1 block">
+                            Low stock alert will trigger below this quantity
+                          </span>
+                        )}
+                        {errors.minStockAlert && (
+                          <p className="flex items-center gap-1 text-[11px] font-medium text-rose-500 mt-1">
+                            <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                            <span>{errors.minStockAlert.message}</span>
+                          </p>
+                        )}
                       </div>
-                    </div>
 
-                    {/* Batch Fields (Default visible) */}
-                    <div className="pt-3 border-t border-slate-100">
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                        {/* 1. Initial Batch Number */}
-                        <div>
-                          <FormLabel>Initial Batch No</FormLabel>
-                          <BatchPrefixInput
-                            value={formData.batchNo}
-                            onChange={(v) => setValue("batchNo", v, { shouldDirty: true })}
-                            className={FORM_INPUT_CLS}
-                          />
-                          <span className="text-[10px] text-slate-400 mt-1 block">
-                            Batch code identifier
-                          </span>
-                        </div>
-
-                        {/* 2. Manufacturing Date (MFG) */}
-                        <div>
-                          <FormLabel>Mfg Date</FormLabel>
-                          <DateInput
-                            value={formData.mfgDate || ""}
-                            onChange={(v) => ((e) => {
-                              setValue("mfgDate", e.target.value);
-                            })({ target: { value: v } } as any)}
-                          />
-                          <span className="text-[10px] text-slate-400 mt-1 block">
-                            Manufacturing date
-                          </span>
-                        </div>
-
-                        {/* 3. Expiry Date (EXP) */}
-                        <div>
-                          <FormLabel>Expiry Date</FormLabel>
-                          <DateInput
-                            value={formData.expDate || ""}
-                            onChange={(v) => ((e) => {
-                              setValue("expDate", e.target.value);
-                            })({ target: { value: v } } as any)}
-                          />
-                          <FormError
-                            message={errors.expDate?.message}
-                            showIcon
-                          />
-                          <span className="text-[10px] text-slate-400 mt-1 block">
-                            Expiry / Best before date
-                          </span>
-                        </div>
+                      {/* 2. Location */}
+                      <div>
+                        <FormLabel>Location</FormLabel>
+                        <input
+                          type="text"
+                          placeholder="e.g. Warehouse A"
+                          {...register("location", {
+                            validate: (val) =>
+                              !val ||
+                              /^[A-Za-z\s&'.-]+$/.test(String(val).trim()) ||
+                              "The location can contain only letters and spaces.",
+                          })}
+                          onKeyDown={handleTextOnlyKeyDown}
+                          onInput={(e) => {
+                            e.currentTarget.value =
+                              e.currentTarget.value.replace(
+                                /[^A-Za-z\s&'.-]/g,
+                                "",
+                              );
+                          }}
+                          className={
+                            errors.location
+                              ? FORM_INPUT_ERROR_CLS
+                              : FORM_INPUT_CLS
+                          }
+                        />
+                        {errors.location && (
+                          <p className="flex items-center gap-1 text-[11px] font-medium text-rose-500 mt-1">
+                            <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                            <span>{errors.location.message}</span>
+                          </p>
+                        )}
                       </div>
                     </div>
                   </div>
-                </div>
-              )}
+                )}
+
+              <ItemDynamicSettingsFields
+                itemSettings={itemSettings}
+                itemType={formData.itemType}
+                showStockFields={itemSettings.stockMaintenance}
+                batchNo={formData.batchNo}
+                mfgDate={formData.mfgDate}
+                expDate={formData.expDate}
+                modelNo={formData.modelNo}
+                size={formData.size}
+                batchMrp={formData.batchMrp}
+                serialNo={formData.serialNo}
+                expDateError={errors.expDate?.message}
+                customFieldErrors={customFieldErrors}
+                onBatchNoChange={(v) =>
+                  setValue("batchNo", v, { shouldDirty: true })
+                }
+                onMfgDateChange={(v) => setValue("mfgDate", v)}
+                onExpDateChange={(v) => setValue("expDate", v)}
+                onModelNoChange={(v) => setValue("modelNo", v)}
+                onSizeChange={(v) => setValue("size", v)}
+                onBatchMrpChange={(v) => setValue("batchMrp", v)}
+                onSerialNoChange={(v) => setValue("serialNo", v)}
+                manufacturingCost={formData.manufacturingCost}
+                rawMaterialNotes={formData.rawMaterialNotes}
+                onManufacturingCostChange={(v) =>
+                  setValue("manufacturingCost", v)
+                }
+                onRawMaterialNotesChange={(v) =>
+                  setValue("rawMaterialNotes", v)
+                }
+                customFieldValues={formData.customFieldValues}
+                onCustomFieldValueChange={(name, val) =>
+                  setValue("customFieldValues", {
+                    ...(formData.customFieldValues || {}),
+                    [name]: val,
+                  })
+                }
+              />
             </div>
 
             {/* Form-level messages (the stock valuation price has no inline input) */}
@@ -5133,7 +5560,8 @@ export const InventoryProductsView: React.FC = () => {
                     (u) =>
                       formatUnitOption(u) === selectedBaseUnit ||
                       u.id === selectedBaseUnit ||
-                      u.shortCode?.toUpperCase() === selectedBaseUnit?.toUpperCase() ||
+                      u.shortCode?.toUpperCase() ===
+                        selectedBaseUnit?.toUpperCase() ||
                       u.name?.toUpperCase() === selectedBaseUnit?.toUpperCase(),
                   );
 
@@ -5178,8 +5606,10 @@ export const InventoryProductsView: React.FC = () => {
                           (u) =>
                             formatUnitOption(u) === selectedSecondaryUnit ||
                             u.id === selectedSecondaryUnit ||
-                            u.shortCode?.toUpperCase() === selectedSecondaryUnit?.toUpperCase() ||
-                            u.name?.toUpperCase() === selectedSecondaryUnit?.toUpperCase(),
+                            u.shortCode?.toUpperCase() ===
+                              selectedSecondaryUnit?.toUpperCase() ||
+                            u.name?.toUpperCase() ===
+                              selectedSecondaryUnit?.toUpperCase(),
                         )
                       : null;
 
@@ -5803,7 +6233,9 @@ export const InventoryProductsView: React.FC = () => {
                               </td>
 
                               {/* TAX RATE */}
-                              <td className="py-2.5 px-3 border-r border-slate-200">
+                              <td
+                                className={`py-2.5 px-3 border-r border-slate-200 ${bulkRowErrors[item.id]?.field === "taxRate" ? "bg-rose-50/50" : ""}`}
+                              >
                                 <select
                                   value={item.taxRate || "None"}
                                   onChange={(e) =>
@@ -5813,14 +6245,35 @@ export const InventoryProductsView: React.FC = () => {
                                       e.target.value,
                                     )
                                   }
-                                  className="w-full h-8 px-2 bg-transparent hover:bg-slate-50 focus:bg-white border border-slate-200 hover:border-slate-300 focus:border-[#33077C] rounded-lg text-slate-700 outline-none cursor-pointer transition-all"
+                                  title={
+                                    bulkRowErrors[item.id]?.field === "taxRate"
+                                      ? bulkRowErrors[item.id].message
+                                      : ""
+                                  }
+                                  className={`w-full h-8 px-2 bg-transparent hover:bg-slate-50 focus:bg-white border rounded-lg text-slate-700 outline-none cursor-pointer transition-all ${
+                                    bulkRowErrors[item.id]?.field === "taxRate"
+                                      ? "border-rose-500 bg-rose-50 text-rose-700 ring-2 ring-rose-500/20 font-bold"
+                                      : "border-slate-200 hover:border-slate-300 focus:border-[#33077C]"
+                                  }`}
                                 >
-                                  {TAX_RATE_OPTIONS.map((t) => (
+                                  {buildProductTaxSelectOptions(
+                                    taxRates,
+                                    item.taxRate,
+                                    !isTaxConfigLoaded,
+                                  ).map((t) => (
                                     <option key={t.value} value={t.value}>
                                       {t.label}
                                     </option>
                                   ))}
                                 </select>
+                                {bulkRowErrors[item.id]?.field === "taxRate" && (
+                                  <span
+                                    className="text-[10px] text-rose-600 font-bold block truncate max-w-[140px] mt-0.5"
+                                    title={bulkRowErrors[item.id].message}
+                                  >
+                                    Tax rate required
+                                  </span>
+                                )}
                               </td>
                             </>
                           )}
@@ -5878,12 +6331,14 @@ export const InventoryProductsView: React.FC = () => {
                               <td className="py-2.5 px-3 border-r border-slate-200">
                                 <DateInput
                                   value={item.asOfDate || ""}
-                                  onChange={(v) => ((e) =>
-                                    handleBulkItemChange(
-                                      item.id,
-                                      "asOfDate",
-                                      e.target.value,
-                                    ))({ target: { value: v } } as any)}
+                                  onChange={(v) =>
+                                    ((e) =>
+                                      handleBulkItemChange(
+                                        item.id,
+                                        "asOfDate",
+                                        e.target.value,
+                                      ))({ target: { value: v } } as any)
+                                  }
                                   heightClass="h-8"
                                 />
                               </td>
@@ -5940,7 +6395,7 @@ export const InventoryProductsView: React.FC = () => {
                                       e.target.value,
                                     )
                                   }
-                                  className="w-28 h-8 px-2 bg-transparent hover:bg-slate-50 focus:bg-white border border-slate-200 hover:border-slate-300 focus:border-[#33077C] rounded-lg font-mono text-slate-800 outline-none transition-all"
+                                  className="w-28 h-8 px-2 bg-transparent hover:bg-slate-50 focus:bg-white border border-slate-200 hover:border-slate-300 focus:border-[#33077C] rounded-lg text-slate-800 outline-none transition-all"
                                 />
                               </td>
 
@@ -6168,7 +6623,11 @@ export const InventoryProductsView: React.FC = () => {
                         )}
                       </span>
                       <span className="text-[10px] text-slate-400 block mt-0.5">
-                        ({formatTaxTypeLabel(selectedProductDetail.salePriceTaxType)})
+                        (
+                        {formatTaxTypeLabel(
+                          selectedProductDetail.salePriceTaxType,
+                        )}
+                        )
                       </span>
                     </div>
                     <div className="p-3 bg-white rounded-xl border border-slate-200">
@@ -6249,7 +6708,11 @@ export const InventoryProductsView: React.FC = () => {
                           ).toLocaleString("en-IN")}
                         </span>
                         <span className="text-[10px] text-slate-400 block">
-                          ({formatTaxTypeLabel(selectedProductDetail.wholesaleTaxType)})
+                          (
+                          {formatTaxTypeLabel(
+                            selectedProductDetail.wholesaleTaxType,
+                          )}
+                          )
                         </span>
                       </div>
                     </div>
@@ -6263,25 +6726,27 @@ export const InventoryProductsView: React.FC = () => {
                           Stock Batches
                         </h5>
                         <div className="space-y-1.5 max-h-40 overflow-y-auto">
-                          {selectedProductDetail.stockBatches.filter((b) => hasRealBatchNo(b.batchNo)).map((b) => (
-                            <div
-                              key={b.id}
-                              className="p-2.5 rounded-lg bg-white border border-slate-200 flex items-center justify-between text-xs"
-                            >
-                              <div>
-                                <span className="font-bold text-[#33077C]">
-                                  {b.batchNo}
-                                </span>
-                                <span className="text-slate-500 text-[11px] block">
-                                  Qty: {b.quantity} • Cost: ₹{b.costPrice} •
-                                  Sell: ₹{b.sellingPrice}
+                          {selectedProductDetail.stockBatches
+                            .filter((b) => hasRealBatchNo(b.batchNo))
+                            .map((b) => (
+                              <div
+                                key={b.id}
+                                className="p-2.5 rounded-lg bg-white border border-slate-200 flex items-center justify-between text-xs"
+                              >
+                                <div>
+                                  <span className="font-bold text-[#33077C]">
+                                    {b.batchNo}
+                                  </span>
+                                  <span className="text-slate-500 text-[11px] block">
+                                    Qty: {b.quantity} • Cost: ₹{b.costPrice} •
+                                    Sell: ₹{b.sellingPrice}
+                                  </span>
+                                </div>
+                                <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                  {b.status}
                                 </span>
                               </div>
-                              <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                {b.status}
-                              </span>
-                            </div>
-                          ))}
+                            ))}
                         </div>
                       </div>
                     )}
@@ -6352,17 +6817,6 @@ export const InventoryProductsView: React.FC = () => {
           }}
         />
       )}
-
-      <ItemSettingsModal
-        isOpen={isItemSettingsOpen}
-        onClose={() => setIsItemSettingsOpen(false)}
-        settings={itemSettings}
-        onChange={setItemSettings}
-        unitOptions={allAvailableUnits.map((u) => ({
-          id: u.id,
-          label: formatUnitOption(u),
-        }))}
-      />
 
       {/* 9. Delete Confirmation Modal */}
       <DeleteConfirmationModal

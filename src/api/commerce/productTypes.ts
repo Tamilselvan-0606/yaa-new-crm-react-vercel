@@ -10,6 +10,7 @@ export interface ApiStockBatch {
   mfgDate?: string | null;
   expDate?: string | null;
   supplierName?: string | null;
+  daysToExpiry?: number | null;
   status: 'Active' | 'Inactive' | 'Near Expiry' | 'Expired' | 'Depleted' | string;
   receivedDate?: string | null;
   createdAt?: string;

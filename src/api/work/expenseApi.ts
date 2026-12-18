@@ -65,6 +65,8 @@ export interface UiExpenseItem {
   taxAmount: number;
   totalAmount: number;
   paymentMode: 'Cash' | 'Bank Transfer' | 'UPI' | 'Cheque' | 'Credit Card' | 'Debit Card';
+  bankAccountId?: string | null;
+  bankAccountName?: string | null;
   referenceNo?: string;
   receiptImage?: string;
   notes?: string;
@@ -145,6 +147,8 @@ export const mapApiExpenseToUi = (apiExp: ApiExpense): UiExpenseItem => {
     taxAmount: taxAmt,
     totalAmount: totalAmt,
     paymentMode: normalizePaymentMode(apiExp.paymentMethod),
+    bankAccountId: apiExp.bankAccountId ?? null,
+    bankAccountName: apiExp.bankAccountName ?? null,
     referenceNo: apiExp.referenceNo || '',
     receiptImage:
       apiExp.receiptImage ||
@@ -176,6 +180,7 @@ export const mapUiToCreateExpensePayload = (formData: {
   taxPercent?: number | string;
   paymentMode?: string;
   paymentMethod?: string;
+  bankAccountId?: string | null;
   referenceNo?: string;
   notes?: string;
   receiptImage?: string | null;
@@ -188,6 +193,14 @@ export const mapUiToCreateExpensePayload = (formData: {
     taxPercent: Number(formData.taxPercent) || 0,
     paymentMethod: normalizePaymentMethodForApi(formData.paymentMethod || formData.paymentMode),
   };
+
+  if (formData.bankAccountId !== undefined) {
+    if (formData.bankAccountId && isValidUuid(formData.bankAccountId)) {
+      payload.bankAccountId = formData.bankAccountId;
+    } else if (formData.bankAccountId === null) {
+      payload.bankAccountId = null;
+    }
+  }
 
   if (formData.supplierId && isValidUuid(formData.supplierId)) {
     payload.supplierId = formData.supplierId;
@@ -227,6 +240,7 @@ export const mapUiToUpdateExpensePayload = (formData: {
   taxPercent?: number | string;
   paymentMode?: string;
   paymentMethod?: string;
+  bankAccountId?: string | null;
   referenceNo?: string;
   notes?: string;
   receiptImage?: string | null;
@@ -256,6 +270,14 @@ export const mapUiToUpdateExpensePayload = (formData: {
   const method = formData.paymentMethod || formData.paymentMode;
   if (method) {
     payload.paymentMethod = normalizePaymentMethodForApi(method);
+  }
+
+  if (formData.bankAccountId !== undefined) {
+    if (formData.bankAccountId && isValidUuid(formData.bankAccountId)) {
+      payload.bankAccountId = formData.bankAccountId;
+    } else if (formData.bankAccountId === null) {
+      payload.bankAccountId = null;
+    }
   }
 
   if (formData.supplierId !== undefined) {
@@ -366,7 +388,7 @@ export const workExpenseEndpoints = baseApi.injectEndpoints({
           body: cleanPayload,
         };
       },
-      invalidatesTags: [{ type: 'Expense', id: 'LIST' }],
+      invalidatesTags: [{ type: 'Expense', id: 'LIST' }, 'CashInHand', 'Dashboard', 'SalesReport'],
     }),
 
     updateWorkExpense: builder.mutation<
@@ -389,6 +411,9 @@ export const workExpenseEndpoints = baseApi.injectEndpoints({
       invalidatesTags: (_result, _error, { id }) => [
         { type: 'Expense', id },
         { type: 'Expense', id: 'LIST' },
+        'CashInHand',
+        'Dashboard',
+        'SalesReport',
       ],
     }),
 
@@ -412,6 +437,9 @@ export const workExpenseEndpoints = baseApi.injectEndpoints({
       invalidatesTags: (_result, _error, { id }) => [
         { type: 'Expense', id },
         { type: 'Expense', id: 'LIST' },
+        'CashInHand',
+        'Dashboard',
+        'SalesReport',
       ],
     }),
 
@@ -423,6 +451,9 @@ export const workExpenseEndpoints = baseApi.injectEndpoints({
       invalidatesTags: (_result, _error, id) => [
         { type: 'Expense', id },
         { type: 'Expense', id: 'LIST' },
+        'CashInHand',
+        'Dashboard',
+        'SalesReport',
       ],
     }),
 

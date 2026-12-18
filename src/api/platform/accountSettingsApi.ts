@@ -50,6 +50,7 @@ export const accountSettingsEndpoints = baseApi.injectEndpoints({
         method: 'PUT',
         body: payload,
       }),
+      invalidatesTags: ['AccountSetting'],
     }),
 
     toggle2Fa: builder.mutation<Toggle2FaResponse, Toggle2FaPayload>({

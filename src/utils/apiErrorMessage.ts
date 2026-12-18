@@ -1,6 +1,30 @@
 const joinMessages = (list: any, format: (item: any) => string): string | null =>
   Array.isArray(list) ? list.map(format).join(', ') : null;
 
+export const FRIENDLY_INCLUDED_TAX_RATE_MSG =
+  'Please select a tax rate in Taxes when "With Tax" is selected for a price.';
+
+/**
+ * Converts known backend jargon messages (e.g. ITEM_SETTINGS_VALIDATION) into plain UI-aligned language.
+ */
+export const normalizeKnownBackendMessage = (
+  message?: string | null,
+  code?: string | null,
+  field?: string | null,
+): string | null => {
+  const raw = String(message ?? '').trim();
+  const upperCode = String(code ?? '').trim().toUpperCase();
+  if (
+    /["']?included["']?\s+tax\s+type\s+requires\s+a?\s*tax\s*rate/i.test(raw) ||
+    (upperCode === 'ITEM_SETTINGS_VALIDATION' &&
+      (!field || field === 'taxRate') &&
+      /tax\s*rate/i.test(raw))
+  ) {
+    return FRIENDLY_INCLUDED_TAX_RATE_MSG;
+  }
+  return null;
+};
+
 /**
  * Best human-readable message from an API / axios error.
  * Order: response.message, response.error.message, response.errors[], response.fields[], error.message, fallback.
@@ -30,6 +54,10 @@ export const humanizeFieldPath = (path: Array<string | number> | string | undefi
 
 /** Turns one backend (zod-style) field message into a plain user-friendly sentence. */
 export const friendlyFieldMessage = (path: Array<string | number> | string | undefined, message: string): string => {
+  const leafField = Array.isArray(path) ? String(path[path.length - 1] ?? '') : String(path ?? '').split('.').pop();
+  const known = normalizeKnownBackendMessage(message, undefined, leafField);
+  if (known) return known;
+
   const label = humanizeFieldPath(path);
   const cap = label.charAt(0).toUpperCase() + label.slice(1);
   const m = String(message || "").trim();
@@ -63,12 +91,18 @@ const fieldDetails = (data: any): string | null => {
   const sentences = fields
     .filter((f) => f && f.message)
     .slice(0, 3)
-    .map((f) => friendlyFieldMessage(f.path ?? f.field, f.message));
+    .map((f) =>
+      normalizeKnownBackendMessage(f.message, data?.error?.code, String(f.field ?? (Array.isArray(f.path) ? f.path[f.path.length - 1] : f.path) ?? '')) ||
+      friendlyFieldMessage(f.path ?? f.field, f.message),
+    );
   return sentences.length > 0 ? Array.from(new Set(sentences)).join('. ') : null;
 };
 
 export const getApiErrorMessage = (err: any, fallback = 'Something went wrong.'): string => {
   const data = err?.response?.data || err?.data;
+  const knownTop = normalizeKnownBackendMessage(data?.error?.message || data?.message || err?.message, data?.error?.code);
+  if (knownTop) return knownTop;
+
   return (
     // A validation error says "Invalid request" and lists the real reasons in `fields`: show those.
     fieldDetails(data) ||

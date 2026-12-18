@@ -203,6 +203,8 @@ export const mapApiPurchaseOrderToUi = (
     remainingSupplierCredit: Number(apiPo.remainingSupplierCredit ?? supplierCredit),
     refundStatus: apiPo.refundStatus || (supplierCredit > 0 ? 'Pending' : undefined),
     paymentMethod: existingPaymentMethod,
+    bankAccountId: apiPo.bankAccountId ?? null,
+    bankAccountName: apiPo.bankAccountName ?? null,
     paymentTerms: existingPaymentTerms,
     paymentStatus: paymentStatus,
     purchaseStatus: normalizedStatus,
@@ -229,6 +231,8 @@ export const mapUiToCreatePurchaseOrderPayload = (
     discount?: number;
     discountAmount?: number;
     paidAmount?: number;
+    paymentType?: string;
+    bankAccountId?: string | null;
     notes?: string;
   },
   items: PurchaseProductItem[]
@@ -241,7 +245,6 @@ export const mapUiToCreatePurchaseOrderPayload = (
       unitCost: Math.max(0, Number(it.purchasePrice) || 0),
       taxPercent: Math.max(0, Number(it.taxPercent) || 0),
       ...(rawBatch ? { batchNo: rawBatch, batch: rawBatch } : {}),
-      expDate: it.expDate || undefined,
       mfgDate: it.mfgDate || undefined,
     };
   });
@@ -268,6 +271,18 @@ export const mapUiToCreatePurchaseOrderPayload = (
     payload.paidAmount = Number(formData.paidAmount);
   }
 
+  if (formData.paymentType && formData.paymentType.trim()) {
+    payload.paymentType = formData.paymentType.trim();
+  }
+
+  if (formData.bankAccountId !== undefined) {
+    if (formData.bankAccountId && UUID_REGEX.test(formData.bankAccountId)) {
+      payload.bankAccountId = formData.bankAccountId;
+    } else if (formData.bankAccountId === null) {
+      payload.bankAccountId = null;
+    }
+  }
+
   const trimmedNotes = formData.notes?.trim();
   if (trimmedNotes) {
     payload.notes = trimmedNotes;
@@ -286,6 +301,8 @@ export const mapUiToUpdatePurchaseOrderPayload = (
     expectedDeliveryDate?: string;
     discount?: number;
     discountAmount?: number;
+    paymentType?: string;
+    bankAccountId?: string | null;
     notes?: string;
   },
   items: PurchaseProductItem[]
@@ -298,7 +315,6 @@ export const mapUiToUpdatePurchaseOrderPayload = (
       unitCost: Math.max(0, Number(it.purchasePrice) || 0),
       taxPercent: Math.max(0, Number(it.taxPercent) || 0),
       ...(rawBatch ? { batchNo: rawBatch, batch: rawBatch } : {}),
-      expDate: it.expDate || undefined,
       mfgDate: it.mfgDate || undefined,
     };
   });
@@ -314,6 +330,18 @@ export const mapUiToUpdatePurchaseOrderPayload = (
 
   if (deliveryDate) {
     payload.expectedDeliveryDate = deliveryDate;
+  }
+
+  if (formData.paymentType && formData.paymentType.trim()) {
+    payload.paymentType = formData.paymentType.trim();
+  }
+
+  if (formData.bankAccountId !== undefined) {
+    if (formData.bankAccountId && UUID_REGEX.test(formData.bankAccountId)) {
+      payload.bankAccountId = formData.bankAccountId;
+    } else if (formData.bankAccountId === null) {
+      payload.bankAccountId = null;
+    }
   }
 
   const trimmedNotes = formData.notes?.trim();
@@ -413,6 +441,9 @@ export const workPurchaseOrderEndpoints = baseApi.injectEndpoints({
         { type: 'SupplierLedger' },
         { type: 'Stock', id: 'LIST' },
         { type: 'Supplier', id: 'LIST' },
+        'CashInHand',
+        'Dashboard',
+        'SalesReport',
       ],
     }),
 
@@ -444,6 +475,9 @@ export const workPurchaseOrderEndpoints = baseApi.injectEndpoints({
         { type: 'SupplierLedger' },
         { type: 'Stock', id: 'LIST' },
         { type: 'Supplier', id: 'LIST' },
+        'CashInHand',
+        'Dashboard',
+        'SalesReport',
       ],
     }),
 
@@ -475,6 +509,9 @@ export const workPurchaseOrderEndpoints = baseApi.injectEndpoints({
         { type: 'SupplierLedger' },
         { type: 'Stock', id: 'LIST' },
         { type: 'Supplier', id: 'LIST' },
+        'CashInHand',
+        'Dashboard',
+        'SalesReport',
       ],
     }),
 
@@ -498,6 +535,9 @@ export const workPurchaseOrderEndpoints = baseApi.injectEndpoints({
         { type: 'SupplierLedger' },
         { type: 'Stock', id: 'LIST' },
         { type: 'Supplier', id: 'LIST' },
+        'CashInHand',
+        'Dashboard',
+        'SalesReport',
       ],
     }),
 
@@ -517,6 +557,9 @@ export const workPurchaseOrderEndpoints = baseApi.injectEndpoints({
         { type: 'SupplierLedger' },
         { type: 'Stock', id: 'LIST' },
         { type: 'Supplier', id: 'LIST' },
+        'CashInHand',
+        'Dashboard',
+        'SalesReport',
       ],
     }),
   }),

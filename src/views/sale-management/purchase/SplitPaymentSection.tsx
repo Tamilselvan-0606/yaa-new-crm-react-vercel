@@ -5,6 +5,8 @@ import { sanitizePaymentReferenceInput } from '../../../utils/validation';
 import {
   SPLIT_PAYMENT_METHODS, SplitPaymentMethod, SplitPaymentRow, SplitSummary, SplitValidation, newSplitRow, splitFieldLabels,
 } from '../../../utils/splitPayments';
+import { PaymentModeSelect } from '../../../components/common/PaymentModeSelect';
+import type { OrganizationBankOption } from '../../../hooks/useOrganizationBanks';
 
 const inr = (n: number) => `₹${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -22,6 +24,10 @@ interface Props {
   extraError?: string;
   /** The payment methods offered (purchase and sales accept different lists). */
   methods?: SplitPaymentMethod[];
+  /** Organization bank accounts to show alongside standard payment methods. */
+  bankOptions?: OrganizationBankOption[];
+  /** Triggered when clicking "+ Add Bank A/c" from a split payment row's dropdown. */
+  onAddBankForRow?: (rowId: string) => void;
 }
 
 const INPUT =
@@ -30,7 +36,7 @@ const INPUT =
 let counter = 0;
 export const makeSplitRowId = () => `sp_${Date.now()}_${++counter}`;
 
-export const SplitPaymentSection: React.FC<Props> = ({ rows, onChange, summary, alreadyPaid, validation, showErrors, disabled, extraError, methods = SPLIT_PAYMENT_METHODS }) => {
+export const SplitPaymentSection: React.FC<Props> = ({ rows, onChange, summary, alreadyPaid, validation, showErrors, disabled, extraError, methods = SPLIT_PAYMENT_METHODS, bankOptions = [], onAddBankForRow }) => {
   const update = (id: string, patch: Partial<SplitPaymentRow>) => onChange(rows.map((r) => (r.id === id ? { ...r, ...patch } : r)));
 
   const statusLabel = summary.status === 'Partial' ? 'Partially Paid' : summary.status;
@@ -57,19 +63,17 @@ export const SplitPaymentSection: React.FC<Props> = ({ rows, onChange, summary, 
           <div key={r.id} className="rounded-xl border border-slate-200 bg-slate-50/60 p-2.5 space-y-2">
             <div className="flex items-center gap-2">
               <span className="text-[10px] font-bold text-slate-400 w-4 shrink-0">{idx + 1}</span>
-              <select
+              <PaymentModeSelect
                 value={r.method}
                 disabled={disabled}
-                onChange={(e) => update(r.id, { method: e.target.value as SplitPaymentMethod })}
-                className={`${INPUT} flex-1 min-w-0`}
-                aria-label="Payment method"
-              >
-                {methods.map((m) => (
-                  <option key={m} value={m}>
-                    {m}
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => update(r.id, { method: val as SplitPaymentMethod })}
+                baseMethods={methods}
+                bankOptions={bankOptions}
+                onAddBank={onAddBankForRow ? () => onAddBankForRow(r.id) : undefined}
+                size="compact"
+                className="flex-1 min-w-0"
+                ariaLabel="Payment method"
+              />
               <div className="relative w-28 shrink-0">
                 <span className="absolute left-2 top-1/2 -translate-y-1/2 text-emerald-600 font-bold text-xs">₹</span>
                 <input

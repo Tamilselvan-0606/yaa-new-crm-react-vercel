@@ -1,9 +1,25 @@
 import { ProductStockLabel } from "../../../components/common/ProductStockLabel";
-import { attachStockQty, appendZeroStockErrors } from "../../../utils/stockDisplay";
+import { attachStockQty } from "../../../utils/stockDisplay";
+import {
+  computeNegativeStockLineErrors,
+  computeSaleLineFromStock,
+  fetchSalesPickerStocks,
+  filterAvailableBatchesForSale,
+  isServiceStockItem,
+  mapStockApiItemToSalesPickerProduct,
+  syncMirroredLineDiscounts,
+} from "../../../utils/salesStockPricing";
+import { useStopSaleOnNegativeStock } from "../../../hooks/useStopSaleOnNegativeStock";
+import { useSyncedItemSettings } from "../../../hooks/useSyncedItemSettings";
 import { HistoryTimelineView } from "../../../components/common/HistoryTimelineView";
 import { CommonTableHead } from "../../../components/common/CommonTableHead";
+import { ManualDocNumberInput } from "../../../components/common/ManualDocNumberInput";
 import { CustomerSearchableSelect } from "../../../components/common/paginated-select";
-import { getNextSaleOrderNumber } from "../../../utils/documentNumbering";
+import {
+  BulkAttachToSaleModal,
+  buildBulkConvertState,
+} from "./BulkAttachToSaleModal";
+import { resolveDocumentNumberPreview } from "../../../utils/documentNumbering";
 import React, {
   useState,
   useMemo,
@@ -40,6 +56,7 @@ import {
   FileUp,
   Calendar,
   Truck,
+  Settings,
 } from "lucide-react";
 import { AddCustomerModal } from "./AddCustomerModal";
 import { AddItemModal } from "../inventory/AddItemModal";
@@ -68,6 +85,15 @@ import {
 import { fetchAllReportRows, runReport } from "../../../utils/reportData";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useCompanyDocumentProfile } from "../../../hooks/useCompanyDocumentProfile";
+import { useMultiFirmEnabled } from "../../../hooks/useMultiFirmEnabled";
+import { useSaleTaxConfig } from "../../../hooks/useSaleTaxConfig";
+import {
+  FirmSelectField,
+  useActiveFirms,
+  resolveFirmDocumentProfile,
+  resolveRecordFirmDocument,
+  hydrateRecordFirmDetails,
+} from "./FirmSelectField";
 import { exportTableToExcel } from "../../../utils/excelExport";
 import {
   printTableReport,
@@ -75,6 +101,8 @@ import {
   downloadBusinessDocument,
   downloadTableReport,
   DocumentPrintOptions,
+  formatDocumentDiscountCell,
+  formatDocumentTaxCell,
 } from "../../../utils/printUtils";
 import { FileSpreadsheet, Download } from "lucide-react";
 import { SaleActionDropdown, ActionIconBadge } from "../utils/SaleActionDropdown";
@@ -101,8 +129,8 @@ import {
   mapApiStockToInventoryStockItem,
   ApiStockBatch,
   unpackProducts,
-  clientProductApi,
   mapApiCustomerToSalesCustomer,
+  useGetNumberingSettingsQuery,
 } from "../../../api";
 import {
   DeliveryChallanRecord,
@@ -145,13 +173,14 @@ import {
   checkRequiredSelection,
   checkTotalConsistency,
   extractApiFieldErrors,
+  extractApiStockErrorMessages,
   fieldAttr,
   getApiErrorMessage,
+  isStockRejectionApiError,
   isUuid,
   useFieldErrors,
   useRevalidateAfterSubmit,
   useSubmitGuard,
-  validateBatchStock,
   validateLineItems,
 } from "../../../utils/formValidation";
 import { useBatchStock } from "../../../hooks/useBatchStock";
@@ -186,9 +215,7 @@ const mapApiFieldsToForm = (
     if (m) {
       const row = rowIndexes[Number(m[1])] ?? Number(m[1]);
       const f = lineField[m[2]];
-      if (f === "quantity" && /stock|insufficient|available/i.test(message)) {
-        out[`items.${row}.quantity`] = STOCK_REJECTED_MSG;
-      } else if (f) out[`items.${row}.${f}`] = message;
+      if (f) out[`items.${row}.${f}`] = message || (f === "quantity" ? STOCK_REJECTED_MSG : message);
       else out.items = message;
     } else if (path === "customerId") out.customerId = message;
     else if (path === "orderDate") out.orderDate = message;
@@ -206,32 +233,20 @@ const mapApiFieldsToForm = (
 const computeSaleOrderStockErrors = (
   items: ExtendedSaleOrderItem[],
   ctx: {
+    enforceStopSale?: boolean;
     resolveProductId: (it: ExtendedSaleOrderItem) => string | undefined;
+    getItemType?: (productId: string, it: ExtendedSaleOrderItem) => string | undefined;
     getAvailable?: (productId: string, batch: string) => number | null;
     getProductStockQty?: (productId: string) => number | null | undefined;
   },
 ): FieldErrors => {
-  const getAvailable = ctx.getAvailable;
-  const batchErrs = getAvailable
-    ? validateBatchStock(
-        items.map((it) => ({
-          productId: ctx.resolveProductId(it) || "",
-          productName: it.productName,
-          batch: it.batch,
-          quantity: it.quantity,
-        })),
-        {
-          getAvailable: (line) =>
-            line.productId && line.batch
-              ? getAvailable(line.productId, line.batch)
-              : null,
-        },
-      )
-    : {};
-  if (!ctx.getProductStockQty) return batchErrs;
-  return appendZeroStockErrors(items, {
-    errors: batchErrs,
-    resolveProductId: ctx.resolveProductId,
+  return computeNegativeStockLineErrors(items, {
+    enforceStopSale: ctx.enforceStopSale !== false,
+    resolveProductId: (it) => ctx.resolveProductId(it as ExtendedSaleOrderItem),
+    getItemType: ctx.getItemType
+      ? (pid, it) => ctx.getItemType!(pid, it as ExtendedSaleOrderItem)
+      : undefined,
+    getBatchAvailable: ctx.getAvailable,
     getProductStockQty: ctx.getProductStockQty,
   });
 };
@@ -252,10 +267,12 @@ const validateSaleOrderForm = (
     items: ExtendedSaleOrderItem[];
   },
   ctx: {
+    enforceStopSale?: boolean;
     resolveProductId: (it: ExtendedSaleOrderItem) => string | undefined;
+    getItemType?: (productId: string, it: ExtendedSaleOrderItem) => string | undefined;
     /** Batch stock from the backend (null = unknown, never an error). */
     getAvailable?: (productId: string, batch: string) => number | null;
-    /** Overall product stock quantity (used to block 0-stock items even when unbatched). */
+    /** Overall product stock quantity (used when enforceStopSale is enabled). */
     getProductStockQty?: (productId: string) => number | null | undefined;
     finalAmount: number;
     roundOff: number;
@@ -448,17 +465,6 @@ const STATE_OPTIONS = [
   "Other",
 ];
 
-const TAX_RATE_OPTIONS = [
-  { label: "Select Tax", rate: 0 },
-  { label: "Exempted (0%)", rate: 0 },
-  { label: "GST @ 0%", rate: 0 },
-  { label: "GST @ 0.25%", rate: 0.25 },
-  { label: "GST @ 3%", rate: 3 },
-  { label: "GST @ 5%", rate: 5 },
-  { label: "GST @ 18%", rate: 18 },
-  { label: "GST @ 40%", rate: 40 },
-];
-
 const PAYMENT_TYPES = [
   "Cash",
   "UPI / GPay / PhonePe",
@@ -499,6 +505,8 @@ export interface SaleOrderTabItem {
   formData: {
     customerId: string;
     partyName: string;
+    firmId?: string;
+    firmName?: string;
     customerPhone: string;
     customerEmail: string;
     customerCompany: string;
@@ -530,6 +538,9 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
   initialMode = "list",
 }) => {
   const companyProfile = useCompanyDocumentProfile();
+  const multiFirmEnabled = useMultiFirmEnabled();
+  const { enableGst, enablePlaceOfSupply } = useSaleTaxConfig();
+  const { firms: activeFirms } = useActiveFirms();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const dispatch = useAppDispatch();
@@ -542,36 +553,13 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
   // Live API States
   const [saleOrders, setSaleOrders] = useState<SaleOrderRecord[]>([]);
 
-  // Computed next preview number based on currently loaded sale orders
-  const computedPreviewNo = useMemo(() => {
-    return getNextSaleOrderNumber(saleOrders);
-  }, [saleOrders]);
-
-  // Sync preview number to newly opened initial form tab if empty
-  useEffect(() => {
-    if (computedPreviewNo) {
-      setTabs((prevTabs) =>
-        prevTabs.map((t) => {
-          if (!t.editingOrder && !t.formData.orderNo) {
-            return {
-              ...t,
-              formData: {
-                ...t.formData,
-                orderNo: computedPreviewNo,
-              },
-            };
-          }
-          return t;
-        }),
-      );
-    }
-  }, [computedPreviewNo]);
-
   const [isApiLoading, setIsApiLoading] = useState(false);
   const [isApiConnected, setIsApiConnected] = useState(true);
   const [isActionLoading, setIsActionLoading] = useState(false);
   const fe = useFieldErrors();
   const { runOnce } = useSubmitGuard();
+  const { enforceStopSale } = useStopSaleOnNegativeStock();
+  const [itemSettings] = useSyncedItemSettings();
   // Batch-wise stock (backend data, cached per product). Single source for stock shown/validated here.
   const {
     loadProduct: loadBatchStock,
@@ -592,7 +580,7 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
 
   // Live Masters for Form Selection
   const [liveCustomers, setLiveCustomers] = useState<any[]>([]);
-  const [liveProducts, setLiveProducts] = useState<ApiProduct[]>([]);
+  const [liveProducts, setLiveProducts] = useState<any[]>([]);
   const [liveStocks, setLiveStocks] = useState<InventoryStockItem[]>([]);
   const [liveBatches, setLiveBatches] = useState<ApiStockBatch[]>([]);
 
@@ -631,9 +619,6 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
     null,
   );
   const [isBulkConvertModalOpen, setIsBulkConvertModalOpen] = useState(false);
-  const [selectedBulkOrderIds, setSelectedBulkOrderIds] = useState<string[]>(
-    [],
-  );
   const [activeConvertDropdownId, setActiveConvertDropdownId] = useState<
     string | null
   >(null);
@@ -734,89 +719,39 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
   const [isLoadingProducts, setIsLoadingProducts] = useState(false);
   const isFetchingProductsRef = useRef(false);
 
-  // Fetch live products with multi-source fallback (Commerce products, client products, stocks)
+  // Single-call billing item loader via GET /commerce/stocks?activeOnly=true
   const fetchLiveProducts = useCallback(async (searchQuery?: string) => {
     if (isFetchingProductsRef.current) return;
     isFetchingProductsRef.current = true;
     setIsLoadingProducts(true);
     try {
-      let prods: any[] = [];
-
-      // 1. First attempt: standard pagination_required: true
-      try {
-        const res = await productApi.getProducts({
-          activeOnly: true,
-          page_no: 1,
-          page_size: 100,
-          pagination_required: true,
-          search: searchQuery?.trim() || undefined,
-          sortOrder: "desc",
-        });
-        const raw = unpackProducts(res);
-        if (raw.length > 0) prods = raw;
-      } catch (err) {
-        console.warn("Product load pagination_required:true error:", err);
-      }
-
-      // 2. Second attempt: pagination_required: false
-      if (prods.length === 0) {
-        try {
-          const res2 = await productApi.getProducts({
-            activeOnly: true,
-            search: searchQuery?.trim() || undefined,
-            page_size: 100,
-            pagination_required: false,
-          });
-          const raw2 = unpackProducts(res2);
-          if (raw2.length > 0) prods = raw2;
-        } catch (err2) {
-          console.warn("Product load pagination_required:false error:", err2);
-        }
-      }
-
-      // 3. Third attempt: clientProductApi (platform products)
-      if (prods.length === 0) {
-        try {
-          const cRes = await clientProductApi.getProducts({
-            page: 1,
-            limit: 100,
-            search: searchQuery?.trim() || undefined,
-          });
-          const cItems = unpackProducts(cRes).filter(isProductActive);
-          if (cItems.length > 0) {
-            prods = cItems.map((cp: any) => ({
-              id: cp.id,
-              productId: cp.id,
-              productName: cp.name || cp.productName,
-              productCode: cp.code || cp.sku,
-              salePrice: cp.plans?.[0]?.price || cp.price || 0,
-              unit: "PCS",
-              category: cp.tagline || "General",
-            }));
-          }
-        } catch (cErr) {
-          console.warn("clientProductApi load fallback error:", cErr);
-        }
-      }
-
-      const activeProds = prods.filter(isProductActive);
+      const { raw, items } = await fetchSalesPickerStocks(searchQuery);
+      const mappedStocks = raw.map(mapApiStockToInventoryStockItem);
       if (!searchQuery?.trim()) {
-        setLiveProducts(activeProds);
-      } else if (activeProds.length > 0) {
+        setLiveProducts(items);
+        setLiveStocks(mappedStocks);
+        setStocksList(mappedStocks);
+      } else if (items.length > 0) {
         setLiveProducts((prev) => {
-          const map = new Map<string, ApiProduct>();
+          const map = new Map<string, any>();
           prev.filter(isProductActive).forEach((p) => map.set(p.id, p));
-          activeProds.forEach((p) => map.set(p.id, p));
+          items.forEach((p) => map.set(p.id, p));
+          return Array.from(map.values());
+        });
+        setLiveStocks((prev) => {
+          const map = new Map<string, InventoryStockItem>();
+          prev.forEach((s) => map.set(s.productId || s.id, s));
+          mappedStocks.forEach((s) => map.set(s.productId || s.id, s));
           return Array.from(map.values());
         });
       }
     } catch (err) {
-      console.warn("Failed to search products in SaleOrderView:", err);
+      console.warn("Failed to search stocks in SaleOrderView:", err);
     } finally {
       setIsLoadingProducts(false);
       isFetchingProductsRef.current = false;
     }
-  }, []);
+  }, [setStocksList]);
 
   // Click outside to close product popover
   useEffect(() => {
@@ -871,15 +806,12 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
     if (hasLoadedStockDataRef.current) return;
     hasLoadedStockDataRef.current = true;
     try {
-      const stockRes = await stockApi.getStocks({
-        pagination_required: false,
-        page_size: 100,
-      });
-      const rawStocks = unpackProducts(stockRes);
-      if (rawStocks.length > 0) {
-        const mapped = rawStocks.map(mapApiStockToInventoryStockItem);
+      const { raw, items } = await fetchSalesPickerStocks();
+      if (raw.length > 0) {
+        const mapped = raw.map(mapApiStockToInventoryStockItem);
         setLiveStocks(mapped);
         setStocksList(mapped);
+        setLiveProducts(items);
       }
     } catch (e) {
       console.warn("Stock load error in SaleOrderView:", e);
@@ -1068,50 +1000,34 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
   const allStockItems = useMemo(() => {
     const map = new Map<string, any>();
 
-    // 1. Live Products from /commerce/products
+    // 1. Items from GET /commerce/stocks?activeOnly=true (full pricing + stock + batches)
     liveProducts.forEach((p) => {
       if (!isProductActive(p)) return;
-      const pid = String(p.id || "");
+      const pid = String(p.id || p.productId || "");
       if (!pid) return;
-      let tax = 5;
-      if (typeof (p as any).taxPercent === "number") {
-        tax = (p as any).taxPercent;
-      } else if (p.taxRate) {
-        const parsed = parseFloat(String(p.taxRate).replace(/[^0-9.]/g, ""));
-        if (!isNaN(parsed)) tax = parsed;
-      }
-      const sku = p.productCode || (p as any).sku || "";
-      const name = p.productName || (p as any).name || "Unnamed Product";
+      const sku = p.sku || p.productCode || "";
+      const name = p.productName || p.name || "Unnamed Product";
       const batches = getBatchesForProduct(
         pid,
         sku,
         name,
-        (p as any).batches || (p as any).stockBatches,
+        p.batches || p.stockBatches,
       );
       map.set(pid, {
+        ...p,
         id: pid,
         productId: pid,
         productName: name,
-        sku: sku,
-        unitPrice: Number(
-          p.salePrice ??
-            (p as any).sellingPrice ??
-            (p as any).price ??
-            (p as any).unitPrice ??
-            0,
-        ),
-        unit: p.unit || "PCS",
-        taxPercent: tax,
-        hsnCode: p.hsnCode || "",
-        category: p.category || "",
-        imageUrl:
-          (p as any).images?.[0] ||
-          (p as any).image ||
-          (p as any).imageUrl ||
-          "",
+        name,
+        sku,
         batches,
-        status: (p as any).status || "Active",
       });
+    });
+
+    (liveStocks || []).forEach((s: any) => {
+      const pid = String(s.productId || s.id || "");
+      if (!pid || map.has(pid)) return;
+      map.set(pid, mapStockApiItemToSalesPickerProduct(s));
     });
 
     return attachStockQty(Array.from(map.values()), liveStocks).filter(
@@ -1149,12 +1065,14 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
     }
     let cancelled = false;
     stockApi
-      .getStocks({ pagination_required: false, page_size: 100 })
+      .getStocks({ activeOnly: true, pagination_required: false, page_size: 200 })
       .then((res) => {
         if (cancelled) return;
         const raw = unpackProducts(res);
-        if (raw.length > 0)
+        if (raw.length > 0) {
           setLiveStocks(raw.map(mapApiStockToInventoryStockItem));
+          setLiveProducts(raw.map(mapStockApiItemToSalesPickerProduct));
+        }
       })
       .catch(() => {
         /* keep the quantities already shown */
@@ -1191,27 +1109,65 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
     loadBatchStock(newProductId);
     updateActiveTabFormData((prev) => {
       const updatedItems = [...prev.items];
-      const existing = updatedItems[index];
-      const target: ExtendedSaleOrderItem = {
+      const existing = updatedItems[index] as any;
+      const validBatches = filterAvailableBatchesForSale(product.batches);
+      const activeBatch =
+        product.isBatchTracking !== false && validBatches.length > 0
+          ? validBatches[0]
+          : undefined;
+      const qty = Number(existing.quantity) || 0;
+      const computedLine = computeSaleLineFromStock(product, qty, {
+        chosenBatch: activeBatch,
+        itemWiseTaxEnabled: itemSettings.itemWiseTax,
+        itemWiseDiscountEnabled: itemSettings.itemWiseDiscount,
+        wholesaleEnabled: itemSettings.wholesalePrice,
+      });
+
+      const syncedDisc = syncMirroredLineDiscounts({
+        quantity: qty,
+        unitPrice: computedLine.unitPrice,
+        discountType: computedLine.discountType,
+        discountPercent: computedLine.discountPercent,
+        discountAmount: computedLine.discountAmount,
+      });
+
+      const target: any = {
         ...existing,
         productId: newProductId,
         productName: product.productName || product.name || "",
         sku: product.sku || product.productCode || "",
+        itemType: isServiceStockItem(product) ? "Service" : "Product",
         unit: product.unit && product.unit !== "NONE" ? product.unit : "PCS",
         category: product.category || "",
         hsnCode: product.hsnCode || "",
-        unitPrice: Number(product.unitPrice ?? product.price ?? product.salePrice ?? 0),
-        batch: oldProductId !== newProductId ? "" : existing.batch,
+        unitPrice: computedLine.unitPrice,
+        discountType: syncedDisc.discountType,
+        discountPercent: syncedDisc.discountPercent,
+        discountAmount: syncedDisc.discountAmount,
+        taxPercent: computedLine.taxPercent,
+        isWholesaleApplied: computedLine.isWholesaleApplied,
+        batch:
+          oldProductId !== newProductId
+            ? itemSettings.batchNoEnabled && activeBatch
+              ? activeBatch.batchNo
+              : ""
+            : existing.batch,
+        batchId:
+          oldProductId !== newProductId
+            ? itemSettings.batchNoEnabled &&
+              activeBatch?.id &&
+              UUID_REGEX.test(String(activeBatch.id))
+              ? String(activeBatch.id)
+              : undefined
+            : existing.batchId,
+        _pricingFromStock: true,
       };
-      const useAmt =
-        target.discountType === "amount" ||
-        (Number(target.discountAmount) > 0 && Number(target.discountPercent) === 0);
       const lineRes = calculateLineItem(
         {
           quantity: Number(target.quantity) || 1,
           unitPrice: target.unitPrice,
-          discountPercent: useAmt ? 0 : target.discountPercent,
-          discountAmount: useAmt ? target.discountAmount : 0,
+          discountPercent: syncedDisc.calcDiscountPercent,
+          discountAmount: syncedDisc.calcDiscountAmount,
           taxPercent: target.taxPercent,
         },
         { withGst: prev.withGst, gstType: prev.gstType },
@@ -1229,6 +1185,8 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
     return {
       customerId: "",
       partyName: "",
+      firmId: "",
+      firmName: "",
       customerPhone: "",
       customerEmail: "",
       customerCompany: "",
@@ -1239,7 +1197,7 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
       orderDate: new Date().toISOString().split("T")[0],
       dueDate: new Date(Date.now() + 14 * 86400000).toISOString().split("T")[0],
       stateOfSupply: "33-Tamil Nadu",
-      withGst: true,
+      withGst: enableGst,
       gstType: "intra_state" as "intra_state" | "inter_state",
       paymentType: "Credit",
       items: [
@@ -1287,6 +1245,26 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
     return tabs.find((t) => t.id === activeTabId) || tabs[0];
   }, [tabs, activeTabId]);
 
+  const { data: firmNumberingRes } = useGetNumberingSettingsQuery(
+    multiFirmEnabled && activeTab?.formData?.firmId
+      ? { firmId: activeTab.formData.firmId }
+      : undefined,
+    { skip: viewMode !== "form" },
+  );
+
+  // Computed next preview number reflecting the new backend / firm numbering format (e.g. SO-0001)
+  const computedPreviewNo = useMemo(() => {
+    return resolveDocumentNumberPreview({
+      numberingData: firmNumberingRes?.data,
+      moduleKey: "sales_order",
+      moduleAliases: ["sale_order"],
+      defaultPrefix: "SO-",
+      defaultPadWidth: 4,
+      existingRecords: saleOrders,
+      fieldKeys: ["orderNo"],
+    });
+  }, [firmNumberingRes, saleOrders]);
+
   // An existing document (edit / convert / duplicate) already has items: load stock so quantities and validation work.
   const activeTabHasItems = Boolean(
     activeTab?.formData?.items?.some((i: any) => i.productId || i.productName),
@@ -1314,13 +1292,12 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
   // Add Tab
   const handleAddNewTab = () => {
     const nextNum = tabs.length + 1;
-    const nextPreviewNo = computedPreviewNo;
     const newTabId = `tab-${Date.now()}`;
     const newTab: SaleOrderTabItem = {
       id: newTabId,
       title: tabs.length === 0 ? "New Sale Order" : `New Sale Order ${nextNum}`,
       num: nextNum,
-      formData: createEmptyFormData(nextNum, nextPreviewNo),
+      formData: createEmptyFormData(nextNum, ""),
       editingOrder: null,
       enableRoundOff: true,
       manualRoundOff: null,
@@ -1347,8 +1324,7 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
   const handleOpenCreateForm = () => {
     loadMasterData();
     const nextNum = tabs.length;
-    const nextPreviewNo = computedPreviewNo;
-    const newForm = createEmptyFormData(nextNum, nextPreviewNo);
+    const newForm = createEmptyFormData(nextNum, "");
     const newTabId = `tab-${Date.now()}`;
     setTabs([
       {
@@ -1407,6 +1383,8 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
       formData: {
         customerId: order.customerId,
         partyName: order.partyName,
+        firmId: order.firmId || "",
+        firmName: order.firmName || "",
         customerPhone: order.customerPhone || "",
         customerEmail: order.customerEmail || "",
         customerCompany: order.customerCompany || "",
@@ -1453,6 +1431,8 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
               discountAmount: useAmt ? lineRes.discountAmount : 0,
               taxAmount: lineRes.taxAmount,
               total: lineRes.lineTotal,
+              isWholesaleApplied: Boolean((it as any).isWholesaleApplied),
+              _pricingFromStock: true,
             };
           });
         })(),
@@ -1497,7 +1477,7 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
   ) => {
     updateActiveTabFormData((prev) => {
       const updatedItems = [...prev.items];
-      const target = { ...updatedItems[index], [field]: value };
+      const target = { ...updatedItems[index], [field]: value } as any;
 
       if (field === "productId") {
         const foundStock = allStockItems.find(
@@ -1509,26 +1489,136 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
             (s.sku && s.sku.toLowerCase() === String(value).toLowerCase()),
         );
         if (foundStock) {
+          const validBatches = filterAvailableBatchesForSale(foundStock.batches);
+          const activeBatch =
+            foundStock.isBatchTracking !== false && validBatches.length > 0
+              ? validBatches[0]
+              : undefined;
+          const computedLine = computeSaleLineFromStock(
+            foundStock,
+            Number(target.quantity) || 0,
+            {
+              chosenBatch: activeBatch,
+              itemWiseTaxEnabled: itemSettings.itemWiseTax,
+              itemWiseDiscountEnabled: itemSettings.itemWiseDiscount,
+              wholesaleEnabled: itemSettings.wholesalePrice,
+            },
+          );
           target.productId = (foundStock as any).productId || foundStock.id;
           target.productName = foundStock.productName;
-          target.unitPrice = foundStock.unitPrice || 0;
+          target.itemType = isServiceStockItem(foundStock) ? "Service" : "Product";
+          target.unitPrice = computedLine.unitPrice;
           target.unit = foundStock.unit || "PCS";
           target.category = foundStock.category;
           target.sku = foundStock.sku;
-          target.hsnCode = foundStock.hsnCode || (target as any).hsnCode || "";
-          // GST is applied only when the user picks a GST rate for the line; a product's own tax rate is not copied onto the line.
+          target.hsnCode = foundStock.hsnCode || target.hsnCode || "";
+          target.taxPercent = computedLine.taxPercent;
+          target.isWholesaleApplied = computedLine.isWholesaleApplied;
+          const syncedProdDisc = syncMirroredLineDiscounts({
+            quantity: Number(target.quantity) || 0,
+            unitPrice: computedLine.unitPrice,
+            discountType: computedLine.discountType,
+            discountPercent: computedLine.discountPercent,
+            discountAmount: computedLine.discountAmount,
+          });
+          target.discountType = syncedProdDisc.discountType;
+          target.discountPercent = syncedProdDisc.discountPercent;
+          target.discountAmount = syncedProdDisc.discountAmount;
+          target.batch = itemSettings.batchNoEnabled && activeBatch ? activeBatch.batchNo : "";
+          target.batchId =
+            itemSettings.batchNoEnabled &&
+            activeBatch?.id &&
+            UUID_REGEX.test(String(activeBatch.id))
+              ? String(activeBatch.id)
+              : undefined;
+          target._pricingFromStock = true;
         }
+      } else if (field === "batch") {
+        const prod = allStockItems.find(
+          (s: any) => s.productId === target.productId || s.id === target.productId,
+        );
+        const liveBatchesForRow = getStockBatches(target.productId);
+        const selectedBatch =
+          liveBatchesForRow.find((b: any) => b.batchNo === String(value)) ||
+          prod?.batches?.find((b: any) => b.batchNo === String(value));
+        target.batchId =
+          selectedBatch?.id && UUID_REGEX.test(String(selectedBatch.id))
+            ? String(selectedBatch.id)
+            : undefined;
+        if (prod) {
+          const computedLine = computeSaleLineFromStock(
+            prod,
+            Number(target.quantity) || 0,
+            {
+              chosenBatch: selectedBatch,
+              itemWiseTaxEnabled: itemSettings.itemWiseTax,
+              itemWiseDiscountEnabled: itemSettings.itemWiseDiscount,
+              wholesaleEnabled: itemSettings.wholesalePrice,
+            },
+          );
+          const syncedDisc = syncMirroredLineDiscounts({
+            quantity: Number(target.quantity) || 0,
+            unitPrice: computedLine.unitPrice,
+            discountType: computedLine.discountType,
+            discountPercent: computedLine.discountPercent,
+            discountAmount: computedLine.discountAmount,
+          });
+          target.unitPrice = computedLine.unitPrice;
+          target.discountType = syncedDisc.discountType;
+          target.discountPercent = syncedDisc.discountPercent;
+          target.discountAmount = syncedDisc.discountAmount;
+          target.isWholesaleApplied = computedLine.isWholesaleApplied;
+          target._pricingFromStock = true;
+        }
+      } else if (field === "quantity" && target._pricingFromStock && target.productId) {
+        const prod = allStockItems.find(
+          (s: any) => s.productId === target.productId || s.id === target.productId,
+        );
+        if (prod) {
+          const liveBatchesForRow = getStockBatches(target.productId);
+          const selectedBatch =
+            liveBatchesForRow.find((b: any) => b.batchNo === target.batch) ||
+            prod?.batches?.find((b: any) => b.batchNo === target.batch);
+          const nextQty = Number(value) || 0;
+          const computedLine = computeSaleLineFromStock(
+            prod,
+            nextQty,
+            {
+              chosenBatch: selectedBatch,
+              itemWiseTaxEnabled: itemSettings.itemWiseTax,
+              itemWiseDiscountEnabled: itemSettings.itemWiseDiscount,
+              wholesaleEnabled: itemSettings.wholesalePrice,
+            },
+          );
+          const syncedDisc = syncMirroredLineDiscounts({
+            quantity: nextQty,
+            unitPrice: computedLine.unitPrice,
+            discountType: computedLine.discountType,
+            discountPercent: computedLine.discountPercent,
+            discountAmount: computedLine.discountAmount,
+          });
+          target.unitPrice = computedLine.unitPrice;
+          target.discountType = syncedDisc.discountType;
+          target.discountPercent = syncedDisc.discountPercent;
+          target.discountAmount = syncedDisc.discountAmount;
+          target.isWholesaleApplied = computedLine.isWholesaleApplied;
+        }
+      } else if (field === "unitPrice") {
+        target._pricingFromStock = false;
+        target.isWholesaleApplied = false;
       }
 
       let rawDiscPct = Number(target.discountPercent) || 0;
       let rawDiscAmt = Number(target.discountAmount) || 0;
       if (field === "discountPercent") {
+        target._pricingFromStock = false;
         target.discountType = "percent";
         rawDiscPct = Math.min(100, Math.max(0, Number(value) || 0));
         rawDiscAmt = 0;
         target.discountPercent = rawDiscPct;
         target.discountAmount = 0;
       } else if (field === "discountAmount") {
+        target._pricingFromStock = false;
         target.discountType = "amount";
         rawDiscPct = 0;
         rawDiscAmt = Math.max(0, Number(value) || 0);
@@ -1558,13 +1648,25 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
 
       target.quantity = lineRes.quantity;
       target.unitPrice = lineRes.unitPrice;
-      if (target.discountType === "amount") {
-        target.discountPercent = 0;
-        target.discountAmount = lineRes.discountAmount;
-      } else {
-        target.discountPercent = lineRes.discountPercent;
-        target.discountAmount = 0;
-      }
+      const mirrored = syncMirroredLineDiscounts({
+        quantity: lineRes.quantity,
+        unitPrice: lineRes.unitPrice,
+        discountType: target.discountType,
+        discountPercent:
+          target.discountType === "amount"
+            ? lineRes.quantity > 0
+              ? lineRes.discountPercent
+              : Number(target.discountPercent) || 0
+            : rawDiscPct,
+        discountAmount:
+          target.discountType === "amount"
+            ? lineRes.quantity > 0
+              ? lineRes.discountAmount
+              : rawDiscAmt
+            : rawDiscAmt,
+      });
+      target.discountPercent = mirrored.discountPercent;
+      target.discountAmount = mirrored.discountAmount;
       target.taxPercent = lineRes.taxPercent;
       target.taxAmount = lineRes.taxAmount;
       target.total = lineRes.lineTotal;
@@ -1826,9 +1928,22 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
     return matched?.stockQty;
   };
 
+  const getLineItemType = (
+    productId: string,
+    it: ExtendedSaleOrderItem,
+  ): string | undefined => {
+    if (it.itemType) return it.itemType;
+    const matched = allStockItems.find(
+      (s: any) => s.productId === productId || s.id === productId,
+    );
+    return matched?.itemType;
+  };
+
   const computeSaleOrderErrors = () =>
     validateSaleOrderForm(activeTab.formData, {
+      enforceStopSale,
       resolveProductId: resolveProductIdForItem,
+      getItemType: getLineItemType,
       getAvailable: getBatchAvailable,
       getProductStockQty,
       finalAmount: currentCalculations.finalAmount,
@@ -1840,6 +1955,7 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
     currentCalculations,
     allStockItems,
     getBatchAvailable,
+    enforceStopSale,
   ]);
 
   // LIVE stock errors (explicit exception to submit-first): shown under the Qty cell as soon as
@@ -1847,12 +1963,14 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
   const liveStockErrors = useMemo(
     () =>
       computeSaleOrderStockErrors(activeTab.formData.items, {
+        enforceStopSale,
         resolveProductId: resolveProductIdForItem,
+        getItemType: getLineItemType,
         getAvailable: getBatchAvailable,
         getProductStockQty,
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [activeTab.formData.items, getBatchAvailable, allStockItems],
+    [activeTab.formData.items, getBatchAvailable, allStockItems, enforceStopSale],
   );
 
   // Load batch stock once per product already on the form (edit / duplicate / reopened rows).
@@ -1917,6 +2035,8 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
           referenceNo: form.referenceNo,
           orderDate: form.orderDate,
           customerId: resolvedCustomerId,
+          firmId: multiFirmEnabled && form.firmId ? form.firmId : undefined,
+          firmName: multiFirmEnabled && form.firmName ? form.firmName : undefined,
           partyName: form.partyName,
           customerPhone: form.customerPhone,
           customerEmail: form.customerEmail,
@@ -1960,6 +2080,7 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
             savedOrderId = createRes.data.id;
           }
           toast.success(`Sales Order ${finalOrderNo} created successfully!`);
+          dispatch(baseApi.util.invalidateTags(["NumberingSetting"]));
           void billDraft.finalize();
         }
 
@@ -2017,33 +2138,34 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
           extractApiFieldErrors(err),
           rowIdx,
         );
-        const apiMessage = String(
-          err?.response?.data?.error?.message ??
-            err?.data?.error?.message ??
-            err?.message ??
-            "",
-        );
         const stockRejected =
-          /(insufficient|not enough|out of)\s+stock|stock.*(insufficient|not enough|exceed)/i.test(
-            apiMessage,
-          );
+          isStockRejectionApiError(err) ||
+          Object.keys(apiFieldErrors).some((k) => k.endsWith(".quantity"));
+        const stockMessages = stockRejected ? extractApiStockErrorMessages(err) : [];
         if (stockRejected) {
           // Stock changed on the server: show fresh figures and flag the quantity inline.
           void refreshBatchStock(stockProductIds);
+          void fetchLiveProducts();
           if (
             !Object.keys(apiFieldErrors).some((k) => k.endsWith(".quantity"))
           ) {
             const target =
               rowIdx.find((i) => form.items[i]?.batch) ?? rowIdx[0];
             if (target !== undefined) {
-              apiFieldErrors[`items.${target}.quantity`] = STOCK_REJECTED_MSG;
+              apiFieldErrors[`items.${target}.quantity`] =
+                stockMessages[0] || STOCK_REJECTED_MSG;
             }
           }
         }
         if (Object.keys(apiFieldErrors).length > 0) {
           fe.merge(apiFieldErrors);
+          if (stockMessages.length > 1) {
+            toast.error(stockMessages.join(" • "));
+          }
         } else {
-          toast.error(getApiErrorMessage(err, "Failed to save sales order"));
+          toast.error(
+            stockMessages[0] || getApiErrorMessage(err, "Failed to save sales order"),
+          );
         }
       } finally {
         setIsActionLoading(false);
@@ -2132,6 +2254,8 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
           sourceId: order.id,
           sourceNo: order.orderNo,
           customerId: order.customerId,
+          firmId: multiFirmEnabled ? order.firmId || "" : "",
+          firmName: multiFirmEnabled ? order.firmName || "" : "",
           customerName: order.partyName,
           customerCompany: order.customerCompany,
           customerPhone: order.customerPhone,
@@ -2164,22 +2288,23 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
   const findConversionStockShortages = async (
     orders: SaleOrderRecord[],
   ): Promise<string[]> => {
+    if (!enforceStopSale) return [];
     const lines = orders.flatMap((o) =>
       (o.items || []).map((it) => ({
         orderNo: o.orderNo,
         productId: it.productId || "",
         productName: it.productName,
+        itemType: (it as any).itemType,
         batch: it.batch,
         quantity: it.quantity,
       })),
     );
     await refreshBatchStock(lines.map((l) => l.productId));
-    const batchErrs = validateBatchStock(lines, {
-      getAvailable: (l) =>
-        l.productId && l.batch ? getBatchAvailable(l.productId, l.batch) : null,
-    });
-    const errs = appendZeroStockErrors(lines, {
-      errors: batchErrs,
+    const errs = computeNegativeStockLineErrors(lines, {
+      enforceStopSale,
+      getItemType: (pid, it) => getLineItemType(pid, it as ExtendedSaleOrderItem),
+      getBatchAvailable: (pid, batchNo) =>
+        pid && batchNo ? getBatchAvailable(pid, batchNo) : null,
       getProductStockQty,
     });
     return Object.entries(errs).map(([key, msg]) => {
@@ -2234,6 +2359,16 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
               didBackendConvertCreateChallan = true;
             }
           } catch (apiErr) {
+            if (isStockRejectionApiError(apiErr)) {
+              const msgs = extractApiStockErrorMessages(apiErr);
+              setStockConvertIssue({
+                title: `Cannot convert ${order.orderNo} to a Delivery Challan`,
+                lines: msgs.length > 0 ? msgs : [getApiErrorMessage(apiErr, "Insufficient stock.")],
+              });
+              void refreshBatchStock((order.items || []).map((it) => it.productId));
+              void fetchLiveProducts();
+              return;
+            }
             // Nothing was converted: stop here instead of creating a separate challan by hand.
             toast.error(
               getApiErrorMessage(
@@ -2343,6 +2478,7 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
             { type: "SaleOrder", id: order.id },
             { type: "SaleOrder", id: "LIST" },
             { type: "DeliveryChallan", id: "LIST" },
+            "NumberingSetting",
           ]),
         );
 
@@ -2371,6 +2507,8 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
       formData: {
         customerId: item.customerId,
         partyName: item.partyName,
+        firmId: item.firmId || "",
+        firmName: item.firmName || "",
         customerPhone: item.customerPhone || "",
         customerEmail: item.customerEmail || "",
         customerCompany: item.customerCompany || "",
@@ -2404,121 +2542,141 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
     toast.success(`Duplicated ${item.orderNo} into edit form.`);
   };
 
-  // Bulk Convert Handler (POST /commerce/orders/bulk-convert)
-  const handleBulkConvertToSale = () =>
-    runOnce(async () => {
-      const openOrdersToConvert = saleOrders.filter(
-        (o) => selectedBulkOrderIds.includes(o.id) && o.status === "Open",
+  const fetchBulkAttachOrders = useCallback(
+    async ({
+      customerId,
+      from,
+      to,
+    }: {
+      customerId?: string;
+      from?: string;
+      to?: string;
+    }): Promise<SaleOrderRecord[]> => {
+      const res = await commerceSaleOrderApi.getOrders({
+        pagination_required: false,
+        customerId,
+        from,
+        to,
+        status: "Open",
+      });
+      return (res?.data || []).map(mapApiSaleOrderToSaleOrderRecord);
+    },
+    [],
+  );
+
+  // Bulk Attach -> Combine selected Open Sale Orders into Sales Invoice creation form
+  const handleAttachOrdersToSale = async (
+    selectedOrders: SaleOrderRecord[],
+    selectedCustomer: ApiCustomer | null,
+  ): Promise<boolean> => {
+    const openOrdersToConvert = selectedOrders.filter(
+      (o) => o.status === "Open" && !getOrderStages(o).isInvoiceConverted,
+    );
+    if (openOrdersToConvert.length === 0) {
+      toast.error("Please select at least one open sale order to attach");
+      return false;
+    }
+
+    setIsActionLoading(true);
+    try {
+      const hydratedOrders = await Promise.all(
+        openOrdersToConvert.map(async (order) => {
+          if ((order.items || []).length === 0 && UUID_REGEX.test(order.id)) {
+            try {
+              const detail = await commerceSaleOrderApi.getOrderById(order.id);
+              if (detail?.data) {
+                return mapApiSaleOrderToSaleOrderRecord(detail.data);
+              }
+            } catch {
+              // Fall back to existing order record if detail fetch fails
+            }
+          }
+          return order;
+        }),
       );
-      if (openOrdersToConvert.length === 0) {
-        toast.error("Please select at least one open sale order to convert");
-        return;
-      }
-      const blocked = openOrdersToConvert
+
+      const blocked = hydratedOrders
         .map((o) => ({ o, msg: getConvertBlocker(o) }))
         .find((x) => x.msg);
       if (blocked) {
         toast.error(blocked.msg as string);
-        return;
+        return false;
       }
-      const shortages = await findConversionStockShortages(openOrdersToConvert);
+
+      const shortages = await findConversionStockShortages(hydratedOrders);
       if (shortages.length > 0) {
         setStockConvertIssue({
           title: "Cannot convert the selected sale orders",
           lines: shortages,
         });
-        return;
+        return false;
       }
 
-      try {
-        setIsActionLoading(true);
-        const uuidOrders = openOrdersToConvert
-          .filter((o) => UUID_REGEX.test(o.id))
-          .map((o) => o.id);
+      const convertFrom = buildBulkConvertState(
+        "Order",
+        hydratedOrders,
+        selectedCustomer
+          ? {
+              id: selectedCustomer.id,
+              name: selectedCustomer.name,
+              company: selectedCustomer.company,
+              phone: selectedCustomer.phone,
+              email: selectedCustomer.email,
+              billingAddress:
+                selectedCustomer.billingAddress || selectedCustomer.address,
+            }
+          : undefined,
+      );
 
-        if (uuidOrders.length > 0) {
-          try {
-            const res = await commerceSaleOrderApi.bulkConvertOrders({
-              orderIds: uuidOrders,
-            });
-            const convertedCount =
-              res?.data?.converted?.length || uuidOrders.length;
-            toast.success(
-              `Successfully converted ${convertedCount} Sale Orders to Sale Invoices!`,
-            );
-          } catch (apiErr) {
-            // Let the outer handler show the error and keep the dialog open (the list is refetched below only on success).
-            throw apiErr;
-          }
-        } else {
-          toast.success(
-            `Converted ${openOrdersToConvert.length} Sale Orders to Sale Invoices!`,
-          );
-        }
-
-        const convertedOrderMap = new Map<string, string>();
-
-        openOrdersToConvert.forEach((order) => {
-          const invNo = "";
-
-          convertedOrderMap.set(order.id, invNo);
-          convertedOrderMap.set(order.orderNo, invNo);
-
-          recordDocumentConversion({
-            fromType: "Order",
-            fromNo: order.orderNo,
-            toType: "Invoice",
-            toNo: invNo,
-          });
-
-          syncOrderStatusInStorage(order.orderNo, "Converted", invNo);
-        });
-
-        const updated = saleOrders.map((o) => {
-          const invNo =
-            convertedOrderMap.get(o.id) || convertedOrderMap.get(o.orderNo);
-          if (invNo) {
-            return {
-              ...o,
-              status: "Converted" as const,
-              convertedToInvoiceNo: invNo,
-              convertedAt: new Date().toISOString(),
-            };
-          }
-          return o;
-        });
-        persistSaleOrders(updated);
-
-        dispatch(
-          baseApi.util.invalidateTags([
-            { type: "SaleOrder", id: "LIST" },
-            { type: "SalesInvoice", id: "LIST" },
-          ]),
-        );
-
-        void refreshBatchStock(
-          openOrdersToConvert.flatMap((o) =>
-            (o.items || []).map((it) => it.productId),
-          ),
-        );
-        setIsBulkConvertModalOpen(false);
-        setSelectedBulkOrderIds([]);
-        await fetchSaleOrders();
-      } catch (err: any) {
-        console.error("Bulk convert failed:", err);
-        toast.error(getApiErrorMessage(err, "Bulk convert failed"));
-      } finally {
-        setIsActionLoading(false);
-      }
-    });
+      setIsBulkConvertModalOpen(false);
+      navigate("/sale-management/sales/sale", {
+        state: { convertFrom },
+      });
+      return true;
+    } finally {
+      setIsActionLoading(false);
+    }
+  };
 
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
+
+  const activeFirmObj = useMemo(() => {
+    if (!multiFirmEnabled) return null;
+    const fId = activeTab?.formData?.firmId;
+    const fName = activeTab?.formData?.firmName;
+    if (fId) {
+      return activeFirms.find((f) => f.id === fId) || null;
+    }
+    if (fName) {
+      const target = fName.trim().toLowerCase();
+      return (
+        activeFirms.find((f) => f.name.trim().toLowerCase() === target) || null
+      );
+    }
+    return null;
+  }, [multiFirmEnabled, activeFirms, activeTab?.formData?.firmId, activeTab?.formData?.firmName]);
+
+  const activeCompanyProfile = useMemo(
+    () =>
+      resolveFirmDocumentProfile(
+        activeFirmObj,
+        companyProfile,
+        multiFirmEnabled,
+      ),
+    [activeFirmObj, companyProfile, multiFirmEnabled],
+  );
 
   const mapSaleOrderToDocumentPrintOptions = (
     order: SaleOrderRecord,
   ): DocumentPrintOptions => {
     const isGstActive =
       order.withGst !== false && Number(order.taxAmount || 0) > 0;
+    const { profile: docProfile, firmDisplayName } = resolveRecordFirmDocument(
+      order,
+      activeFirms,
+      companyProfile,
+      multiFirmEnabled,
+    );
     return {
       docTypeTitle: "SALE ORDER",
       docNo: order.orderNo,
@@ -2533,12 +2691,12 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
             : order.status === "Cancelled"
               ? "rose"
               : "purple",
-      companyName: companyProfile.companyName,
-      companySubtitle: companyProfile.companySubtitle,
-      companyAddress: companyProfile.companyAddress,
-      companyGstin: companyProfile.companyGstin,
-      companyPhone: companyProfile.companyPhone,
-      companyEmail: companyProfile.companyEmail,
+      companyName: docProfile.companyName,
+      companySubtitle: docProfile.companySubtitle,
+      companyAddress: docProfile.companyAddress,
+      companyGstin: docProfile.companyGstin,
+      companyPhone: docProfile.companyPhone,
+      companyEmail: docProfile.companyEmail,
       partyTitle: "Bill To (Customer Details)",
       partyName: order.partyName,
       partyCompany: order.customerCompany,
@@ -2547,6 +2705,7 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
       partyAddress: order.billingAddress,
       extraMeta: [
         { label: "Order ID", value: order.orderNo },
+        ...(firmDisplayName ? [{ label: "Firm", value: firmDisplayName }] : []),
         ...(order.salesOrderManualNo
           ? [{ label: "Order No", value: order.salesOrderManualNo }]
           : []),
@@ -2569,7 +2728,12 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
         quantity: it.quantity,
         unitPrice: it.unitPrice,
         discountPercent: it.discountPercent,
+        discountAmount: (it as any).apiDiscountAmount,
         taxPercent: isGstActive ? it.taxPercent || 0 : 0,
+        taxAmount: isGstActive ? (it as any).apiTaxAmount : 0,
+        isWholesaleApplied:
+          Boolean(itemSettings.wholesalePrice) &&
+          Boolean((it as any).isWholesaleApplied),
         total: it.total,
       })),
       subtotal: order.subtotal,
@@ -2606,16 +2770,20 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
       const res = await commerceSaleOrderApi.getOrderById(order.id);
       if (res?.success && res.data) {
         const mapped = mapApiSaleOrderToSaleOrderRecord(res.data);
-        return {
-          ...mapped,
-          salesOrderManualNo:
-            mapped.salesOrderManualNo || order.salesOrderManualNo || "",
-        };
+        return hydrateRecordFirmDetails(
+          {
+            ...mapped,
+            salesOrderManualNo:
+              mapped.salesOrderManualNo || order.salesOrderManualNo || "",
+          },
+          activeFirms,
+          multiFirmEnabled,
+        );
       }
     } catch (err) {
       console.warn("Could not fetch latest sale order for print/download:", err);
     }
-    return order;
+    return hydrateRecordFirmDetails(order, activeFirms, multiFirmEnabled);
   };
 
   const handleDownloadSaleOrder = async (listOrder: SaleOrderRecord) => {
@@ -2937,6 +3105,15 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
               </p>
             </div>
           </div>
+
+          <button
+            type="button"
+            onClick={() => navigate('/settings?tab=transaction')}
+            className="p-2 text-slate-500 hover:text-[#33077C] hover:bg-purple-50 rounded-xl transition-all cursor-pointer active:scale-95 shrink-0"
+            title="Transaction Settings"
+          >
+            <Settings className="w-5 h-5 stroke-[2]" />
+          </button>
         </div>
 
         {/* Saved draft: resume prompt + autosave status */}
@@ -3052,6 +3229,25 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
                     )}
                   </div>
                 )}
+
+                {multiFirmEnabled && (
+                  <div className="mt-3">
+                    <FirmSelectField
+                      label="Firm"
+                      labelClassName="text-xs font-semibold text-slate-700"
+                      size="lg"
+                      value={activeTab.formData.firmId}
+                      firmName={activeTab.formData.firmName}
+                      onChange={(firmId, firm) =>
+                        updateActiveTabFormData((prev) => ({
+                          ...prev,
+                          firmId,
+                          firmName: firm?.name || "",
+                        }))
+                      }
+                    />
+                  </div>
+                )}
               </div>
 
               {/* Right Column: Order No, Order Date, State of supply */}
@@ -3063,9 +3259,10 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
                   </span>
                   <div className="w-40 sm:w-48 h-9 px-3 bg-purple-50/70 border border-purple-200/90 rounded-lg flex items-center justify-between text-xs sm:text-[13px] font-extrabold text-[#33077C] font-mono shadow-2xs">
                     <span>
-                      {activeTab.editingOrder?.orderNo ||
-                        activeTab.formData.orderNo ||
-                        computedPreviewNo}
+                      {activeTab.editingOrder
+                        ? activeTab.editingOrder.orderNo ||
+                          activeTab.formData.orderNo
+                        : computedPreviewNo}
                     </span>
                   </div>
                 </div>
@@ -3075,17 +3272,19 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
                   <span className="font-medium text-slate-600 w-24 sm:w-auto text-right">
                     Sale Order No
                   </span>
-                  <input
-                    type="text"
+                  <ManualDocNumberInput
+                    moduleKey="sales_order"
+                    firmId={multiFirmEnabled ? activeTab.formData.firmId : undefined}
                     value={activeTab.formData.salesOrderManualNo || ""}
-                    onChange={(e) =>
+                    onChange={(val) =>
                       updateActiveTabFormData((prev) => ({
                         ...prev,
-                        salesOrderManualNo: e.target.value,
+                        salesOrderManualNo: val,
                       }))
                     }
-                    placeholder="Enter Sale Order No"
-                    className="w-40 sm:w-48 h-9 px-3 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#33077C] rounded-lg text-xs font-semibold text-slate-800 outline-none transition-colors"
+                    placeholder="Sale Order No"
+                    size="sm"
+                    className="w-40 sm:w-48"
                   />
                 </div>
 
@@ -3117,28 +3316,30 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
                 )}
 
                 {/* State of Supply */}
-                <div className="flex items-center gap-4 w-full sm:w-auto justify-end">
-                  <span className="font-medium text-slate-600 w-24 sm:w-auto text-right">
-                    State of supply
-                  </span>
-                  <select
-                    value={activeTab.formData.stateOfSupply}
-                    onChange={(e) =>
-                      updateActiveTabFormData((prev) => ({
-                        ...prev,
-                        stateOfSupply: e.target.value,
-                        gstType: determineGstType(e.target.value),
-                      }))
-                    }
-                    className="w-40 sm:w-48 h-9 px-2.5 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#33077C] rounded-lg text-xs font-semibold text-slate-800 outline-none cursor-pointer transition-colors"
-                  >
-                    {STATE_OPTIONS.map((st) => (
-                      <option key={st} value={st}>
-                        {st.replace(/^[0-9]+-/, "")}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                {enablePlaceOfSupply && (
+                  <div className="flex items-center gap-4 w-full sm:w-auto justify-end">
+                    <span className="font-medium text-slate-600 w-24 sm:w-auto text-right">
+                      State of supply
+                    </span>
+                    <select
+                      value={activeTab.formData.stateOfSupply}
+                      onChange={(e) =>
+                        updateActiveTabFormData((prev) => ({
+                          ...prev,
+                          stateOfSupply: e.target.value,
+                          gstType: determineGstType(e.target.value),
+                        }))
+                      }
+                      className="w-40 sm:w-48 h-9 px-2.5 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#33077C] rounded-lg text-xs font-semibold text-slate-800 outline-none cursor-pointer transition-colors"
+                    >
+                      {STATE_OPTIONS.map((st) => (
+                        <option key={st} value={st}>
+                          {st.replace(/^[0-9]+-/, "")}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -3155,7 +3356,6 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
               <SalesDocumentItemsTable
                 items={activeTab.formData.items as SalesDocumentLineItem[]}
                 withGst={activeTab.formData.withGst}
-                restrictZeroStock={true}
                 formErrors={fe.errors}
                 liveStockErrors={liveStockErrors}
                 openProductDropdownRow={openProductDropdownRow}
@@ -3440,10 +3640,11 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
             dispatch(
               baseApi.util.invalidateTags(["Product", "Stock", "Batch"]),
             );
-            setLiveProducts((prev) => [newProduct, ...prev]);
+            const mappedNew = mapStockApiItemToSalesPickerProduct(newProduct);
+            setLiveProducts((prev) => [mappedNew, ...prev]);
             fetchLiveProducts();
             if (activeItemRowIndex !== null) {
-              handleSelectProduct(activeItemRowIndex, newProduct);
+              handleSelectProduct(activeItemRowIndex, mappedNew);
             }
             setIsAddItemModalOpen(false);
             setActiveItemRowIndex(null);
@@ -3833,16 +4034,6 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
               variant="secondary"
               size="md"
               onClick={() => {
-                const openOrders = saleOrders.filter(
-                  (o) => o.status === "Open",
-                );
-                if (openOrders.length === 0) {
-                  toast.info(
-                    "No open sale orders available for bulk conversion.",
-                  );
-                  return;
-                }
-                setSelectedBulkOrderIds(openOrders.map((o) => o.id));
                 setIsBulkConvertModalOpen(true);
               }}
               className="text-rose-600 border-rose-200 hover:bg-rose-50 hover:border-rose-300"
@@ -4279,18 +4470,28 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
         >
           <div className="p-6 sm:p-8 space-y-6 bg-white text-slate-800 font-sans">
             <div className="flex justify-between items-start border-b border-slate-200 pb-6">
-              <div>
-                <h2 className="text-2xl font-black text-[#33077C]">
-                  {companyProfile.companyName}
-                </h2>
-                <p className="text-xs text-slate-500 mt-1">
-                  {companyProfile.companyAddress}
-                </p>
-                <p className="text-xs text-slate-500">
-                  GSTIN: {companyProfile.companyGstin} | Phone:{" "}
-                  {companyProfile.companyPhone}
-                </p>
-              </div>
+              {(() => {
+                const previewProfile = resolveRecordFirmDocument(
+                  previewOrder,
+                  activeFirms,
+                  companyProfile,
+                  multiFirmEnabled,
+                ).profile;
+                return (
+                  <div>
+                    <h2 className="text-2xl font-black text-[#33077C]">
+                      {previewProfile.companyName}
+                    </h2>
+                    <p className="text-xs text-slate-500 mt-1">
+                      {previewProfile.companyAddress}
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      GSTIN: {previewProfile.companyGstin} | Phone:{" "}
+                      {previewProfile.companyPhone}
+                    </p>
+                  </div>
+                );
+              })()}
               <div className="text-right">
                 <span className="inline-block px-3 py-1 rounded-lg bg-purple-100 text-[#33077C] font-black text-xs uppercase tracking-wider mb-2">
                   SALE ORDER
@@ -4362,7 +4563,8 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
                     <th className="p-2.5 text-center text-white">Batch No</th>
                     <th className="p-2.5 text-center text-white">Qty</th>
                     <th className="p-2.5 text-right text-white">Unit Price</th>
-                    <th className="p-2.5 text-right text-white">Tax (%)</th>
+                    <th className="p-2.5 text-right text-white">Discount (₹)</th>
+                    <th className="p-2.5 text-right text-white">GST (₹)</th>
                     <th className="p-2.5 text-right text-white">Total (₹)</th>
                   </tr>
                 </thead>
@@ -4372,6 +4574,12 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
                       <td className="p-2.5 text-slate-400">{i + 1}</td>
                       <td className="p-2.5 font-bold text-slate-800">
                         {it.productName}
+                        {itemSettings.wholesalePrice &&
+                          Boolean((it as any).isWholesaleApplied) && (
+                            <span className="ml-1.5 inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
+                              Wholesale
+                            </span>
+                          )}
                       </td>
                       <td className="p-2.5 text-center font-mono font-bold text-[#33077C]">
                         {it.batch || "—"}
@@ -4382,8 +4590,31 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
                       <td className="p-2.5 text-right">
                         ₹{it.unitPrice.toLocaleString("en-IN")}
                       </td>
-                      <td className="p-2.5 text-right">
-                        {it.taxPercent || 0}%
+                      <td className="p-2.5 text-right whitespace-nowrap">
+                        {formatDocumentDiscountCell(
+                          {
+                            discountPercent: it.discountPercent,
+                            discountAmount: (it as any).apiDiscountAmount,
+                          },
+                          "₹",
+                        )}
+                      </td>
+                      <td className="p-2.5 text-right whitespace-nowrap">
+                        {formatDocumentTaxCell(
+                          {
+                            taxPercent:
+                              previewOrder.withGst !== false
+                                ? it.taxPercent || 0
+                                : 0,
+                            taxAmount:
+                              previewOrder.withGst !== false
+                                ? (it as any).apiTaxAmount
+                                : 0,
+                          },
+                          previewOrder.withGst !== false &&
+                            Number(previewOrder.taxAmount || 0) > 0,
+                          "₹",
+                        )}
                       </td>
                       <td className="p-2.5 text-right font-bold">
                         ₹
@@ -4621,122 +4852,15 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
         </Modal>
       )}
 
-      {/* 8. Bulk Convert To Sale Modal */}
-      {isBulkConvertModalOpen && (
-        <Modal
-          isOpen={isBulkConvertModalOpen}
-          onClose={() => setIsBulkConvertModalOpen(false)}
-          title="Bulk Convert Sale Orders to Sale Invoices"
-          maxWidth="lg"
-        >
-          <form
-            noValidate
-            onSubmit={(e) => {
-              e.preventDefault();
-              handleBulkConvertToSale();
-            }}
-            className="p-6 space-y-4 text-xs font-sans"
-          >
-            <p className="text-slate-600">
-              Select open sale orders you want to convert into confirmed sale
-              invoices in one batch:
-            </p>
-
-            <div className="max-h-64 overflow-y-auto space-y-2 border border-slate-200 rounded-xl p-2.5">
-              {saleOrders
-                .filter((o) => o.status === "Open")
-                .map((order) => {
-                  const isChecked = selectedBulkOrderIds.includes(order.id);
-                  return (
-                    <label
-                      key={order.id}
-                      className={`flex items-center justify-between p-3 rounded-xl border transition-colors cursor-pointer ${
-                        isChecked
-                          ? "bg-purple-50/70 border-purple-200 text-[#33077C]"
-                          : "bg-white border-slate-100 hover:bg-slate-50"
-                      }`}
-                    >
-                      <div className="flex items-center gap-3">
-                        <input
-                          type="checkbox"
-                          checked={isChecked}
-                          onChange={(e) => {
-                            if (e.target.checked) {
-                              setSelectedBulkOrderIds([
-                                ...selectedBulkOrderIds,
-                                order.id,
-                              ]);
-                            } else {
-                              setSelectedBulkOrderIds(
-                                selectedBulkOrderIds.filter(
-                                  (id) => id !== order.id,
-                                ),
-                              );
-                            }
-                          }}
-                          className="w-4 h-4 rounded text-[#33077C] focus:ring-[#33077C]"
-                        />
-                        <div>
-                          <div className="font-bold text-slate-800">
-                            {order.partyName}
-                          </div>
-                          <div className="text-[11px] text-slate-400">
-                            {order.orderNo} • Due:{" "}
-                            {isoToDdmmyyyy(order.dueDate)}
-                          </div>
-                        </div>
-                      </div>
-                      <div className="text-right font-extrabold text-[#33077C]">
-                        ₹{" "}
-                        {order.amount.toLocaleString("en-IN", {
-                          minimumFractionDigits: 2,
-                        })}
-                      </div>
-                    </label>
-                  );
-                })}
-            </div>
-
-            <div className="flex items-center justify-between pt-4 border-t border-slate-100">
-              <span className="font-bold text-slate-600">
-                Selected:{" "}
-                <span className="text-[#33077C]">
-                  {selectedBulkOrderIds.length}
-                </span>{" "}
-                orders
-              </span>
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="secondary"
-                  size="md"
-                  type="button"
-                  disabled={isActionLoading}
-                  onClick={() => setIsBulkConvertModalOpen(false)}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  variant="primary"
-                  size="md"
-                  type="submit"
-                  disabled={
-                    isActionLoading || selectedBulkOrderIds.length === 0
-                  }
-                  icon={
-                    isActionLoading ? (
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                    ) : (
-                      <ShoppingCart className="w-4 h-4" />
-                    )
-                  }
-                >
-                  Convert Selected
-                </Button>
-              </div>
-            </div>
-          </form>
-        </Modal>
-      )}
+      {/* 8. Bulk Convert To Sale Modal (Select orders to attach) */}
+      <BulkAttachToSaleModal
+        isOpen={isBulkConvertModalOpen}
+        onClose={() => setIsBulkConvertModalOpen(false)}
+        docKind="Order"
+        initialDocs={saleOrders}
+        fetchDocuments={fetchBulkAttachOrders}
+        onAttach={handleAttachOrdersToSale}
+      />
 
       {/* Delete Confirmation Modal */}
       <DeleteConfirmationModal

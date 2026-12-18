@@ -57,6 +57,9 @@ export interface ApiPurchaseOrder {
   paidAmount?: number;
   balance?: number;
   paymentStatus?: 'Paid' | 'Partial' | 'Unpaid' | string;
+  paymentType?: string | null;
+  bankAccountId?: string | null;
+  bankAccountName?: string | null;
   status: 'Pending' | 'Approved' | 'Ordered' | 'Received' | 'Cancelled' | string;
   originalBillAmount?: number;
   totalPurchaseReturnAmount?: number;
@@ -124,6 +127,8 @@ export interface CreatePurchaseOrderPayload {
   expectedDeliveryDate?: string;
   discountAmount?: number;
   paidAmount?: number;
+  paymentType?: string;
+  bankAccountId?: string | null;
   notes?: string;
   items: CreatePurchaseOrderItemPayload[];
 }
@@ -132,6 +137,8 @@ export interface UpdatePurchaseOrderPayload {
   purchaseBillManualNo?: string;
   expectedDeliveryDate?: string;
   discountAmount?: number;
+  paymentType?: string;
+  bankAccountId?: string | null;
   notes?: string;
   items?: CreatePurchaseOrderItemPayload[];
 }

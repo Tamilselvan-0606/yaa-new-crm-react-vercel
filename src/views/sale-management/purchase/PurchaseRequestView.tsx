@@ -1,10 +1,11 @@
 import { HistoryTimelineView } from "../../../components/common/HistoryTimelineView";
 import { CommonTableHead } from "../../../components/common/CommonTableHead";
+import { ManualDocNumberInput } from "../../../components/common/ManualDocNumberInput";
 import {
   SupplierSearchableSelect,
   ProductSearchableSelect,
 } from "../../../components/common/paginated-select";
-import { getNextPurchaseRequestNumber } from "../../../utils/documentNumbering";
+import { resolveDocumentNumberPreview } from "../../../utils/documentNumbering";
 import React, {
   useState,
   useMemo,
@@ -55,6 +56,7 @@ import {
   History,
   FileSpreadsheet,
   Download,
+  Settings,
 } from "lucide-react";
 import {
   PurchaseRequest,
@@ -107,7 +109,10 @@ import {
   mapUiToCreatePurchaseOrderPayload,
   UUID_REGEX,
   getStoredOrganizationId,
+  useGetNumberingSettingsQuery,
+  baseApi,
 } from "../../../api";
+import { store } from "../../../store/store";
 import {
   FormLabel,
   FORM_TEXTAREA_CLS,
@@ -144,11 +149,6 @@ export const PurchaseRequestView: React.FC = () => {
   const navigate = useNavigate();
   // Live Commerce API State
   const [liveRequests, setLiveRequests] = useState<PurchaseRequest[]>([]);
-
-  // Computed next preview number based on currently loaded purchase requests
-  const computedPreviewNo = useMemo(() => {
-    return getNextPurchaseRequestNumber(liveRequests);
-  }, [liveRequests]);
   const [isApiLoading, setIsApiLoading] = useState(false);
   const [isApiConnected, setIsApiConnected] = useState<boolean | null>(null);
   const [apiErrorMessage, setApiErrorMessage] = useState<string | null>(null);
@@ -336,6 +336,22 @@ export const PurchaseRequestView: React.FC = () => {
 
   // Modals
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+
+  const { data: firmNumberingRes } = useGetNumberingSettingsQuery(undefined, {
+    skip: !isCreateModalOpen,
+  });
+
+  // Computed next preview number reflecting the new backend / Settings numbering format
+  const computedPreviewNo = useMemo(() => {
+    return resolveDocumentNumberPreview({
+      numberingData: firmNumberingRes?.data,
+      moduleKey: "purchase_request",
+      defaultPrefix: "PR-",
+      defaultPadWidth: 4,
+      existingRecords: liveRequests,
+      fieldKeys: ["requestNo"],
+    });
+  }, [firmNumberingRes, liveRequests]);
   const [editingRequest, setEditingRequest] = useState<PurchaseRequest | null>(
     null,
   );
@@ -862,7 +878,7 @@ export const PurchaseRequestView: React.FC = () => {
     );
   };
 
-  const handleProductChange = (index: number, prodId: string) => {
+  const handleProductChange = (index: number, prodId: string, selectedProd?: ApiProduct) => {
     clearError(`items.${index}.product`);
     clearError("items");
     if (!prodId) {
@@ -877,16 +893,33 @@ export const PurchaseRequestView: React.FC = () => {
       return;
     }
 
-    const targetProd = availableProducts.find(
-      (p) => p.id === prodId || p.productCode === prodId,
-    );
+    const targetProd =
+      selectedProd ||
+      availableProducts.find(
+        (p) => p.id === prodId || p.productCode === prodId || p.sku === prodId,
+      );
     if (targetProd) {
+      const anyProd = targetProd as any;
+      const resolvedName = targetProd.productName || anyProd.name || "Product";
+      const resolvedStock = Number(
+        targetProd.currentStock ?? anyProd.inStock ?? targetProd.openingStock ?? 0,
+      );
+      const resolvedCost = Number(
+        targetProd.purchasePrice ?? anyProd.costPrice ?? 0,
+      );
+
+      if (selectedProd) {
+        setAvailableProducts((prev) =>
+          prev.some((p) => p.id === selectedProd.id) ? prev : [selectedProd, ...prev],
+        );
+      }
+
       setRequestItems((prev) => {
         const copy = [...prev];
         copy[index].productId = targetProd.id;
-        copy[index].productName = targetProd.productName;
-        copy[index].currentStock = targetProd.openingStock ?? 0;
-        copy[index].estimatedUnitPrice = targetProd.purchasePrice ?? 0;
+        copy[index].productName = resolvedName;
+        copy[index].currentStock = resolvedStock;
+        copy[index].estimatedUnitPrice = resolvedCost;
         return copy;
       });
       return;
@@ -1027,6 +1060,7 @@ export const PurchaseRequestView: React.FC = () => {
           toast.success(
             `Purchase request ${mapped.requestNo} created successfully!`,
           );
+          store.dispatch(baseApi.util.invalidateTags(["NumberingSetting"]));
           void billDraft.finalize();
         } else {
           throw new Error(
@@ -1157,13 +1191,29 @@ export const PurchaseRequestView: React.FC = () => {
       : undefined;
 
     // Prepare line items
-    const poItems = (req.items || []).map((it) => ({
-      productId: it.productId || "",
-      productName: it.productName || "Product",
-      quantity: Math.max(1, it.requestedQuantity || 1),
-      purchasePrice: it.estimatedUnitPrice || 0,
-      unit: "PCS",
-    }));
+    const poItems = (req.items || []).map((it) => {
+      const matchingProd = availableProducts.find(
+        (p) =>
+          p.id === it.productId ||
+          (p.productName || (p as any).name || "").toLowerCase() ===
+            (it.productName || "").toLowerCase(),
+      );
+      const resolvedSale = Number(
+        (it as any).salePrice ??
+          (it as any).sellingPrice ??
+          matchingProd?.salePrice ??
+          (matchingProd as any)?.sellingPrice ??
+          0,
+      );
+      return {
+        productId: it.productId || "",
+        productName: it.productName || "Product",
+        quantity: Math.max(1, it.requestedQuantity || 1),
+        purchasePrice: it.estimatedUnitPrice || 0,
+        ...(resolvedSale > 0 ? { salePrice: resolvedSale } : {}),
+        unit: "PCS",
+      };
+    });
 
     toast.info(`Opening Purchase Bill for ${req.requestNo}...`);
 
@@ -2197,6 +2247,20 @@ export const PurchaseRequestView: React.FC = () => {
           setIsCreateModalOpen(false);
           setEditingRequest(null);
         }}
+        headerRightSlot={
+          <button
+            type="button"
+            onClick={() => {
+              setIsCreateModalOpen(false);
+              setEditingRequest(null);
+              navigate('/settings?tab=transaction');
+            }}
+            className="p-1.5 rounded-xl text-white/80 hover:text-white hover:bg-white/20 transition-all cursor-pointer flex items-center justify-center shrink-0 active:scale-95"
+            title="Transaction Settings"
+          >
+            <Settings className="w-5 h-5 stroke-[2]" />
+          </button>
+        }
       >
         <form
           noValidate
@@ -2254,12 +2318,13 @@ export const PurchaseRequestView: React.FC = () => {
               <label className="text-xs sm:text-[13px] font-medium text-slate-500 block mb-1.5">
                 Purchase Request No
               </label>
-              <input
-                type="text"
+              <ManualDocNumberInput
+                moduleKey="purchase_request"
                 value={purchaseRequestManualNo}
-                onChange={(e) => setPurchaseRequestManualNo(e.target.value)}
+                onChange={(val) => setPurchaseRequestManualNo(val)}
                 placeholder="Enter Purchase Request No"
-                className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10 transition-all"
+                size="md"
+                className="w-full"
               />
             </div>
 
@@ -2487,8 +2552,8 @@ export const PurchaseRequestView: React.FC = () => {
                           >
                             <ProductSearchableSelect
                               value={it.productId}
-                              onChange={(val) => {
-                                handleProductChange(idx, val);
+                              onChange={(val, prod) => {
+                                handleProductChange(idx, val, prod);
                               }}
                               selectedProduct={
                                 it.productId

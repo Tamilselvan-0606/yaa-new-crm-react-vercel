@@ -1,5 +1,6 @@
 import React, { useMemo, useCallback } from 'react';
 import { SearchableSelect, SearchableOption } from '../SearchableSelect';
+import { ProductOptionRow } from './ProductOptionRow';
 import { usePaginatedDropdown } from '../../../hooks/usePaginatedDropdown';
 import { productApi, ApiProduct, isProductActive } from '../../../api/commerce/productApi';
 
@@ -58,7 +59,7 @@ export const ProductSearchableSelect: React.FC<ProductSearchableSelectProps> = (
         if (q) {
           const before = data.length;
           data = data.filter((p: any) =>
-            [p.productName, p.productCode, p.sku, p.hsnCode, p.category, p.subcategory, p.barcode, p.batchNo]
+            [p.productName, p.name, p.productCode, p.sku, p.hsnCode, p.category, p.subcategory, p.barcode, p.batchNo]
               .some((f) => String(f ?? '').toLowerCase().includes(q)),
           );
           narrowed = data.length < before;
@@ -96,15 +97,25 @@ export const ProductSearchableSelect: React.FC<ProductSearchableSelectProps> = (
     getId: (p) => p.id,
   });
 
+  const formatCurrency = (val: number) =>
+    `₹${Number(val || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+
   const options: SearchableOption[] = useMemo(() => {
     return items.filter(isProductActive).map((p) => {
-      const price = priceType === 'purchase' ? p.purchasePrice : p.salePrice;
-      const stock = p.currentStock ?? p.openingStock ?? 0;
+      const anyP = p as any;
+      const name = p.productName || anyP.name || anyP.title || '';
+      const code = p.productCode || anyP.sku || '';
+      const price = Number(
+        priceType === 'purchase'
+          ? (p.purchasePrice ?? anyP.costPrice ?? 0)
+          : (p.salePrice ?? anyP.sellingPrice ?? 0),
+      );
+      const stock = Number(p.currentStock ?? anyP.inStock ?? p.openingStock ?? 0);
       return {
         value: p.id,
-        label: p.productName,
-        subLabel: `${p.productCode || ''} • ₹${price || 0}${stock !== undefined ? ` • Stock: ${stock}` : ''}`,
-        badge: p.productCode,
+        label: name || code || 'Product',
+        subLabel: `${code ? `SKU: ${code} • ` : ''}${priceType === 'purchase' ? 'Cost' : 'Price'}: ${formatCurrency(price)} • Stock: ${stock}`,
+        customContent: <ProductOptionRow product={p} priceType={priceType} />,
         data: p,
       };
     });
@@ -117,12 +128,20 @@ export const ProductSearchableSelect: React.FC<ProductSearchableSelectProps> = (
     if (inLoaded) return inLoaded;
 
     if (selectedProduct && selectedProduct.id === value) {
-      const price = priceType === 'purchase' ? selectedProduct.purchasePrice : selectedProduct.salePrice;
+      const anySel = selectedProduct as any;
+      const name = selectedProduct.productName || anySel.name || '';
+      const code = selectedProduct.productCode || anySel.sku || '';
+      const price = Number(
+        priceType === 'purchase'
+          ? (selectedProduct.purchasePrice ?? anySel.costPrice ?? 0)
+          : (selectedProduct.salePrice ?? anySel.sellingPrice ?? 0),
+      );
+      const stock = Number(selectedProduct.currentStock ?? anySel.inStock ?? 0);
       return {
         value: selectedProduct.id,
-        label: selectedProduct.productName,
-        subLabel: `${selectedProduct.productCode || ''} • ₹${price || 0}`,
-        badge: selectedProduct.productCode,
+        label: name || code || 'Product',
+        subLabel: `${code ? `SKU: ${code} • ` : ''}${priceType === 'purchase' ? 'Cost' : 'Price'}: ${formatCurrency(price)} • Stock: ${stock}`,
+        customContent: <ProductOptionRow product={selectedProduct} priceType={priceType} />,
       };
     }
     return undefined;

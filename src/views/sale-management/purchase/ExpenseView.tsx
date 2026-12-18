@@ -1,5 +1,6 @@
 import { CommonTableHead } from '../../../components/common/CommonTableHead';
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ExpenseSchema, ExpenseFormData } from '../../../validations';
@@ -49,6 +50,7 @@ import {
   CheckCircle2,
   XCircle,
   ExternalLink,
+  Settings,
 } from 'lucide-react';
 import { Button } from '../../../components/common/Button';
 import { Modal } from '../../../components/common/Modal';
@@ -58,6 +60,15 @@ import { Pagination } from '../../../components/common/Pagination';
 import { SearchBar } from '../../../components/common/SearchBar';
 import { FilterDropdown } from '../../../components/common/FilterDropdown';
 import { CustomSelect } from '../../../components/common/CustomSelect';
+import { PaymentModeSelect } from '../../../components/common/PaymentModeSelect';
+import { AddBankAccountModal } from '../../../components/common/AddBankAccountModal';
+import { useSaleTaxConfig } from '../../../hooks/useSaleTaxConfig';
+import { buildTransactionGstRateOptions } from '../../../api/platform/taxSettingsHelpers';
+import {
+  useOrganizationBanks,
+  resolveBankAccountId,
+  resolvePaymentModeDisplayValue,
+} from '../../../hooks/useOrganizationBanks';
 import { exportTableToExcel } from '../../../utils/excelExport';
 import { printBusinessDocument, printTableReport, downloadBusinessDocument, DocumentPrintOptions } from '../../../utils/printUtils';
 import { FormLabel, FORM_INPUT_CLS, FORM_INPUT_DISABLED_CLS, FORM_SELECT_CLS, getFormInputCls, handleNonNegativeKeyDown } from '../utils/formUtils';
@@ -98,6 +109,8 @@ export interface ExpenseItem {
   taxAmount: number;
   totalAmount: number;
   paymentMode: 'Cash' | 'Bank Transfer' | 'UPI' | 'Cheque' | 'Credit Card' | 'Debit Card';
+  bankAccountId?: string | null;
+  bankAccountName?: string | null;
   referenceNo?: string;
   receiptImage?: string;
   notes?: string;
@@ -107,6 +120,7 @@ export interface ExpenseItem {
 }
 
 const PAYMENT_MODES = ['Cash', 'Bank Transfer', 'UPI', 'Cheque', 'Credit Card', 'Debit Card'];
+const EXPENSE_FORM_PAYMENT_MODES = ['Cash', 'Cheque'];
 
 const PERIOD_FILTER_OPTIONS = [
   { label: 'Today', value: 'Today' },
@@ -164,6 +178,7 @@ const getDateRangeForPeriod = (
 };
 
 export const ExpenseView: React.FC = () => {
+  const navigate = useNavigate();
   // Live Expenses State
   const [expenses, setExpenses] = useState<ExpenseItem[]>([]);
   const [isApiLoading, setIsApiLoading] = useState(false);
@@ -180,6 +195,9 @@ export const ExpenseView: React.FC = () => {
 
   // Live Suppliers State (for Payee mapping)
   const [suppliers, setSuppliers] = useState<ApiSupplier[]>([]);
+  const { bankOptions } = useOrganizationBanks();
+  const { taxRates, enableGst, isLoaded: isTaxConfigLoaded } = useSaleTaxConfig();
+  const [isAddBankModalOpen, setIsAddBankModalOpen] = useState(false);
 
   // Search & Filter State
   const [pendingSearch, setPendingSearch] = useState('');
@@ -496,7 +514,7 @@ export const ExpenseView: React.FC = () => {
       payee: '',
       amount: '',
       taxPercent: '0',
-      paymentMode: 'Bank Transfer',
+      paymentMode: 'Cash',
       referenceNo: '',
       receiptImage: '',
       notes: '',
@@ -560,7 +578,7 @@ export const ExpenseView: React.FC = () => {
       payee: '',
       amount: '',
       taxPercent: '0',
-      paymentMode: 'Bank Transfer',
+      paymentMode: 'Cash',
       referenceNo: '',
       receiptImage: '',
       notes: '',
@@ -604,7 +622,12 @@ export const ExpenseView: React.FC = () => {
       payee: exp.payee,
       amount: exp.amount,
       taxPercent: String(exp.taxPercent || 0),
-      paymentMode: exp.paymentMode,
+      paymentMode: resolvePaymentModeDisplayValue(
+        exp.paymentMode,
+        exp.bankAccountId,
+        bankOptions,
+        exp.bankAccountName,
+      ),
       referenceNo: exp.referenceNo || '',
       receiptImage: exp.receiptImage || '',
       notes: exp.notes || '',
@@ -857,6 +880,10 @@ export const ExpenseView: React.FC = () => {
     try {
       if (editingExpenseId) {
         // Update existing expense via PUT /work/expenses/{id}
+        const resolvedUpdateBankId = resolveBankAccountId(
+          data.paymentMode,
+          bankOptions,
+        );
         const payload = mapUiToUpdateExpensePayload({
           categoryId: targetCatId,
           supplierId: finalSupplierId,
@@ -865,6 +892,7 @@ export const ExpenseView: React.FC = () => {
           amount: data.amount,
           taxPercent: data.taxPercent,
           paymentMode: data.paymentMode,
+          bankAccountId: resolvedUpdateBankId ?? null,
           referenceNo: data.referenceNo,
           notes: data.notes,
           receiptImage: finalReceiptImage,
@@ -874,6 +902,10 @@ export const ExpenseView: React.FC = () => {
         toast.success(`Expense ${data.expenseNo || ''} updated successfully.`);
       } else {
         // Create new expense via POST /work/expenses
+        const resolvedCreateBankId = resolveBankAccountId(
+          data.paymentMode,
+          bankOptions,
+        );
         const payload = mapUiToCreateExpensePayload({
           categoryId: targetCatId,
           supplierId: finalSupplierId,
@@ -882,6 +914,7 @@ export const ExpenseView: React.FC = () => {
           amount: data.amount,
           taxPercent: data.taxPercent,
           paymentMode: data.paymentMode,
+          ...(resolvedCreateBankId ? { bankAccountId: resolvedCreateBankId } : {}),
           referenceNo: data.referenceNo,
           notes: data.notes,
           receiptImage: finalReceiptImage,
@@ -1829,6 +1862,19 @@ export const ExpenseView: React.FC = () => {
         headerGradient={true}
         showBackIcon={true}
         onBack={() => setIsFormModalOpen(false)}
+        headerRightSlot={
+          <button
+            type="button"
+            onClick={() => {
+              setIsFormModalOpen(false);
+              navigate('/settings?tab=transaction');
+            }}
+            className="p-1.5 rounded-xl text-white/80 hover:text-white hover:bg-white/20 transition-all cursor-pointer flex items-center justify-center shrink-0 active:scale-95"
+            title="Transaction Settings"
+          >
+            <Settings className="w-5 h-5 stroke-[2]" />
+          </button>
+        }
       >
         <form noValidate onSubmit={handleSubmit(onSubmitExpense)} className="space-y-6 p-2 sm:p-4">
           {/* Row 1: 3 Fields (Expense Voucher No, Expense Category, Expense Date) */}
@@ -2034,11 +2080,15 @@ export const ExpenseView: React.FC = () => {
                 control={control}
                 name="paymentMode"
                 render={({ field }) => (
-                  <CustomSelect
-                    options={PAYMENT_MODES.map((m) => ({ label: m, value: m }))}
+                  <PaymentModeSelect
                     value={field.value}
                     onChange={field.onChange}
-                    placeholder="Select payment mode"
+                    baseMethods={EXPENSE_FORM_PAYMENT_MODES}
+                    bankOptions={bankOptions}
+                    onAddBank={() => setIsAddBankModalOpen(true)}
+                    error={Boolean(errors.paymentMode)}
+                    size="lg"
+                    ariaLabel="Payment Mode"
                   />
                 )}
               />
@@ -2065,33 +2115,41 @@ export const ExpenseView: React.FC = () => {
               <FormError message={errors.amount?.message} />
             </div>
 
-            <div>
-              <FormLabel>Tax / GST Rate</FormLabel>
-              <Controller
-                control={control}
-                name="taxPercent"
-                render={({ field }) => (
-                  <CustomSelect
-                    options={[
-                      { label: '0% (No Tax)', value: '0' },
-                      { label: '0.25% GST', value: '0.25' },
-                      { label: '3% GST', value: '3' },
-                      { label: '5% GST', value: '5' },
-                      { label: '18% GST', value: '18' },
-                      { label: '40% GST', value: '40' },
-                      // A rate saved under an older slab stays visible when editing an existing expense.
-                      ...(['0', '0.25', '3', '5', '18', '40'].includes(String(field.value ?? '0')) || !field.value
-                        ? []
-                        : [{ label: `${field.value}% GST (old slab)`, value: String(field.value) }]),
-                    ]}
-                    value={field.value ? String(field.value) : '0'}
-                    onChange={field.onChange}
-                    placeholder="Select GST Rate"
-                  />
-                )}
-              />
-              <FormError message={errors.taxPercent?.message} />
-            </div>
+            {enableGst && (
+              <div>
+                <FormLabel>Tax / GST Rate</FormLabel>
+                <Controller
+                  control={control}
+                  name="taxPercent"
+                  render={({ field }) => (
+                    <CustomSelect
+                      options={buildTransactionGstRateOptions(
+                        taxRates,
+                        field.value ?? 0,
+                        !isTaxConfigLoaded,
+                      ).map((opt) => {
+                        const matchedSlab = taxRates.find(
+                          (tr) => String(tr.rate) === opt.value,
+                        );
+                        return {
+                          ...opt,
+                          label:
+                            opt.value === '0'
+                              ? '0% (No Tax)'
+                              : opt.label.includes('old slab')
+                                ? opt.label.replace('% (old slab)', '% GST (old slab)')
+                                : matchedSlab?.name?.trim() || `${opt.label} GST`,
+                        };
+                      })}
+                      value={field.value ? String(field.value) : '0'}
+                      onChange={field.onChange}
+                      placeholder="Select GST Rate"
+                    />
+                  )}
+                />
+                <FormError message={errors.taxPercent?.message} />
+              </div>
+            )}
 
             <div>
               <FormLabel>Reference No / Transaction ID</FormLabel>
@@ -2878,6 +2936,18 @@ export const ExpenseView: React.FC = () => {
         recordName={deleteTargetExpense?.expenseNo}
         isLoading={isDeletingExpense}
         error={deleteExpenseError}
+      />
+
+      <AddBankAccountModal
+        isOpen={isAddBankModalOpen}
+        onClose={() => setIsAddBankModalOpen(false)}
+        hasExistingBanks={bankOptions.length > 0}
+        onCreated={(displayName) => {
+          setValue('paymentMode', displayName, {
+            shouldValidate: true,
+            shouldDirty: true,
+          });
+        }}
       />
     </div>
   );

@@ -1,8 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import ReactDOM from 'react-dom';
 import { useAnnouncementUnread } from '../../hooks/useAnnouncementUnread';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useActiveOrgType } from '../../hooks/useActiveOrgType';
+import { useMultiFirmEnabled } from '../../hooks/useMultiFirmEnabled';
 import { baseApi } from '../../api/baseApi';
 import { store } from '../../store/store';
 import {
@@ -19,6 +21,7 @@ import {
   Megaphone,
   BarChart3,
   ChevronDown,
+  Menu,
   X,
   PlusCircle,
   Receipt,
@@ -41,6 +44,9 @@ import {
   UserCheck,
   IndianRupee,
   Check,
+  Landmark,
+  Banknote,
+  Settings,
 } from 'lucide-react';
 
 interface SubNavItem {
@@ -79,8 +85,83 @@ export const Sidebar: React.FC<SidebarProps> = ({
   isOpen = true,
   onClose,
   collapsed = false,
+  onToggleCollapse,
 }) => {
   const { currentUser, role, isAdmin, isSuperAdmin, isOrgSuperAdmin, unreadRemindersCount } = useAuth();
+  const multiFirmEnabled = useMultiFirmEnabled();
+  const [hoveredTip, setHoveredTip] = useState<{
+    label: string;
+    subtitle?: string;
+    badge?: string;
+    count?: number;
+    children?: SubNavItem[];
+    top: number;
+    arrowTop?: number;
+    left: number;
+  } | null>(null);
+  const hideTimerRef = useRef<number | null>(null);
+
+  const clearHideTimer = () => {
+    if (hideTimerRef.current !== null) {
+      window.clearTimeout(hideTimerRef.current);
+      hideTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    if (!collapsed) {
+      clearHideTimer();
+      setHoveredTip(null);
+    }
+    return () => clearHideTimer();
+  }, [collapsed]);
+
+  const flattenSubItems = (items: SubNavItem[]): SubNavItem[] =>
+    items.flatMap((it) =>
+      it.children && it.children.length > 0 ? flattenSubItems(it.children) : [it]
+    );
+
+  const showTip = (
+    e: React.MouseEvent<HTMLElement> | React.FocusEvent<HTMLElement>,
+    data: { label: string; subtitle?: string; badge?: string; count?: number; children?: SubNavItem[] }
+  ) => {
+    if (!collapsed) return;
+    clearHideTimer();
+    const rect = e.currentTarget.getBoundingClientRect();
+    const flatChildren = data.children && data.children.length > 0 ? flattenSubItems(data.children) : undefined;
+
+    if (flatChildren && flatChildren.length > 0) {
+      const estHeight = Math.min(window.innerHeight - 24, 52 + flatChildren.length * 36);
+      const top = Math.max(12, Math.min(rect.top - 6, window.innerHeight - estHeight - 12));
+      const arrowTop = Math.max(16, Math.min(rect.top + rect.height / 2 - top, estHeight - 16));
+      setHoveredTip({
+        ...data,
+        children: flatChildren,
+        top,
+        arrowTop,
+        left: rect.right + 10,
+      });
+      return;
+    }
+
+    setHoveredTip({
+      ...data,
+      top: rect.top + rect.height / 2,
+      left: rect.right + 12,
+    });
+  };
+
+  const scheduleHideTip = () => {
+    clearHideTimer();
+    hideTimerRef.current = window.setTimeout(() => {
+      setHoveredTip(null);
+    }, 120);
+  };
+
+  const hideTip = () => {
+    clearHideTimer();
+    setHoveredTip(null);
+  };
   // Organization users receive announcements from the Platform Administrator; the badge shows the unread ones.
   const unreadAnnouncements = useAnnouncementUnread(!!currentUser && !isSuperAdmin);
   const location = useLocation();
@@ -130,6 +211,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     'sm-inventory': location.pathname.startsWith('/sale-management/inventory'),
     'sm-sales-hub': location.pathname.startsWith('/sale-management/sales'),
     'sm-purchase': location.pathname.startsWith('/sale-management/purchase'),
+    'sm-cash-bank': location.pathname.startsWith('/sale-management/cash-bank'),
     'billing-parties-group': isBillingPartiesRouteActive,
     'billing-inventory-group': isBillingInventoryRouteActive,
     'billing-sales-group': isBillingSalesRouteActive,
@@ -163,6 +245,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
     }
     if (location.pathname.startsWith('/sale-management/purchase')) {
       setOpenGroups((prev) => ({ ...prev, 'sm-purchase': true }));
+    }
+    if (location.pathname.startsWith('/sale-management/cash-bank')) {
+      setOpenGroups((prev) => ({ ...prev, 'sm-cash-bank': true }));
     }
   }, [location.pathname]);
 
@@ -237,6 +322,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
     label: 'Sale Report',
     icon: BarChart3,
     adminOnly: false,
+  };
+
+  const cashBankNavItem: NavItem = {
+    id: 'sm-cash-bank',
+    label: 'Cash & Bank',
+    icon: Landmark,
+    adminOnly: false,
+    children: [
+      { id: 'cash-bank-accounts', path: '/sale-management/cash-bank/accounts', label: 'Bank Accounts', icon: Landmark },
+      { id: 'cash-bank-cash', path: '/sale-management/cash-bank/cash', label: 'Cash In-Hand', icon: Banknote },
+    ],
   };
 
   const {
@@ -353,13 +449,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
       ? [{ id: 'organization', path: '/organization', label: 'Sub Organization', icon: Building2 }]
       : []),
     { id: 'branches', path: '/branches', label: 'Branches', icon: GitBranch, adminOnly: true },
-    { id: 'firms', path: '/sale-management/firms', label: 'Firms', icon: Building, adminOnly: true },
+    ...(multiFirmEnabled ? [{ id: 'firms', path: '/sale-management/firms', label: 'Firms', icon: Building, adminOnly: true }] : []),
     inventoryNavItem,
     purchaseNavItem,
     salesHubNavItem,
+    cashBankNavItem,
     saleReportNavItem,
     { id: 'reminders', path: '/reminders', label: 'Reminders', icon: Bell, count: unreadRemindersCount },
     { id: 'announcements', path: '/announcements', label: 'Announcements', icon: Megaphone, count: unreadAnnouncements },
+    ...(isAdmin ? [{ id: 'settings', path: '/settings', label: 'Settings', icon: Settings, adminOnly: true }] : []),
   ];
 
   // Client Management Suite Menu Items (Remaining modules)
@@ -409,6 +507,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { id: 'reminders', path: '/reminders', label: 'Reminders', icon: Bell, adminOnly: false, count: unreadRemindersCount },
     { id: 'announcements', path: '/announcements', label: 'Announcements', icon: Megaphone, adminOnly: false, count: unreadAnnouncements },
     { id: 'reports', path: '/reports', label: 'Reports & Analytics', icon: BarChart3, adminOnly: true },
+    ...(isAdmin ? [{ id: 'settings', path: '/settings', label: 'Settings', icon: Settings, adminOnly: true }] : []),
   ];
 
   // Specific navigation modules for Super Admin:
@@ -439,6 +538,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { id: 'organization-subscriptions', path: '/organization-subscriptions', label: 'Organization Subscriptions', icon: Repeat },
     { id: 'reminders', path: '/reminders', label: 'Reminders', icon: Bell, count: unreadRemindersCount },
     { id: 'announcements', path: '/announcements', label: 'Announcements', icon: Megaphone },
+    ...(isAdmin ? [{ id: 'settings', path: '/settings', label: 'Settings', icon: Settings, adminOnly: true }] : []),
   ];
 
   // Dynamic visible items based on logged in user role & organization type
@@ -488,6 +588,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         'sm-inventory',
         'sm-purchase',
         'sm-sales-hub',
+        'sm-cash-bank',
         'sm-reports',
         'reminders',
         'announcements',
@@ -691,15 +792,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
           color: '#FFFFFF',
           borderColor: 'rgba(255, 255, 255, 0.12)',
         }}
-        className={`fixed lg:static top-0 bottom-0 left-0 z-50 flex flex-col shrink-0 transition-transform duration-200 ease-in-out border-r select-none overflow-x-hidden print:hidden ${collapsed ? 'w-20' : 'w-72'
+        className={`fixed lg:static top-0 bottom-0 left-0 z-50 flex flex-col shrink-0 transition-[width,transform] duration-200 ease-in-out border-r select-none overflow-x-hidden print:hidden ${collapsed ? 'w-20' : 'w-72'
           } ${isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
           }`}
       >
         {/* Brand Header */}
-        <div className="p-5 flex items-center justify-between border-b" style={{ borderColor: 'rgba(255, 255, 255, 0.12)' }}>
+        <div
+          className={`${collapsed ? 'px-3 py-4 flex-col gap-2.5' : 'p-5 justify-between'} flex items-center border-b`}
+          style={{ borderColor: 'rgba(255, 255, 255, 0.12)' }}
+        >
           <div
-            className="flex items-center gap-3 cursor-pointer"
+            className="flex items-center gap-3 cursor-pointer min-w-0"
             onClick={() => visibleItems[0] && handleNavClick(visibleItems[0])}
+            onMouseEnter={(e) => showTip(e, { label: 'CoreCentral', subtitle: 'Enterprise Suite' })}
+            onMouseLeave={hideTip}
           >
             <div
               style={{
@@ -711,25 +817,51 @@ export const Sidebar: React.FC<SidebarProps> = ({
               C
             </div>
             {!collapsed && (
-              <div className="flex flex-col">
-                <span className="font-bold tracking-tight text-lg leading-tight text-white">
+              <div className="flex flex-col min-w-0">
+                <span className="font-bold tracking-tight text-lg leading-tight text-white truncate">
                   CoreCentral
                 </span>
-                <span className="text-[11px] font-semibold tracking-wider uppercase mt-0.5 text-white/70">
+                <span className="text-[11px] font-semibold tracking-wider uppercase mt-0.5 text-white/70 truncate">
                   Enterprise Suite
                 </span>
               </div>
             )}
           </div>
 
-          {onClose && (
-            <button
-              onClick={onClose}
-              className="lg:hidden p-1.5 text-white/70 hover:text-white rounded-md hover:bg-white/10 transition-colors"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          )}
+          <div className="flex items-center gap-1.5 shrink-0">
+            {onToggleCollapse && (
+              <button
+                type="button"
+                id="sidebar-collapse-toggle"
+                onClick={() => {
+                  hideTip();
+                  onToggleCollapse();
+                }}
+                onMouseEnter={(e) =>
+                  showTip(e, { label: 'Expand sidebar', subtitle: 'Show full navigation labels' })
+                }
+                onMouseLeave={hideTip}
+                onFocus={(e) =>
+                  showTip(e, { label: 'Expand sidebar', subtitle: 'Show full navigation labels' })
+                }
+                onBlur={hideTip}
+                title={collapsed ? undefined : 'Collapse sidebar'}
+                aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                className="hidden lg:inline-flex items-center justify-center w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white/90 hover:text-white border border-white/15 transition-all cursor-pointer"
+              >
+                <Menu className="w-4.5 h-4.5" />
+              </button>
+            )}
+
+            {onClose && (
+              <button
+                onClick={onClose}
+                className="lg:hidden p-1.5 text-white/70 hover:text-white rounded-md hover:bg-white/10 transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Module Switcher for Organization Type 0 (ALL) - Hidden for Super Admin */}
@@ -776,8 +908,24 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <button
               type="button"
               id="switch-module-collapsed-button"
-              onClick={() => handleSwitchOrgType(activeOrgType === 'Sales Management' ? 'Client Management' : 'Sales Management')}
-              title={`Currently: ${activeOrgType === 'Sales Management' ? 'Sale Management' : 'Client Management'} (Click to switch)`}
+              onClick={() => {
+                hideTip();
+                handleSwitchOrgType(activeOrgType === 'Sales Management' ? 'Client Management' : 'Sales Management');
+              }}
+              onMouseEnter={(e) =>
+                showTip(e, {
+                  label: activeOrgType === 'Sales Management' ? 'Sale Management' : 'Client Management',
+                  subtitle: 'Click to switch workspace',
+                })
+              }
+              onMouseLeave={hideTip}
+              onFocus={(e) =>
+                showTip(e, {
+                  label: activeOrgType === 'Sales Management' ? 'Sale Management' : 'Client Management',
+                  subtitle: 'Click to switch workspace',
+                })
+              }
+              onBlur={hideTip}
               className="w-10 h-10 rounded-xl bg-white text-[#33077C] hover:bg-slate-50 flex items-center justify-center transition-all cursor-pointer shadow-xs font-bold text-xs"
             >
               {activeOrgType === 'Sales Management' ? 'SM' : 'CM'}
@@ -786,7 +934,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
         )}
 
         {/* Navigation Links */}
-        <nav className="mt-2 flex-1 overflow-y-auto overflow-x-hidden space-y-1 px-3 py-2 no-scrollbar">
+        <nav
+          onScroll={hideTip}
+          className="mt-2 flex-1 overflow-y-auto overflow-x-hidden space-y-1 px-3 py-2 no-scrollbar"
+        >
           {visibleItems.map((item) => {
             const Icon = item.icon;
 
@@ -799,12 +950,33 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <div key={item.id} className="space-y-0.5">
                   <button
                     id={`sidebar-link-${item.id}`}
-                    onClick={() => toggleGroup(item.id)}
-                    title={collapsed ? item.label : undefined}
-                    className={`sidebar-link sidebar-group-toggle w-full text-left cursor-pointer flex items-center justify-between ${isGroupActive ? 'active' : ''
+                    onClick={() => {
+                      hideTip();
+                      if (collapsed && onToggleCollapse) {
+                        onToggleCollapse();
+                        setOpenGroups((prev) => ({ ...prev, [item.id]: true }));
+                      } else {
+                        toggleGroup(item.id);
+                      }
+                    }}
+                    onMouseEnter={(e) =>
+                      showTip(e, {
+                        label: item.label,
+                        children: item.children,
+                      })
+                    }
+                    onMouseLeave={scheduleHideTip}
+                    onFocus={(e) =>
+                      showTip(e, {
+                        label: item.label,
+                        children: item.children,
+                      })
+                    }
+                    onBlur={scheduleHideTip}
+                    className={`sidebar-link sidebar-group-toggle w-full text-left cursor-pointer flex items-center ${collapsed ? 'justify-center' : 'justify-between'} ${isGroupActive ? 'active' : ''
                       }`}
                   >
-                    <div className="flex items-center flex-1 min-w-0">
+                    <div className={`flex items-center min-w-0 ${collapsed ? 'justify-center' : 'flex-1'}`}>
                       <Icon
                         className="w-5 h-5 shrink-0 transition-colors"
                         style={{
@@ -850,17 +1022,42 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <button
                 key={item.id}
                 id={`sidebar-link-${item.id}`}
-                onClick={() => handleNavClick(item)}
-                title={collapsed ? item.label : undefined}
-                className={`sidebar-link w-full text-left cursor-pointer ${active ? 'active' : ''
+                onClick={() => {
+                  hideTip();
+                  handleNavClick(item);
+                }}
+                onMouseEnter={(e) =>
+                  showTip(e, {
+                    label: item.label,
+                    badge: item.badge,
+                    count: item.count,
+                  })
+                }
+                onMouseLeave={hideTip}
+                onFocus={(e) =>
+                  showTip(e, {
+                    label: item.label,
+                    badge: item.badge,
+                    count: item.count,
+                  })
+                }
+                onBlur={hideTip}
+                className={`sidebar-link w-full text-left cursor-pointer ${collapsed ? 'justify-center' : ''} ${active ? 'active' : ''
                   }`}
               >
-                <Icon
-                  className="w-5 h-5 shrink-0 transition-colors"
-                  style={{
-                    color: active ? '#FFFFFF' : 'rgba(255, 255, 255, 0.75)',
-                  }}
-                />
+                <div className="relative inline-flex items-center justify-center shrink-0">
+                  <Icon
+                    className="w-5 h-5 shrink-0 transition-colors"
+                    style={{
+                      color: active ? '#FFFFFF' : 'rgba(255, 255, 255, 0.75)',
+                    }}
+                  />
+                  {collapsed && item.count !== undefined && item.count > 0 && (
+                    <span className="absolute -top-1.5 -right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center shadow-xs">
+                      {item.count > 99 ? '99+' : item.count}
+                    </span>
+                  )}
+                </div>
 
                 {!collapsed && (
                   <span className={`ml-3.5 flex-1 text-[15px] truncate leading-relaxed ${active ? 'font-extrabold text-white' : 'font-medium text-white/80'
@@ -882,7 +1079,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   </span>
                 )}
 
-                {item.count !== undefined && item.count > 0 && (
+                {!collapsed && item.count !== undefined && item.count > 0 && (
                   <span
                     style={{
                       backgroundColor: 'var(--accent)',
@@ -907,7 +1104,26 @@ export const Sidebar: React.FC<SidebarProps> = ({
             backgroundColor: 'rgba(0, 0, 0, 0.2)',
           }}
         >
-          <div className="flex items-center gap-3">
+          <div
+            className={`flex items-center gap-3 ${collapsed ? 'justify-center cursor-default' : ''}`}
+            onMouseEnter={(e) => {
+              const roleLabel =
+                isOrgSuperAdmin || isOrgAdminUser
+                  ? 'Organisation Administrator'
+                  : isSuperAdmin
+                    ? 'Super Administrator'
+                    : isSubOrgAdmin
+                      ? 'Sub Org Administrator'
+                      : isBranchAdmin
+                        ? 'Branch Administrator'
+                        : 'Staff Member';
+              showTip(e, {
+                label: roleLabel,
+                subtitle: currentUser?.name || undefined,
+              });
+            }}
+            onMouseLeave={hideTip}
+          >
             <div
               style={{
                 backgroundColor: 'rgba(255, 255, 255, 0.2)',
@@ -942,6 +1158,111 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
         </div>
       </aside>
+
+      {/* Floating Portal Tooltip / Submodules Flyout for Collapsed Sidebar */}
+      {collapsed &&
+        hoveredTip &&
+        typeof document !== 'undefined' &&
+        ReactDOM.createPortal(
+          hoveredTip.children && hoveredTip.children.length > 0 ? (
+            <div
+              role="menu"
+              onMouseEnter={clearHideTimer}
+              onMouseLeave={scheduleHideTip}
+              style={{
+                position: 'fixed',
+                top: `${hoveredTip.top}px`,
+                left: `${hoveredTip.left - 10}px`,
+              }}
+              className="z-[9999] pl-[10px] hidden lg:block animate-in fade-in zoom-in-95 duration-100"
+            >
+              <div className="relative bg-[#ece6f5] text-[#1E103C] border border-[#33077C]/20 rounded-xl py-2 shadow-xl shadow-purple-950/15 min-w-[220px] max-w-[260px] max-h-[calc(100vh-24px)] flex flex-col">
+                {/* Left-pointing arrow */}
+                <span
+                  aria-hidden="true"
+                  style={{ top: `${hoveredTip.arrowTop ?? 20}px` }}
+                  className="absolute -left-1.5 -translate-y-1/2 w-2.5 h-2.5 bg-[#ece6f5] border-l border-b border-[#33077C]/20 rotate-45"
+                />
+                {/* Group Header */}
+                <div className="px-3.5 pb-1.5 mb-1 border-b border-[#33077C]/15 flex items-center justify-between gap-2 shrink-0">
+                  <span className="text-xs font-extrabold tracking-wide text-[#33077C] uppercase">
+                    {hoveredTip.label}
+                  </span>
+                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-[#33077C]/10 text-[#33077C]">
+                    {hoveredTip.children.length}
+                  </span>
+                </div>
+                {/* Submodules List */}
+                <div className="overflow-y-auto px-1.5 space-y-0.5 no-scrollbar">
+                  {hoveredTip.children.map((sub) => {
+                    const SubIcon = sub.icon;
+                    const active = isCurrentActive(sub);
+                    return (
+                      <button
+                        key={sub.id}
+                        type="button"
+                        onClick={() => {
+                          hideTip();
+                          handleNavClick(sub);
+                        }}
+                        className={`w-full text-left flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[#33077C] text-white font-bold shadow-xs'
+                            : 'text-[#1E103C] hover:bg-[#33077C]/10 hover:text-[#33077C] font-medium'
+                        }`}
+                      >
+                        <SubIcon
+                          className={`w-4 h-4 shrink-0 ${active ? 'text-white' : 'text-[#33077C]/80'}`}
+                        />
+                        <span className="truncate flex-1">{sub.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div
+              role="tooltip"
+              style={{
+                position: 'fixed',
+                top: `${hoveredTip.top}px`,
+                left: `${hoveredTip.left}px`,
+                transform: 'translateY(-50%)',
+              }}
+              className="z-[9999] pointer-events-none hidden lg:block animate-in fade-in zoom-in-95 duration-100"
+            >
+              <div className="relative bg-[#ece6f5] text-[#1E103C] border border-[#33077C]/20 rounded-xl px-3.5 py-2 shadow-xl shadow-purple-950/15 min-w-max">
+                {/* Left-pointing arrow */}
+                <span
+                  aria-hidden="true"
+                  className="absolute -left-1.5 top-1/2 -translate-y-1/2 w-2.5 h-2.5 bg-[#ece6f5] border-l border-b border-[#33077C]/20 rotate-45"
+                />
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold tracking-wide text-[#33077C] whitespace-nowrap">
+                    {hoveredTip.label}
+                  </span>
+                  {hoveredTip.badge && (
+                    <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#33077C]/10 border border-[#33077C]/20 text-[#33077C]">
+                      {hoveredTip.badge}
+                    </span>
+                  )}
+                  {hoveredTip.count !== undefined && hoveredTip.count > 0 && (
+                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-rose-500 text-white">
+                      {hoveredTip.count}
+                    </span>
+                  )}
+                </div>
+                {hoveredTip.subtitle && (
+                  <p className="text-[10px] text-[#5B3A91] font-medium mt-0.5 whitespace-nowrap">
+                    {hoveredTip.subtitle}
+                  </p>
+                )}
+              </div>
+            </div>
+          ),
+          document.body
+        )}
     </>
   );
 };

@@ -125,7 +125,11 @@ header::-moz-selection {
 
 .tabular-nums,
 table td,
-table th {
+table th,
+table td.font-mono,
+table th.font-mono,
+table td .font-mono,
+table th .font-mono {
   font-family: var(--font-family-base) !important;
 }
 
@@ -161,6 +165,13 @@ textarea,
 input, select, textarea, button, optgroup, table {
   font-family: inherit;
   line-height: inherit;
+}
+
+@layer base {
+  input[type="checkbox"],
+  input[type="radio"] {
+    accent-color: var(--primary);
+  }
 }
 
 /* Dynamic Brand Utility Classes with Automatic Contrast Text */

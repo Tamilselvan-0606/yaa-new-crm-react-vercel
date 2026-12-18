@@ -456,10 +456,114 @@ export interface DocumentItemRow {
   quantity?: number | string;
   unitPrice?: number;
   discountPercent?: number;
+  discountAmount?: number;
   taxPercent?: number;
+  taxAmount?: number;
+  isWholesaleApplied?: boolean;
   total?: number;
   remarks?: string;
   extraCols?: Record<string, string | number>;
+}
+
+const fmtDocMoney = (val: number): string =>
+  Number(val || 0).toLocaleString('en-IN', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+
+/**
+ * Formats a document line item's Discount cell strictly from API values:
+ * shows `₹<amount> (<percent>%)` when `discountAmount` was provided by the API response,
+ * otherwise `<percent>%` or `—` (never locally recalculated).
+ */
+export function formatDocumentDiscountCell(
+  it: Pick<DocumentItemRow, 'discountAmount' | 'discountPercent'>,
+  currencyPrefix = '₹',
+): string {
+  const hasAmt =
+    typeof it.discountAmount === 'number' && Number.isFinite(it.discountAmount);
+  const hasPct =
+    typeof it.discountPercent === 'number' && Number.isFinite(it.discountPercent);
+  if (hasAmt) {
+    const amtStr = `${currencyPrefix}${fmtDocMoney(it.discountAmount!)}`;
+    return hasPct ? `${amtStr} (${it.discountPercent}%)` : amtStr;
+  }
+  if (hasPct) {
+    return `${it.discountPercent}%`;
+  }
+  return '—';
+}
+
+/**
+ * Formats a document line item's GST cell strictly from API values:
+ * shows `₹<taxAmount> (<taxPercent>%)` when `taxAmount` was provided by the API response,
+ * otherwise `<taxPercent>%` or `—` (never locally recalculated).
+ */
+export function formatDocumentTaxCell(
+  it: Pick<DocumentItemRow, 'taxAmount' | 'taxPercent'>,
+  isGstActive = true,
+  currencyPrefix = '₹',
+): string {
+  if (!isGstActive) {
+    return `${currencyPrefix}0.00 (0%)`;
+  }
+  const hasAmt =
+    typeof it.taxAmount === 'number' && Number.isFinite(it.taxAmount);
+  const hasPct =
+    typeof it.taxPercent === 'number' && Number.isFinite(it.taxPercent);
+  if (hasAmt) {
+    const amtStr = `${currencyPrefix}${fmtDocMoney(it.taxAmount!)}`;
+    return hasPct ? `${amtStr} (${it.taxPercent}%)` : amtStr;
+  }
+  if (hasPct) {
+    return `${it.taxPercent}%`;
+  }
+  return '—';
+}
+
+/**
+ * Resolves table footer totals strictly from API-supplied summary or line item fields.
+ */
+export function resolveApiDocumentColumnTotals(options: {
+  items: DocumentItemRow[];
+  isGstActive: boolean;
+  discount?: number;
+  tax?: DocumentTaxSummary;
+  grandTotal?: number;
+}): { discountTotal?: number; taxTotal?: number; amountTotal?: number } {
+  const itemDiscSum =
+    options.items.length > 0 &&
+    options.items.every(
+      (i) => typeof i.discountAmount === 'number' && Number.isFinite(i.discountAmount),
+    )
+      ? options.items.reduce((acc, i) => acc + Number(i.discountAmount), 0)
+      : undefined;
+  const discountTotal =
+    typeof options.discount === 'number' && Number.isFinite(options.discount)
+      ? options.discount
+      : itemDiscSum;
+
+  const itemTaxSum =
+    options.items.length > 0 &&
+    options.items.every(
+      (i) => typeof i.taxAmount === 'number' && Number.isFinite(i.taxAmount),
+    )
+      ? options.items.reduce((acc, i) => acc + Number(i.taxAmount), 0)
+      : undefined;
+  const taxTotal = !options.isGstActive
+    ? 0
+    : typeof options.tax?.taxAmount === 'number' &&
+        Number.isFinite(options.tax.taxAmount)
+      ? options.tax.taxAmount
+      : itemTaxSum;
+
+  const amountTotal =
+    options.items.length > 0 &&
+    options.items.every((i) => typeof i.total === 'number' && Number.isFinite(i.total))
+      ? options.items.reduce((acc, i) => acc + Number(i.total), 0)
+      : options.grandTotal;
+
+  return { discountTotal, taxTotal, amountTotal };
 }
 
 export interface DocumentTaxSummary {
@@ -558,6 +662,15 @@ export async function withCompanyProfile(rawOptions: DocumentPrintOptions): Prom
   const options = withDdMmYyyyDates(rawOptions);
   const sanitizedStatus = isConvertedStatus(options.status) ? '' : options.status;
   const sanitizedExtraMeta = filterConvertedMeta(options.extraMeta);
+  // Keep explicit Firm / Organization header profiles intact without mixing org fallback fields into firm documents.
+  if (options.companyName && options.companyName.trim()) {
+    return {
+      ...options,
+      referenceNo: undefined,
+      status: sanitizedStatus,
+      extraMeta: sanitizedExtraMeta,
+    };
+  }
   try {
     const p = await fetchOrganizationDocumentProfile();
     return {
@@ -692,33 +805,58 @@ export async function printBusinessDocument(rawOptions: DocumentPrintOptions): P
       ))
   );
   const showDiscountColumn =
-    !hideDiscountColumn && items.some((i) => i.discountPercent !== undefined);
+    !hideDiscountColumn &&
+    items.some(
+      (i) => i.discountPercent !== undefined || i.discountAmount !== undefined,
+    );
   const showTaxColumn =
-    !hideTaxColumn && isGstActive && items.some((i) => i.taxPercent !== undefined);
+    !hideTaxColumn &&
+    isGstActive &&
+    items.some((i) => i.taxPercent !== undefined || i.taxAmount !== undefined);
+  const hasBatchColumn = items.some((i) => i.batch);
+  const hasUnitPriceColumn = items.some((i) => i.unitPrice !== undefined);
+  const colTotals = resolveApiDocumentColumnTotals({
+    items,
+    isGstActive,
+    discount,
+    tax,
+    grandTotal,
+  });
 
   // Build items rows
   const itemsHtml = items.length > 0 ? items.map((it, idx) => `
     <tr>
       <td style="padding: 8px 10px; border-bottom: 1px solid #e2e8f0; font-size: 11.5px; text-align: center; color: #64748b;">${idx + 1}</td>
       <td style="padding: 8px 10px; border-bottom: 1px solid #e2e8f0; font-size: 11.5px; font-weight: 600; color: #0f172a;">
-        ${it.name}
+        ${it.name}${it.isWholesaleApplied ? ' <span style="display:inline-block;padding:1px 6px;border-radius:9999px;background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;font-size:9px;font-weight:700;vertical-align:middle;margin-left:4px;">Wholesale</span>' : ''}
         ${it.sku ? `<div style="font-size: 10px; color: #64748b; font-weight: normal; margin-top: 1px;">SKU: ${it.sku}</div>` : ''}
         ${it.remarks ? `<div style="font-size: 10px; color: #0284c7; margin-top: 1px;">${it.remarks}</div>` : ''}
       </td>
-      ${items.some(i => i.batch) ? `<td style="padding: 8px 10px; border-bottom: 1px solid #e2e8f0; font-size: 11px; text-align: center; color: #33077C; font-family: monospace; font-weight: 700;">${it.batch || '—'}</td>` : ''}
+      ${hasBatchColumn ? `<td style="padding: 8px 10px; border-bottom: 1px solid #e2e8f0; font-size: 11px; text-align: center; color: #33077C; font-family: monospace; font-weight: 700;">${it.batch || '—'}</td>` : ''}
       <td style="padding: 8px 10px; border-bottom: 1px solid #e2e8f0; font-size: 11.5px; text-align: center; font-weight: 700; color: #0f172a;">
         ${it.quantity ?? 1} ${displayUnit(it.unit) ? `<span style="font-size: 10px; font-weight: normal; color: #64748b;">${displayUnit(it.unit)}</span>` : ''}
       </td>
       ${it.unitPrice !== undefined ? `<td style="padding: 8px 10px; border-bottom: 1px solid #e2e8f0; font-size: 11.5px; text-align: right; color: #0f172a;">₹${Number(it.unitPrice).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>` : ''}
-      ${showDiscountColumn ? `<td style="padding: 8px 10px; border-bottom: 1px solid #e2e8f0; font-size: 11px; text-align: center; color: #0f172a;">${it.discountPercent || 0}%</td>` : ''}
-      ${showTaxColumn ? `<td style="padding: 8px 10px; border-bottom: 1px solid #e2e8f0; font-size: 11px; text-align: center; color: #0f172a;">${(isGstActive ? (it.taxPercent || 0) : 0)}%</td>` : ''}
+      ${showDiscountColumn ? `<td style="padding: 8px 10px; border-bottom: 1px solid #e2e8f0; font-size: 11px; text-align: right; color: #0f172a; white-space: nowrap;">${formatDocumentDiscountCell(it, '₹')}</td>` : ''}
+      ${showTaxColumn ? `<td style="padding: 8px 10px; border-bottom: 1px solid #e2e8f0; font-size: 11px; text-align: right; color: #0f172a; white-space: nowrap;">${formatDocumentTaxCell(it, isGstActive, '₹')}</td>` : ''}
       <td style="padding: 8px 10px; border-bottom: 1px solid #e2e8f0; font-size: 11.5px; text-align: right; font-weight: 700; color: #0f172a;">
         ₹${Number(it.total ?? (Number(it.quantity || 1) * Number(it.unitPrice || 0))).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
       </td>
     </tr>
-  `).join('') : `
+  `).join('') + ((showDiscountColumn || showTaxColumn) ? `
+    <tr style="background: #f8fafc;">
+      <td style="padding: 7px 10px; border-top: 1.5px solid #cbd5e1; font-size: 11px; font-weight: 700; color: #334155;"></td>
+      <td style="padding: 7px 10px; border-top: 1.5px solid #cbd5e1; font-size: 11px; font-weight: 700; color: #334155;">Total</td>
+      ${hasBatchColumn ? '<td style="padding: 7px 10px; border-top: 1.5px solid #cbd5e1;"></td>' : ''}
+      <td style="padding: 7px 10px; border-top: 1.5px solid #cbd5e1;"></td>
+      ${hasUnitPriceColumn ? '<td style="padding: 7px 10px; border-top: 1.5px solid #cbd5e1;"></td>' : ''}
+      ${showDiscountColumn ? `<td style="padding: 7px 10px; border-top: 1.5px solid #cbd5e1; font-size: 11px; font-weight: 700; text-align: right; color: #0f172a;">${colTotals.discountTotal !== undefined ? `₹${fmtDocMoney(colTotals.discountTotal)}` : '—'}</td>` : ''}
+      ${showTaxColumn ? `<td style="padding: 7px 10px; border-top: 1.5px solid #cbd5e1; font-size: 11px; font-weight: 700; text-align: right; color: #0f172a;">${colTotals.taxTotal !== undefined ? `₹${fmtDocMoney(colTotals.taxTotal)}` : '—'}</td>` : ''}
+      <td style="padding: 7px 10px; border-top: 1.5px solid #cbd5e1; font-size: 11.5px; font-weight: 800; text-align: right; color: #0f172a;">${colTotals.amountTotal !== undefined ? `₹${fmtDocMoney(colTotals.amountTotal)}` : ''}</td>
+    </tr>
+  ` : '') : `
     <tr>
-      <td colspan="7" style="padding: 24px; text-align: center; color: #94a3b8; font-style: italic;">No line items detailed in this record.</td>
+      <td colspan="8" style="padding: 24px; text-align: center; color: #94a3b8; font-style: italic;">No line items detailed in this record.</td>
     </tr>
   `;
 
@@ -813,8 +951,8 @@ export async function printBusinessDocument(rawOptions: DocumentPrintOptions): P
                 ${items.some(i => i.batch) ? '<th style="text-align: center; width: 90px;">Batch</th>' : ''}
                 <th style="text-align: center; width: 70px;">Qty</th>
                 ${items.some(i => i.unitPrice !== undefined) ? '<th style="text-align: right; width: 100px;">Rate (₹)</th>' : ''}
-                ${showDiscountColumn ? '<th style="text-align: center; width: 65px;">Disc %</th>' : ''}
-                ${showTaxColumn ? '<th style="text-align: center; width: 65px;">GST %</th>' : ''}
+                ${showDiscountColumn ? '<th style="text-align: right; width: 110px;">Discount (₹)</th>' : ''}
+                ${showTaxColumn ? '<th style="text-align: right; width: 105px;">GST (₹)</th>' : ''}
                 <th style="text-align: right; width: 115px; border-top-right-radius: 6px;">Total (₹)</th>
               </tr>
             </thead>

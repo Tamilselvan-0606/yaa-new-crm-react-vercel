@@ -228,6 +228,8 @@ export interface UpdateSalesRepPayload {
   status?: 'Active' | 'Inactive';
   active?: boolean;
   isActive?: boolean;
+  password?: string;
+  confirmPassword?: string;
   branchId?: string | null;
   subOrganizationId?: string | null;
   organizationId?: string | null;
