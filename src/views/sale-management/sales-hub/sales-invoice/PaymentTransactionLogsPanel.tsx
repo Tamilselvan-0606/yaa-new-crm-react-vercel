@@ -71,7 +71,7 @@ export const PaymentTransactionLogsPanel: React.FC<
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-100">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-purple-50 text-[#33077C] border border-purple-200 flex items-center justify-center font-bold shrink-0 shadow-2xs">
+          <div className="w-10 h-10 rounded-xl bg-purple-50 text-primary-text border border-purple-200 flex items-center justify-center font-bold shrink-0 shadow-2xs">
             <History className="w-5 h-5 stroke-[2.2]" />
           </div>
           <div>
@@ -79,7 +79,7 @@ export const PaymentTransactionLogsPanel: React.FC<
               <h3 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
                 Payment History &amp; Transaction Logs
               </h3>
-              <span className="px-2.5 py-0.5 rounded-full bg-purple-50 text-[#33077C] text-xs font-bold border border-purple-200">
+              <span className="px-2.5 py-0.5 rounded-full bg-purple-50 text-primary-text text-xs font-bold border border-purple-200">
                 {allPaymentLogs.length} Total Logs
               </span>
             </div>
@@ -97,7 +97,7 @@ export const PaymentTransactionLogsPanel: React.FC<
           <span className="text-xs font-bold uppercase tracking-wider text-purple-700">
             Total Collected Logged
           </span>
-          <div className="text-lg sm:text-xl font-extrabold text-[#33077C] mt-1">
+          <div className="text-lg sm:text-xl font-extrabold text-primary-text mt-1">
             ₹
             {allPaymentLogs
               .reduce((acc, l) => acc + (Number(l.amount) || 0), 0)
@@ -163,7 +163,7 @@ export const PaymentTransactionLogsPanel: React.FC<
           <div className="flex items-center gap-2 pr-1">
             <span className="text-xs font-semibold text-slate-500">
               Showing Logs :{" "}
-              <span className="text-[#33077C] font-bold">
+              <span className="text-primary-text font-bold">
                 {filteredPaymentLogs.length}
               </span>
             </span>
@@ -189,11 +189,6 @@ export const PaymentTransactionLogsPanel: React.FC<
                 align: "center",
                 minWidth: "145px",
               },
-              {
-                label: "REFERENCE / TXN ID",
-                align: "left",
-                minWidth: "155px",
-              },
               { label: "AMOUNT PAID", align: "right", minWidth: "130px" },
               { label: "STATUS", align: "center", minWidth: "110px" },
               { label: "ACTIONS", align: "center", minWidth: "85px" },
@@ -203,7 +198,7 @@ export const PaymentTransactionLogsPanel: React.FC<
             {paginatedPaymentLogs.length === 0 ? (
               <tr>
                 <td
-                  colSpan={9}
+                  colSpan={8}
                   className="py-12 text-center text-slate-400 border border-slate-200"
                 >
                   <Receipt className="w-8 h-8 mx-auto text-slate-300 mb-2" />
@@ -227,7 +222,7 @@ export const PaymentTransactionLogsPanel: React.FC<
                     <td className="py-3.5 px-3 text-center text-slate-500 font-semibold border border-slate-200 align-middle">
                       {globalIdx}
                     </td>
-                    <td className="py-3.5 px-4 font-bold text-[#33077C] border border-slate-200 whitespace-nowrap align-middle">
+                    <td className="py-3.5 px-4 font-bold text-primary-text border border-slate-200 whitespace-nowrap align-middle">
                       <button
                         type="button"
                         onClick={() => {
@@ -263,11 +258,6 @@ export const PaymentTransactionLogsPanel: React.FC<
                       >
                         {log.method}
                       </span>
-                    </td>
-                    <td className="py-3.5 px-4 text-slate-600 border border-slate-200 align-middle">
-                      {log.referenceNo || (
-                        <span className="text-slate-300">—</span>
-                      )}
                     </td>
                     <td className="py-3.5 px-4 text-right font-bold text-emerald-600 border border-slate-200 whitespace-nowrap align-middle">
                       ₹

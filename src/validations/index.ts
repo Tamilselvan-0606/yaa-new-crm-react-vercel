@@ -138,7 +138,7 @@ export const EmployeeSchema = z.object({
 export type EmployeeFormData = z.infer<typeof EmployeeSchema>;
 
 // ==========================================
-// 4. CRM LEADS & WORK MANAGEMENT SCHEMAS
+// 4. ERP LEADS & WORK MANAGEMENT SCHEMAS
 // ==========================================
 export const LeadSchema = z.object({
   leadId: z.string().optional(),
@@ -451,8 +451,8 @@ export const SupplierSchema = z.object({
     .trim()
     .min(1, "WhatsApp number is required")
     .refine((val) => isValidIndianPhone(val), INDIAN_PHONE_ERROR_MESSAGE),
-  gstNumber: z.string().trim().min(1, "GST number is required"),
-  panNumber: z.string().trim().min(1, "PAN number is required"),
+  gstNumber: z.string().trim(),
+  panNumber: z.string().trim(),
   paymentTerms: z.string().trim().optional(),
   creditLimit: z
     .union([
@@ -776,7 +776,7 @@ export const PlanSchema = z.object({
   name: z.string().trim().min(1, "Plan Name is required"),
   price: z
     .number({ message: "Price is required" })
-    .positive("Price must be greater than 0"),
+    .min(0, "Price cannot be negative"),
   gstRate: z
     .union([z.number(), z.string()])
     .optional(),
@@ -809,6 +809,11 @@ export const PlanSchema = z.object({
   description: z.string().trim().optional(),
   isPopular: z.boolean().optional(),
   features: z.array(z.string()).optional(),
+}).refine((plan) => plan.price !== 0 || /trial/i.test(plan.name ?? ""), {
+  // Only a trial plan (by its name) can be free.
+  path: ["price"],
+  message: "Price must be greater than 0",
+  when: () => true, // checked together with the other fields, not only after they are all valid
 });
 export type PlanFormData = z.infer<typeof PlanSchema>;
 

@@ -939,7 +939,7 @@ export const BranchesView: React.FC = () => {
           <div className="flex items-center gap-3 pr-1">
             <span className="text-xs font-semibold text-slate-500">
               Total Branches :{' '}
-              <span className="text-[#33077C] font-bold">{totalRecords}</span>
+              <span className="text-primary-text font-bold">{totalRecords}</span>
             </span>
           </div>
         }
@@ -950,15 +950,15 @@ export const BranchesView: React.FC = () => {
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse border border-slate-200 min-w-[1100px]">
             <thead>
-              <tr className="bg-[#33077C] text-[11px] sm:text-[12px] font-bold text-white tracking-wider uppercase">
-                <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white">BRANCH & CODE</th>
-                <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white">SUB-ORGANIZATION & TYPE</th>
-                <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white">CONTACT PERSON</th>
-                <th className="py-4 px-4 border border-[#33077C]/30 bg-[#33077C] text-white text-center">CONTACT INFO</th>
-                <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white">CITY</th>
-                <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white text-center">STATUS</th>
-                <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white">CREATED DATE</th>
-                <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white text-center">ACTIONS</th>
+              <tr className="bg-primary text-[11px] sm:text-[12px] font-bold text-white tracking-wider uppercase">
+                <th className="py-4 px-5 border border-primary/30 bg-primary text-white">BRANCH & CODE</th>
+                <th className="py-4 px-5 border border-primary/30 bg-primary text-white">SUB-ORGANIZATION & TYPE</th>
+                <th className="py-4 px-5 border border-primary/30 bg-primary text-white">CONTACT PERSON</th>
+                <th className="py-4 px-4 border border-primary/30 bg-primary text-white text-center">CONTACT INFO</th>
+                <th className="py-4 px-5 border border-primary/30 bg-primary text-white">CITY</th>
+                <th className="py-4 px-5 border border-primary/30 bg-primary text-white text-center">STATUS</th>
+                <th className="py-4 px-5 border border-primary/30 bg-primary text-white">CREATED DATE</th>
+                <th className="py-4 px-5 border border-primary/30 bg-primary text-white text-center">ACTIONS</th>
               </tr>
             </thead>
             <tbody className="text-sm">
@@ -966,7 +966,7 @@ export const BranchesView: React.FC = () => {
                 <tr>
                   <td colSpan={8} className="py-16 text-center text-slate-400 border border-slate-200 font-medium">
                     <div className="flex flex-col items-center justify-center gap-2">
-                      <div className="w-7 h-7 border-2 border-purple-200 border-t-[#33077C] rounded-full animate-spin" />
+                      <div className="w-7 h-7 border-2 border-purple-200 border-t-primary rounded-full animate-spin" />
                       <span className="text-xs text-slate-500">Loading branches...</span>
                     </div>
                   </td>
@@ -989,14 +989,14 @@ export const BranchesView: React.FC = () => {
                       {/* 1. BRANCH & CODE */}
                       <td className="py-4 px-5 border border-slate-200 whitespace-nowrap">
                         <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-full bg-[#33077C] text-white flex items-center justify-center font-medium text-xs tracking-wider shadow-xs shrink-0 select-none">
+                          <div className="w-10 h-10 rounded-full bg-primary text-white flex items-center justify-center font-medium text-xs tracking-wider shadow-xs shrink-0 select-none">
                             {initials}
                           </div>
                           <div className="flex flex-col">
                             <span className="font-bold text-slate-900 text-xs sm:text-[14px]">
                               {branch.name}
                             </span>
-                            <span className="text-[11px] font-bold text-[#33077C] tracking-wide mt-0.5">
+                            <span className="text-[11px] font-bold text-primary-text tracking-wide mt-0.5">
                               {branch.code}
                             </span>
                           </div>
@@ -1019,7 +1019,7 @@ export const BranchesView: React.FC = () => {
                       <td className="py-4 px-5 border border-slate-200 whitespace-nowrap">
                         <div className="flex items-center gap-2.5">
                           <div className="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
-                            <UserRound className="w-4 h-4 text-[#33077C]" />
+                            <UserRound className="w-4 h-4 text-primary-text" />
                           </div>
                           <div>
                             <span className="font-bold text-slate-900 text-xs sm:text-[13px] block">
@@ -1047,7 +1047,7 @@ export const BranchesView: React.FC = () => {
                       {/* 4. CITY */}
                       <td className="py-4 px-5 border border-slate-200 whitespace-nowrap">
                         <div className="flex items-center gap-1.5 text-xs text-slate-700 font-medium">
-                          <MapPin className="w-3.5 h-3.5 text-[#33077C] shrink-0" />
+                          <MapPin className="w-3.5 h-3.5 text-primary-text shrink-0" />
                           <span>{branch.location || branch.city || branch.address || 'N/A'}{branch.state && !branch.location?.includes(branch.state) ? `, ${branch.state}` : ''}</span>
                         </div>
                       </td>
@@ -1075,7 +1075,7 @@ export const BranchesView: React.FC = () => {
                           <button
                             type="button"
                             onClick={(e) => rowMenu.toggle(e, branch.id)}
-                            className="w-8 h-8 rounded-lg bg-[#33077C] hover:bg-[#432fb3] flex items-center justify-center text-white shadow-xs transition-all hover:scale-105 active:scale-95 mx-auto cursor-pointer"
+                            className="w-8 h-8 rounded-lg bg-primary hover:bg-primary flex items-center justify-center text-white shadow-xs transition-all hover:scale-105 active:scale-95 mx-auto cursor-pointer"
                             title="More Actions"
                           >
                             <MoreVertical className="w-4 h-4 fill-white text-white" />
@@ -1101,7 +1101,7 @@ export const BranchesView: React.FC = () => {
                               >
                                 <span
                                   style={{ width: '26px', height: '26px' }}
-                                  className="rounded-full bg-[#3B82F6] flex items-center justify-center shrink-0 shadow-2xs"
+                                  className="rounded-full bg-info flex items-center justify-center shrink-0 shadow-2xs"
                                 >
                                   <Pencil style={{ width: '13px', height: '13px' }} className="text-white stroke-[2.2]" />
                                 </span>
@@ -1119,7 +1119,7 @@ export const BranchesView: React.FC = () => {
                               >
                                 <span
                                   style={{ width: '26px', height: '26px' }}
-                                  className="rounded-full bg-[#33077C] flex items-center justify-center shrink-0 shadow-2xs"
+                                  className="rounded-full bg-primary flex items-center justify-center shrink-0 shadow-2xs"
                                 >
                                   <Eye style={{ width: '13px', height: '13px' }} className="text-white stroke-[2.2]" />
                                 </span>
@@ -1188,11 +1188,11 @@ export const BranchesView: React.FC = () => {
                                     branch,
                                   });
                                 }}
-                                className="w-full px-3 py-2 text-left text-[13px] font-bold text-[#E11D48] hover:bg-rose-50/70 rounded-xl flex items-center gap-3 cursor-pointer transition-colors"
+                                className="w-full px-3 py-2 text-left text-[13px] font-bold text-danger hover:bg-rose-50/70 rounded-xl flex items-center gap-3 cursor-pointer transition-colors"
                               >
                                 <span
                                   style={{ width: '26px', height: '26px' }}
-                                  className="rounded-full bg-[#E11D48] flex items-center justify-center shrink-0 shadow-2xs"
+                                  className="rounded-full bg-danger flex items-center justify-center shrink-0 shadow-2xs"
                                 >
                                   <Trash2 style={{ width: '13px', height: '13px' }} className="text-white stroke-[2.2]" />
                                 </span>
@@ -1403,7 +1403,7 @@ export const BranchesView: React.FC = () => {
                   }}
                   className={`w-full h-11 pl-4 pr-10 bg-white rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none transition-all ${formErrors.password
                       ? 'border border-red-500 focus:border-red-500 focus:ring-4 focus:ring-red-500/10'
-                      : 'border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10'
+                      : 'border border-slate-200 hover:border-slate-300 focus:border-primary focus:ring-4 focus:ring-primary/10'
                     }`}
                 />
                 <button
@@ -1483,7 +1483,7 @@ export const BranchesView: React.FC = () => {
                 placeholder="Enter complete address"
                 className={`w-full min-h-[88px] px-4 py-3 bg-white rounded-[4px] text-xs sm:text-[13px] font-medium text-slate-700 outline-none transition-all resize-y ${formErrors.address
                     ? 'border border-red-500 focus:border-red-500 focus:ring-4 focus:ring-red-500/10'
-                    : 'border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10'
+                    : 'border border-slate-200 hover:border-slate-300 focus:border-primary focus:ring-4 focus:ring-primary/10'
                   }`}
               />
               {formErrors.address && (
@@ -1547,7 +1547,7 @@ export const BranchesView: React.FC = () => {
             {/* Top Overview / Profile Header Card (Matching Reference Design) */}
             <div className="bg-white rounded-2xl border border-slate-200/90 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-2xs">
               <div className="flex items-center gap-4">
-                <div className="w-14 h-14 rounded-full bg-[#33077C] text-white flex items-center justify-center font-bold text-base shrink-0 shadow-xs">
+                <div className="w-14 h-14 rounded-full bg-primary text-white flex items-center justify-center font-bold text-base shrink-0 shadow-xs">
                   {getBranchInitials(viewBranch.name)}
                 </div>
                 <div>
@@ -1593,7 +1593,7 @@ export const BranchesView: React.FC = () => {
               {/* Left Column: Branch Overview */}
               <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs space-y-3.5">
                 <div className="flex items-center gap-2 pb-3 border-b border-slate-100 text-slate-900 font-bold text-sm">
-                  <div className="w-6 h-6 rounded-lg bg-indigo-50 text-[#33077C] flex items-center justify-center font-bold">
+                  <div className="w-6 h-6 rounded-lg bg-indigo-50 text-primary-text flex items-center justify-center font-bold">
                     <Building2 className="w-3.5 h-3.5" />
                   </div>
                   <span>Branch Overview</span>
@@ -1640,7 +1640,7 @@ export const BranchesView: React.FC = () => {
               {/* Right Column: Contact & Location */}
               <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs space-y-3.5">
                 <div className="flex items-center gap-2 pb-3 border-b border-slate-100 text-slate-900 font-bold text-sm">
-                  <div className="w-6 h-6 rounded-lg bg-indigo-50 text-[#33077C] flex items-center justify-center font-bold">
+                  <div className="w-6 h-6 rounded-lg bg-indigo-50 text-primary-text flex items-center justify-center font-bold">
                     <Users className="w-3.5 h-3.5" />
                   </div>
                   <span>Contact & Location</span>

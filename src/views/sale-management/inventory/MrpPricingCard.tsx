@@ -69,7 +69,7 @@ export const MrpPricingCard: React.FC<MrpPricingCardProps> = ({
             className={`relative flex items-center h-11 bg-white rounded-xl transition-all ${
               mrpError
                 ? "border border-rose-400 focus-within:border-rose-500 focus-within:ring-4 focus-within:ring-rose-500/10"
-                : "border border-slate-200 hover:border-slate-300 focus-within:border-[#4309A2] focus-within:ring-4 focus-within:ring-[#4309A2]/10"
+                : "border border-slate-200 hover:border-slate-300 focus-within:border-primary focus-within:ring-4 focus-within:ring-primary/10"
             }`}
           >
             <span className="pl-3.5 pr-1 text-xs font-semibold text-slate-400 select-none">
@@ -85,7 +85,7 @@ export const MrpPricingCard: React.FC<MrpPricingCardProps> = ({
             />
             <span
               title="Maximum Retail Price used for MRP-based pricing & tax calculation"
-              className="pr-3 text-slate-400 hover:text-[#33077C] cursor-help shrink-0"
+              className="pr-3 text-slate-400 hover:text-primary-text cursor-help shrink-0"
             >
               <Info className="w-3.5 h-3.5" />
             </span>
@@ -107,7 +107,7 @@ export const MrpPricingCard: React.FC<MrpPricingCardProps> = ({
               className={`relative flex items-center h-11 bg-white rounded-xl transition-all ${
                 saleDiscError
                   ? "border border-rose-400 focus-within:border-rose-500 focus-within:ring-4 focus-within:ring-rose-500/10"
-                  : "border border-slate-200 hover:border-slate-300 focus-within:border-[#4309A2] focus-within:ring-4 focus-within:ring-[#4309A2]/10"
+                  : "border border-slate-200 hover:border-slate-300 focus-within:border-primary focus-within:ring-4 focus-within:ring-primary/10"
               }`}
             >
               <input
@@ -139,7 +139,7 @@ export const MrpPricingCard: React.FC<MrpPricingCardProps> = ({
               className={`relative flex items-center h-11 bg-white rounded-xl transition-all ${
                 wholesaleDiscError
                   ? "border border-rose-400 focus-within:border-rose-500 focus-within:ring-4 focus-within:ring-rose-500/10"
-                  : "border border-slate-200 hover:border-slate-300 focus-within:border-[#4309A2] focus-within:ring-4 focus-within:ring-[#4309A2]/10"
+                  : "border border-slate-200 hover:border-slate-300 focus-within:border-primary focus-within:ring-4 focus-within:ring-primary/10"
               }`}
             >
               <input
@@ -176,7 +176,7 @@ export const MrpPricingCard: React.FC<MrpPricingCardProps> = ({
                 type="checkbox"
                 checked={calculateTaxOnMrp}
                 onChange={(e) => onCalculateTaxOnMrpChange(e.target.checked)}
-                className="w-4 h-4 rounded border-slate-300 accent-[#33077C] cursor-pointer"
+                className="w-4 h-4 rounded border-slate-300 accent-primary cursor-pointer"
               />
               <span className="text-xs sm:text-[13px] font-semibold text-slate-700 whitespace-nowrap">
                 Calculate Tax Based on {mrpLabel}
@@ -187,7 +187,7 @@ export const MrpPricingCard: React.FC<MrpPricingCardProps> = ({
                 const basis = computeTaxBasisFromMrp(mrp, taxRate);
                 if (!basis) return null;
                 return (
-                  <p className="text-[10px] font-medium text-[#33077C] pl-1">
+                  <p className="text-[10px] font-medium text-primary-text pl-1">
                     Tax on ₹{basis.mrp.toLocaleString("en-IN")} @ {basis.rate}% = ₹
                     {basis.taxAmount.toLocaleString("en-IN", {
                       minimumFractionDigits: 2,

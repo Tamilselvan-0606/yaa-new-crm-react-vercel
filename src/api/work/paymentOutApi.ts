@@ -14,6 +14,9 @@ import {
   PatchPaymentOutPayload,
 } from './paymentOutTypes';
 import { UUID_REGEX, ensureValidUuid } from './purchaseOrderApi';
+import { extractDocumentFirmFields } from '../commerce/firmApi';
+import { applyFirmIdToPayload, resolveFilterFirmId } from '../../utils/purchaseFirm';
+import { normalizeWorkPaymentType } from '../../utils/apiPaymentType';
 
 export * from './paymentOutTypes';
 
@@ -55,6 +58,7 @@ export const mapApiPaymentOutToUi = (apiPout: ApiPaymentOut): PaymentOut => {
     notes: rawNotes,
     status: (apiPout.status as any) || 'Completed',
     organizationId: apiPout.organizationId,
+    ...extractDocumentFirmFields(apiPout),
     paymentType: apiPout.paymentType,
     createdBy: apiPout.createdBy,
     supplier: apiPout.supplier,
@@ -66,15 +70,6 @@ export const mapApiPaymentOutToUi = (apiPout: ApiPaymentOut): PaymentOut => {
 /**
  * Maps UI form data into payload for POST /work/payments-out
  */
-const WORK_PAYMENT_TYPES = ['Cash', 'UPI', 'Card', 'Cheque', 'Bank Transfer', 'Credit'] as const;
-
-const normalizeWorkPaymentType = (raw?: string): { paymentType: string; bankAccountLabel?: string } => {
-  const clean = (raw || '').trim();
-  if (!clean) return { paymentType: 'Cash' };
-  const exact = WORK_PAYMENT_TYPES.find((t) => t.toLowerCase() === clean.toLowerCase());
-  if (exact) return { paymentType: exact };
-  return { paymentType: 'Bank Transfer', bankAccountLabel: clean };
-};
 
 export const mapUiToCreatePaymentOutPayload = (formData: {
   paymentOutManualNo?: string;
@@ -85,6 +80,7 @@ export const mapUiToCreatePaymentOutPayload = (formData: {
   bankAccountId?: string | null;
   amount: number | string;
   referenceNo?: string;
+  firmId?: string | null;
   notes?: string;
 }): CreatePaymentOutPayload => {
   const rawType = formData.paymentType || formData.paymentMode || 'Cash';
@@ -127,6 +123,8 @@ export const mapUiToCreatePaymentOutPayload = (formData: {
     payload.notes = notes;
   }
 
+  applyFirmIdToPayload(payload, formData.firmId);
+
   return payload;
 };
 
@@ -140,6 +138,7 @@ export const mapUiToUpdatePaymentOutPayload = (formData: {
   paymentType?: string;
   paymentMode?: string;
   bankAccountId?: string | null;
+  firmId?: string | null;
   notes?: string;
 }): UpdatePaymentOutPayload => {
   const payload: UpdatePaymentOutPayload = {};
@@ -176,13 +175,15 @@ export const mapUiToUpdatePaymentOutPayload = (formData: {
     payload.referenceNo = ref;
   }
 
-  let notes = formData.notes?.trim() || '';
-  if (!validBankId && bankAccountLabel && !notes.toLowerCase().includes(bankAccountLabel.toLowerCase())) {
-    notes = notes ? `${notes} (Bank Account: ${bankAccountLabel})` : `Bank Account: ${bankAccountLabel}`;
+  let notes2 = formData.notes?.trim() || '';
+  if (!validBankId && bankAccountLabel && !notes2.toLowerCase().includes(bankAccountLabel.toLowerCase())) {
+    notes2 = notes2 ? `${notes2} (Bank Account: ${bankAccountLabel})` : `Bank Account: ${bankAccountLabel}`;
   }
-  if (notes) {
-    payload.notes = notes;
+  if (notes2) {
+    payload.notes = notes2;
   }
+
+  applyFirmIdToPayload(payload, formData.firmId);
 
   return payload;
 };
@@ -216,6 +217,8 @@ export const workPaymentOutEndpoints = baseApi.injectEndpoints({
           if (params.organization_id) queryParams.organization_id = params.organization_id;
           if (params.sub_organization_id) queryParams.sub_organization_id = params.sub_organization_id;
           if (params.branch_id) queryParams.branch_id = params.branch_id;
+          const fId = resolveFilterFirmId(params.firmId || params.firm_id);
+          if (fId) queryParams.firmId = fId;
         }
 
         return {
@@ -248,7 +251,7 @@ export const workPaymentOutEndpoints = baseApi.injectEndpoints({
       query: (payload) => {
         const cleanPayload: Record<string, any> = {};
         for (const [key, val] of Object.entries(payload)) {
-          if (val !== null && val !== undefined) {
+          if (val !== undefined && (val !== null || key === 'firmId' || key === 'bankAccountId')) {
             cleanPayload[key] = val;
           }
         }
@@ -279,7 +282,7 @@ export const workPaymentOutEndpoints = baseApi.injectEndpoints({
       query: ({ id, payload }) => {
         const cleanPayload: Record<string, any> = {};
         for (const [key, val] of Object.entries(payload)) {
-          if (val !== null && val !== undefined) {
+          if (val !== undefined && (val !== null || key === 'firmId' || key === 'bankAccountId')) {
             cleanPayload[key] = val;
           }
         }
@@ -311,7 +314,7 @@ export const workPaymentOutEndpoints = baseApi.injectEndpoints({
       query: ({ id, payload }) => {
         const cleanPayload: Record<string, any> = {};
         for (const [key, val] of Object.entries(payload)) {
-          if (val !== null && val !== undefined) {
+          if (val !== undefined && (val !== null || key === 'firmId' || key === 'bankAccountId')) {
             cleanPayload[key] = val;
           }
         }
@@ -399,6 +402,8 @@ export const workPaymentOutApi = {
       if (params.organization_id) queryParams.organization_id = params.organization_id;
       if (params.sub_organization_id) queryParams.sub_organization_id = params.sub_organization_id;
       if (params.branch_id) queryParams.branch_id = params.branch_id;
+      const fId = resolveFilterFirmId(params.firmId || params.firm_id);
+      if (fId) queryParams.firmId = fId;
     }
 
     const response = await baseClient.get<PaymentOutListResponse>(
@@ -434,7 +439,7 @@ export const workPaymentOutApi = {
   ): Promise<PaymentOutSingleResponse> => {
     const cleanPayload: Record<string, any> = {};
     for (const [key, val] of Object.entries(payload)) {
-      if (val !== null && val !== undefined) {
+      if (val !== undefined && (val !== null || key === 'firmId' || key === 'bankAccountId')) {
         cleanPayload[key] = val;
       }
     }
@@ -455,7 +460,7 @@ export const workPaymentOutApi = {
   ): Promise<PaymentOutSingleResponse> => {
     const cleanPayload: Record<string, any> = {};
     for (const [key, val] of Object.entries(payload)) {
-      if (val !== null && val !== undefined) {
+      if (val !== undefined && (val !== null || key === 'firmId' || key === 'bankAccountId')) {
         cleanPayload[key] = val;
       }
     }
@@ -476,7 +481,7 @@ export const workPaymentOutApi = {
   ): Promise<PaymentOutSingleResponse> => {
     const cleanPayload: Record<string, any> = {};
     for (const [key, val] of Object.entries(payload)) {
-      if (val !== null && val !== undefined) {
+      if (val !== undefined && (val !== null || key === 'firmId' || key === 'bankAccountId')) {
         cleanPayload[key] = val;
       }
     }

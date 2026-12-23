@@ -12,12 +12,12 @@ export const ToggleField: React.FC<ToggleFieldProps> = ({ label, value, onChange
   <div
     onClick={() => onChange(!value)}
     className={`h-11 px-4 rounded-xl border flex items-center justify-between cursor-pointer transition-all select-none ${value
-      ? 'bg-orange-50/50 border-[#4309A2] text-slate-900 shadow-2xs'
+      ? 'bg-orange-50/50 border-primary text-slate-900 shadow-2xs'
       : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300'
       }`}
   >
     <span className="text-xs sm:text-[13px] font-semibold">{label}</span>
-    <div className={`w-9 h-5 rounded-full transition-colors flex items-center p-0.5 ${value ? 'bg-[#4309A2]' : 'bg-slate-200'}`}>
+    <div className={`w-9 h-5 rounded-full transition-colors flex items-center p-0.5 ${value ? 'bg-primary' : 'bg-slate-200'}`}>
       <div className={`w-4 h-4 rounded-full bg-white transition-transform shadow-xs ${value ? 'translate-x-4' : 'translate-x-0'}`} />
     </div>
   </div>
@@ -48,7 +48,7 @@ export const PillSelect: React.FC<PillSelectProps> = ({ options, selected, onCha
             type="button"
             onClick={() => toggleOption(opt)}
             className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${isChecked
-              ? 'bg-[#33077C] text-white shadow-xs'
+              ? 'bg-primary text-white shadow-xs'
               : 'bg-white text-slate-700 border border-slate-200 hover:border-slate-300'
               }`}
           >
@@ -61,7 +61,7 @@ export const PillSelect: React.FC<PillSelectProps> = ({ options, selected, onCha
   );
 };
 
-const inputClass = "w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10 transition-all";
+const inputClass = "w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all";
 const labelClass = "text-xs sm:text-[13px] font-medium text-slate-500 block mb-1.5";
 
 const BILLING_CYCLE_OPTIONS = ['Monthly', 'Quarterly', 'Half-Yearly', 'Yearly'];

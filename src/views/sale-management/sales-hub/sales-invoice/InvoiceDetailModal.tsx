@@ -75,8 +75,8 @@ export const InvoiceDetailModal: React.FC<InvoiceDetailModalProps> = ({
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
               <span>{sale.paymentStatus}</span>
             </span>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-purple-50 text-[#33077C] border border-purple-200 text-xs font-bold shadow-2xs">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#33077C] shrink-0" />
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-purple-50 text-primary-text border border-purple-200 text-xs font-bold shadow-2xs">
+              <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0" />
               <span>{sale.saleStatus}</span>
             </span>
           </div>
@@ -90,7 +90,7 @@ export const InvoiceDetailModal: React.FC<InvoiceDetailModalProps> = ({
               }}
               className="h-9 px-3.5 rounded-xl border border-slate-200 hover:border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-all cursor-pointer shadow-2xs flex items-center gap-1.5"
             >
-              <User className="w-3.5 h-3.5 text-[#33077C]" />
+              <User className="w-3.5 h-3.5 text-primary-text" />
               <span>View Customer</span>
             </button>
             <button
@@ -117,7 +117,7 @@ export const InvoiceDetailModal: React.FC<InvoiceDetailModalProps> = ({
               }}
               className="h-9 px-3.5 rounded-xl border border-slate-200 hover:border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-all cursor-pointer shadow-2xs flex items-center gap-1.5"
             >
-              <Download className="w-3.5 h-3.5 text-[#EA580C]" />
+              <Download className="w-3.5 h-3.5 text-status-orange" />
               <span>Download Invoice</span>
             </button>
             <button
@@ -126,7 +126,7 @@ export const InvoiceDetailModal: React.FC<InvoiceDetailModalProps> = ({
                 onClose();
                 onNavigate("/sale-management/sales/return");
               }}
-              className="h-9 px-3.5 rounded-xl bg-[#33077C] hover:bg-[#4309A2] text-white text-xs font-bold shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
+              className="h-9 px-3.5 rounded-xl bg-primary hover:bg-primary text-white text-xs font-bold shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
             >
               <span>Create Return</span>
             </button>
@@ -137,7 +137,7 @@ export const InvoiceDetailModal: React.FC<InvoiceDetailModalProps> = ({
         <div className="flex justify-between items-start gap-4">
           <div>
             {headerName && (
-              <h2 className="text-xl font-black text-[#33077C] tracking-tight">
+              <h2 className="text-xl font-black text-primary-text tracking-tight">
                 {headerName}
               </h2>
             )}
@@ -158,14 +158,14 @@ export const InvoiceDetailModal: React.FC<InvoiceDetailModalProps> = ({
             )}
             {firmDisplayName && (
               <div className="mt-1.5">
-                <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-purple-50 text-[#33077C] border border-purple-200 text-[11px] font-bold">
+                <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-purple-50 text-primary-text border border-purple-200 text-[11px] font-bold">
                   Firm: {firmDisplayName}
                 </span>
               </div>
             )}
           </div>
           <div className="text-right">
-            <div className="text-base font-extrabold text-[#33077C]">
+            <div className="text-base font-extrabold text-primary-text">
               {sale.invoiceNo}
             </div>
             {sale.salesInvoiceManualNo && (
@@ -261,7 +261,7 @@ export const InvoiceDetailModal: React.FC<InvoiceDetailModalProps> = ({
                     </td>
                     <td className="py-2.5 px-3 text-center">
                       {it.batch ? (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded bg-purple-50 text-[#33077C] font-mono text-[11px] font-bold border border-purple-200/80">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded bg-purple-50 text-primary-text font-mono text-[11px] font-bold border border-purple-200/80">
                           {it.batch}
                         </span>
                       ) : (
@@ -425,7 +425,7 @@ export const InvoiceDetailModal: React.FC<InvoiceDetailModalProps> = ({
                 </span>
               </div>
             )}
-            <div className="border-t border-slate-200 pt-2 flex justify-between font-bold text-sm text-[#33077C]">
+            <div className="border-t border-slate-200 pt-2 flex justify-between font-bold text-sm text-primary-text">
               <span>Grand Total:</span>
               <span>
                 ₹

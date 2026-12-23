@@ -131,7 +131,7 @@ export const ReportsView: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="selection:!bg-white selection:!text-[#33077C] rounded-2xl p-6 sm:p-8 text-white shadow-md bg-gradient-to-r from-[#33077C] via-[#4309A2] to-[#6B3FD4] flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+      <div className="selection:!bg-white selection:!text-primary-text rounded-2xl p-6 sm:p-8 text-white shadow-md bg-gradient-to-r from-primary via-primary to-primary flex flex-col lg:flex-row lg:items-center justify-between gap-5">
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Reports & Analytics</h1>
           <p className="text-sm text-white/85 mt-1">Revenue, collections, subscriptions and lead conversion across your products.</p>
@@ -199,15 +199,15 @@ export const ReportsView: React.FC = () => {
             label="Lead Conversion Rate"
             value={`${conversionRate}%`}
             note={`${convertedCount} of ${leadsTotal} leads converted`}
-            icon={<Target className="w-5 h-5 text-[#4309A2]" />}
-            iconCls="bg-[#EDE7F9]"
+            icon={<Target className="w-5 h-5 text-primary-text" />}
+            iconCls="bg-tint"
           />
           <StatCard
             label="Avg. Revenue per Client"
             value={money(avgPerClient)}
             note={`Across ${payingClients} paying client${payingClients === 1 ? '' : 's'}`}
-            icon={<Users className="w-5 h-5 text-[#33077C]" />}
-            iconCls="bg-[#E3DAF5]"
+            icon={<Users className="w-5 h-5 text-primary-text" />}
+            iconCls="bg-tint"
           />
           <StatCard
             label="Collection Rate"
@@ -292,7 +292,7 @@ export const ReportsView: React.FC = () => {
               <span className="text-[10px] font-bold uppercase text-slate-400 block">{`Stage ${i + 1}`}</span>
               <h4 className="text-xs font-bold text-slate-900 mt-1">{f.stage}</h4>
               <div className="my-3">
-                <span className="text-2xl font-black text-[#33077C]">{f.count}</span>
+                <span className="text-2xl font-black text-primary-text">{f.count}</span>
                 <span className="text-[10px] text-slate-500 block">leads</span>
               </div>
               <div className="w-full bg-slate-200 rounded-full h-1.5 overflow-hidden">
@@ -310,7 +310,7 @@ export const ReportsView: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         <ChartCard
           title="Payment Status"
-          action={<PieIcon className="w-4 h-4 text-[#4309A2]" />}
+          action={<PieIcon className="w-4 h-4 text-primary-text" />}
         >
           <DonutChart data={paymentDonut} />
         </ChartCard>

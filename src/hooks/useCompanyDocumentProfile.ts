@@ -12,6 +12,8 @@ export interface CompanyDocumentProfile {
   companyPhone: string;
   companyEmail: string;
   logo?: string;
+  /** Authorized signatory image (firm signature) printed above the "Authorized Signatory" line. */
+  signature?: string;
   isLoading: boolean;
 }
 

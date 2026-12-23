@@ -43,7 +43,7 @@ export const InvoiceFormPaymentHistory: React.FC<
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#33077C] text-white flex items-center justify-center shadow-xs">
+            <div className="w-9 h-9 rounded-xl bg-primary text-white flex items-center justify-center shadow-xs">
               <History className="w-4.5 h-4.5" />
             </div>
             <div>
@@ -63,7 +63,7 @@ export const InvoiceFormPaymentHistory: React.FC<
               <span className="text-slate-500 font-medium">
                 Invoice:{" "}
               </span>
-              <span className="font-bold text-[#33077C]">
+              <span className="font-bold text-primary-text">
                 {formData.invoiceNo}
               </span>
             </div>
@@ -110,7 +110,7 @@ export const InvoiceFormPaymentHistory: React.FC<
                 <button
                   type="button"
                   onClick={() => handleOpenAddPayment()}
-                  className="px-3 py-1.5 rounded-xl bg-[#33077C] hover:bg-[#4309A2] text-white text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 cursor-pointer"
+                  className="px-3 py-1.5 rounded-xl bg-primary hover:bg-primary text-white text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
                   <span>+ Add Payment</span>
@@ -147,7 +147,7 @@ export const InvoiceFormPaymentHistory: React.FC<
                     <button
                       type="button"
                       onClick={() => handleOpenAddPayment()}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#33077C] hover:bg-[#4309A2] text-white text-xs font-bold rounded-xl shadow-xs transition-all cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 bg-primary hover:bg-primary text-white text-xs font-bold rounded-xl shadow-xs transition-all cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
                       <span>+ Add Payment Now</span>
@@ -200,11 +200,11 @@ export const InvoiceFormPaymentHistory: React.FC<
                           </div>
                         )}
                       </td>
-                      <td className="py-3 px-3.5 font-mono font-bold text-[#33077C]">
+                      <td className="py-3 px-3.5 font-mono font-bold text-primary-text">
                         {rec.id}
                       </td>
                       <td className="py-3 px-3.5">
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-lg bg-purple-50 text-[#33077C] font-bold text-[11px] border border-purple-200">
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-lg bg-purple-50 text-primary-text font-bold text-[11px] border border-purple-200">
                           {rec.method}
                         </span>
                       </td>
@@ -233,7 +233,7 @@ export const InvoiceFormPaymentHistory: React.FC<
                           onClick={() =>
                             handleViewPaymentDetails(rec)
                           }
-                          className="px-3 py-1 bg-purple-50 hover:bg-purple-100 text-[#33077C] font-bold rounded-lg border border-purple-200 text-xs transition-all cursor-pointer shadow-2xs flex items-center gap-1 mx-auto"
+                          className="px-3 py-1 bg-purple-50 hover:bg-purple-100 text-primary-text font-bold rounded-lg border border-purple-200 text-xs transition-all cursor-pointer shadow-2xs flex items-center gap-1 mx-auto"
                         >
                           <Eye className="w-3.5 h-3.5" />
                           <span>View Details</span>

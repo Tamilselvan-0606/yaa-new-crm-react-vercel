@@ -63,7 +63,7 @@ import { CustomSelect } from '../../../components/common/CustomSelect';
 import { PaymentModeSelect } from '../../../components/common/PaymentModeSelect';
 import { AddBankAccountModal } from '../../../components/common/AddBankAccountModal';
 import { useSaleTaxConfig } from '../../../hooks/useSaleTaxConfig';
-import { buildTransactionGstRateOptions } from '../../../api/platform/taxSettingsHelpers';
+import { TaxRateSearchableSelect } from '../../../components/common/paginated-select';
 import {
   useOrganizationBanks,
   resolveBankAccountId,
@@ -93,6 +93,22 @@ import {
 import { API_BASE_URL } from '../../../api/config';
 import { formatDate } from '../utils/dateUtils';
 import { DateInput } from "../../../components/common/DateInput";
+import type { DocumentFirmDetails } from '../../../api/commerce/firmTypes';
+import { useMultiFirmEnabled } from '../../../hooks/useMultiFirmEnabled';
+import { useCompanyDocumentProfile } from '../../../hooks/useCompanyDocumentProfile';
+import { extractDocumentFirmFields } from '../../../api/commerce/firmApi';
+import {
+  FirmSelectField,
+  FirmFilterDropdown,
+  useActiveFirms,
+  resolveRecordFirmDocument,
+  hydrateRecordFirmDetails,
+} from '../sales-hub/FirmSelectField';
+import {
+  FirmSelectionSource,
+  resolveFilterFirmId,
+  resolveFirmIdForPayload,
+} from '../../../utils/purchaseFirm';
 export interface ExpenseItem {
   id: string;
   expenseNo: string;
@@ -102,6 +118,9 @@ export interface ExpenseItem {
   supplierId?: string;
   supplierName?: string;
   branchId?: string | null;
+  firmId?: string | null;
+  firmName?: string | null;
+  firmDetails?: DocumentFirmDetails;
   title: string;
   payee: string;
   amount: number;
@@ -196,7 +215,7 @@ export const ExpenseView: React.FC = () => {
   // Live Suppliers State (for Payee mapping)
   const [suppliers, setSuppliers] = useState<ApiSupplier[]>([]);
   const { bankOptions } = useOrganizationBanks();
-  const { taxRates, enableGst, isLoaded: isTaxConfigLoaded } = useSaleTaxConfig();
+  const { enableGst } = useSaleTaxConfig();
   const [isAddBankModalOpen, setIsAddBankModalOpen] = useState(false);
 
   // Search & Filter State
@@ -208,12 +227,23 @@ export const ExpenseView: React.FC = () => {
   const [customEndDate, setCustomEndDate] = useState('');
   const [isPeriodOpen, setIsPeriodOpen] = useState(false);
   const [isCustomDateModalOpen, setIsCustomDateModalOpen] = useState(false);
+  const multiFirmEnabled = useMultiFirmEnabled();
+  const companyProfile = useCompanyDocumentProfile();
+  const { firms: activeFirms } = useActiveFirms();
+
   const [pendingCategory, setPendingCategory] = useState('All');
   const [appliedCategory, setAppliedCategory] = useState('All');
   const [pendingPaymentMode, setPendingPaymentMode] = useState('All');
   const [appliedPaymentMode, setAppliedPaymentMode] = useState('All');
+  const [pendingFirmId, setPendingFirmId] = useState('All');
+  const [appliedFirmId, setAppliedFirmId] = useState('All');
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(5);
+
+  const [formFirmId, setFormFirmId] = useState('');
+  const [formFirmName, setFormFirmName] = useState('');
+  const [firmSelectionSource, setFirmSelectionSource] =
+    useState<FirmSelectionSource>('auto');
 
   const periodDropdownRef = useRef<HTMLDivElement>(null);
 
@@ -287,6 +317,7 @@ export const ExpenseView: React.FC = () => {
         period?: string;
         category?: string;
         paymentMode?: string;
+        firmId?: string;
         page?: number;
       }
     ) => {
@@ -295,9 +326,11 @@ export const ExpenseView: React.FC = () => {
       const targetPeriod = overrides?.period !== undefined ? overrides.period : appliedPeriod;
       const targetCategory = overrides?.category !== undefined ? overrides.category : appliedCategory;
       const targetPaymentMode = overrides?.paymentMode !== undefined ? overrides.paymentMode : appliedPaymentMode;
+      const targetFirmId = overrides?.firmId !== undefined ? overrides.firmId : appliedFirmId;
+      const effectiveFirmId = multiFirmEnabled ? resolveFilterFirmId(targetFirmId) : undefined;
 
       const dateRange = getDateRangeForPeriod(targetPeriod, customStartDate, customEndDate);
-      const fetchKey = `${targetPage}_${pageSize}_${targetSearch.trim()}_${targetCategory}_${targetPaymentMode}_${dateRange.from || ''}_${dateRange.to || ''}`;
+      const fetchKey = `${targetPage}_${pageSize}_${targetSearch.trim()}_${targetCategory}_${targetPaymentMode}_${effectiveFirmId || 'All'}_${dateRange.from || ''}_${dateRange.to || ''}`;
 
       if (isFetchingRef.current) return;
       if (!forceRefresh && lastFetchKeyRef.current === fetchKey) return;
@@ -313,6 +346,7 @@ export const ExpenseView: React.FC = () => {
           search: targetSearch.trim() || undefined,
           categoryId: targetCategory !== 'All' ? targetCategory : undefined,
           paymentMethod: targetPaymentMode !== 'All' ? targetPaymentMode : undefined,
+          firmId: effectiveFirmId,
           from: dateRange.from,
           to: dateRange.to,
           sortBy: 'expenseDate',
@@ -364,7 +398,7 @@ export const ExpenseView: React.FC = () => {
         setIsApiLoading(false);
       }
     },
-    [currentPage, pageSize, appliedSearch, appliedCategory, appliedPaymentMode, appliedPeriod, customStartDate, customEndDate]
+    [currentPage, pageSize, appliedSearch, appliedCategory, appliedPaymentMode, appliedFirmId, appliedPeriod, customStartDate, customEndDate, multiFirmEnabled]
   );
 
   // Initial and reactive fetch on filter change
@@ -566,6 +600,9 @@ export const ExpenseView: React.FC = () => {
     loadFormMasterData();
     setEditingExpenseId(null);
     setReceiptImageState('');
+    setFormFirmId('');
+    setFormFirmName('');
+    setFirmSelectionSource('auto');
     const defaultCat = categories.length > 0 ? categories[0] : null;
 
     reset({
@@ -611,6 +648,9 @@ export const ExpenseView: React.FC = () => {
     loadFormMasterData();
     setEditingExpenseId(exp.id);
     setReceiptImageState(exp.receiptImage || '');
+    setFormFirmId(multiFirmEnabled ? exp.firmId || '' : '');
+    setFormFirmName(multiFirmEnabled ? exp.firmName || '' : '');
+    setFirmSelectionSource('auto');
 
     reset({
       expenseNo: exp.expenseNo,
@@ -642,6 +682,9 @@ export const ExpenseView: React.FC = () => {
     loadFormMasterData();
     setEditingExpenseId(null);
     setReceiptImageState(exp.receiptImage || '');
+    setFormFirmId(multiFirmEnabled ? exp.firmId || '' : '');
+    setFormFirmName(multiFirmEnabled ? exp.firmName || '' : '');
+    setFirmSelectionSource('auto');
 
     reset({
       expenseNo: 'Auto-generated on save',
@@ -896,6 +939,11 @@ export const ExpenseView: React.FC = () => {
           referenceNo: data.referenceNo,
           notes: data.notes,
           receiptImage: finalReceiptImage,
+          firmId: resolveFirmIdForPayload({
+            multiFirmEnabled,
+            firmId: formFirmId,
+            selectionSource: firmSelectionSource,
+          }),
         });
 
         await workExpenseApi.updateExpense(editingExpenseId, payload);
@@ -918,6 +966,11 @@ export const ExpenseView: React.FC = () => {
           referenceNo: data.referenceNo,
           notes: data.notes,
           receiptImage: finalReceiptImage,
+          firmId: resolveFirmIdForPayload({
+            multiFirmEnabled,
+            firmId: formFirmId,
+            selectionSource: firmSelectionSource,
+          }),
         });
 
         const res = await workExpenseApi.createExpense(payload);
@@ -1095,6 +1148,7 @@ export const ExpenseView: React.FC = () => {
       search: appliedSearch.trim() || undefined,
       categoryId: appliedCategory !== 'All' ? appliedCategory : undefined,
       paymentMethod: appliedPaymentMode !== 'All' ? appliedPaymentMode : undefined,
+      firmId: multiFirmEnabled ? resolveFilterFirmId(appliedFirmId) : undefined,
       from: dateRange.from,
       to: dateRange.to,
       sortBy: 'expenseDate',
@@ -1119,6 +1173,7 @@ export const ExpenseView: React.FC = () => {
     const excelRows = rows.map((exp, idx) => ({
       sNo: idx + 1,
       expenseNo: exp.expenseNo,
+      firmName: exp.firmName || '—',
       expenseDate: exp.expenseDate,
       category: exp.category,
       title: exp.title,
@@ -1134,11 +1189,14 @@ export const ExpenseView: React.FC = () => {
     exportTableToExcel({
       filename: `Expenses_Ledger_${new Date().toISOString().split('T')[0]}`,
       sheetName: 'Expenses',
-      title: 'YAA CREATIONS CRM - OPERATING EXPENSES DIRECTORY',
+      title: 'YAA CREATIONS ERP - OPERATING EXPENSES DIRECTORY',
       subtitle: `Total Records: ${rows.length} | Generated: ${new Date().toLocaleDateString('en-GB')}`,
       columns: [
         { header: '#', key: 'sNo', align: 'center', width: 8 },
         { header: 'Expense #', key: 'expenseNo', align: 'center', width: 16 },
+        ...(multiFirmEnabled
+          ? [{ header: 'Firm', key: 'firmName', align: 'left' as const, width: 18 }]
+          : []),
         { header: 'Date', key: 'expenseDate', align: 'center', width: 14 },
         { header: 'Category', key: 'category', align: 'left', width: 22 },
         { header: 'Title / Purpose', key: 'title', align: 'left', width: 26 },
@@ -1165,17 +1223,32 @@ export const ExpenseView: React.FC = () => {
 
   // Print & Download Expense Voucher via universal printUtils
   const buildExpensePrintOptions = (exp: ExpenseItem): DocumentPrintOptions => {
+    const { profile: docProfile, firmDisplayName } = resolveRecordFirmDocument(
+      exp,
+      activeFirms,
+      companyProfile,
+      multiFirmEnabled,
+    );
     return {
       docTypeTitle: 'EXPENSE VOUCHER',
       docNo: exp.expenseNo,
       docDate: exp.expenseDate,
       status: exp.status || '',
       statusColor: 'emerald',
+      companyName: docProfile.companyName,
+      companySubtitle: docProfile.companySubtitle,
+      companyAddress: docProfile.companyAddress || undefined,
+      companyGstin: docProfile.companyGstin || undefined,
+      companyPhone: docProfile.companyPhone || undefined,
+      companyEmail: docProfile.companyEmail || undefined,
+      companyLogo: docProfile.logo || undefined,
+      companySignature: docProfile.signature || undefined,
       partyTitle: 'Paid To / Vendor',
       partyName: exp.payee || exp.supplierName || '',
       partyCompany: exp.supplierName ? `Linked Supplier: ${exp.supplierName}` : undefined,
       extraMeta: [
         { label: 'Expense ID', value: exp.expenseNo },
+        ...(firmDisplayName ? [{ label: 'Firm', value: firmDisplayName }] : []),
         ...(exp.category ? [{ label: 'Category', value: exp.category }] : []),
         ...(exp.paymentMode ? [{ label: 'Payment Mode', value: exp.paymentMode }] : []),
       ],
@@ -1210,14 +1283,20 @@ export const ExpenseView: React.FC = () => {
 
   // Load the latest record (GET /expenses/:id) so print / download use server data
   const fetchLatestExpense = async (exp: ExpenseItem): Promise<ExpenseItem> => {
-    if (!isValidUuid(exp.id)) return exp;
+    if (!isValidUuid(exp.id)) return hydrateRecordFirmDetails(exp, activeFirms, multiFirmEnabled);
     try {
       const res = await workExpenseApi.getExpenseById(exp.id);
-      if (res?.data) return { ...exp, ...mapApiExpenseToUi(res.data) };
+      if (res?.data) {
+        return hydrateRecordFirmDetails(
+          { ...exp, ...mapApiExpenseToUi(res.data) },
+          activeFirms,
+          multiFirmEnabled,
+        );
+      }
     } catch (err) {
       console.warn('Could not fetch latest expense for print/download:', err);
     }
-    return exp;
+    return hydrateRecordFirmDetails(exp, activeFirms, multiFirmEnabled);
   };
 
   const handlePrintExpense = async (exp: ExpenseItem) => {
@@ -1296,6 +1375,7 @@ export const ExpenseView: React.FC = () => {
     onRows: (rows) => {
     const printRows = rows.map((exp) => ({
       expenseNo: exp.expenseNo,
+      firmName: exp.firmName || '—',
       expenseDate: exp.expenseDate,
       category: exp.category,
       title: exp.title,
@@ -1310,6 +1390,9 @@ export const ExpenseView: React.FC = () => {
       subtitle: `Total Records: ${rows.length} | Category Filter: ${appliedCategory} | Mode: ${appliedPaymentMode}`,
       columns: [
         { header: 'Expense #', key: 'expenseNo', width: '15%' },
+        ...(multiFirmEnabled
+          ? [{ header: 'Firm', key: 'firmName', width: '14%' }]
+          : []),
         { header: 'Date', key: 'expenseDate', width: '12%' },
         { header: 'Category', key: 'category', width: '16%' },
         { header: 'Title / Purpose', key: 'title', width: '25%' },
@@ -1344,7 +1427,7 @@ export const ExpenseView: React.FC = () => {
       <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-[220px] flex-1">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#33077C]/10 text-[#33077C] flex items-center justify-center font-bold shrink-0 shadow-xs">
+            <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary-text flex items-center justify-center font-bold shrink-0 shadow-xs">
               <Receipt className="w-5 h-5" />
             </div>
             <div>
@@ -1370,11 +1453,11 @@ export const ExpenseView: React.FC = () => {
               fetchCategories();
               setIsCategoryModalOpen(true);
             }}
-            icon={<Layers className="w-4 h-4 text-[#33077C]" />}
+            icon={<Layers className="w-4 h-4 text-primary-text" />}
           >
             <span>Categories</span>
             {categories.length > 0 && (
-              <span className="ml-1.5 px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-[#33077C]/10 text-[#33077C]">
+              <span className="ml-1.5 px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-primary/10 text-primary-text">
                 {categories.length}
               </span>
             )}
@@ -1386,7 +1469,7 @@ export const ExpenseView: React.FC = () => {
             size="md"
             className="flex-1 sm:flex-initial justify-center"
             onClick={handlePrintTableReport}
-            icon={<Printer className="w-4 h-4 text-[#33077C]" />}
+            icon={<Printer className="w-4 h-4 text-primary-text" />}
           >
             Print Report
           </Button>
@@ -1422,7 +1505,7 @@ export const ExpenseView: React.FC = () => {
             <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
               Total Expenses
             </span>
-            <div className="w-8 h-8 rounded-lg bg-purple-50 text-[#33077C] flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-purple-50 text-primary-text flex items-center justify-center">
               <Receipt className="w-4 h-4" />
             </div>
           </div>
@@ -1506,12 +1589,14 @@ export const ExpenseView: React.FC = () => {
             appliedPeriod === pendingPeriod &&
             appliedCategory === pendingCategory &&
             appliedPaymentMode === pendingPaymentMode &&
+            appliedFirmId === pendingFirmId &&
             currentPage === 1;
 
           setAppliedSearch(trimmed);
           setAppliedPeriod(pendingPeriod);
           setAppliedCategory(pendingCategory);
           setAppliedPaymentMode(pendingPaymentMode);
+          setAppliedFirmId(pendingFirmId);
           setCurrentPage(1);
 
           if (isSame) {
@@ -1529,12 +1614,15 @@ export const ExpenseView: React.FC = () => {
           setAppliedCategory('All');
           setPendingPaymentMode('All');
           setAppliedPaymentMode('All');
+          setPendingFirmId('All');
+          setAppliedFirmId('All');
           setCurrentPage(1);
           fetchExpenses(true, {
             search: '',
             period: 'All Expenses',
             category: 'All',
             paymentMode: 'All',
+            firmId: 'All',
             page: 1,
           });
         }}
@@ -1601,13 +1689,22 @@ export const ExpenseView: React.FC = () => {
                 ]}
               />
             </div>
+
+            <div className="shrink-0">
+              <FirmFilterDropdown
+                value={pendingFirmId}
+                onChange={(val) => {
+                  setPendingFirmId(val);
+                }}
+              />
+            </div>
           </div>
         }
         rightSlot={
           <div className="flex items-center gap-3 pr-1 whitespace-nowrap shrink-0">
             <span className="text-xs font-semibold text-slate-500">
               Total Records :{' '}
-              <span className="text-[#33077C] font-bold">
+              <span className="text-primary-text font-bold">
                 {totalApiRecords ?? expenses.length}
               </span>
             </span>
@@ -1622,6 +1719,9 @@ export const ExpenseView: React.FC = () => {
             <CommonTableHead
                 columns={[
                   { label: "EXPENSE NO", align: "left", minWidth: "140px" },
+                  ...(multiFirmEnabled
+                    ? [{ label: "FIRM", align: "left" as const, minWidth: "140px" }]
+                    : []),
                   { label: "DATE", align: "left", minWidth: "120px" },
                   { label: "CATEGORY", align: "left", minWidth: "140px" },
                   { label: "EXPENSE TITLE / PAYEE", align: "left", minWidth: "180px" },
@@ -1636,15 +1736,15 @@ export const ExpenseView: React.FC = () => {
             <tbody className="text-sm">
               {isApiLoading ? (
                 <tr>
-                  <td colSpan={10} className="py-16 text-center text-slate-500">
-                    <Loader2 className="w-8 h-8 animate-spin mx-auto text-[#33077C] mb-2" />
+                  <td colSpan={multiFirmEnabled ? 11 : 10} className="py-16 text-center text-slate-500">
+                    <Loader2 className="w-8 h-8 animate-spin mx-auto text-primary-text mb-2" />
                     <p className="font-semibold text-sm text-slate-700">Loading operating expenses...</p>
                     <p className="text-xs text-slate-400 mt-1">Connecting to Work API</p>
                   </td>
                 </tr>
               ) : expenses.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="py-16 text-center text-slate-400 border border-slate-200 font-medium">
+                  <td colSpan={multiFirmEnabled ? 11 : 10} className="py-16 text-center text-slate-400 border border-slate-200 font-medium">
                     <Receipt className="w-10 h-10 mx-auto mb-2 text-slate-300 stroke-[1.5]" />
                     <p className="font-semibold text-slate-700 text-sm">No expense records found</p>
                     <p className="text-xs text-slate-400 mt-1">
@@ -1676,6 +1776,19 @@ export const ExpenseView: React.FC = () => {
                         {exp.expenseNo}
                       </span>
                     </td>
+
+                    {/* Firm */}
+                    {multiFirmEnabled && (
+                      <td className="py-3.5 px-4 border border-slate-200 whitespace-nowrap">
+                        {exp.firmName ? (
+                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-purple-50 text-[#33077C] border border-purple-200 text-[11px] font-semibold">
+                            {exp.firmName}
+                          </span>
+                        ) : (
+                          <span className="text-xs text-slate-400">—</span>
+                        )}
+                      </td>
+                    )}
 
                     {/* Date */}
                     <td className="py-3.5 px-5 text-slate-800 font-bold text-xs border border-slate-200 whitespace-nowrap">
@@ -1726,7 +1839,7 @@ export const ExpenseView: React.FC = () => {
                           disabled={!exp.receiptImage}
                           className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium transition-colors ${
                             exp.receiptImage
-                              ? 'bg-purple-50 text-[#4309A2] hover:bg-purple-100 border border-purple-200 cursor-pointer'
+                              ? 'bg-purple-50 text-primary-text hover:bg-purple-100 border border-purple-200 cursor-pointer'
                               : 'bg-slate-100 text-slate-400 border border-slate-200 opacity-60 cursor-not-allowed'
                           }`}
                           onClick={(e) => {
@@ -1898,7 +2011,7 @@ export const ExpenseView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setIsCategoryModalOpen(true)}
-                  className="text-xs font-semibold text-[#4309A2] hover:underline cursor-pointer flex items-center gap-1"
+                  className="text-xs font-semibold text-primary-text hover:underline cursor-pointer flex items-center gap-1"
                 >
                   <Plus className="w-3 h-3" />
                   <span>Manage</span>
@@ -2008,7 +2121,7 @@ export const ExpenseView: React.FC = () => {
                         <div className="flex items-center gap-2 truncate">
                           <span className="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0" />
                           <span className="font-semibold text-slate-700">Use manual payee:</span>
-                          <span className="font-bold text-[#33077C] truncate">"{watchPayee}"</span>
+                          <span className="font-bold text-primary-text truncate">"{watchPayee}"</span>
                         </div>
                         <span className="text-[10px] uppercase font-bold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded shrink-0">
                           Manual
@@ -2035,10 +2148,17 @@ export const ExpenseView: React.FC = () => {
                             setValue('payee', s.name);
                             setValue('supplierId', s.id);
                             setIsPayeeDropdownOpen(false);
+                            if (multiFirmEnabled && firmSelectionSource === 'auto') {
+                              const supFirm = extractDocumentFirmFields(s);
+                              if (supFirm.firmId) {
+                                setFormFirmId(supFirm.firmId);
+                                setFormFirmName(supFirm.firmName || '');
+                              }
+                            }
                           }}
                           className={`w-full px-3.5 py-2 text-left hover:bg-purple-50 flex items-center justify-between text-xs transition-colors cursor-pointer ${
                             watchSupplierId === s.id
-                              ? 'bg-purple-50/70 font-bold text-[#33077C]'
+                              ? 'bg-purple-50/70 font-bold text-primary-text'
                               : 'text-slate-700'
                           }`}
                         >
@@ -2052,7 +2172,7 @@ export const ExpenseView: React.FC = () => {
                             )}
                           </div>
                           {watchSupplierId === s.id && (
-                            <Check className="w-3.5 h-3.5 text-[#33077C] shrink-0" />
+                            <Check className="w-3.5 h-3.5 text-primary-text shrink-0" />
                           )}
                         </button>
                       ))
@@ -2122,32 +2242,31 @@ export const ExpenseView: React.FC = () => {
                   control={control}
                   name="taxPercent"
                   render={({ field }) => (
-                    <CustomSelect
-                      options={buildTransactionGstRateOptions(
-                        taxRates,
-                        field.value ?? 0,
-                        !isTaxConfigLoaded,
-                      ).map((opt) => {
-                        const matchedSlab = taxRates.find(
-                          (tr) => String(tr.rate) === opt.value,
-                        );
-                        return {
-                          ...opt,
-                          label:
-                            opt.value === '0'
-                              ? '0% (No Tax)'
-                              : opt.label.includes('old slab')
-                                ? opt.label.replace('% (old slab)', '% GST (old slab)')
-                                : matchedSlab?.name?.trim() || `${opt.label} GST`,
-                        };
-                      })}
-                      value={field.value ? String(field.value) : '0'}
-                      onChange={field.onChange}
-                      placeholder="Select GST Rate"
+                    <TaxRateSearchableSelect
+                      valueType="rate"
+                      value={field.value ? String(field.value) : ''}
+                      onChange={(val) => field.onChange(val || '0')}
+                      placeholder="Select or search GST rate..."
                     />
                   )}
                 />
                 <FormError message={errors.taxPercent?.message} />
+              </div>
+            )}
+
+            {multiFirmEnabled && (
+              <div>
+                <FirmSelectField
+                  label="Firm"
+                  value={formFirmId}
+                  firmName={formFirmName}
+                  autoSelectDefault={!editingExpenseId}
+                  onChange={(firmId, firm, meta) => {
+                    setFormFirmId(firmId);
+                    setFormFirmName(firm?.name || '');
+                    setFirmSelectionSource(meta?.source || (firmId ? 'user' : 'clear'));
+                  }}
+                />
               </div>
             )}
 
@@ -2192,7 +2311,7 @@ export const ExpenseView: React.FC = () => {
                   </span>
                 )}
               </div>
-              <div className="text-[#33077C] font-black text-sm sm:text-base">
+              <div className="text-primary-text font-black text-sm sm:text-base">
                 Total: ₹
                 {(
                   Number(watchAmount) +
@@ -2239,7 +2358,7 @@ export const ExpenseView: React.FC = () => {
                   </button>
                 </div>
               ) : (
-                <label className="flex items-center justify-center gap-2 w-full h-11 px-3.5 rounded-xl border border-dashed border-slate-300 hover:border-[#4309A2] hover:bg-[#4309A2]/5 text-slate-600 hover:text-[#4309A2] text-xs sm:text-[13px] font-medium cursor-pointer transition-all bg-white">
+                <label className="flex items-center justify-center gap-2 w-full h-11 px-3.5 rounded-xl border border-dashed border-slate-300 hover:border-primary hover:bg-primary/5 text-slate-600 hover:text-primary-text text-xs sm:text-[13px] font-medium cursor-pointer transition-all bg-white">
                   <Upload className="w-4 h-4 text-slate-400" />
                   <span>Upload Receipt</span>
                   <input
@@ -2280,7 +2399,7 @@ export const ExpenseView: React.FC = () => {
               type="submit"
               variant="primary"
               disabled={isSubmittingForm}
-              className="h-11 px-7 rounded-xl text-xs sm:text-[13px] font-semibold bg-[#33077C] hover:bg-[#25055b] text-white shadow-sm cursor-pointer flex items-center gap-2"
+              className="h-11 px-7 rounded-xl text-xs sm:text-[13px] font-semibold bg-primary hover:bg-[#25055b] text-white shadow-sm cursor-pointer flex items-center gap-2"
               icon={
                 isSubmittingForm ? (
                   <Loader2 className="w-4 h-4 animate-spin text-white" />
@@ -2329,7 +2448,7 @@ export const ExpenseView: React.FC = () => {
               </div>
               <div className="text-right">
                 <span className="text-[10px] font-bold uppercase text-slate-400 block">Total Amount</span>
-                <span className="text-xl font-black text-[#33077C]">
+                <span className="text-xl font-black text-primary-text">
                   ₹{selectedExpense.totalAmount.toLocaleString('en-IN')}
                 </span>
               </div>
@@ -2373,7 +2492,7 @@ export const ExpenseView: React.FC = () => {
                     href={selectedExpense.receiptImage}
                     target="_blank"
                     rel="noreferrer"
-                    className="text-[11px] text-[#4309A2] hover:underline font-semibold"
+                    className="text-[11px] text-primary-text hover:underline font-semibold"
                   >
                     Open in new tab
                   </a>
@@ -2429,7 +2548,7 @@ export const ExpenseView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => handlePrintExpense(selectedExpense)}
-                  className="h-10 px-5 rounded-lg whitespace-nowrap sm:text-[13px] bg-[#33077C] hover:bg-[#26055d] text-white text-xs font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-1.5"
+                  className="h-10 px-5 rounded-lg whitespace-nowrap sm:text-[13px] bg-primary hover:bg-ink text-white text-xs font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-1.5"
                 >
                   <Printer className="w-4 h-4" />
                   <span>Print Expense Voucher</span>
@@ -2438,7 +2557,7 @@ export const ExpenseView: React.FC = () => {
                   type="button"
                   disabled={isDownloadingExpense}
                   onClick={() => handleDownloadExpense(selectedExpense)}
-                  className="h-10 px-5 rounded-lg whitespace-nowrap sm:text-[13px] bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-50"
+                  className="h-10 px-5 rounded-lg whitespace-nowrap sm:text-[13px] bg-status-orange hover:bg-status-orange text-white text-xs font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-50"
                 >
                   {isDownloadingExpense ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
                   <span>{isDownloadingExpense ? 'Generating...' : 'Download Voucher'}</span>
@@ -2560,7 +2679,7 @@ export const ExpenseView: React.FC = () => {
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 p-3 bg-purple-50/60 rounded-xl border border-purple-100 text-xs">
               <div>
                 <span className="text-slate-400 block text-[10px] font-semibold uppercase">Expense No</span>
-                <span className="font-bold text-[#33077C]">{selectedBillExpense.expenseNo}</span>
+                <span className="font-bold text-primary-text">{selectedBillExpense.expenseNo}</span>
               </div>
               <div>
                 <span className="text-slate-400 block text-[10px] font-semibold uppercase">Category</span>
@@ -2572,21 +2691,21 @@ export const ExpenseView: React.FC = () => {
               </div>
               <div>
                 <span className="text-slate-400 block text-[10px] font-semibold uppercase">Total Amount</span>
-                <span className="font-bold text-[#33077C]">₹{selectedBillExpense.totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                <span className="font-bold text-primary-text">₹{selectedBillExpense.totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
               </div>
             </div>
 
             {/* Bill / Receipt content */}
             {isLoadingBillReceipt ? (
               <div className="flex flex-col items-center justify-center p-12 bg-slate-50 rounded-xl border border-dashed border-slate-200">
-                <Loader2 className="w-8 h-8 text-[#33077C] animate-spin mb-2" />
+                <Loader2 className="w-8 h-8 text-primary-text animate-spin mb-2" />
                 <p className="text-xs font-semibold text-slate-600">Retrieving attached bill document...</p>
               </div>
             ) : selectedBillExpense.receiptImage ? (
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
-                    <Receipt className="w-3.5 h-3.5 text-[#33077C]" />
+                    <Receipt className="w-3.5 h-3.5 text-primary-text" />
                     <span>Attached Document / Receipt</span>
                   </span>
                   <div className="flex items-center gap-2">
@@ -2594,7 +2713,7 @@ export const ExpenseView: React.FC = () => {
                       href={selectedBillExpense.receiptImage}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#4309A2] hover:text-[#33077C] bg-purple-50 hover:bg-purple-100 px-3 py-1.5 rounded-lg border border-purple-200 transition-colors"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-primary-text hover:text-primary-text bg-purple-50 hover:bg-purple-100 px-3 py-1.5 rounded-lg border border-purple-200 transition-colors"
                     >
                       <ExternalLink className="w-3.5 h-3.5" />
                       <span>Open in New Tab</span>
@@ -2691,7 +2810,7 @@ export const ExpenseView: React.FC = () => {
           {/* Quick Create Category Form */}
           <form onSubmit={handleCreateCategory} className="bg-purple-50/50 border border-purple-100 rounded-2xl p-4 space-y-3">
             <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
-              <Plus className="w-3.5 h-3.5 text-[#33077C]" />
+              <Plus className="w-3.5 h-3.5 text-primary-text" />
               <span>Add New Category</span>
             </h4>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
@@ -2748,7 +2867,7 @@ export const ExpenseView: React.FC = () => {
                   placeholder="Search categories..."
                   value={categorySearchQuery}
                   onChange={(e) => setCategorySearchQuery(e.target.value)}
-                  className="w-full h-9 pl-9 pr-3 rounded-xl border border-slate-200 text-xs font-medium text-slate-800 focus:outline-none focus:border-[#4309A2] bg-white"
+                  className="w-full h-9 pl-9 pr-3 rounded-xl border border-slate-200 text-xs font-medium text-slate-800 focus:outline-none focus:border-primary bg-white"
                 />
               </div>
               <span className="text-xs font-semibold text-slate-500 whitespace-nowrap">
@@ -2912,7 +3031,7 @@ export const ExpenseView: React.FC = () => {
             </Button>
             <Button
               onClick={handleApplyCustomDates}
-              className="bg-[#33077C] text-white text-xs px-4 py-1.5 rounded-lg font-bold"
+              className="bg-primary text-white text-xs px-4 py-1.5 rounded-lg font-bold"
             >
               Apply Filter
             </Button>

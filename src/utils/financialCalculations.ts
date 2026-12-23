@@ -1,5 +1,5 @@
 /**
- * YAA CRM - Centralized Financial Calculation Engine & GST Auditor
+ * YAA ERP - Centralized Financial Calculation Engine & GST Auditor
  * 
  * Strict implementation of Indian GST statutory rules, multi-tax reconciliation,
  * pre-tax discount allocation, banking-standard 2-decimal rounding, and payment balance tracking.

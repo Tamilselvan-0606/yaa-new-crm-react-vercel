@@ -2,6 +2,7 @@ import React from 'react';
 
 /** Pill colours for a subscription's lifecycle status. Anything unknown (Onboarding, ...) falls back to cyan. */
 const SUBSCRIPTION_STATUS_CLASSES: Record<string, string> = {
+  Pending: 'bg-blue-50 text-blue-600',
   Active: 'bg-emerald-50 text-emerald-600',
   'Expiring Soon': 'bg-amber-50 text-amber-600',
   Expired: 'bg-rose-50 text-rose-600',

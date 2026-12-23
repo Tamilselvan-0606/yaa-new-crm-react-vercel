@@ -189,7 +189,7 @@ const StockProductThumbnail: React.FC<StockProductThumbnailProps> = ({
   }
 
   return (
-    <div className="w-10 h-10 rounded-full bg-[#33077C] text-white flex items-center justify-center font-bold text-xs tracking-wider shadow-xs shrink-0 select-none">
+    <div className="w-10 h-10 rounded-full bg-primary text-white flex items-center justify-center font-bold text-xs tracking-wider shadow-xs shrink-0 select-none">
       {sku.replace("SKU-", "").slice(0, 3)}
     </div>
   );
@@ -1128,7 +1128,7 @@ export const StocksView: React.FC = () => {
     exportTableToExcel({
       filename: `Stocks_Inventory_Report_${new Date().toISOString().split("T")[0]}`,
       sheetName: "Stock Levels",
-      title: "YAA CREATIONS CRM - INVENTORY & WAREHOUSE STOCK DIRECTORY",
+      title: "YAA CREATIONS ERP - INVENTORY & WAREHOUSE STOCK DIRECTORY",
       subtitle: `Total SKUs: ${displayedStocks.length} | Generated: ${new Date().toLocaleDateString('en-GB')}`,
       columns: [
         { header: "#", key: "sNo", align: "center", width: 8 },
@@ -1345,7 +1345,7 @@ export const StocksView: React.FC = () => {
       <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-[220px] flex-1">
           <div className="flex items-center gap-2.5 flex-wrap">
-            <div className="w-8 h-8 rounded-lg bg-[#33077C]/10 text-[#33077C] flex items-center justify-center font-bold shrink-0">
+            <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary-text flex items-center justify-center font-bold shrink-0">
               <Layers className="w-4.5 h-4.5" />
             </div>
             <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
@@ -1364,7 +1364,7 @@ export const StocksView: React.FC = () => {
             size="md"
             className="flex-1 sm:flex-initial justify-center"
             onClick={handlePrintStocksReport}
-            icon={<Printer className="w-4 h-4 text-[#33077C]" />}
+            icon={<Printer className="w-4 h-4 text-primary-text" />}
           >
             Print Report
           </Button>
@@ -1409,7 +1409,7 @@ export const StocksView: React.FC = () => {
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
               Total SKUs
             </span>
-            <div className="w-8 h-8 rounded-lg bg-purple-50 text-[#33077C] flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-purple-50 text-primary-text flex items-center justify-center">
               <Layers className="w-4 h-4" />
             </div>
           </div>
@@ -1485,12 +1485,12 @@ export const StocksView: React.FC = () => {
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
               Total Valuation
             </span>
-            <div className="w-8 h-8 rounded-lg bg-purple-50 text-[#33077C] flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-purple-50 text-primary-text flex items-center justify-center">
               <IndianRupee className="w-4 h-4" />
             </div>
           </div>
           <div className="mt-3">
-            <div className="text-xl font-bold text-[#33077C]">
+            <div className="text-xl font-bold text-primary-text">
               ₹
               {summary.totalValuation.toLocaleString("en-IN", {
                 minimumFractionDigits: 2,
@@ -1574,7 +1574,7 @@ export const StocksView: React.FC = () => {
           <div className="flex items-center gap-3 pr-1">
             <span className="text-xs font-semibold text-slate-500">
               Total SKUs :{" "}
-              <span className="text-[#33077C] font-bold">{totalRecords}</span>
+              <span className="text-primary-text font-bold">{totalRecords}</span>
             </span>
           </div>
         }
@@ -1607,7 +1607,7 @@ export const StocksView: React.FC = () => {
                     className="py-20 text-center border border-slate-200"
                   >
                     <div className="flex flex-col items-center justify-center gap-3">
-                      <Loader2 className="w-8 h-8 text-[#33077C] animate-spin" />
+                      <Loader2 className="w-8 h-8 text-primary-text animate-spin" />
                       <span className="text-xs font-semibold text-slate-500">
                         Loading live inventory stocks...
                       </span>
@@ -1695,7 +1695,7 @@ export const StocksView: React.FC = () => {
                                 setDetailTab("overview");
                                 setIsDetailModalOpen(true);
                               }}
-                              className="font-bold text-[#33077C] hover:underline cursor-pointer block text-sm leading-snug"
+                              className="font-bold text-primary-text hover:underline cursor-pointer block text-sm leading-snug"
                             >
                               {stk.productName}
                             </span>
@@ -1715,7 +1715,7 @@ export const StocksView: React.FC = () => {
 
                       {/* 3. SUBCATEGORY */}
                       <td className="py-4 px-4 border border-slate-200 whitespace-nowrap">
-                        <span className="px-2.5 py-1 rounded-md bg-purple-50/60 text-[#33077C] font-semibold text-xs border border-purple-200/60">
+                        <span className="px-2.5 py-1 rounded-md bg-purple-50/60 text-primary-text font-semibold text-xs border border-purple-200/60">
                           {stk.subcategory || "General"}
                         </span>
                       </td>
@@ -1731,10 +1731,10 @@ export const StocksView: React.FC = () => {
                             {activeBatches.slice(0, 2).map((b) => (
                               <span
                                 key={b.id || b.batchNo}
-                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-purple-50 text-[#33077C] text-[11px] font-bold border border-purple-200 shadow-2xs"
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-purple-50 text-primary-text text-[11px] font-bold border border-purple-200 shadow-2xs"
                                 title={`Batch: ${b.batchNo} | Qty: ${b.quantity} ${stk.unit}${b.expDate ? ` | Exp: ${b.expDate}` : ""}`}
                               >
-                                <Tag className="w-3 h-3 text-[#33077C]" />
+                                <Tag className="w-3 h-3 text-primary-text" />
                                 <span>{b.batchNo}</span>
                                 <span className="text-purple-600/80">
                                   ({b.quantity})
@@ -1803,7 +1803,7 @@ export const StocksView: React.FC = () => {
 
                       {/* 9. TOTAL VALUATION */}
                       <td className="py-4 px-4 border border-slate-200 text-right whitespace-nowrap font-mono">
-                        <span className="font-bold text-[#33077C] text-xs sm:text-sm">
+                        <span className="font-bold text-primary-text text-xs sm:text-sm">
                           ₹
                           {valuation.toLocaleString("en-IN", {
                             minimumFractionDigits: 2,
@@ -1950,7 +1950,7 @@ export const StocksView: React.FC = () => {
                 <span className="text-xs font-medium text-slate-500">
                   Active Batches:
                 </span>
-                <div className="text-base font-bold text-[#33077C] mt-0.5">
+                <div className="text-base font-bold text-primary-text mt-0.5">
                   {selectedStock.batches?.length || 0} Batches
                 </div>
               </div>
@@ -2128,7 +2128,7 @@ export const StocksView: React.FC = () => {
                   setAdjustQty(e.target.value.replace(/[^0-9]/g, ""));
                   fe.clearError("quantity");
                 }}
-                className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10 transition-all"
+                className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all"
               />
               <FormError message={fe.errors.quantity} showIcon />
             </div>
@@ -2137,8 +2137,8 @@ export const StocksView: React.FC = () => {
           {/* Row 2: BATCH SELECTION & MANAGEMENT */}
           <div className="p-4 bg-purple-50/40 border border-purple-200/80 rounded-2xl space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-[#33077C] flex items-center gap-1.5">
-                <Tag className="w-4 h-4 text-[#33077C]" />
+              <span className="text-xs font-bold text-primary-text flex items-center gap-1.5">
+                <Tag className="w-4 h-4 text-primary-text" />
                 <span>Batch Assignment</span>
               </span>
               {adjustType === "add" && (
@@ -2148,7 +2148,7 @@ export const StocksView: React.FC = () => {
                     onClick={() => setBatchMode("existing")}
                     className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                       batchMode === "existing"
-                        ? "bg-[#33077C] text-white shadow-2xs"
+                        ? "bg-primary text-white shadow-2xs"
                         : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-100"
                     }`}
                   >
@@ -2159,7 +2159,7 @@ export const StocksView: React.FC = () => {
                     onClick={() => setBatchMode("new")}
                     className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                       batchMode === "new"
-                        ? "bg-[#33077C] text-white shadow-2xs"
+                        ? "bg-primary text-white shadow-2xs"
                         : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-100"
                     }`}
                   >
@@ -2204,7 +2204,7 @@ export const StocksView: React.FC = () => {
                     className={`w-full h-11 px-4 bg-white rounded-xl text-xs font-bold text-slate-800 outline-none focus:ring-4 transition-all ${
                       fe.errors.newBatchNo
                         ? "border border-rose-400 focus:border-rose-500 focus:ring-rose-500/10"
-                        : "border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] focus:ring-[#4309A2]/10"
+                        : "border border-slate-200 hover:border-slate-300 focus:border-primary focus:ring-primary/10"
                     }`}
                   />
                   <FormError message={fe.errors.newBatchNo} showIcon />
@@ -2249,7 +2249,7 @@ export const StocksView: React.FC = () => {
               <select
                 value={adjustReason}
                 onChange={(e) => setAdjustReason(e.target.value)}
-                className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10 transition-all cursor-pointer"
+                className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all cursor-pointer"
               >
                 <option value="Purchase Restock">Purchase Restock</option>
                 <option value="Batch Lot Inward">Batch Lot Inward</option>
@@ -2274,7 +2274,7 @@ export const StocksView: React.FC = () => {
                 value={adjustNotes}
                 onChange={(e) => setAdjustNotes(e.target.value)}
                 placeholder="e.g. Batch received from supplier with quality certification"
-                className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10 transition-all"
+                className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all"
               />
             </div>
           </div>
@@ -2292,7 +2292,7 @@ export const StocksView: React.FC = () => {
             <button
               type="submit"
               disabled={isAdjusting}
-              className="h-10 px-5 rounded-xl bg-[#33077C] hover:bg-[#4309A2] text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
+              className="h-10 px-5 rounded-xl bg-primary hover:bg-primary text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {isAdjusting ? (
                 <>
@@ -2333,7 +2333,7 @@ export const StocksView: React.FC = () => {
                 onClick={() => setDetailTab("overview")}
                 className={`px-3.5 py-1.5 rounded-xl font-bold text-xs transition-all cursor-pointer flex items-center gap-1.5 ${
                   detailTab === "overview"
-                    ? "bg-[#33077C] text-white shadow-2xs"
+                    ? "bg-primary text-white shadow-2xs"
                     : "text-slate-600 hover:bg-slate-100"
                 }`}
               >
@@ -2345,7 +2345,7 @@ export const StocksView: React.FC = () => {
                 onClick={() => setDetailTab("batches")}
                 className={`px-3.5 py-1.5 rounded-xl font-bold text-xs transition-all cursor-pointer flex items-center gap-1.5 ${
                   detailTab === "batches"
-                    ? "bg-[#33077C] text-white shadow-2xs"
+                    ? "bg-primary text-white shadow-2xs"
                     : "text-slate-600 hover:bg-slate-100"
                 }`}
               >
@@ -2361,11 +2361,11 @@ export const StocksView: React.FC = () => {
 
             {/* Top Stat Ribbon */}
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-              <div className="p-3 bg-purple-50/60 border border-[#33077C]/20 rounded-xl">
-                <span className="text-[10px] uppercase font-bold text-[#33077C]">
+              <div className="p-3 bg-purple-50/60 border border-primary/20 rounded-xl">
+                <span className="text-[10px] uppercase font-bold text-primary-text">
                   Available Stock
                 </span>
-                <div className="text-xl font-bold text-[#33077C] mt-0.5">
+                <div className="text-xl font-bold text-primary-text mt-0.5">
                   {selectedStock.inStock}{" "}
                   <span className="text-xs font-semibold">
                     {selectedStock.unit}
@@ -2431,7 +2431,7 @@ export const StocksView: React.FC = () => {
                   <span className="text-slate-500 font-medium">
                     Product Subcategory:
                   </span>
-                  <span className="font-bold text-[#33077C]">
+                  <span className="font-bold text-primary-text">
                     {selectedStock.subcategory || "General"}
                   </span>
                 </div>
@@ -2447,7 +2447,7 @@ export const StocksView: React.FC = () => {
                   <span className="text-slate-500 font-medium">
                     Total Asset Valuation:
                   </span>
-                  <span className="font-bold text-[#33077C]">
+                  <span className="font-bold text-primary-text">
                     ₹
                     {(
                       selectedStock.inStock * selectedStock.unitCost
@@ -2470,7 +2470,7 @@ export const StocksView: React.FC = () => {
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                    <Tag className="w-4 h-4 text-[#33077C]" />
+                    <Tag className="w-4 h-4 text-primary-text" />
                     <span>Batch &amp; Lot Inventory Breakdown</span>
                   </h3>
                   <button
@@ -2479,7 +2479,7 @@ export const StocksView: React.FC = () => {
                       setIsDetailModalOpen(false);
                       handleOpenAdjustModal(selectedStock);
                     }}
-                    className="px-3 py-1.5 bg-[#33077C]/10 hover:bg-[#33077C]/20 text-[#33077C] font-bold rounded-xl text-xs flex items-center gap-1.5 transition-all cursor-pointer"
+                    className="px-3 py-1.5 bg-primary/10 hover:bg-primary/20 text-primary-text font-bold rounded-xl text-xs flex items-center gap-1.5 transition-all cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Add / Adjust Batch</span>
@@ -2519,7 +2519,7 @@ export const StocksView: React.FC = () => {
                             key={batch.id || batch.batchNo}
                             className="hover:bg-slate-50 transition-colors"
                           >
-                            <td className="py-2.5 px-3 font-bold text-[#33077C]">
+                            <td className="py-2.5 px-3 font-bold text-primary-text">
                               {batch.batchNo}
                             </td>
                             <td className="py-2.5 px-3 text-center font-bold text-slate-900">
@@ -2585,7 +2585,7 @@ export const StocksView: React.FC = () => {
                   variant="secondary"
                   size="md"
                   onClick={() => handlePrintStockSlip(selectedStock)}
-                  icon={<Printer className="w-3.5 h-3.5 text-[#33077C]" />}
+                  icon={<Printer className="w-3.5 h-3.5 text-primary-text" />}
                 >
                   Print Stock Slip
                 </Button>
@@ -2651,7 +2651,7 @@ export const StocksView: React.FC = () => {
                 <span className="text-[10px] uppercase font-bold text-slate-500">
                   Subcategory
                 </span>
-                <div className="text-base font-bold text-[#33077C] mt-0.5">
+                <div className="text-base font-bold text-primary-text mt-0.5">
                   {selectedStock.subcategory || "General"}
                 </div>
               </div>
@@ -2689,7 +2689,7 @@ export const StocksView: React.FC = () => {
                         colSpan={7}
                         className="py-12 text-center text-slate-400"
                       >
-                        <Loader2 className="w-6 h-6 mx-auto mb-2 text-[#33077C] animate-spin" />
+                        <Loader2 className="w-6 h-6 mx-auto mb-2 text-primary-text animate-spin" />
                         <p className="font-semibold text-slate-600">
                           Loading stock audit ledger...
                         </p>
@@ -2861,7 +2861,7 @@ export const StocksView: React.FC = () => {
                   className={`w-full h-11 px-4 bg-white rounded-xl text-xs sm:text-[13px] font-semibold text-slate-800 outline-none transition-all ${
                     editErrors.productName
                       ? "border border-rose-400 focus:border-rose-500 focus:ring-4 focus:ring-rose-500/10 bg-rose-50/20"
-                      : "border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10"
+                      : "border border-slate-200 hover:border-slate-300 focus:border-primary focus:ring-4 focus:ring-primary/10"
                   }`}
                 />
                 {editErrors.productName && (
@@ -2884,7 +2884,7 @@ export const StocksView: React.FC = () => {
                   className={`w-full h-11 px-4 bg-white rounded-xl text-xs sm:text-[13px] font-semibold text-slate-800 outline-none transition-all font-mono ${
                     editErrors.sku
                       ? "border border-rose-400 focus:border-rose-500 focus:ring-4 focus:ring-rose-500/10 bg-rose-50/20"
-                      : "border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10"
+                      : "border border-slate-200 hover:border-slate-300 focus:border-primary focus:ring-4 focus:ring-primary/10"
                   }`}
                 />
                 {editErrors.sku && (
@@ -2920,7 +2920,7 @@ export const StocksView: React.FC = () => {
                   className={`w-full h-11 px-4 bg-white rounded-xl text-xs sm:text-[13px] font-semibold text-slate-800 outline-none transition-all ${
                     editErrors.category
                       ? "border border-rose-400 focus:border-rose-500 focus:ring-4 focus:ring-rose-500/10 bg-rose-50/20"
-                      : "border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10"
+                      : "border border-slate-200 hover:border-slate-300 focus:border-primary focus:ring-4 focus:ring-primary/10"
                   }`}
                 />
                 {editErrors.category && (
@@ -2954,7 +2954,7 @@ export const StocksView: React.FC = () => {
                   className={`w-full h-11 px-4 bg-white rounded-xl text-xs sm:text-[13px] font-semibold text-slate-800 outline-none transition-all ${
                     editErrors.subcategory
                       ? "border border-rose-400 focus:border-rose-500 focus:ring-4 focus:ring-rose-500/10 bg-rose-50/20"
-                      : "border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10"
+                      : "border border-slate-200 hover:border-slate-300 focus:border-primary focus:ring-4 focus:ring-primary/10"
                   }`}
                 />
                 {editErrors.subcategory && (
@@ -2991,7 +2991,7 @@ export const StocksView: React.FC = () => {
                   className={`w-full h-11 px-4 bg-white rounded-xl text-xs sm:text-[13px] font-semibold text-slate-800 outline-none transition-all ${
                     editErrors.unit
                       ? "border border-rose-400 focus:border-rose-500 focus:ring-4 focus:ring-rose-500/10 bg-rose-50/20"
-                      : "border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10"
+                      : "border border-slate-200 hover:border-slate-300 focus:border-primary focus:ring-4 focus:ring-primary/10"
                   }`}
                 />
                 {editErrors.unit && (
@@ -3027,7 +3027,7 @@ export const StocksView: React.FC = () => {
                   className={`w-full h-11 px-4 bg-white rounded-xl text-xs sm:text-[13px] font-semibold text-slate-800 outline-none transition-all ${
                     editErrors.reorderLevel
                       ? "border border-rose-400 focus:border-rose-500 focus:ring-4 focus:ring-rose-500/10 bg-rose-50/20"
-                      : "border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10"
+                      : "border border-slate-200 hover:border-slate-300 focus:border-primary focus:ring-4 focus:ring-primary/10"
                   }`}
                 />
                 {editErrors.reorderLevel && (
@@ -3064,7 +3064,7 @@ export const StocksView: React.FC = () => {
                   className={`w-full h-11 px-4 bg-white rounded-xl text-xs sm:text-[13px] font-semibold text-slate-800 outline-none transition-all font-mono ${
                     editErrors.unitCost
                       ? "border border-rose-400 focus:border-rose-500 focus:ring-4 focus:ring-rose-500/10 bg-rose-50/20"
-                      : "border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10"
+                      : "border border-slate-200 hover:border-slate-300 focus:border-primary focus:ring-4 focus:ring-primary/10"
                   }`}
                 />
                 {editErrors.unitCost && (
@@ -3100,7 +3100,7 @@ export const StocksView: React.FC = () => {
                   className={`w-full h-11 px-4 bg-white rounded-xl text-xs sm:text-[13px] font-semibold text-slate-800 outline-none transition-all font-mono ${
                     editErrors.unitPrice
                       ? "border border-rose-400 focus:border-rose-500 focus:ring-4 focus:ring-rose-500/10 bg-rose-50/20"
-                      : "border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10"
+                      : "border border-slate-200 hover:border-slate-300 focus:border-primary focus:ring-4 focus:ring-primary/10"
                   }`}
                 />
                 {editErrors.unitPrice && (
@@ -3126,7 +3126,7 @@ export const StocksView: React.FC = () => {
               </button>
               <button
                 type="submit"
-                className="h-10 px-5 rounded-xl bg-[#33077C] hover:bg-[#4309A2] text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2"
+                className="h-10 px-5 rounded-xl bg-primary hover:bg-primary text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2"
               >
                 <Check className="w-4 h-4" />
                 <span>Save Changes</span>

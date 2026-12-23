@@ -16,6 +16,7 @@ import {
 } from 'recharts';
 import { useGetPlatformOverviewQuery } from '../../api/platform/dashboardOverviewApi';
 import { ChartCard, EmptyChart, StatCard, fmtDate, pct } from '../../components/dashboard/DashboardParts';
+import { useSplashUntilLoaded } from '../../utils/splash';
 
 // Only subscriptions renewing in fewer than this many days appear under "Upcoming Subscription Expiry".
 const EXPIRY_WINDOW_DAYS = 45;
@@ -27,6 +28,7 @@ const EXPIRY_WINDOW_DAYS = 45;
 export const PlatformAdminDashboardView: React.FC = () => {
   const navigate = useNavigate();
   const { data: res, isLoading, refetch } = useGetPlatformOverviewQuery();
+  useSplashUntilLoaded(isLoading);
   const ov = res?.data;
 
   const [lastUpdated, setLastUpdated] = React.useState(() => new Date());
@@ -59,8 +61,8 @@ export const PlatformAdminDashboardView: React.FC = () => {
   const orgTypeStats = React.useMemo(() => {
     const t = ov?.organizationTypes ?? { all: 0, client: 0, sale: 0, other: 0 };
     const rows = [
-      { name: 'All (Client + Sales Management)', value: t.all, color: '#33077C' },
-      { name: 'Client Management', value: t.client, color: '#4309A2' },
+      { name: 'All (Client + Sales Management)', value: t.all, color: 'var(--primary)' },
+      { name: 'Client Management', value: t.client, color: 'var(--primary)' },
       { name: 'Sales Management', value: t.sale, color: '#7C4DDB' },
     ];
     if (t.other > 0) rows.push({ name: 'Not Specified', value: t.other, color: '#A78BEA' });
@@ -68,12 +70,12 @@ export const PlatformAdminDashboardView: React.FC = () => {
   }, [ov]);
 
   const subOrgSupportData = [
-    { name: 'Supports Sub Organizations', value: ov?.subOrganizationSupport.supports ?? 0, color: '#4309A2' },
+    { name: 'Supports Sub Organizations', value: ov?.subOrganizationSupport.supports ?? 0, color: 'var(--primary)' },
     { name: 'Does Not Support', value: ov?.subOrganizationSupport.notSupported ?? 0, color: '#CDBDF2' },
   ];
 
   const subOrgChartData = React.useMemo(() => {
-    const palette = ['#33077C', '#4309A2', '#7C4DDB', '#A78BEA', '#CDBDF2', '#9E9E9E'];
+    const palette = ['var(--primary)', 'var(--primary)', '#7C4DDB', '#A78BEA', '#CDBDF2', '#9E9E9E'];
     const sorted = (ov?.subOrganizationsByOrganization ?? []).filter((r) => r.count > 0);
     const top = sorted.slice(0, 5).map((r) => ({ fullName: r.name, count: r.count }));
     const rest = sorted.slice(5).reduce((a, r) => a + r.count, 0);
@@ -128,7 +130,7 @@ export const PlatformAdminDashboardView: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Banner */}
-      <div className="selection:!bg-white selection:!text-[#33077C] rounded-2xl p-6 sm:p-8 text-white shadow-md bg-gradient-to-r from-[#33077C] via-[#4309A2] to-[#6B3FD4] flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+      <div className="selection:!bg-white selection:!text-primary-text rounded-2xl p-6 sm:p-8 text-white shadow-md bg-gradient-to-r from-primary via-primary to-primary flex flex-col lg:flex-row lg:items-center justify-between gap-5">
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Platform Admin Dashboard</h1>
           <p className="text-sm text-white/85 mt-1">Overview of system status and activities</p>
@@ -182,8 +184,8 @@ export const PlatformAdminDashboardView: React.FC = () => {
             label="Total Organizations"
             value={totalOrgs}
             note={`${orgStats.createdThisMonth} created this month`}
-            icon={<Building2 className="w-5 h-5 text-[#4309A2]" />}
-            iconCls="bg-[#EDE7F9]"
+            icon={<Building2 className="w-5 h-5 text-primary-text" />}
+            iconCls="bg-tint"
             barCls=""
             trackCls=""
             onClick={() => navigate('/organization')}
@@ -253,10 +255,10 @@ export const PlatformAdminDashboardView: React.FC = () => {
             label="No Subscription"
             value={subStats.noSubscription}
             percent={pct(subStats.noSubscription, totalOrgs)}
-            icon={<Package className="w-5 h-5 text-[#33077C]" />}
-            iconCls="bg-[#E3DAF5]"
-            barCls="bg-[#33077C]"
-            trackCls="bg-[#E3DAF5]"
+            icon={<Package className="w-5 h-5 text-primary-text" />}
+            iconCls="bg-tint"
+            barCls="bg-primary"
+            trackCls="bg-tint"
           />
         </div>
       </section>
@@ -266,10 +268,10 @@ export const PlatformAdminDashboardView: React.FC = () => {
         <h2 className="text-[13px] font-bold text-slate-900 mb-3">Quick Actions</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
           {[
-            { title: 'Add Organization', desc: 'Register a new company organization', icon: UserPlus, cls: 'bg-[#EDE7F9] text-[#4309A2]', to: '/organization' },
-            { title: 'Create Invoice', desc: 'Generate a new invoice', icon: FileText, cls: 'bg-[#33077C] text-white', to: '/sales/new' },
-            { title: 'Subscription Plans', desc: 'Configure subscription plan details', icon: BadgeCheck, cls: 'bg-[#7C4DDB] text-white', to: '/subscription-plans' },
-            { title: 'Org Subscriptions', desc: 'View organization subscriptions', icon: CreditCard, cls: 'bg-[#A78BEA] text-white', to: '/organization-subscriptions' },
+            { title: 'Add Organization', desc: 'Register a new company organization', icon: UserPlus, cls: 'bg-tint text-primary-text', to: '/organization' },
+            { title: 'Create Invoice', desc: 'Generate a new invoice', icon: FileText, cls: 'bg-primary text-white', to: '/sales/new' },
+            { title: 'Subscription Plans', desc: 'Configure subscription plan details', icon: BadgeCheck, cls: 'bg-primary text-white', to: '/subscription-plans' },
+            { title: 'Org Subscriptions', desc: 'View organization subscriptions', icon: CreditCard, cls: 'bg-tint-strong text-white', to: '/organization-subscriptions' },
           ].map(({ title, desc, icon: Icon, cls, to }) => (
             <div
               key={title}
@@ -307,7 +309,7 @@ export const PlatformAdminDashboardView: React.FC = () => {
                       <span className="font-bold text-slate-900 text-sm">{t.value}</span> · {pct(t.value, totalOrgs)}%
                     </span>
                   </div>
-                  <div className="mt-2 h-2 rounded-full bg-[#EDE7F9]">
+                  <div className="mt-2 h-2 rounded-full bg-tint">
                     <div className="h-2 rounded-full" style={{ width: `${pct(t.value, totalOrgs)}%`, backgroundColor: t.color }} />
                   </div>
                 </div>
@@ -392,9 +394,9 @@ export const PlatformAdminDashboardView: React.FC = () => {
                       {p.active} active{p.expiring ? ` · ${p.expiring} expiring` : ''}
                     </span>
                   </div>
-                  <div className="mt-1.5 h-1.5 rounded-full bg-[#EDE7F9]">
+                  <div className="mt-1.5 h-1.5 rounded-full bg-tint">
                     <div
-                      className="h-1.5 rounded-full bg-[#4309A2]"
+                      className="h-1.5 rounded-full bg-primary"
                       style={{ width: `${pct(p.total, subscribedOrgs)}%` }}
                     />
                   </div>
@@ -411,7 +413,7 @@ export const PlatformAdminDashboardView: React.FC = () => {
           <h3 className="text-[13px] font-bold text-slate-900">Upcoming Subscription Expiry</h3>
           <button
             onClick={() => navigate('/organization-subscriptions')}
-            className="text-xs font-semibold text-[#4309A2] hover:underline flex items-center gap-1 cursor-pointer"
+            className="text-xs font-semibold text-primary-text hover:underline flex items-center gap-1 cursor-pointer"
           >
             View All <ArrowRight className="w-3 h-3" />
           </button>
@@ -445,7 +447,7 @@ export const PlatformAdminDashboardView: React.FC = () => {
                           {logo ? (
                             <img src={logo} alt="" className="w-8 h-8 rounded-full object-cover border border-slate-200" />
                           ) : (
-                            <div className="w-8 h-8 rounded-full bg-[#4309A2] text-white flex items-center justify-center font-bold">
+                            <div className="w-8 h-8 rounded-full bg-primary text-white flex items-center justify-center font-bold">
                               {name.charAt(0).toUpperCase()}
                             </div>
                           )}

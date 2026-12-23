@@ -6,6 +6,10 @@ import {
   CreateOrganizationSubscriptionRequest,
   RenewOrganizationSubscriptionRequest,
   CancelOrganizationSubscriptionRequest,
+  ChoosePlanRequest,
+  ChoosePlanResponse,
+  ConfirmSubscriptionPaymentRequest,
+  CurrentSubscriptionResponse,
 } from './organizationSubscriptionTypes';
 
 export * from './organizationSubscriptionTypes';
@@ -100,6 +104,43 @@ export const {
 } = organizationSubscriptionEndpoints;
 
 export const organizationSubscriptionApi = {
+  /** POST /organization-subscriptions: a signed-in business takes a plan for its own organization. */
+  choosePlan: async (organizationId: string, payload: ChoosePlanRequest): Promise<ChoosePlanResponse> => {
+    const res = await baseClient.post<ChoosePlanResponse>('/organization-subscriptions', payload, {
+      headers: { 'x-organization-id': organizationId },
+    });
+    return res.data;
+  },
+
+  /** GET /organization-subscriptions: a signed-in business reads its own organization's subscriptions, newest first. */
+  getOwnSubscriptions: async (organizationId: string): Promise<OrganizationSubscriptionListResponse> => {
+    const res = await baseClient.get<OrganizationSubscriptionListResponse>('/organization-subscriptions', {
+      params: { page: 1, limit: 10, sortBy: 'createdAt', sortOrder: 'desc', organization_id: organizationId },
+      headers: { 'x-organization-id': organizationId },
+    });
+    return res.data;
+  },
+
+  /** GET /subscriptions/current: the organization's plan in effect and its trial status. */
+  getCurrent: async (organizationId: string): Promise<CurrentSubscriptionResponse> => {
+    const res = await baseClient.get<CurrentSubscriptionResponse>('/subscriptions/current', {
+      headers: { 'x-organization-id': organizationId },
+    });
+    return res.data;
+  },
+
+  /** POST /platform/organization-subscriptions/{id}/confirm-payment: a Pending subscription becomes Active. */
+  confirmPayment: async (
+    id: string,
+    payload: ConfirmSubscriptionPaymentRequest
+  ): Promise<OrganizationSubscriptionSingleResponse> => {
+    const res = await baseClient.post<OrganizationSubscriptionSingleResponse>(
+      `/platform/organization-subscriptions/${id}/confirm-payment`,
+      payload
+    );
+    return res.data;
+  },
+
   getOrganizationSubscriptions: async (
     params?: OrganizationSubscriptionListParams
   ): Promise<OrganizationSubscriptionListResponse> => {

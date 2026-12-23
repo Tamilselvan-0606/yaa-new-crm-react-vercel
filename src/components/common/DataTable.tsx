@@ -67,7 +67,7 @@ export function DataTable<TData, TValue>({
             value={globalFilter ?? ''}
             onChange={(e) => setGlobalFilter(e.target.value)}
             placeholder={searchPlaceholder}
-            className="w-full pl-9 pr-4 py-2 bg-white border border-[#E2E8F0] rounded-md text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#33077C] focus:ring-1 focus:ring-[#33077C] transition-all"
+            className="w-full pl-9 pr-4 py-2 bg-white border border-line rounded-md text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all"
           />
         </div>
 
@@ -75,12 +75,12 @@ export function DataTable<TData, TValue>({
       </div>
 
       {/* Table Container */}
-      <div className="bg-white border border-[#E2E8F0] rounded-lg overflow-hidden shadow-xs">
+      <div className="bg-white border border-line rounded-lg overflow-hidden shadow-xs">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
               {table.getHeaderGroups().map((headerGroup) => (
-                <tr key={headerGroup.id} className="bg-[#F8FAFC] border-b border-[#E2E8F0]">
+                <tr key={headerGroup.id} className="bg-paper border-b border-line">
                   {headerGroup.headers.map((header) => {
                     const canSort = header.column.getCanSort();
                     const isSorted = header.column.getIsSorted();
@@ -98,9 +98,9 @@ export function DataTable<TData, TValue>({
                           {canSort && (
                             <span className="text-slate-400">
                               {isSorted === 'asc' ? (
-                                <ChevronUp className="w-3.5 h-3.5 text-[#4309A2]" />
+                                <ChevronUp className="w-3.5 h-3.5 text-primary-text" />
                               ) : isSorted === 'desc' ? (
-                                <ChevronDown className="w-3.5 h-3.5 text-[#4309A2]" />
+                                <ChevronDown className="w-3.5 h-3.5 text-primary-text" />
                               ) : (
                                 <ChevronsUpDown className="w-3.5 h-3.5 opacity-50" />
                               )}
@@ -113,13 +113,13 @@ export function DataTable<TData, TValue>({
                 </tr>
               ))}
             </thead>
-            <tbody className="divide-y divide-[#E2E8F0] text-xs">
+            <tbody className="divide-y divide-line text-xs">
               {table.getRowModel().rows.length > 0 ? (
                 table.getRowModel().rows.map((row) => (
                   <tr
                     key={row.id}
                     onClick={() => onRowClick && onRowClick(row.original)}
-                    className={`hover:bg-[#F8FAFC] transition-colors ${
+                    className={`hover:bg-paper transition-colors ${
                       onRowClick ? 'cursor-pointer' : ''
                     }`}
                   >
@@ -145,7 +145,7 @@ export function DataTable<TData, TValue>({
         </div>
 
         {/* Pagination Bar */}
-        <div className="p-3 bg-[#FAFAFA] border-t border-[#E2E8F0] flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-600">
+        <div className="p-3 bg-paper border-t border-line flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-600">
           <div className="flex items-center gap-2">
             <span>
               Showing{' '}
@@ -169,7 +169,7 @@ export function DataTable<TData, TValue>({
               <select
                 value={table.getState().pagination.pageSize}
                 onChange={(e) => table.setPageSize(Number(e.target.value))}
-                className="px-2 py-1 bg-white border border-[#E2E8F0] rounded text-xs text-slate-800 focus:outline-none focus:border-[#33077C]"
+                className="px-2 py-1 bg-white border border-line rounded text-xs text-slate-800 focus:outline-none focus:border-primary"
               >
                 {[5, 10, 20, 50].map((size) => (
                   <option key={size} value={size}>

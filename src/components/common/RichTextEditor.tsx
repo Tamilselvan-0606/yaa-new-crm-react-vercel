@@ -130,8 +130,8 @@ const ToolButton: React.FC<{
       e.preventDefault();
       onClick();
     }}
-    className={`w-8 h-8 inline-flex items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 hover:text-[#33077C] cursor-pointer transition-colors ${
-      active ? 'bg-slate-100 text-[#33077C]' : ''
+    className={`w-8 h-8 inline-flex items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 hover:text-primary-text cursor-pointer transition-colors ${
+      active ? 'bg-slate-100 text-primary-text' : ''
     }`}
   >
     {children}
@@ -176,7 +176,7 @@ const TemplatePicker: React.FC<{
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search templates..."
-          className="w-full h-9 pl-8 pr-3 border border-slate-200 rounded-lg text-xs font-medium outline-none focus:border-[#4309A2]"
+          className="w-full h-9 pl-8 pr-3 border border-slate-200 rounded-lg text-xs font-medium outline-none focus:border-primary"
         />
       </div>
       <div className="max-h-56 overflow-y-auto px-1">
@@ -194,12 +194,12 @@ const TemplatePicker: React.FC<{
                   toggle(t.id);
                 }}
                 className={`w-full flex items-start gap-3 px-3 py-2.5 rounded-lg text-left cursor-pointer transition-colors ${
-                  checked ? 'bg-[#33077C]/10' : 'hover:bg-slate-50'
+                  checked ? 'bg-primary/10' : 'hover:bg-slate-50'
                 }`}
               >
                 <span
                   className={`mt-0.5 w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${
-                    checked ? 'bg-[#33077C] border-[#33077C]' : 'border-slate-300 bg-white'
+                    checked ? 'bg-primary border-primary' : 'border-slate-300 bg-white'
                   }`}
                 >
                   {checked && <Check className="w-3 h-3 text-white stroke-[3]" />}
@@ -223,7 +223,7 @@ const TemplatePicker: React.FC<{
               setPicked([]);
               apply([]);
             }}
-            className="text-[11px] font-bold text-[#33077C] hover:underline cursor-pointer"
+            className="text-[11px] font-bold text-primary-text hover:underline cursor-pointer"
           >
             Clear
           </button>
@@ -306,7 +306,7 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
               onClick={() => setTab('compose')}
               className={`h-10 px-6 inline-flex items-center gap-2 rounded-lg text-xs sm:text-[13px] font-bold cursor-pointer transition-all active:scale-[0.98] ${
                 tab === 'compose'
-                  ? 'bg-[#33077C] text-white shadow-md'
+                  ? 'bg-primary text-white shadow-md'
                   : 'bg-white text-slate-700 border border-slate-200 shadow-xs hover:bg-slate-50'
               }`}
             >
@@ -318,7 +318,7 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
               onClick={() => setTab('preview')}
               className={`h-10 px-6 inline-flex items-center gap-2 rounded-lg text-xs sm:text-[13px] font-bold cursor-pointer transition-all active:scale-[0.98] ${
                 tab === 'preview'
-                  ? 'bg-[#33077C] text-white shadow-md'
+                  ? 'bg-primary text-white shadow-md'
                   : 'bg-white text-slate-700 border border-slate-200 shadow-xs hover:bg-slate-50'
               }`}
             >
@@ -521,7 +521,7 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
                       title="Start from a template"
                       width="min-w-[300px]"
                       align="right"
-                      buttonClassName="h-10 sm:h-11 px-4 sm:px-5 gap-2 rounded-lg text-xs sm:text-sm font-bold border-[#33077C] bg-[#33077C] hover:bg-[#4309A2] text-white shadow-md active:scale-[0.98]"
+                      buttonClassName="h-10 sm:h-11 px-4 sm:px-5 gap-2 rounded-lg text-xs sm:text-sm font-bold border-primary bg-primary hover:bg-primary text-white shadow-md active:scale-[0.98]"
                     >
                       {() => <TemplatePicker templates={templates} baseHtml={value} onChange={onChange} />}
                     </Menu>

@@ -131,6 +131,11 @@ export interface ApiExpense {
   categoryId: string;
   supplierId?: string | null;
   branchId?: string | null;
+  firmId?: string | null;
+  firm_id?: string | null;
+  firmName?: string | null;
+  firm_name?: string | null;
+  firm?: Record<string, any> | null;
   expenseDate: string;
   title: string;
   amount: number;
@@ -173,12 +178,15 @@ export interface ExpenseFilterParams {
   pagination_required?: boolean | string;
   organization_id?: string;
   sub_organization_id?: string;
+  firmId?: string;
+  firm_id?: string;
 }
 
 export interface CreateExpensePayload {
   categoryId: string;
   supplierId?: string | null;
   branchId?: string | null;
+  firmId?: string | null;
   expenseDate: string; // YYYY-MM-DD
   title: string;
   amount: number;
@@ -194,6 +202,7 @@ export interface UpdateExpensePayload {
   categoryId?: string;
   supplierId?: string | null;
   branchId?: string | null;
+  firmId?: string | null;
   expenseDate?: string;
   title?: string;
   amount?: number;
@@ -209,6 +218,7 @@ export interface PatchExpensePayload {
   categoryId?: string;
   supplierId?: string | null;
   branchId?: string | null;
+  firmId?: string | null;
   expenseDate?: string;
   title?: string;
   amount?: number;

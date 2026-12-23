@@ -63,11 +63,11 @@ export const StatusChangeModal: React.FC<StatusChangeModalProps> = ({
     ? 'bg-emerald-600 hover:bg-emerald-700'
     : suspending
     ? 'bg-amber-600 hover:bg-amber-700'
-    : 'bg-[#3e4c5e] hover:bg-[#323d4b]';
+    : 'bg-ink-raised hover:bg-ink-raised';
 
   return (
     <div
-      className="fixed inset-0 z-[10000] flex items-center justify-center p-3 sm:p-4 bg-slate-950/60 backdrop-blur-xs animate-in fade-in duration-150 overflow-y-auto"
+      className="fixed inset-0 z-[10000] flex items-center justify-center p-3 sm:p-4 bg-overlay backdrop-blur-xs animate-in fade-in duration-150 overflow-y-auto"
       onClick={() => {
         if (!isLoading) onClose();
       }}

@@ -23,6 +23,7 @@ import {
   pct,
 } from '../../components/dashboard/DashboardParts';
 import { leadFunnelFromCounts } from '../../utils/dashboardStats';
+import { useSplashUntilLoaded } from '../../utils/splash';
 
 const ZERO_TOTALS = { total: 0, active: 0 };
 const ZERO_FUNNEL = { open: 0, contacted: 0, qualified: 0, converted: 0, lost: 0 };
@@ -42,6 +43,7 @@ export const OrgAdminDashboardView: React.FC<OrgAdminDashboardViewProps> = ({ on
     subOrganizationId: subOrgId,
     branchId,
   });
+  useSplashUntilLoaded(isLoading);
   const o = res?.data;
 
   const [lastUpdated, setLastUpdated] = useState(() => new Date());
@@ -111,32 +113,32 @@ export const OrgAdminDashboardView: React.FC<OrgAdminDashboardViewProps> = ({ on
             label="Sub Organizations"
             value={subOrgs.total}
             percent={pct(subOrgs.active, subOrgs.total)}
-            icon={<Building2 className="w-5 h-5 text-[#4309A2]" />}
-            iconCls="bg-[#EDE7F9]"
+            icon={<Building2 className="w-5 h-5 text-primary-text" />}
+            iconCls="bg-tint"
             onClick={() => navigate('/organization')}
           />
           <StatCard
             label="Branches"
             value={branches.total}
             percent={pct(branches.active, branches.total)}
-            icon={<GitBranch className="w-5 h-5 text-[#4309A2]" />}
-            iconCls="bg-[#E3DAF5]"
+            icon={<GitBranch className="w-5 h-5 text-primary-text" />}
+            iconCls="bg-tint"
             onClick={() => navigate('/branches')}
           />
           <StatCard
             label="Products"
             value={products.total}
             percent={pct(products.active, products.total)}
-            icon={<Package className="w-5 h-5 text-[#33077C]" />}
-            iconCls="bg-[#EDE7F9]"
+            icon={<Package className="w-5 h-5 text-primary-text" />}
+            iconCls="bg-tint"
             onClick={() => navigate('/products')}
           />
           <StatCard
             label="Clients"
             value={clients.total}
             note={`${clients.active} active clients`}
-            icon={<Users className="w-5 h-5 text-[#33077C]" />}
-            iconCls="bg-[#E3DAF5]"
+            icon={<Users className="w-5 h-5 text-primary-text" />}
+            iconCls="bg-tint"
             onClick={() => navigate('/leads')}
           />
         </div>
@@ -149,8 +151,8 @@ export const OrgAdminDashboardView: React.FC<OrgAdminDashboardViewProps> = ({ on
             label="Total Leads"
             value={leads.total}
             note={`${leads.converted} converted to clients`}
-            icon={<Target className="w-5 h-5 text-[#4309A2]" />}
-            iconCls="bg-[#EDE7F9]"
+            icon={<Target className="w-5 h-5 text-primary-text" />}
+            iconCls="bg-tint"
             onClick={() => navigate('/leads')}
           />
           <StatCard
@@ -185,14 +187,14 @@ export const OrgAdminDashboardView: React.FC<OrgAdminDashboardViewProps> = ({ on
       <QuickActions
         onGo={navigate}
         actions={[
-          { title: 'Add Branch', desc: 'Register a new branch', icon: GitBranch, cls: 'bg-[#EDE7F9] text-[#4309A2]', to: '/branches' },
-          { title: 'Add Product', desc: 'Set up a new product', icon: Package, cls: 'bg-[#33077C] text-white', to: '/products' },
-          { title: 'Add Lead', desc: 'Capture a new sales lead', icon: UserPlus, cls: 'bg-[#7C4DDB] text-white', to: '/leads' },
+          { title: 'Add Branch', desc: 'Register a new branch', icon: GitBranch, cls: 'bg-tint text-primary-text', to: '/branches' },
+          { title: 'Add Product', desc: 'Set up a new product', icon: Package, cls: 'bg-primary text-white', to: '/products' },
+          { title: 'Add Lead', desc: 'Capture a new sales lead', icon: UserPlus, cls: 'bg-primary text-white', to: '/leads' },
           {
             title: 'Add Client',
             desc: 'Register a new client profile',
             icon: Users,
-            cls: 'bg-[#A78BEA] text-white',
+            cls: 'bg-tint-strong text-white',
             to: '/leads',
             onClick: () => {
               if (onOpenAddClient) {
@@ -250,8 +252,8 @@ export const OrgAdminDashboardView: React.FC<OrgAdminDashboardViewProps> = ({ on
                     <span className="font-semibold text-slate-800 truncate pr-2">{p.name}</span>
                     <span className="text-slate-400 shrink-0">{p.active} active</span>
                   </div>
-                  <div className="mt-1.5 h-1.5 rounded-full bg-[#EDE7F9]">
-                    <div className="h-1.5 rounded-full bg-[#4309A2]" style={{ width: `${pct(p.active, maxProductSubs)}%` }} />
+                  <div className="mt-1.5 h-1.5 rounded-full bg-tint">
+                    <div className="h-1.5 rounded-full bg-primary" style={{ width: `${pct(p.active, maxProductSubs)}%` }} />
                   </div>
                 </div>
               ))}

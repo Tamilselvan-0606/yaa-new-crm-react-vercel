@@ -283,7 +283,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
         header: "Target / Scope",
         cell: ({ row }) => (
           <div>
-            <span className="font-semibold text-[#33077C]">
+            <span className="font-semibold text-primary-text">
               {row.original.targetName}
             </span>
             <span className="block text-[10px] text-slate-400">
@@ -367,7 +367,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-xs">
         <div>
           <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2.5">
-            <CheckSquare className="w-6 h-6 text-[#33077C]" />
+            <CheckSquare className="w-6 h-6 text-primary-text" />
             <span>Today's Tasks</span>
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-1">
@@ -394,12 +394,12 @@ export const TasksView: React.FC<TasksViewProps> = ({
           onClick={() => setActiveTab("today")}
           className={`flex-1 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
             activeTab === "today"
-              ? "bg-white text-[#33077C] shadow-sm border border-slate-200/50"
+              ? "bg-white text-primary-text shadow-sm border border-slate-200/50"
               : "text-slate-500 hover:text-slate-900"
           }`}
         >
           <Sparkles
-            className={`w-4 h-4 ${activeTab === "today" ? "text-[#4309A2]" : "text-slate-400"}`}
+            className={`w-4 h-4 ${activeTab === "today" ? "text-primary-text" : "text-slate-400"}`}
           />
           <span>Today's Work Schedule</span>
           <span
@@ -418,7 +418,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
           onClick={() => setActiveTab("followups")}
           className={`flex-1 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
             activeTab === "followups"
-              ? "bg-white text-[#33077C] shadow-sm border border-slate-200/50"
+              ? "bg-white text-primary-text shadow-sm border border-slate-200/50"
               : "text-slate-500 hover:text-slate-900"
           }`}
         >
@@ -441,7 +441,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
           onClick={() => setActiveTab("all")}
           className={`flex-1 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
             activeTab === "all"
-              ? "bg-white text-[#33077C] shadow-sm border border-slate-200/50"
+              ? "bg-white text-primary-text shadow-sm border border-slate-200/50"
               : "text-slate-500 hover:text-slate-900"
           }`}
         >
@@ -468,7 +468,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
           <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <Calendar className="w-4 h-4 text-[#4309A2]" />
+                <Calendar className="w-4 h-4 text-primary-text" />
                 <span>Scheduled Tasks Due Today</span>
               </h3>
               <span className="text-xs font-semibold text-slate-400">
@@ -506,7 +506,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                         </span>
                         <span className="block text-xs text-slate-500 mt-0.5">
                           Scope:{" "}
-                          <strong className="text-[#33077C]">
+                          <strong className="text-primary-text">
                             {task.targetName}
                           </strong>{" "}
                           &bull; Assignee:{" "}
@@ -530,7 +530,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div>
                 <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                  <Clock className="w-4 h-4 text-[#33077C]" />
+                  <Clock className="w-4 h-4 text-primary-text" />
                   <span>Lead Follow-up Calls & Feedback Summary</span>
                 </h3>
                 <p className="text-xs text-slate-400 mt-0.5">
@@ -541,7 +541,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
               <button
                 type="button"
                 onClick={() => setActiveTab("followups")}
-                className="text-xs font-bold text-[#4309A2] hover:underline flex items-center gap-1 cursor-pointer"
+                className="text-xs font-bold text-primary-text hover:underline flex items-center gap-1 cursor-pointer"
               >
                 <span>View Full Tracking</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -560,7 +560,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                         <div className="font-bold text-slate-900 text-sm">
                           {lead.name}
                         </div>
-                        <div className="text-xs font-medium text-[#33077C]">
+                        <div className="text-xs font-medium text-primary-text">
                           {lead.company}
                         </div>
                       </div>
@@ -652,7 +652,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                         <button
                           type="button"
                           onClick={() => openFeedbackModal(lead)}
-                          className="px-3 py-1.5 bg-[#33077C] hover:bg-[#432eb5] text-white rounded-lg text-xs font-bold transition-all cursor-pointer shadow-xs"
+                          className="px-3 py-1.5 bg-primary hover:bg-primary text-white rounded-lg text-xs font-bold transition-all cursor-pointer shadow-xs"
                         >
                           Log Feedback
                         </button>
@@ -682,7 +682,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 placeholder="Search lead by name, company, assignee, or feedback keywords..."
                 value={leadSearch}
                 onChange={(e) => setLeadSearch(e.target.value)}
-                className="w-full h-11 pl-10 pr-4 bg-slate-50/80 hover:bg-white focus:bg-white border border-slate-200/80 focus:border-[#4309A2] rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none transition-all"
+                className="w-full h-11 pl-10 pr-4 bg-slate-50/80 hover:bg-white focus:bg-white border border-slate-200/80 focus:border-primary rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none transition-all"
               />
             </div>
 
@@ -762,7 +762,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                           <UserCheck className="w-3.5 h-3.5 text-blue-600" />
                           <span>Who Followed the Lead:</span>
                         </span>
-                        <span className="font-extrabold text-[#33077C]">
+                        <span className="font-extrabold text-primary-text">
                           {lead.assignedStaffName || "Alex Rivera"}
                         </span>
                       </div>
@@ -876,7 +876,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                     <button
                       type="button"
                       onClick={() => openFeedbackModal(lead)}
-                      className="px-4 py-2 bg-[#33077C] hover:bg-[#432eb5] text-white rounded-xl text-xs font-bold transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer shadow-xs"
+                      className="px-4 py-2 bg-primary hover:bg-primary text-white rounded-xl text-xs font-bold transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer shadow-xs"
                     >
                       Update Feedback & Status
                     </button>
@@ -893,14 +893,14 @@ export const TasksView: React.FC<TasksViewProps> = ({
         <div className="space-y-4 animate-in fade-in duration-150">
           <div className="bg-white border border-slate-200/90 p-4 rounded-2xl shadow-xs flex flex-wrap items-center gap-3">
             <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
-              <Filter className="w-3.5 h-3.5 text-[#4309A2]" />
+              <Filter className="w-3.5 h-3.5 text-primary-text" />
               <span>Filters:</span>
             </div>
 
             <select
               value={filterPriority}
               onChange={(e) => setFilterPriority(e.target.value)}
-              className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-700 focus:outline-none focus:border-[#33077C]"
+              className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-700 focus:outline-none focus:border-primary"
             >
               <option value="ALL">All Priorities</option>
               <option value="High">High</option>
@@ -911,7 +911,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
             <select
               value={filterStatus}
               onChange={(e) => setFilterStatus(e.target.value)}
-              className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-700 focus:outline-none focus:border-[#33077C]"
+              className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-700 focus:outline-none focus:border-primary"
             >
               <option value="ALL">All Statuses</option>
               <option value="Pending">Pending</option>
@@ -922,7 +922,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
             <select
               value={filterStaff}
               onChange={(e) => setFilterStaff(e.target.value)}
-              className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-700 focus:outline-none focus:border-[#33077C]"
+              className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-700 focus:outline-none focus:border-primary"
             >
               <option value="ALL">All Staff</option>
               {users.map((u) => (
@@ -984,7 +984,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 className={`w-full p-3 bg-white border rounded-xl text-xs text-slate-800 outline-none resize-none font-medium ${
                   feedbackErrors.leadFeedback
                     ? "border-rose-500 focus:ring-2 focus:ring-rose-500/20"
-                    : "border-slate-200 focus:border-[#4309A2] focus:ring-2 focus:ring-orange-500/10"
+                    : "border-slate-200 focus:border-primary focus:ring-2 focus:ring-orange-500/10"
                 }`}
               />
               <FormError message={feedbackErrors.leadFeedback?.message} />
@@ -998,7 +998,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 </label>
                 <select
                   {...registerFeedback("newStatus")}
-                  className="w-full h-10 px-3 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-700 outline-none focus:border-[#4309A2]"
+                  className="w-full h-10 px-3 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-700 outline-none focus:border-primary"
                 >
                   <option value="New">New</option>
                   <option value="Contacted">Contacted</option>
@@ -1019,7 +1019,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 <input
                   type="date"
                   {...registerFeedback("nextDate")}
-                  className="w-full h-10 px-3 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-700 outline-none focus:border-[#4309A2]"
+                  className="w-full h-10 px-3 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-700 outline-none focus:border-primary"
                 />
                 <FormError message={feedbackErrors.nextDate?.message} />
               </div>
@@ -1034,7 +1034,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 type="text"
                 {...registerFeedback("nextAction")}
                 placeholder="e.g. Send revised contract with 10% annual billing discount"
-                className="w-full h-10 px-3 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-700 outline-none focus:border-[#4309A2]"
+                className="w-full h-10 px-3 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-700 outline-none focus:border-primary"
               />
               <FormError message={feedbackErrors.nextAction?.message} />
             </div>

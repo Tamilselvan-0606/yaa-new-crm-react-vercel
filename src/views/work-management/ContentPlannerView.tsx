@@ -386,7 +386,7 @@ export const ContentPlannerView: React.FC<ContentPlannerViewProps> = ({
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-xs">
         <div>
           <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2.5">
-            <Film className="w-6 h-6 text-[#33077C]" />
+            <Film className="w-6 h-6 text-primary-text" />
             <span>Content Planner</span>
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-1">
@@ -401,9 +401,9 @@ export const ContentPlannerView: React.FC<ContentPlannerViewProps> = ({
               setBatchClientName(customers[0]?.company || 'Veritas Logistics Corp');
               setIsBatchScheduleOpen(true);
             }}
-            className="flex items-center justify-center gap-2 h-10 sm:h-11 px-5 sm:px-6 bg-[#33077C] hover:bg-[#432eb5] text-white text-xs sm:text-sm font-bold rounded-xl shadow-xs transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer whitespace-nowrap shrink-0"
+            className="flex items-center justify-center gap-2 h-10 sm:h-11 px-5 sm:px-6 bg-primary hover:bg-primary text-white text-xs sm:text-sm font-bold rounded-xl shadow-xs transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer whitespace-nowrap shrink-0"
           >
-            <CalendarDays className="w-4 h-4 text-[#4309A2]" />
+            <CalendarDays className="w-4 h-4 text-primary-text" />
             <span>+ Monthly Plan Schedule</span>
           </button>
 
@@ -413,7 +413,7 @@ export const ContentPlannerView: React.FC<ContentPlannerViewProps> = ({
               setEditingContent(null);
               setIsCreateModalOpen(true);
             }}
-            className="flex items-center justify-center gap-2 h-10 sm:h-11 px-5 sm:px-6 bg-[#4309A2] hover:bg-[#e67e00] text-white text-xs sm:text-sm font-bold rounded-xl shadow-xs transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer whitespace-nowrap shrink-0"
+            className="flex items-center justify-center gap-2 h-10 sm:h-11 px-5 sm:px-6 bg-primary hover:bg-warning text-white text-xs sm:text-sm font-bold rounded-xl shadow-xs transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer whitespace-nowrap shrink-0"
           >
             <Plus className="w-4 h-4" />
             <span>Create Content</span>
@@ -429,11 +429,11 @@ export const ContentPlannerView: React.FC<ContentPlannerViewProps> = ({
             onClick={() => setViewMode('deliverables')}
             className={`flex-1 py-2 px-3.5 rounded-xl text-xs sm:text-[13px] font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
               viewMode === 'deliverables'
-                ? 'bg-white text-[#33077C] shadow-sm border border-slate-200/50'
+                ? 'bg-white text-primary-text shadow-sm border border-slate-200/50'
                 : 'text-slate-500 hover:text-slate-900'
             }`}
           >
-            <FileCheck2 className={`w-3.5 h-3.5 ${viewMode === 'deliverables' ? 'text-[#4309A2]' : 'text-slate-400'}`} />
+            <FileCheck2 className={`w-3.5 h-3.5 ${viewMode === 'deliverables' ? 'text-primary-text' : 'text-slate-400'}`} />
             <span>Deliverables & Approval</span>
             <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-extrabold ${
               viewMode === 'deliverables' ? 'bg-purple-100 text-purple-700' : 'bg-slate-200 text-slate-600'
@@ -446,7 +446,7 @@ export const ContentPlannerView: React.FC<ContentPlannerViewProps> = ({
             onClick={() => setViewMode('grid')}
             className={`flex-1 py-2 px-3.5 rounded-xl text-xs sm:text-[13px] font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
               viewMode === 'grid'
-                ? 'bg-white text-[#33077C] shadow-sm border border-slate-200/50'
+                ? 'bg-white text-primary-text shadow-sm border border-slate-200/50'
                 : 'text-slate-500 hover:text-slate-900'
             }`}
           >
@@ -458,7 +458,7 @@ export const ContentPlannerView: React.FC<ContentPlannerViewProps> = ({
             onClick={() => setViewMode('calendar')}
             className={`flex-1 py-2 px-3.5 rounded-xl text-xs sm:text-[13px] font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
               viewMode === 'calendar'
-                ? 'bg-white text-[#33077C] shadow-sm border border-slate-200/50'
+                ? 'bg-white text-primary-text shadow-sm border border-slate-200/50'
                 : 'text-slate-500 hover:text-slate-900'
             }`}
           >
@@ -472,7 +472,7 @@ export const ContentPlannerView: React.FC<ContentPlannerViewProps> = ({
           <button
             onClick={() => setFilterApproval('ALL')}
             className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-              filterApproval === 'ALL' ? 'bg-[#33077C] text-white shadow-xs' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
+              filterApproval === 'ALL' ? 'bg-primary text-white shadow-xs' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
             }`}
           >
             All ({contentList.length})
@@ -525,7 +525,7 @@ export const ContentPlannerView: React.FC<ContentPlannerViewProps> = ({
             placeholder="Search deliverables by title, client name, caption, topic..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full h-11 pl-10 pr-4 bg-slate-50/80 hover:bg-white focus:bg-white border border-slate-200/80 focus:border-[#4309A2] rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none transition-all"
+            className="w-full h-11 pl-10 pr-4 bg-slate-50/80 hover:bg-white focus:bg-white border border-slate-200/80 focus:border-primary rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none transition-all"
           />
         </div>
 
@@ -619,7 +619,7 @@ export const ContentPlannerView: React.FC<ContentPlannerViewProps> = ({
                             tags: cnt.hashtags,
                           })
                         }
-                        className="relative w-28 sm:w-36 aspect-video bg-slate-900 rounded-xl overflow-hidden shrink-0 group cursor-pointer border border-slate-200"
+                        className="relative w-28 sm:w-36 aspect-video bg-ink rounded-xl overflow-hidden shrink-0 group cursor-pointer border border-slate-200"
                       >
                         <img
                           src={cnt.mediaThumbnail || cnt.mediaUrl}
@@ -641,7 +641,7 @@ export const ContentPlannerView: React.FC<ContentPlannerViewProps> = ({
                       {/* Deliverable Details */}
                       <div className="space-y-1.5 flex-1 min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-[11px] font-extrabold text-[#4309A2] uppercase tracking-wider">
+                          <span className="text-[11px] font-extrabold text-primary-text uppercase tracking-wider">
                             {cnt.clientName || cnt.clientOrProduct}
                           </span>
                           {cnt.deliverableNumber && (
@@ -662,7 +662,7 @@ export const ContentPlannerView: React.FC<ContentPlannerViewProps> = ({
                         {/* Metadata row */}
                         <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-400 pt-1">
                           <span className="flex items-center gap-1 font-mono text-slate-600 font-semibold bg-slate-100 px-2 py-0.5 rounded">
-                            <Clock className="w-3 h-3 text-[#4309A2]" />
+                            <Clock className="w-3 h-3 text-primary-text" />
                             <span>Date: {cnt.scheduledDate || 'Not Scheduled'}</span>
                           </span>
                           <span>Creator: <strong className="text-slate-700">{cnt.assignedStaffName}</strong></span>
@@ -740,7 +740,7 @@ export const ContentPlannerView: React.FC<ContentPlannerViewProps> = ({
                           <button
                             type="button"
                             onClick={() => handleOpenUploadModal(cnt)}
-                            className="px-3.5 py-1.5 bg-[#4309A2] hover:bg-[#e67e00] text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs transition-all hover:scale-[1.02]"
+                            className="px-3.5 py-1.5 bg-primary hover:bg-warning text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs transition-all hover:scale-[1.02]"
                           >
                             <UploadCloud className="w-3.5 h-3.5" />
                             <span>Upload Video / Post</span>
@@ -803,7 +803,7 @@ export const ContentPlannerView: React.FC<ContentPlannerViewProps> = ({
               className="bg-white rounded-2xl border border-slate-200/90 shadow-xs hover:shadow-lg transition-all overflow-hidden cursor-pointer group flex flex-col justify-between"
             >
               <div>
-                <div className="relative aspect-video bg-slate-950 overflow-hidden">
+                <div className="relative aspect-video bg-ink overflow-hidden">
                   <img
                     src={cnt.mediaThumbnail || cnt.mediaUrl}
                     alt={cnt.title}
@@ -812,7 +812,7 @@ export const ContentPlannerView: React.FC<ContentPlannerViewProps> = ({
                   />
                   {cnt.contentType === 'Reel' || cnt.contentType === 'Video' ? (
                     <div className="absolute inset-0 flex items-center justify-center bg-black/25 group-hover:bg-black/10">
-                      <div className="w-12 h-12 rounded-full bg-[#4309A2] text-white flex items-center justify-center shadow-xl">
+                      <div className="w-12 h-12 rounded-full bg-primary text-white flex items-center justify-center shadow-xl">
                         <Play className="w-6 h-6 ml-0.5 fill-white" />
                       </div>
                     </div>
@@ -833,7 +833,7 @@ export const ContentPlannerView: React.FC<ContentPlannerViewProps> = ({
                 </div>
 
                 <div className="p-4">
-                  <span className="text-[10px] font-bold text-[#4309A2] uppercase tracking-wider">
+                  <span className="text-[10px] font-bold text-primary-text uppercase tracking-wider">
                     {cnt.clientName || cnt.clientOrProduct}
                   </span>
                   <h4 className="text-sm font-bold text-slate-900 mt-1">{cnt.title}</h4>
@@ -843,7 +843,7 @@ export const ContentPlannerView: React.FC<ContentPlannerViewProps> = ({
 
               <div className="px-4 py-3 bg-slate-50 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
                 <span className="flex items-center gap-1 font-mono text-[11px]">
-                  <Clock className="w-3.5 h-3.5 text-[#4309A2]" />
+                  <Clock className="w-3.5 h-3.5 text-primary-text" />
                   {cnt.scheduledDate}
                 </span>
                 <span className="font-semibold text-slate-800">
@@ -859,8 +859,8 @@ export const ContentPlannerView: React.FC<ContentPlannerViewProps> = ({
       {viewMode === 'calendar' && (
         <div className="p-6 bg-white rounded-2xl border border-slate-200/90 shadow-xs space-y-4 animate-in fade-in duration-150">
           <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-            <h3 className="text-sm font-bold text-[#33077C] flex items-center gap-2">
-              <CalendarIcon className="w-4 h-4 text-[#4309A2]" />
+            <h3 className="text-sm font-bold text-primary-text flex items-center gap-2">
+              <CalendarIcon className="w-4 h-4 text-primary-text" />
               <span>Monthly Content & Deliverable Schedule</span>
             </h3>
           </div>
@@ -883,7 +883,7 @@ export const ContentPlannerView: React.FC<ContentPlannerViewProps> = ({
                 className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-white hover:border-purple-300 transition-all cursor-pointer space-y-2"
               >
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-mono font-bold text-[#4309A2] bg-white px-2 py-0.5 rounded border border-slate-200">
+                  <span className="font-mono font-bold text-primary-text bg-white px-2 py-0.5 rounded border border-slate-200">
                     {cnt.scheduledDate}
                   </span>
                   {cnt.approvalStatus === 'Admin Approved' ? (
@@ -910,8 +910,8 @@ export const ContentPlannerView: React.FC<ContentPlannerViewProps> = ({
         >
           <form noValidate onSubmit={handleGenerateBatchSchedule} className="space-y-4">
             <div className="p-3 bg-purple-50 rounded-xl border border-purple-100 text-xs text-purple-900 leading-relaxed">
-              <strong className="font-bold flex items-center gap-1 text-[#33077C] mb-0.5">
-                <Sparkles className="w-3.5 h-3.5 text-[#4309A2]" />
+              <strong className="font-bold flex items-center gap-1 text-primary-text mb-0.5">
+                <Sparkles className="w-3.5 h-3.5 text-primary-text" />
                 Automated Date Segregation:
               </strong>
               Select the client and deliverable count (e.g. 6 Videos). The system will automatically calculate and space out the delivery dates across the entire month.
@@ -927,7 +927,7 @@ export const ContentPlannerView: React.FC<ContentPlannerViewProps> = ({
                   required
                   value={batchClientName}
                   onChange={(e) => setBatchClientName(e.target.value)}
-                  className="w-full h-11 px-3 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 outline-none focus:border-[#4309A2]"
+                  className="w-full h-11 px-3 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 outline-none focus:border-primary"
                 >
                   <option value="">Select a Client...</option>
                   {customers.map((c) => (
@@ -947,7 +947,7 @@ export const ContentPlannerView: React.FC<ContentPlannerViewProps> = ({
                   required
                   value={batchMonth}
                   onChange={(e) => setBatchMonth(e.target.value)}
-                  className="w-full h-11 px-3 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 outline-none focus:border-[#4309A2]"
+                  className="w-full h-11 px-3 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 outline-none focus:border-primary"
                 />
               </div>
             </div>
@@ -961,7 +961,7 @@ export const ContentPlannerView: React.FC<ContentPlannerViewProps> = ({
                 <select
                   value={batchContentType}
                   onChange={(e) => setBatchContentType(e.target.value as ContentType)}
-                  className="w-full h-11 px-3 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 outline-none focus:border-[#4309A2]"
+                  className="w-full h-11 px-3 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 outline-none focus:border-primary"
                 >
                   <option value="Reel">Reels (Short-form)</option>
                   <option value="Video">Videos (Long-form)</option>
@@ -982,7 +982,7 @@ export const ContentPlannerView: React.FC<ContentPlannerViewProps> = ({
                   required
                   value={batchCount}
                   onChange={(e) => setBatchCount(parseInt(e.target.value, 10) || 1)}
-                  className="w-full h-11 px-3 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 outline-none focus:border-[#4309A2]"
+                  className="w-full h-11 px-3 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 outline-none focus:border-primary"
                 />
               </div>
 
@@ -993,7 +993,7 @@ export const ContentPlannerView: React.FC<ContentPlannerViewProps> = ({
                 <select
                   value={batchPlatform}
                   onChange={(e) => setBatchPlatform(e.target.value as PlatformType)}
-                  className="w-full h-11 px-3 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 outline-none focus:border-[#4309A2]"
+                  className="w-full h-11 px-3 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 outline-none focus:border-primary"
                 >
                   <option value="Instagram">Instagram</option>
                   <option value="YouTube">YouTube</option>
@@ -1017,7 +1017,7 @@ export const ContentPlannerView: React.FC<ContentPlannerViewProps> = ({
                   value={batchCampaignTitle}
                   onChange={(e) => setBatchCampaignTitle(e.target.value)}
                   placeholder="e.g. Skincare Drops & Behind the Scenes"
-                  className="w-full h-11 px-3 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 outline-none focus:border-[#4309A2]"
+                  className="w-full h-11 px-3 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 outline-none focus:border-primary"
                 />
               </div>
 
@@ -1028,7 +1028,7 @@ export const ContentPlannerView: React.FC<ContentPlannerViewProps> = ({
                 <select
                   value={batchStaffId}
                   onChange={(e) => setBatchStaffId(e.target.value)}
-                  className="w-full h-11 px-3 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 outline-none focus:border-[#4309A2]"
+                  className="w-full h-11 px-3 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 outline-none focus:border-primary"
                 >
                   {users.map((u) => (
                     <option key={u.id} value={u.id}>
@@ -1043,7 +1043,7 @@ export const ContentPlannerView: React.FC<ContentPlannerViewProps> = ({
             <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
               <div className="flex items-center justify-between text-xs font-bold text-slate-700">
                 <span>Calculated Segregated Publishing Schedule:</span>
-                <span className="text-[#4309A2]">{segregatedPreviewDates.length} slots</span>
+                <span className="text-primary-text">{segregatedPreviewDates.length} slots</span>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2">
                 {segregatedPreviewDates.map((d, idx) => (
@@ -1066,7 +1066,7 @@ export const ContentPlannerView: React.FC<ContentPlannerViewProps> = ({
               <button
                 type="submit"
                 disabled={isGeneratingSchedule}
-                className="h-11 px-6 bg-[#4309A2] hover:bg-[#e67e00] text-white font-bold rounded-xl text-sm cursor-pointer shadow-xs transition-all disabled:opacity-50 flex items-center justify-center gap-2 hover:scale-[1.02] active:scale-[0.98]"
+                className="h-11 px-6 bg-primary hover:bg-warning text-white font-bold rounded-xl text-sm cursor-pointer shadow-xs transition-all disabled:opacity-50 flex items-center justify-center gap-2 hover:scale-[1.02] active:scale-[0.98]"
               >
                 {isGeneratingSchedule ? 'Generating Slots...' : `Generate ${batchCount} Segregated Slots`}
               </button>
@@ -1099,7 +1099,7 @@ export const ContentPlannerView: React.FC<ContentPlannerViewProps> = ({
                 value={uploadFileUrl}
                 onChange={(e) => setUploadFileUrl(e.target.value)}
                 placeholder="https://assets.mixkit.co/videos/... or MP4 video URL"
-                className="w-full h-11 px-3 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-800 outline-none focus:border-[#4309A2]"
+                className="w-full h-11 px-3 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-800 outline-none focus:border-primary"
               />
               <span className="block text-[11px] text-slate-400 mt-1">Paste your exported video or design file link.</span>
             </div>
@@ -1114,7 +1114,7 @@ export const ContentPlannerView: React.FC<ContentPlannerViewProps> = ({
                 value={uploadThumbnailUrl}
                 onChange={(e) => setUploadThumbnailUrl(e.target.value)}
                 placeholder="https://images.unsplash.com/photo-..."
-                className="w-full h-11 px-3 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-800 outline-none focus:border-[#4309A2]"
+                className="w-full h-11 px-3 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-800 outline-none focus:border-primary"
               />
             </div>
 
@@ -1129,7 +1129,7 @@ export const ContentPlannerView: React.FC<ContentPlannerViewProps> = ({
                 value={uploadCaption}
                 onChange={(e) => setUploadCaption(e.target.value)}
                 placeholder="Enter final engaging copy, CTA, and brand hook..."
-                className="w-full p-3 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 outline-none focus:border-[#4309A2] resize-none"
+                className="w-full p-3 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 outline-none focus:border-primary resize-none"
               />
             </div>
 
@@ -1144,7 +1144,7 @@ export const ContentPlannerView: React.FC<ContentPlannerViewProps> = ({
                   value={uploadHashtags}
                   onChange={(e) => setUploadHashtags(e.target.value)}
                   placeholder="#brand #product #marketing"
-                  className="w-full h-11 px-3 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-800 outline-none focus:border-[#4309A2]"
+                  className="w-full h-11 px-3 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-800 outline-none focus:border-primary"
                 />
               </div>
 
@@ -1157,7 +1157,7 @@ export const ContentPlannerView: React.FC<ContentPlannerViewProps> = ({
                   value={uploadNotes}
                   onChange={(e) => setUploadNotes(e.target.value)}
                   placeholder="e.g. Color graded with client font & audio"
-                  className="w-full h-11 px-3 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-800 outline-none focus:border-[#4309A2]"
+                  className="w-full h-11 px-3 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-800 outline-none focus:border-primary"
                 />
               </div>
             </div>
@@ -1173,7 +1173,7 @@ export const ContentPlannerView: React.FC<ContentPlannerViewProps> = ({
               <button
                 type="submit"
                 disabled={isSubmittingUpload}
-                className="h-11 px-6 bg-[#4309A2] hover:bg-[#e67e00] text-white font-bold rounded-xl text-sm cursor-pointer shadow-xs transition-all disabled:opacity-50 flex items-center justify-center gap-2 hover:scale-[1.02] active:scale-[0.98]"
+                className="h-11 px-6 bg-primary hover:bg-warning text-white font-bold rounded-xl text-sm cursor-pointer shadow-xs transition-all disabled:opacity-50 flex items-center justify-center gap-2 hover:scale-[1.02] active:scale-[0.98]"
               >
                 {isSubmittingUpload ? 'Submitting...' : 'Submit Video for Admin Approval'}
               </button>

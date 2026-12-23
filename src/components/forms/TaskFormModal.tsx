@@ -127,7 +127,7 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
             className={`w-full h-11 px-4 bg-white border rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none transition-all ${
               errors.title
                 ? 'border-rose-400 focus:ring-4 focus:ring-rose-500/10'
-                : 'border-slate-200 hover:border-slate-300 focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10'
+                : 'border-slate-200 hover:border-slate-300 focus:border-primary focus:ring-4 focus:ring-primary/10'
             }`}
           />
           {errors.title && <p className="text-xs text-rose-500 mt-1 font-medium">{errors.title.message}</p>}
@@ -139,7 +139,7 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
             <label className="text-xs sm:text-[13px] font-medium text-slate-500 block mb-1.5">Target Type</label>
             <select
               {...register('targetType')}
-              className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:ring-4 focus:ring-[#4309A2]/10 transition-all cursor-pointer"
+              className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 focus:border-primary rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:ring-4 focus:ring-primary/10 transition-all cursor-pointer"
             >
               <option value="Product">Product Roadmap</option>
               <option value="Digital Marketing">Digital Marketing</option>
@@ -154,7 +154,7 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
               {...register('targetName')}
               type="text"
               placeholder="e.g. Product Demo or Brand Campaign"
-              className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:ring-4 focus:ring-[#4309A2]/10 transition-all"
+              className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 focus:border-primary rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:ring-4 focus:ring-primary/10 transition-all"
             />
           </div>
         </div>
@@ -165,7 +165,7 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
             <label className="text-xs sm:text-[13px] font-medium text-slate-500 block mb-1.5">Assignee</label>
             <select
               {...register('assignedStaffId')}
-              className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:ring-4 focus:ring-[#4309A2]/10 transition-all cursor-pointer"
+              className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 focus:border-primary rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:ring-4 focus:ring-primary/10 transition-all cursor-pointer"
             >
               {users.map((u) => (
                 <option key={u.id} value={u.id}>
@@ -180,7 +180,7 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
             <input
               {...register('dueDate')}
               type="date"
-              className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:ring-4 focus:ring-[#4309A2]/10 transition-all"
+              className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 focus:border-primary rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:ring-4 focus:ring-primary/10 transition-all"
             />
           </div>
 
@@ -188,7 +188,7 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
             <label className="text-xs sm:text-[13px] font-medium text-slate-500 block mb-1.5">Priority</label>
             <select
               {...register('priority')}
-              className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:ring-4 focus:ring-[#4309A2]/10 transition-all cursor-pointer"
+              className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 focus:border-primary rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:ring-4 focus:ring-primary/10 transition-all cursor-pointer"
             >
               <option value="High">High</option>
               <option value="Medium">Medium</option>
@@ -204,7 +204,7 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
             {...register('description')}
             rows={3}
             placeholder="Details, acceptance criteria, or links to assets..."
-            className="w-full p-4 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:ring-4 focus:ring-[#4309A2]/10 transition-all resize-none"
+            className="w-full p-4 bg-white border border-slate-200 hover:border-slate-300 focus:border-primary rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:ring-4 focus:ring-primary/10 transition-all resize-none"
           />
         </div>
 
@@ -220,7 +220,7 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
           <button
             type="submit"
             disabled={isSubmitting || createTaskMutation.isPending || updateTaskMutation.isPending}
-            className="w-full sm:w-auto h-11 px-6 bg-[#4309A2] hover:bg-[#e67e00] text-white rounded-xl text-sm font-bold shadow-xs transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2"
+            className="w-full sm:w-auto h-11 px-6 bg-primary hover:bg-warning text-white rounded-xl text-sm font-bold shadow-xs transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2"
           >
             {initialTask ? 'Update Task' : 'Create Task'}
           </button>

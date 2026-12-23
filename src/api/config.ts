@@ -5,6 +5,15 @@ export const AUTH_API_BASE_URL = `${API_BASE_URL}/auth`;
 export const TOKEN_STORAGE_KEY = 'yaa_crm_jwt_token';
 
 export const USER_ID_STORAGE_KEY = 'nexus_crm_user_id';
+/** Dispatched on window when the server refuses a request because the plan does not include the module. */
+export const MODULE_NOT_IN_PLAN_EVENT = 'yaa-crm:module-not-in-plan';
+
+export const notifyIfModuleNotInPlan = (status: unknown, body: any): void => {
+  if (status === 403 && body?.error?.code === 'MODULE_NOT_IN_PLAN' && typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(MODULE_NOT_IN_PLAN_EVENT));
+  }
+};
+
 export const USER_CACHE_STORAGE_KEY = 'nexus_crm_fallback_user';
 
 export interface ApiErrorResponse {

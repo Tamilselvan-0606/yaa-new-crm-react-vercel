@@ -87,6 +87,21 @@ import {
 
 import { formatDate } from '../utils/dateUtils';
 import { DateInput } from "../../../components/common/DateInput";
+import { useMultiFirmEnabled } from '../../../hooks/useMultiFirmEnabled';
+import { useCompanyDocumentProfile } from '../../../hooks/useCompanyDocumentProfile';
+import { extractDocumentFirmFields } from '../../../api/commerce/firmApi';
+import {
+  FirmSelectField,
+  FirmFilterDropdown,
+  useActiveFirms,
+  resolveRecordFirmDocument,
+  hydrateRecordFirmDetails,
+} from '../sales-hub/FirmSelectField';
+import {
+  FirmSelectionSource,
+  resolveFilterFirmId,
+  resolveFirmIdForPayload,
+} from '../../../utils/purchaseFirm';
 
 // -----------------------------------------------------------------------------
 // Validation (pure functions - no API calls, no state changes)
@@ -321,14 +336,25 @@ export const PurchaseReturnView: React.FC = () => {
   const lastFetchKeyRef = useRef<string | null>(null);
 
   // Filter & Pagination State
+  const multiFirmEnabled = useMultiFirmEnabled();
+  const companyProfile = useCompanyDocumentProfile();
+  const { firms: activeFirms } = useActiveFirms();
+
   const [pendingSearch, setPendingSearch] = useState('');
   const [appliedSearch, setAppliedSearch] = useState('');
   const [pendingStatus, setPendingStatus] = useState('All');
   const [appliedStatus, setAppliedStatus] = useState('All');
   const [pendingRefundStatus, setPendingRefundStatus] = useState('All');
   const [appliedRefundStatus, setAppliedRefundStatus] = useState('All');
+  const [pendingFirmId, setPendingFirmId] = useState('All');
+  const [appliedFirmId, setAppliedFirmId] = useState('All');
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(5);
+
+  const [formFirmId, setFormFirmId] = useState('');
+  const [formFirmName, setFormFirmName] = useState('');
+  const [firmSelectionSource, setFirmSelectionSource] =
+    useState<FirmSelectionSource>('auto');
 
   // 3-Dots Action dropdown & Share Popover State
   const [activeDropdownId, setActiveDropdownId] = useState<string | null>(null);
@@ -339,9 +365,12 @@ export const PurchaseReturnView: React.FC = () => {
   // Modals State
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
 
-  const { data: firmNumberingRes } = useGetNumberingSettingsQuery(undefined, {
-    skip: !isCreateModalOpen,
-  });
+  const { data: firmNumberingRes } = useGetNumberingSettingsQuery(
+    multiFirmEnabled && formFirmId ? { firmId: formFirmId } : undefined,
+    {
+      skip: !isCreateModalOpen,
+    },
+  );
 
   // Computed next preview number reflecting the new backend / Settings numbering format
   const computedPreviewNo = useMemo(() => {
@@ -488,6 +517,8 @@ export const PurchaseReturnView: React.FC = () => {
             purchaseNo: string;
             supplierId?: string;
             supplierName?: string;
+            firmId?: string;
+            firmName?: string;
             items: PurchaseReturnItem[];
             totalAmount?: number;
             notes?: string;
@@ -505,6 +536,9 @@ export const PurchaseReturnView: React.FC = () => {
       setManualPurchaseNo(poData.purchaseNo || '');
       setSelectedSupplierId(poData.supplierId || '');
       setSelectedSupplierName(poData.supplierName || '');
+      setFormFirmId(multiFirmEnabled ? poData.firmId || '' : '');
+      setFormFirmName(multiFirmEnabled ? poData.firmName || '' : '');
+      setFirmSelectionSource('auto');
       setReturnDate(new Date().toISOString().split('T')[0]);
       setRefundStatus('Supplier Credit');
       setReturnStatus('Requested');
@@ -561,6 +595,7 @@ export const PurchaseReturnView: React.FC = () => {
         search?: string;
         status?: string;
         refundStatus?: string;
+        firmId?: string;
         page?: number;
       }
     ) => {
@@ -568,7 +603,9 @@ export const PurchaseReturnView: React.FC = () => {
       const targetSearch = overrides?.search !== undefined ? overrides.search : appliedSearch;
       const targetStatus = overrides?.status !== undefined ? overrides.status : appliedStatus;
       const targetRefund = overrides?.refundStatus !== undefined ? overrides.refundStatus : appliedRefundStatus;
-      const fetchKey = `${targetPage}_${pageSize}_${targetSearch.trim()}_${targetStatus}_${targetRefund}`;
+      const targetFirmId = overrides?.firmId !== undefined ? overrides.firmId : appliedFirmId;
+      const effectiveFirmId = multiFirmEnabled ? resolveFilterFirmId(targetFirmId) : undefined;
+      const fetchKey = `${targetPage}_${pageSize}_${targetSearch.trim()}_${targetStatus}_${targetRefund}_${effectiveFirmId || 'All'}`;
       if (isFetchingRef.current) return;
       if (!forceRefresh && lastFetchKeyRef.current === fetchKey) return;
 
@@ -585,6 +622,7 @@ export const PurchaseReturnView: React.FC = () => {
           search: targetSearch.trim() || undefined,
           returnStatus: targetStatus !== 'All' ? targetStatus : undefined,
           refundStatus: targetRefund !== 'All' ? targetRefund : undefined,
+          firmId: effectiveFirmId,
         });
 
         if (response && response.success && Array.isArray(response.data)) {
@@ -624,7 +662,7 @@ export const PurchaseReturnView: React.FC = () => {
         setIsApiLoading(false);
       }
     },
-    [currentPage, pageSize, appliedSearch, appliedStatus, appliedRefundStatus]
+    [currentPage, pageSize, appliedSearch, appliedStatus, appliedRefundStatus, appliedFirmId, multiFirmEnabled]
   );
 
   // Initial and reactive fetch on filter change
@@ -777,6 +815,10 @@ export const PurchaseReturnView: React.FC = () => {
       setSelectedSupplierId(po.supplierId);
       setSelectedSupplierName(po.supplierName || '');
       setManualPurchaseNo(po.purchaseNo);
+      if (multiFirmEnabled && firmSelectionSource === 'auto' && po.firmId) {
+        setFormFirmId(po.firmId);
+        setFormFirmName(po.firmName || '');
+      }
       const items: PurchaseReturnItem[] = po.items.map((it, idx) => ({
         id: `pr_ret_it_${Date.now()}_${idx}`,
         // Keep the real id: a missing / non-UUID id is reported at save time instead of
@@ -965,6 +1007,9 @@ export const PurchaseReturnView: React.FC = () => {
     setReturnStatus('Requested');
     setNotes('');
     setPurchaseReturnManualNo('');
+    setFormFirmId('');
+    setFormFirmName('');
+    setFirmSelectionSource('auto');
     setReturnItems([
       {
         id: `pr_ret_it_${Date.now()}_0`,
@@ -1036,6 +1081,9 @@ export const PurchaseReturnView: React.FC = () => {
     setReturnStatus(pret.returnStatus || 'Requested');
     setNotes(pret.notes || '');
     setPurchaseReturnManualNo(pret.purchaseReturnManualNo || '');
+    setFormFirmId(multiFirmEnabled ? pret.firmId || '' : '');
+    setFormFirmName(multiFirmEnabled ? pret.firmName || '' : '');
+    setFirmSelectionSource('auto');
     setIsCreateModalOpen(true);
   };
 
@@ -1118,6 +1166,11 @@ export const PurchaseReturnView: React.FC = () => {
           refundStatus: refundStatus,
           returnStatus: returnStatus as PurchaseReturnStatus,
           notes: notes,
+          firmId: resolveFirmIdForPayload({
+            multiFirmEnabled,
+            firmId: formFirmId,
+            selectionSource: firmSelectionSource,
+          }),
         });
 
         let updatedReturn: PurchaseReturn;
@@ -1210,6 +1263,11 @@ export const PurchaseReturnView: React.FC = () => {
             refundStatus: refundStatus,
             returnStatus: returnStatus,
             notes: notes,
+            firmId: resolveFirmIdForPayload({
+              multiFirmEnabled,
+              firmId: formFirmId,
+              selectionSource: firmSelectionSource,
+            }),
           },
           validItems
         );
@@ -1498,6 +1556,7 @@ export const PurchaseReturnView: React.FC = () => {
       search: appliedSearch.trim() || undefined,
       returnStatus: appliedStatus !== 'All' ? appliedStatus : undefined,
       refundStatus: appliedRefundStatus !== 'All' ? appliedRefundStatus : undefined,
+      firmId: multiFirmEnabled ? resolveFilterFirmId(appliedFirmId) : undefined,
     });
     return {
       items:
@@ -1517,6 +1576,7 @@ export const PurchaseReturnView: React.FC = () => {
     const excelRows = listToExport.map((r, idx) => ({
       sNo: idx + 1,
       returnNo: r.returnNo,
+      firmName: r.firmName || '—',
       purchaseReturnManualNo: r.purchaseReturnManualNo || '—',
       purchaseNo: r.purchaseNo,
       returnDate: r.returnDate,
@@ -1533,11 +1593,14 @@ export const PurchaseReturnView: React.FC = () => {
     exportTableToExcel({
       filename: `Purchase_Returns_Report_${new Date().toISOString().split('T')[0]}`,
       sheetName: 'Purchase Returns',
-      title: 'YAA CREATIONS CRM - PURCHASE RETURNS & DEBIT DIRECTORY',
+      title: 'YAA CREATIONS ERP - PURCHASE RETURNS & DEBIT DIRECTORY',
       subtitle: `Total Returns: ${listToExport.length} | Generated: ${new Date().toLocaleDateString('en-GB')}`,
       columns: [
         { header: '#', key: 'sNo', align: 'center', width: 8 },
         { header: 'Return ID', key: 'returnNo', align: 'center', width: 18 },
+        ...(multiFirmEnabled
+          ? [{ header: 'Firm', key: 'firmName', align: 'left' as const, width: 18 }]
+          : []),
         { header: 'Return No.', key: 'purchaseReturnManualNo', align: 'center', width: 16 },
         { header: 'Purchase PO #', key: 'purchaseNo', align: 'center', width: 16 },
         { header: 'Return Date', key: 'returnDate', align: 'center', width: 14 },
@@ -1562,16 +1625,31 @@ export const PurchaseReturnView: React.FC = () => {
 
   // Print & Download Debit Note via universal printUtils
   const buildDebitNotePrintOptions = (pret: PurchaseReturn): DocumentPrintOptions => {
+    const { profile: docProfile, firmDisplayName } = resolveRecordFirmDocument(
+      pret,
+      activeFirms,
+      companyProfile,
+      multiFirmEnabled,
+    );
     return {
       docTypeTitle: 'DEBIT NOTE / PURCHASE RETURN',
       docNo: pret.returnNo,
       docDate: pret.returnDate,
       status: pret.returnStatus,
       statusColor: pret.returnStatus === 'Completed' ? 'emerald' : pret.returnStatus === 'Rejected' ? 'rose' : 'purple',
+      companyName: docProfile.companyName,
+      companySubtitle: docProfile.companySubtitle,
+      companyAddress: docProfile.companyAddress || undefined,
+      companyGstin: docProfile.companyGstin || undefined,
+      companyPhone: docProfile.companyPhone || undefined,
+      companyEmail: docProfile.companyEmail || undefined,
+      companyLogo: docProfile.logo || undefined,
+      companySignature: docProfile.signature || undefined,
       partyTitle: 'Supplier / Vendor',
       partyName: pret.supplierName,
       extraMeta: [
         { label: 'Return ID', value: pret.returnNo },
+        ...(firmDisplayName ? [{ label: 'Firm', value: firmDisplayName }] : []),
         ...(pret.purchaseReturnManualNo ? [{ label: 'Return No', value: pret.purchaseReturnManualNo }] : []),
         ...(pret.purchaseNo ? [{ label: 'Original Purchase Bill', value: pret.purchaseNo }] : []),
         ...(pret.refundStatus ? [{ label: 'Refund Method / Status', value: pret.refundStatus }] : []),
@@ -1599,22 +1677,26 @@ export const PurchaseReturnView: React.FC = () => {
 
   // Load the latest record (GET /purchase-returns/:id) so print / download use server data
   const fetchLatestPurchaseReturn = async (pret: PurchaseReturn): Promise<PurchaseReturn> => {
-    if (!pret.id) return pret;
+    if (!pret.id) return hydrateRecordFirmDetails(pret, activeFirms, multiFirmEnabled);
     try {
       const res = await commercePurchaseReturnApi.getPurchaseReturnById(pret.id);
       if (res?.data) {
         const mapped = mapApiPurchaseReturnToUi(res.data);
-        return {
-          ...pret,
-          ...mapped,
-          purchaseReturnManualNo:
-            mapped.purchaseReturnManualNo || pret.purchaseReturnManualNo || '',
-        };
+        return hydrateRecordFirmDetails(
+          {
+            ...pret,
+            ...mapped,
+            purchaseReturnManualNo:
+              mapped.purchaseReturnManualNo || pret.purchaseReturnManualNo || '',
+          },
+          activeFirms,
+          multiFirmEnabled,
+        );
       }
     } catch (err) {
       console.warn('Could not fetch latest purchase return for print/download:', err);
     }
-    return pret;
+    return hydrateRecordFirmDetails(pret, activeFirms, multiFirmEnabled);
   };
 
   const handlePrintDebitNote = async (pret: PurchaseReturn) => {
@@ -1645,6 +1727,7 @@ export const PurchaseReturnView: React.FC = () => {
     onRows: (listToPrint) => {
     const printRows = listToPrint.map((r) => ({
       returnNo: r.returnNo,
+      firmName: r.firmName || '—',
       purchaseReturnManualNo: r.purchaseReturnManualNo || '—',
       returnDate: r.returnDate,
       purchaseNo: r.purchaseNo,
@@ -1661,6 +1744,9 @@ export const PurchaseReturnView: React.FC = () => {
       subtitle: `Total Returns: ${listToPrint.length} | Status Filter: ${appliedStatus} | Refund Filter: ${appliedRefundStatus}`,
       columns: [
         { header: 'Return ID', key: 'returnNo', width: '12%' },
+        ...(multiFirmEnabled
+          ? [{ header: 'Firm', key: 'firmName', width: '14%' }]
+          : []),
         { header: 'Return No.', key: 'purchaseReturnManualNo', width: '10%' },
         { header: 'Return Date', key: 'returnDate', width: '12%' },
         { header: 'Purchase Bill #', key: 'purchaseNo', width: '16%' },
@@ -1689,7 +1775,7 @@ export const PurchaseReturnView: React.FC = () => {
       <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-[220px] flex-1">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-[#33077C]/10 text-[#33077C] flex items-center justify-center font-bold shrink-0">
+            <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary-text flex items-center justify-center font-bold shrink-0">
               <ArrowDownLeft className="w-4.5 h-4.5" />
             </div>
             <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
@@ -1707,7 +1793,7 @@ export const PurchaseReturnView: React.FC = () => {
             size="md"
             className="flex-1 sm:flex-initial justify-center"
             onClick={handlePrintTableReport}
-            icon={<Printer className="w-4 h-4 text-[#33077C]" />}
+            icon={<Printer className="w-4 h-4 text-primary-text" />}
           >
             Print Report
           </Button>
@@ -1739,7 +1825,7 @@ export const PurchaseReturnView: React.FC = () => {
         <div className="bg-white rounded-xl border border-slate-200 p-4.5 shadow-xs hover:border-slate-300 transition-all">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Returns</span>
-            <div className="w-8 h-8 rounded-lg bg-purple-50 text-[#33077C] flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-purple-50 text-primary-text flex items-center justify-center">
               <RotateCcw className="w-4 h-4" />
             </div>
           </div>
@@ -1791,12 +1877,12 @@ export const PurchaseReturnView: React.FC = () => {
         <div className="bg-white rounded-xl border border-slate-200 p-4.5 shadow-xs hover:border-slate-300 transition-all">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Return Value</span>
-            <div className="w-8 h-8 rounded-lg bg-purple-50 text-[#33077C] flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-purple-50 text-primary-text flex items-center justify-center">
               <IndianRupee className="w-4 h-4" />
             </div>
           </div>
           <div className="mt-3">
-            <div className="text-xl font-bold text-[#33077C]">
+            <div className="text-xl font-bold text-primary-text">
               ₹{summary.returnAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
             </div>
             <div className="text-xs text-slate-500 mt-0.5">Total debit note value</div>
@@ -1815,11 +1901,13 @@ export const PurchaseReturnView: React.FC = () => {
             appliedSearch === trimmed &&
             appliedStatus === pendingStatus &&
             appliedRefundStatus === pendingRefundStatus &&
+            appliedFirmId === pendingFirmId &&
             currentPage === 1;
 
           setAppliedSearch(trimmed);
           setAppliedStatus(pendingStatus);
           setAppliedRefundStatus(pendingRefundStatus);
+          setAppliedFirmId(pendingFirmId);
           setCurrentPage(1);
 
           if (isSame) {
@@ -1835,11 +1923,14 @@ export const PurchaseReturnView: React.FC = () => {
           setAppliedStatus('All');
           setPendingRefundStatus('All');
           setAppliedRefundStatus('All');
+          setPendingFirmId('All');
+          setAppliedFirmId('All');
           setCurrentPage(1);
           fetchPurchaseReturns(true, {
             search: '',
             status: 'All',
             refundStatus: 'All',
+            firmId: 'All',
             page: 1,
           });
         }}
@@ -1861,6 +1952,12 @@ export const PurchaseReturnView: React.FC = () => {
                 { label: 'Cancelled', value: 'Cancelled', dotColor: '#94a3b8' },
               ]}
             />
+            <FirmFilterDropdown
+              value={pendingFirmId}
+              onChange={(val) => {
+                setPendingFirmId(val);
+              }}
+            />
           </div>
         }
         rightSlot={
@@ -1873,7 +1970,7 @@ export const PurchaseReturnView: React.FC = () => {
             )}
             <span className="text-xs font-semibold text-slate-500">
               Total Returns :{' '}
-              <span className="text-[#33077C] font-bold">
+              <span className="text-primary-text font-bold">
                 {totalApiRecords !== null ? totalApiRecords : effectiveReturns.length}
               </span>
             </span>
@@ -1889,6 +1986,9 @@ export const PurchaseReturnView: React.FC = () => {
                 columns={[
                   { label: "RETURN ID & DATE", align: "center", minWidth: "160px" },
                   { label: "RETURN NO.", align: "center", minWidth: "130px" },
+                  ...(multiFirmEnabled
+                    ? [{ label: "FIRM", align: "left" as const, minWidth: "140px" }]
+                    : []),
                   { label: "ORIGINAL PURCHASE", align: "left", minWidth: "150px" },
                   { label: "SUPPLIER", align: "left", minWidth: "180px" },
                   { label: "ITEMS RETURNED", align: "left", minWidth: "150px" },
@@ -1900,14 +2000,14 @@ export const PurchaseReturnView: React.FC = () => {
             <tbody className="text-sm">
               {isApiLoading && paginatedReturns.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-16 text-center text-slate-500 border border-slate-200">
-                    <Loader2 className="w-8 h-8 mx-auto mb-2 text-[#33077C] animate-spin" />
+                  <td colSpan={multiFirmEnabled ? 9 : 8} className="py-16 text-center text-slate-500 border border-slate-200">
+                    <Loader2 className="w-8 h-8 mx-auto mb-2 text-primary-text animate-spin" />
                     <p className="font-semibold text-slate-700 text-sm">Fetching purchase returns...</p>
                   </td>
                 </tr>
               ) : paginatedReturns.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-16 text-center text-slate-400 border border-slate-200 font-medium">
+                  <td colSpan={multiFirmEnabled ? 9 : 8} className="py-16 text-center text-slate-400 border border-slate-200 font-medium">
                     <ArrowDownLeft className="w-10 h-10 mx-auto mb-2 text-slate-300 stroke-[1.5]" />
                     <p className="font-semibold text-slate-600 text-sm">No purchase returns recorded</p>
                     <p className="text-xs text-slate-400 mt-1">
@@ -1936,6 +2036,19 @@ export const PurchaseReturnView: React.FC = () => {
                       {pret.purchaseReturnManualNo || "—"}
                     </td>
 
+                    {/* 1c. Firm */}
+                    {multiFirmEnabled && (
+                      <td className="py-3.5 px-4 border-r border-slate-200 whitespace-nowrap align-middle">
+                        {pret.firmName ? (
+                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-purple-50 text-[#33077C] border border-purple-200 text-[11px] font-semibold">
+                            {pret.firmName}
+                          </span>
+                        ) : (
+                          <span className="text-xs text-slate-400">—</span>
+                        )}
+                      </td>
+                    )}
+
                     {/* 2. Original Purchase */}
                     <td className="py-4 px-5 border border-slate-200 whitespace-nowrap">
                       <span className="font-semibold text-slate-800">{pret.purchaseNo || '—'}</span>
@@ -1954,7 +2067,7 @@ export const PurchaseReturnView: React.FC = () => {
                             {pret.items[0]?.productName} ({pret.items[0]?.returnQuantity} qty)
                           </div>
                           {pret.items.length > 1 && (
-                            <span className="text-[#33077C] text-xs font-bold mt-0.5 block">
+                            <span className="text-primary-text text-xs font-bold mt-0.5 block">
                               +{pret.items.length - 1} more item(s)
                             </span>
                           )}
@@ -2158,25 +2271,26 @@ export const PurchaseReturnView: React.FC = () => {
           )}
 
         <form noValidate onSubmit={handleSubmitReturnForm} className="space-y-5 p-2 sm:p-4 animate-in fade-in duration-150">
-          {/* Top Fields: 5-column Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 pt-1">
-            {/* Return / Debit Note # */}
-            <div>
-              <FormLabel>Debit Note / Return #</FormLabel>
+          {/* Top Fields: Balanced 2-row 12-column Grid */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-4 pt-1 items-start">
+            {/* Row 1, Col 1: Return / Debit Note # */}
+            <div className="lg:col-span-3">
+              <FormLabel className="min-h-[20px] leading-5">Debit Note / Return #</FormLabel>
               <input
                 type="text"
                 value={editingReturn ? editingReturn.returnNo : computedPreviewNo}
                 readOnly
-                className="w-full h-11 px-4 bg-purple-50/70 border border-purple-200/90 rounded-xl text-xs sm:text-[13px] font-extrabold text-[#33077C] outline-none cursor-default"
+                className="w-full h-11 px-4 bg-purple-50/70 border border-purple-200/90 rounded-xl text-xs sm:text-[13px] font-extrabold text-primary-text outline-none cursor-default"
                 placeholder="Auto-generated on save"
               />
             </div>
 
-            {/* Return No (manual entry) */}
-            <div>
-              <FormLabel>Return No</FormLabel>
+            {/* Row 1, Col 2: Return No (manual entry) */}
+            <div className="lg:col-span-3">
+              <FormLabel className="min-h-[20px] leading-5">Return No</FormLabel>
               <ManualDocNumberInput
                 moduleKey="purchase_return"
+                firmId={multiFirmEnabled ? formFirmId : undefined}
                 value={purchaseReturnManualNo}
                 onChange={(val) => setPurchaseReturnManualNo(val)}
                 placeholder="Enter Return No"
@@ -2185,9 +2299,9 @@ export const PurchaseReturnView: React.FC = () => {
               />
             </div>
 
-            {/* Purchase Order Selection */}
-            <div>
-              <FormLabel required>Purchase Order</FormLabel>
+            {/* Row 1, Col 3: Purchase Order Selection */}
+            <div className="lg:col-span-3">
+              <FormLabel required className="min-h-[20px] leading-5">Purchase Order</FormLabel>
               <select
                 value={selectedPurchaseId}
                 onChange={(e) => handleSelectPurchase(e.target.value)}
@@ -2204,9 +2318,9 @@ export const PurchaseReturnView: React.FC = () => {
               <FormError message={retErr.errors.purchaseId} />
             </div>
 
-            {/* PO Reference (Manual if not selected) */}
-            <div>
-              <FormLabel>PO Reference #</FormLabel>
+            {/* Row 1, Col 4: PO Reference (Manual if not selected) */}
+            <div className="lg:col-span-3">
+              <FormLabel className="min-h-[20px] leading-5">PO Reference #</FormLabel>
               <input
                 type="text"
                 value={chosenPurchase ? chosenPurchase.purchaseNo : manualPurchaseNo}
@@ -2217,12 +2331,12 @@ export const PurchaseReturnView: React.FC = () => {
               />
             </div>
 
-            {/* Supplier Name */}
-            <div>
+            {/* Row 2, Col 1: Supplier Name */}
+            <div className="lg:col-span-4">
               {chosenPurchase ? (
                 <>
                   <div className="flex items-center justify-between gap-2 mb-1.5 min-h-[20px]">
-                    <FormLabel required className="mb-0 leading-5 whitespace-nowrap min-w-0 truncate">Supplier</FormLabel>
+                    <FormLabel required className="mb-0 leading-5 whitespace-nowrap shrink-0">Supplier</FormLabel>
                     <PartyBalanceBadge supplierId={chosenPurchase.supplierId} />
                   </div>
                   <input
@@ -2237,11 +2351,19 @@ export const PurchaseReturnView: React.FC = () => {
                   <SupplierSearchableSelect
                     label="Supplier"
                     required
+                    size="lg"
                     value={selectedSupplierId}
                     onChange={(val, sup) => {
                       retErr.clearError('supplierId');
                       setSelectedSupplierId(val);
                       setSelectedSupplierName(sup?.name || '');
+                      if (multiFirmEnabled && sup && !chosenPurchase?.firmId && firmSelectionSource === 'auto') {
+                        const supFirm = extractDocumentFirmFields(sup);
+                        if (supFirm.firmId) {
+                          setFormFirmId(supFirm.firmId);
+                          setFormFirmName(supFirm.firmName || '');
+                        }
+                      }
                     }}
                     allowNone
                     placeholder="Select or search supplier..."
@@ -2251,9 +2373,9 @@ export const PurchaseReturnView: React.FC = () => {
               <FormError message={retErr.errors.supplierId} />
             </div>
 
-            {/* Return Date */}
-            <div>
-              <FormLabel required>Return Date</FormLabel>
+            {/* Row 2, Col 2: Return Date */}
+            <div className="lg:col-span-4">
+              <FormLabel required className="min-h-[20px] leading-5">Return Date</FormLabel>
               <DateInput
                 value={returnDate}
                 onChange={(v) => ((e) => {
@@ -2264,29 +2386,45 @@ export const PurchaseReturnView: React.FC = () => {
               />
               <FormError message={retErr.errors.returnDate} />
             </div>
-          </div>
 
-          {/* Return Status */}
-          <div className="pt-1">
-            <FormLabel>Return Status</FormLabel>
-            <select
-              value={returnStatus}
-              onChange={(e) => setReturnStatus(e.target.value)}
-              className={FORM_SELECT_CLS}
-            >
-              <option value="Requested">Requested (Review Needed)</option>
-              <option value="Approved">Approved (Awaiting Dispatch)</option>
-              <option value="Dispatched">Dispatched to Vendor</option>
-              <option value="Completed">Completed (Debit Note Settled)</option>
-              <option value="Cancelled">Cancelled</option>
-            </select>
+            {multiFirmEnabled && (
+              <div className="lg:col-span-4">
+                <FirmSelectField
+                  label="Firm"
+                  value={formFirmId}
+                  firmName={formFirmName}
+                  autoSelectDefault={!editingReturn}
+                  onChange={(firmId, firm, meta) => {
+                    setFormFirmId(firmId);
+                    setFormFirmName(firm?.name || '');
+                    setFirmSelectionSource(meta?.source || (firmId ? 'user' : 'clear'));
+                  }}
+                />
+              </div>
+            )}
+
+            {/* Row 2, Col 3: Return Status */}
+            <div className="lg:col-span-4">
+              <FormLabel className="min-h-[20px] leading-5">Return Status</FormLabel>
+              <select
+                value={returnStatus}
+                onChange={(e) => setReturnStatus(e.target.value)}
+                className={FORM_SELECT_CLS}
+              >
+                <option value="Requested">Requested (Review Needed)</option>
+                <option value="Approved">Approved (Awaiting Dispatch)</option>
+                <option value="Dispatched">Dispatched to Vendor</option>
+                <option value="Completed">Completed (Debit Note Settled)</option>
+                <option value="Cancelled">Cancelled</option>
+              </select>
+            </div>
           </div>
 
           {/* Product Return Items Table */}
           <div className="border border-slate-200 rounded-2xl overflow-hidden shadow-2xs">
             <div className="p-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
               <span className="font-bold text-slate-800 tracking-wider text-xs uppercase flex items-center gap-1.5">
-                <PackageCheck className="w-4 h-4 text-[#33077C]" />
+                <PackageCheck className="w-4 h-4 text-primary-text" />
                 Return Line Items & Quantities
               </span>
             </div>
@@ -2348,7 +2486,7 @@ export const PurchaseReturnView: React.FC = () => {
                             });
                           }}
                           placeholder="Batch No"
-                          className="w-full h-8 px-2 text-center bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-purple-900 outline-none focus:border-[#4309A2] focus:bg-white"
+                          className="w-full h-8 px-2 text-center bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-purple-900 outline-none focus:border-primary focus:bg-white"
                         />
                       </td>
 
@@ -2389,7 +2527,7 @@ export const PurchaseReturnView: React.FC = () => {
                           placeholder="0"
                           onKeyDown={handleNonNegativeKeyDown}
                           onChange={(e) => handleReturnQtyChange(idx, Number(e.target.value))}
-                          className="w-full h-8 px-2 text-center bg-white border border-purple-300 rounded-lg text-xs font-bold text-[#33077C] outline-none focus:ring-2 focus:ring-purple-200"
+                          className="w-full h-8 px-2 text-center bg-white border border-purple-300 rounded-lg text-xs font-bold text-primary-text outline-none focus:ring-2 focus:ring-purple-200"
                         />
                         <FormError message={retErr.errors[`items.${idx}.quantity`]} />
                       </td>
@@ -2405,7 +2543,7 @@ export const PurchaseReturnView: React.FC = () => {
                           placeholder="0"
                           onKeyDown={handleNonNegativeKeyDown}
                           onChange={(e) => handleUnitPriceChange(idx, Number(e.target.value))}
-                          className="w-full h-8 px-2 text-right bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 outline-none focus:border-[#4309A2]"
+                          className="w-full h-8 px-2 text-right bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 outline-none focus:border-primary"
                         />
                         <FormError message={retErr.errors[`items.${idx}.price`]} />
                       </td>
@@ -2415,7 +2553,7 @@ export const PurchaseReturnView: React.FC = () => {
                         <select
                           value={it.reason}
                           onChange={(e) => handleReasonChange(idx, e.target.value)}
-                          className="w-full h-8 px-2 bg-white border border-slate-200 rounded-lg text-xs font-medium text-slate-800 outline-none focus:border-[#4309A2]"
+                          className="w-full h-8 px-2 bg-white border border-slate-200 rounded-lg text-xs font-medium text-slate-800 outline-none focus:border-primary"
                         >
                           <option value="Damaged">Damaged</option>
                           <option value="Defective">Defective</option>
@@ -2433,7 +2571,7 @@ export const PurchaseReturnView: React.FC = () => {
                           value={it.remarks || ''}
                           onChange={(e) => handleRemarksChange(idx, e.target.value)}
                           placeholder="Transit note..."
-                          className="w-full h-8 px-2 bg-white border border-slate-200 rounded-lg text-xs text-slate-700 outline-none focus:border-[#4309A2]"
+                          className="w-full h-8 px-2 bg-white border border-slate-200 rounded-lg text-xs text-slate-700 outline-none focus:border-primary"
                         />
                       </td>
 
@@ -2469,7 +2607,7 @@ export const PurchaseReturnView: React.FC = () => {
           {/* Total Summary Banner */}
           <div className="flex justify-between items-center p-4 bg-purple-50/70 rounded-2xl border border-purple-100 font-bold">
             <span className="text-slate-700 text-xs sm:text-sm">Total Debit Adjustment Amount:</span>
-            <span className="text-[#33077C] text-lg font-black tracking-tight">
+            <span className="text-primary-text text-lg font-black tracking-tight">
               ₹{totalCalculatedReturnAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
             </span>
           </div>
@@ -2506,7 +2644,7 @@ export const PurchaseReturnView: React.FC = () => {
             <button
               type="submit"
               disabled={isSubmittingForm}
-              className="h-10 px-6 rounded-xl bg-[#33077C] hover:bg-[#4309A2] disabled:opacity-50 text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2"
+              className="h-10 px-6 rounded-xl bg-primary hover:bg-primary disabled:opacity-50 text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2"
             >
               {isSubmittingForm ? (
                 <>
@@ -2559,7 +2697,7 @@ export const PurchaseReturnView: React.FC = () => {
                       ? 'bg-emerald-50 text-emerald-700 border border-emerald-300'
                       : selectedReturn.returnStatus === 'Approved'
                       ? 'bg-blue-50 text-blue-700 border border-blue-300'
-                      : 'bg-purple-50 text-[#33077C] border border-purple-200'
+                      : 'bg-purple-50 text-primary-text border border-purple-200'
                   }`}
                 >
                   <span className="w-1.5 h-1.5 rounded-full bg-current shrink-0" />
@@ -2624,7 +2762,7 @@ export const PurchaseReturnView: React.FC = () => {
             {/* Total value */}
             <div className="p-4 bg-purple-50/70 rounded-2xl border border-purple-100 flex justify-between items-center font-bold">
               <span className="text-slate-700">Total Debit Adjustment Value:</span>
-              <span className="text-[#33077C] text-lg font-black">
+              <span className="text-primary-text text-lg font-black">
                 ₹{(Number(selectedReturn.returnAmount) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
               </span>
             </div>
@@ -2641,7 +2779,7 @@ export const PurchaseReturnView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => handlePrintDebitNote(selectedReturn)}
-                className="h-10 px-5 rounded-lg bg-[#33077C] hover:bg-[#26055d] text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap"
+                className="h-10 px-5 rounded-lg bg-primary hover:bg-ink text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap"
               >
                 <Printer className="w-4 h-4" />
                 <span>Print Debit Note</span>
@@ -2650,7 +2788,7 @@ export const PurchaseReturnView: React.FC = () => {
                 type="button"
                 disabled={isDownloadingReturn}
                 onClick={() => handleDownloadPurchaseReturn(selectedReturn)}
-                className="h-10 px-5 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50 whitespace-nowrap"
+                className="h-10 px-5 rounded-lg bg-status-orange hover:bg-status-orange text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50 whitespace-nowrap"
               >
                 {isDownloadingReturn ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
                 <span>{isDownloadingReturn ? 'Generating...' : 'Download Debit Note'}</span>

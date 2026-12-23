@@ -45,6 +45,11 @@ export interface ApiSupplier {
   cityName?: string | null;
   status: 'Active' | 'Inactive' | 'Blocked' | string;
   notes?: string | null;
+  firmId?: string | null;
+  firm_id?: string | null;
+  firmName?: string | null;
+  firm_name?: string | null;
+  firm?: Record<string, any> | null;
   totalPurchase?: number;
   paid?: number;
   payable?: number;
@@ -66,6 +71,9 @@ export interface SupplierFilterParams {
   organization_id?: string;
   sub_organization_id?: string;
   branch_id?: string;
+  firmId?: string;
+  firm_id?: string;
+  includeShared?: boolean | string;
   sortOrder?: 'asc' | 'desc';
 }
 
@@ -135,6 +143,7 @@ export interface CreateSupplierPayload {
   bankAccountNumber?: string;
   ifsc?: string;
   status?: string;
+  firmId?: string | null;
 }
 
 export interface UpdateSupplierPayload {
@@ -159,4 +168,5 @@ export interface UpdateSupplierPayload {
   bankAccountNumber?: string;
   ifsc?: string;
   status?: string;
+  firmId?: string | null;
 }

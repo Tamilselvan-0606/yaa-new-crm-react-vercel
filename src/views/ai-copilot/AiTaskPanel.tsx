@@ -7,7 +7,7 @@ import { toolLabel } from './AiAgentPanel';
 export const isTaskFinished = (status: AiTaskStatus) => status === 'completed' || status === 'failed' || status === 'cancelled' || status === 'expired';
 
 const STATUS_CHIP: Record<AiTaskStatus, { label: string; cls: string }> = {
-  running: { label: 'Working', cls: 'bg-violet-100 text-[#5B21B6]' },
+  running: { label: 'Working', cls: 'bg-violet-100 text-primary-text' },
   waiting_approval: { label: 'Needs your approval', cls: 'bg-amber-100 text-amber-800' },
   waiting_input: { label: 'Needs your answer', cls: 'bg-amber-100 text-amber-800' },
   paused: { label: 'Ready to continue', cls: 'bg-sky-100 text-sky-800' },
@@ -20,7 +20,7 @@ export const taskStatusLabel = (s: AiTaskStatus) => STATUS_CHIP[s]?.label ?? s;
 
 const STEP_ICON: Record<AiTaskStepStatus, { icon: LucideIcon; cls: string; label: string }> = {
   pending: { icon: Circle, cls: 'text-slate-300', label: 'Pending' },
-  running: { icon: Loader2, cls: 'text-[#6D28D9] animate-spin', label: 'Running' },
+  running: { icon: Loader2, cls: 'text-primary-text animate-spin', label: 'Running' },
   awaiting_approval: { icon: ShieldCheck, cls: 'text-amber-500', label: 'Waiting for your confirmation' },
   waiting_input: { icon: HelpCircle, cls: 'text-amber-500', label: 'Waiting for your answer' },
   done: { icon: CheckCircle2, cls: 'text-emerald-500', label: 'Done' },
@@ -66,10 +66,10 @@ export function TaskPanel({ task, busy, onResume, onCancel, onDismiss }: {
     <div className="rounded-[18px] border border-violet-200 bg-white p-4 shadow-sm">
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-start gap-2.5 min-w-0">
-          <span className="w-8 h-8 shrink-0 rounded-lg bg-violet-100 text-[#5B21B6] flex items-center justify-center"><ListChecks className="w-4 h-4" /></span>
+          <span className="w-8 h-8 shrink-0 rounded-lg bg-violet-100 text-primary-text flex items-center justify-center"><ListChecks className="w-4 h-4" /></span>
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-[11px] font-bold uppercase tracking-wide text-[#5B21B6]">Task</span>
+              <span className="text-[11px] font-bold uppercase tracking-wide text-primary-text">Task</span>
               <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${chip.cls}`}>{chip.label}</span>
               {task.steps.length > 0 && <span className="text-[10px] text-slate-400 tabular-nums">{done}/{task.steps.length} steps</span>}
             </div>
@@ -113,7 +113,7 @@ export function TaskPanel({ task, busy, onResume, onCancel, onDismiss }: {
             )}
             {canResume && (
               <button type="button" disabled={busy} onClick={() => onResume(task.id)}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-[#33077C] to-[#7C3AED] px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:brightness-110 disabled:opacity-60 disabled:pointer-events-none">
+                className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-primary to-primary px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:brightness-110 disabled:opacity-60 disabled:pointer-events-none">
                 {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5" />} Resume
               </button>
             )}

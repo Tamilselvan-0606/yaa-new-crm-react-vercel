@@ -24,7 +24,7 @@ interface RecordPaymentModalProps {
 }
 
 const inputClass =
-  "w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 rounded-[4px] text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10 transition-all";
+  "w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 rounded-[4px] text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all";
 const labelClass = "text-xs sm:text-[13px] font-semibold text-slate-700 block mb-2.5";
 
 export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
@@ -429,7 +429,7 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
                 )}
               </div>
               {/* Upload button */}
-              <span className="flex-1 h-11 px-4 bg-white hover:bg-slate-50 text-[#33077C] border border-slate-200 hover:border-slate-300 rounded-[4px] text-xs sm:text-[13px] font-semibold flex items-center gap-2 transition-all">
+              <span className="flex-1 h-11 px-4 bg-white hover:bg-slate-50 text-primary-text border border-slate-200 hover:border-slate-300 rounded-[4px] text-xs sm:text-[13px] font-semibold flex items-center gap-2 transition-all">
                 <Upload className="w-4 h-4 shrink-0" />
                 <span className="truncate">
                   {attachments.length === 0 ? 'Upload Files' : `${attachments.length} file(s) selected`}
@@ -499,7 +499,7 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
                     }}
                     className={`h-10 px-4 rounded-[4px] text-xs sm:text-[13px] font-semibold transition-all cursor-pointer flex items-center gap-2 ${
                       isSelected
-                        ? 'bg-[#33077C] text-white shadow-xs'
+                        ? 'bg-primary text-white shadow-xs'
                         : 'bg-white text-slate-700 border border-slate-200 hover:border-slate-300 hover:bg-slate-50/50'
                     }`}
                   >
@@ -523,7 +523,7 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
                     </label>
                     {gstTdsAmount > 0 && (
                       <span className="text-xs font-bold text-emerald-600">
-                        = ₹{gstTdsAmount.toFixed(2)}
+                        = ₹{gstTdsAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </span>
                     )}
                   </div>
@@ -550,7 +550,7 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
                     </label>
                     {itTdsAmount > 0 && (
                       <span className="text-xs font-bold text-emerald-600">
-                        = ₹{itTdsAmount.toFixed(2)}
+                        = ₹{itTdsAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </span>
                     )}
                   </div>
@@ -577,12 +577,12 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
               <span className="text-xs font-semibold text-slate-700">Net Settlement Received:</span>
               {(Number(tdsDeduction || 0) > 0 || Number(bankDeductions || 0) > 0) && (
                 <span className="text-[11px] text-slate-400 font-medium hidden sm:inline">
-                  (₹{Number(amountPaid || 0).toFixed(2)} - ₹{(Number(tdsDeduction || 0) + Number(bankDeductions || 0)).toFixed(2)} deductions)
+                  (₹{Number(amountPaid || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} - ₹{(Number(tdsDeduction || 0) + Number(bankDeductions || 0)).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} deductions)
                 </span>
               )}
             </div>
             <span className="text-base font-extrabold text-[#33077C] font-sans">
-              ₹{netReceived.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              ₹{netReceived.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </span>
           </div>
         </div>
@@ -593,7 +593,7 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
           <textarea
             rows={2}
             {...register('notes')}
-            className="w-full p-3 bg-white border border-slate-200 hover:border-slate-300 rounded-[4px] text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10 transition-all shadow-2xs"
+            className="w-full p-3 bg-white border border-slate-200 hover:border-slate-300 rounded-[4px] text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all shadow-2xs"
           />
           <FormError message={errors.notes?.message} />
         </div>
@@ -611,7 +611,7 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
 
           <button
             type="submit"
-            className="w-full sm:w-auto h-11 px-6 bg-[#33077C] hover:bg-[#4309A2] text-white font-bold rounded-[4px] text-sm transition-all shadow-md shadow-[#33077C]/20 hover:shadow-lg hover:shadow-[#33077C]/30 cursor-pointer flex items-center justify-center gap-2 hover:scale-[1.02] active:scale-[0.98]"
+            className="w-full sm:w-auto h-11 px-6 bg-primary hover:bg-primary text-white font-bold rounded-[4px] text-sm transition-all shadow-md shadow-primary/20 hover:shadow-lg hover:shadow-primary/30 cursor-pointer flex items-center justify-center gap-2 hover:scale-[1.02] active:scale-[0.98]"
           >
             <CheckCircle2 className="w-4 h-4" />
             <span>

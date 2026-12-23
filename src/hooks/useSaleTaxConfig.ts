@@ -2,7 +2,6 @@ import { useMemo } from 'react';
 import {
   DEFAULT_GST_COMPLIANCE,
   normalizeTaxSettingsData,
-  useGetTaxRatesQuery,
   useGetTaxSettingsQuery,
   type NormalizedSaleTaxSettings,
 } from '../api/platform/taxSettingsApi';
@@ -16,34 +15,21 @@ export interface SaleTaxConfigResult extends NormalizedSaleTaxSettings {
 }
 
 /**
- * Reactive Sale Management hook backed by General Settings Tax APIs:
- * - `GET /settings/taxes` (compliance switches + fallback slabs)
- * - `GET /settings/tax-rates` (active configured GST slabs)
+ * Reactive Sale Management hook backed by cached `GET /settings/taxes`
+ * (`compliance` toggles + configured `taxRates`, invalidated automatically via `TaxSetting` tag).
  */
 export function useSaleTaxConfig(): SaleTaxConfigResult {
   const {
     data: taxSettingsRes,
-    isLoading: isLoadingSettings,
-    isError: isErrorSettings,
+    isLoading,
+    isError,
   } = useGetTaxSettingsQuery();
-  const {
-    data: taxRatesRes,
-    isLoading: isLoadingRates,
-    isError: isErrorRates,
-  } = useGetTaxRatesQuery();
 
   return useMemo(() => {
     const rawSettings = taxSettingsRes?.data;
-    const rawRates = Array.isArray(taxRatesRes?.data)
-      ? taxRatesRes.data
-      : undefined;
+    const isLoaded = Boolean(rawSettings || isError);
 
-    const isLoading = isLoadingSettings || isLoadingRates;
-    const isLoaded = Boolean(
-      rawSettings || rawRates !== undefined || (isErrorSettings && isErrorRates),
-    );
-
-    if (!rawSettings && rawRates === undefined) {
+    if (!rawSettings) {
       return {
         compliance: DEFAULT_GST_COMPLIANCE,
         enableGst: DEFAULT_GST_COMPLIANCE.enableGst,
@@ -57,7 +43,7 @@ export function useSaleTaxConfig(): SaleTaxConfigResult {
       };
     }
 
-    const normalized = normalizeTaxSettingsData(rawSettings, rawRates);
+    const normalized = normalizeTaxSettingsData(rawSettings);
     return {
       ...normalized,
       enableGst: normalized.compliance.enableGst,
@@ -66,12 +52,5 @@ export function useSaleTaxConfig(): SaleTaxConfigResult {
       isLoading,
       isLoaded,
     };
-  }, [
-    taxSettingsRes,
-    taxRatesRes,
-    isLoadingSettings,
-    isLoadingRates,
-    isErrorSettings,
-    isErrorRates,
-  ]);
+  }, [taxSettingsRes, isLoading, isError]);
 }

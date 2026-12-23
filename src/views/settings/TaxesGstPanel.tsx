@@ -14,6 +14,7 @@ import { SettingsInfoPopover } from "../../components/common/SettingsInfoPopover
 import { DeleteConfirmationModal } from "../../components/common/DeleteConfirmationModal";
 import { SETTINGS_INFO } from "./settingsInfoData";
 import { getApiErrorMessage } from "../../utils/formValidation";
+import { Dialog } from '../../ui/dialog';
 
 export const TaxesGstPanel: React.FC = () => {
   const { isAdmin, isSuperAdmin, showToast } = useAuth();
@@ -113,7 +114,7 @@ export const TaxesGstPanel: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-3">
         <div>
           <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-            <Percent className="w-5 h-5 text-[#33077C]" />
+            <Percent className="w-5 h-5 text-primary-text" />
             Taxes & GST Configuration
           </h3>
           <p className="text-xs text-slate-500 mt-0.5">
@@ -125,7 +126,7 @@ export const TaxesGstPanel: React.FC = () => {
           type="button"
           disabled={isSavingTaxSettings}
           onClick={() => void handleSaveTaxSettings()}
-          className="h-9 sm:h-10 px-4 sm:px-5 bg-[#33077C] hover:bg-[#432eb5] text-white text-xs sm:text-[13px] font-bold rounded-xl shadow-md hover:shadow-lg transition-all active:scale-[0.98] inline-flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 self-start sm:self-auto disabled:opacity-50"
+          className="h-9 sm:h-10 px-4 sm:px-5 bg-primary hover:bg-primary text-white text-xs sm:text-[13px] font-bold rounded-xl shadow-md hover:shadow-lg transition-all active:scale-[0.98] inline-flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 self-start sm:self-auto disabled:opacity-50"
         >
           {isSavingTaxSettings ? (
             <Loader2 className="w-4 h-4 animate-spin" />
@@ -173,7 +174,7 @@ export const TaxesGstPanel: React.FC = () => {
                   type="checkbox"
                   checked={item.checked}
                   onChange={(e) => item.onChange(e.target.checked)}
-                  className="w-4 h-4 rounded border-slate-300 text-[#33077C] focus:ring-[#33077C] accent-[#33077C] cursor-pointer"
+                  className="w-4 h-4 rounded border-slate-300 text-primary-text focus:ring-primary accent-primary cursor-pointer"
                 />
                 <span className="text-xs sm:text-[13px] font-medium text-slate-700 flex items-center gap-1.5">
                   {item.label}
@@ -185,7 +186,7 @@ export const TaxesGstPanel: React.FC = () => {
             <div className="pt-2">
               <button
                 type="button"
-                className="text-xs sm:text-[13px] font-semibold text-[#33077C] hover:underline flex items-center gap-1 cursor-pointer"
+                className="text-xs sm:text-[13px] font-semibold text-primary-text hover:underline flex items-center gap-1 cursor-pointer"
               >
                 Tax List &gt;
               </button>
@@ -206,7 +207,7 @@ export const TaxesGstPanel: React.FC = () => {
                 setNewTaxRateValue("");
                 setIsTaxRateModalOpen(true);
               }}
-              className="w-6 h-6 rounded-full bg-[#33077C]/10 text-[#33077C] hover:bg-[#33077C] hover:text-white transition-all flex items-center justify-center cursor-pointer shadow-2xs"
+              className="w-6 h-6 rounded-full bg-primary/10 text-primary-text hover:bg-primary hover:text-white transition-all flex items-center justify-center cursor-pointer shadow-2xs"
               title="Add Tax Rate"
             >
               <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
@@ -216,7 +217,7 @@ export const TaxesGstPanel: React.FC = () => {
           <div className="space-y-1 max-h-[680px] overflow-y-auto pr-1 custom-scrollbar divide-y divide-slate-100">
             {isFetchingTaxRates && taxRates.length === 0 ? (
               <div className="py-6 flex items-center justify-center gap-2 text-xs text-slate-400">
-                <Loader2 className="w-4 h-4 animate-spin text-[#33077C]" />
+                <Loader2 className="w-4 h-4 animate-spin text-primary-text" />
                 <span>Loading tax rates...</span>
               </div>
             ) : taxRates.length === 0 ? (
@@ -229,12 +230,30 @@ export const TaxesGstPanel: React.FC = () => {
                   key={tr.id}
                   className="py-2.5 flex items-center justify-between gap-2 hover:bg-slate-50/60 px-2 rounded-lg transition-colors group"
                 >
-                  <span className="text-xs sm:text-[13px] font-medium text-slate-700">
-                    {tr.name}
-                  </span>
-                  <div className="flex items-center gap-3">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-xs sm:text-[13px] font-medium text-slate-700">
+                        {tr.name}
+                      </span>
+                      {tr.isDefault && (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-purple-50 text-[#33077C] font-semibold border border-purple-200/70">
+                          Default
+                        </span>
+                      )}
+                    </div>
+                    {(tr.label ||
+                      typeof tr.igst === "number" ||
+                      typeof tr.cgst === "number" ||
+                      typeof tr.sgst === "number") && (
+                      <p className="text-[11px] text-slate-400 font-mono truncate mt-0.5">
+                        {tr.label ||
+                          `IGST@${tr.igst ?? tr.rate}%, CGST@${tr.cgst ?? tr.rate / 2}%, SGST@${tr.sgst ?? tr.rate / 2}%`}
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-3 shrink-0">
                     <span className="text-xs font-semibold text-slate-900 min-w-8 text-right">
-                      {tr.rate}
+                      {tr.rate}%
                     </span>
                     <div className="flex items-center gap-1 opacity-70 group-hover:opacity-100 transition-opacity">
                       <button
@@ -271,7 +290,7 @@ export const TaxesGstPanel: React.FC = () => {
                             }
                           }
                         }}
-                        className="p-1 text-slate-400 hover:text-[#33077C] cursor-pointer rounded"
+                        className="p-1 text-slate-400 hover:text-primary-text cursor-pointer rounded"
                         title="Edit rate"
                       >
                         <Edit2 className="w-3.5 h-3.5" />
@@ -301,7 +320,7 @@ export const TaxesGstPanel: React.FC = () => {
 
       {/* Add Tax Rate Modal */}
       {isTaxRateModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 animate-in fade-in duration-150">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-overlay backdrop-blur-xs p-4 animate-in fade-in duration-150">
           <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-sm w-full p-5 space-y-4">
             <div className="flex items-center justify-between pb-2 border-b border-slate-100">
               <h4 className="text-sm font-bold text-slate-900">
@@ -325,7 +344,7 @@ export const TaxesGstPanel: React.FC = () => {
                   placeholder="e.g. IGST@18%"
                   value={newTaxRateName}
                   onChange={(e) => setNewTaxRateName(e.target.value)}
-                  className="w-full h-10 px-3 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 outline-none focus:border-[#4309A2]"
+                  className="w-full h-10 px-3 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 outline-none focus:border-primary"
                 />
               </div>
               <div>
@@ -338,7 +357,7 @@ export const TaxesGstPanel: React.FC = () => {
                   placeholder="e.g. 18"
                   value={newTaxRateValue}
                   onChange={(e) => setNewTaxRateValue(e.target.value)}
-                  className="w-full h-10 px-3 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 outline-none focus:border-[#4309A2]"
+                  className="w-full h-10 px-3 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 outline-none focus:border-primary"
                 />
               </div>
             </div>
@@ -374,7 +393,7 @@ export const TaxesGstPanel: React.FC = () => {
                     );
                   }
                 }}
-                className="px-4 py-1.5 rounded-lg bg-[#33077C] text-white text-xs font-bold hover:bg-[#432eb5] inline-flex items-center gap-1.5 disabled:opacity-50"
+                className="px-4 py-1.5 rounded-lg bg-primary text-white text-xs font-bold hover:bg-primary inline-flex items-center gap-1.5 disabled:opacity-50"
               >
                 {isCreatingTaxRate && (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />

@@ -4,11 +4,12 @@ import { toast } from './toast';
 import { BusinessPDFDocument } from '../components/common/pdf/BusinessPDFDocument';
 import { TableReportPDF } from '../components/common/pdf/TableReportPDF';
 import { PaymentReceiptPDF, PaymentReceiptOptions } from '../components/common/pdf/PaymentReceiptPDF';
+import { renderPdfBlob, fetchLogoDataUri } from '../components/common/pdf/pdfLogo';
 import { fetchOrganizationDocumentProfile } from '../hooks/useCompanyDocumentProfile';
 import { displayUnit } from './unitDisplay';
 
 /**
- * Universal Printing & PDF Export Utility for YAA CRM
+ * Universal Printing & PDF Export Utility for YAA ERP
  * Provides dedicated printing and PDF downloading functions for Tables, Ledgers, Reports, and Document Receipts.
  */
 
@@ -167,7 +168,7 @@ export function printTableReport(rawOptions: PrintTableOptions): void {
       <head>
         <title>${title}</title>
         <meta charset="utf-8" />
-        <style>
+        <style>@import url('https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap');
           @page {
             size: ${orientation};
             margin: 12mm 10mm;
@@ -180,8 +181,8 @@ export function printTableReport(rawOptions: PrintTableOptions): void {
             print-color-adjust: exact !important;
           }
           body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-            color: #1e293b;
+            font-family: 'Archivo', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+            color: #14242D;
             background: #ffffff;
             font-size: 11px;
             line-height: 1.4;
@@ -191,19 +192,19 @@ export function printTableReport(rawOptions: PrintTableOptions): void {
             display: flex;
             justify-content: space-between;
             align-items: flex-start;
-            border-bottom: 2.5px solid #33077C;
+            border-bottom: 2.5px solid #153A4C;
             padding-bottom: 12px;
             margin-bottom: 14px;
           }
           .brand-title {
             font-size: 18px;
             font-weight: 900;
-            color: #33077C;
+            color: #153A4C;
             letter-spacing: -0.3px;
           }
           .brand-sub {
             font-size: 10px;
-            color: #64748b;
+            color: #666666;
             margin-top: 2px;
           }
           .doc-info {
@@ -212,13 +213,13 @@ export function printTableReport(rawOptions: PrintTableOptions): void {
           .doc-name {
             font-size: 16px;
             font-weight: 800;
-            color: #0f172a;
+            color: #14242D;
             text-transform: uppercase;
             letter-spacing: 0.5px;
           }
           .doc-meta {
             font-size: 10px;
-            color: #64748b;
+            color: #666666;
             margin-top: 2px;
           }
           .metrics-grid {
@@ -228,22 +229,22 @@ export function printTableReport(rawOptions: PrintTableOptions): void {
             margin-bottom: 14px;
           }
           .metric-card {
-            background: #f8fafc;
-            border: 1px solid #e2e8f0;
-            border-radius: 8px;
+            background: #FAFAFA;
+            border: 1px solid #DDDDDD;
+            border-radius: 6px;
             padding: 8px 12px;
           }
           .metric-label {
             font-size: 9px;
             text-transform: uppercase;
             font-weight: 700;
-            color: #64748b;
+            color: #666666;
             letter-spacing: 0.5px;
           }
           .metric-val {
             font-size: 13px;
             font-weight: 800;
-            color: #33077C;
+            color: #153A4C;
             margin-top: 2px;
           }
           table {
@@ -253,39 +254,39 @@ export function printTableReport(rawOptions: PrintTableOptions): void {
             margin-bottom: 16px;
           }
           th {
-            background-color: #33077C !important;
+            background-color: #153A4C !important;
             color: #ffffff !important;
             font-weight: 700;
             font-size: 10px;
             text-transform: uppercase;
             letter-spacing: 0.5px;
             padding: 8px 10px;
-            border: 1px solid #33077C;
+            border: 1px solid #153A4C;
           }
           td {
             padding: 6.5px 10px;
-            border: 1px solid #e2e8f0;
-            color: #334155;
+            border: 1px solid #DDDDDD;
+            color: #494949;
           }
           tr:nth-child(even) td {
-            background-color: #f8fafc;
+            background-color: #FAFAFA;
           }
           .summary-row td {
-            background-color: #ede9fe !important;
-            color: #33077C !important;
+            background-color: #E9EFF2 !important;
+            color: #153A4C !important;
             font-weight: 800 !important;
             font-size: 11px;
-            border-top: 2px solid #33077C;
+            border-top: 2px solid #153A4C;
           }
           .footer-section {
             margin-top: 20px;
             padding-top: 10px;
-            border-top: 1px solid #e2e8f0;
+            border-top: 1px solid #DDDDDD;
             display: flex;
             justify-content: space-between;
             align-items: center;
             font-size: 9.5px;
-            color: #94a3b8;
+            color: #666666;
           }
           .signature-box {
             margin-top: 24px;
@@ -294,12 +295,12 @@ export function printTableReport(rawOptions: PrintTableOptions): void {
           }
           .signature-line {
             width: 180px;
-            border-top: 1px solid #0f172a;
+            border-top: 1px solid #14242D;
             text-align: center;
             padding-top: 4px;
             font-size: 10px;
             font-weight: 700;
-            color: #334155;
+            color: #494949;
           }
         </style>
       </head>
@@ -361,18 +362,26 @@ export function printHtmlElement(elementId: string, title?: string): void {
     return;
   }
 
+  // The copied markup is styled with the app's Tailwind classes and design tokens, so bring the
+  // app's stylesheets along. Paper is always printed in the light theme.
+  const appStyles = Array.from(document.querySelectorAll('style, link[rel="stylesheet"]'))
+    .map((node) => node.outerHTML)
+    .join('\n');
+
   const html = `
     <!DOCTYPE html>
-    <html>
+    <html data-theme="light">
       <head>
         <title>${title || 'Print Receipt / Document'}</title>
         <meta charset="utf-8" />
-        <style>
+        <base href="${document.baseURI}" />
+        ${appStyles}
+        <style>@import url('https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap');
           * { box-sizing: border-box; margin: 0; padding: 0; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-          body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; padding: 24px; color: #0f172a; background: #fff; font-size: 12px; }
+          body { font-family: 'Archivo', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; padding: 24px; color: #14242D; background: #fff; font-size: 12px; }
           table { width: 100%; border-collapse: collapse; }
-          th { background: #33077C; color: #fff; padding: 8px 10px; font-weight: 700; text-align: left; }
-          td { padding: 8px 10px; border-bottom: 1px solid #e2e8f0; }
+          th { background: #153A4C; color: #fff; padding: 8px 10px; font-weight: 700; text-align: left; }
+          td { padding: 8px 10px; border-bottom: 1px solid #DDDDDD; }
         </style>
       </head>
       <body>
@@ -591,6 +600,9 @@ export interface DocumentPrintOptions {
   companyGstin?: string;
   companyPhone?: string;
   companyEmail?: string;
+  companyLogo?: string;
+  /** Firm signature image shown above the primary signatory line. */
+  companySignature?: string;
 
   // Party Details
   partyTitle?: string; // "Billed To" or "Supplier / Vendor" or "Paid To" or "Payee"
@@ -684,6 +696,7 @@ export async function withCompanyProfile(rawOptions: DocumentPrintOptions): Prom
       companyGstin: options.companyGstin || p.companyGstin,
       companyPhone: options.companyPhone || p.companyPhone,
       companyEmail: options.companyEmail || p.companyEmail,
+      companyLogo: options.companyLogo || p.logo,
     };
   } catch {
     return {
@@ -716,6 +729,8 @@ export async function printBusinessDocument(rawOptions: DocumentPrintOptions): P
     companyGstin = '',
     companyPhone = '',
     companyEmail = '',
+    companyLogo = '',
+    companySignature = '',
     partyTitle = 'Billed To',
     partyName,
     partyCompany,
@@ -747,12 +762,12 @@ export async function printBusinessDocument(rawOptions: DocumentPrintOptions): P
 
   // Status color styles
   const statusBgMap = {
-    emerald: 'background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0;',
-    amber: 'background: #fffbeb; color: #b45309; border: 1px solid #fde68a;',
-    purple: 'background: #f5f3ff; color: #5b21b6; border: 1px solid #ddd6fe;',
-    blue: 'background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe;',
-    rose: 'background: #fff1f2; color: #be123c; border: 1px solid #fecdd3;',
-    slate: 'background: #f8fafc; color: #334155; border: 1px solid #e2e8f0;',
+    emerald: 'background: #E1F0E5; color: #116A33; border: 1px solid #E1F0E5;',
+    amber: 'background: #F7EDD8; color: #8A5100; border: 1px solid #F7EDD8;',
+    purple: 'background: #E9EFF2; color: #153A4C; border: 1px solid #DCE6EA;',
+    blue: 'background: #E2E9FA; color: #1D4ED8; border: 1px solid #E2E9FA;',
+    rose: 'background: #F9E3E3; color: #C0262D; border: 1px solid #F9E3E3;',
+    slate: 'background: #FAFAFA; color: #494949; border: 1px solid #DDDDDD;',
   };
 
   // Build Tax Rows
@@ -761,16 +776,16 @@ export async function printBusinessDocument(rawOptions: DocumentPrintOptions): P
     if (tax.withGst === false || (tax.taxAmount !== undefined && tax.taxAmount === 0)) {
       taxRowsHtml = `
         <tr>
-          <td style="padding: 4px 0; color: #64748b; font-size: 11.5px;">Tax (GST Exempt):</td>
-          <td style="padding: 4px 0; text-align: right; font-weight: 600; color: #1e293b; font-size: 11.5px;">₹0.00</td>
+          <td style="padding: 4px 0; color: #666666; font-size: 11.5px;">Tax (GST Exempt):</td>
+          <td style="padding: 4px 0; text-align: right; font-weight: 600; color: #14242D; font-size: 11.5px;">₹0.00</td>
         </tr>
       `;
     } else if (tax.gstType === 'inter_state') {
       const igstVal = tax.igst !== undefined ? tax.igst : tax.taxAmount || 0;
       taxRowsHtml = `
         <tr>
-          <td style="padding: 4px 0; color: #64748b; font-size: 11.5px;">IGST (100%):</td>
-          <td style="padding: 4px 0; text-align: right; font-weight: 600; color: #1e293b; font-size: 11.5px;">+₹${igstVal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+          <td style="padding: 4px 0; color: #666666; font-size: 11.5px;">IGST (100%):</td>
+          <td style="padding: 4px 0; text-align: right; font-weight: 600; color: #14242D; font-size: 11.5px;">+₹${igstVal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
         </tr>
       `;
     } else {
@@ -779,12 +794,12 @@ export async function printBusinessDocument(rawOptions: DocumentPrintOptions): P
       const sgstVal = tax.sgst !== undefined ? tax.sgst : totalTax / 2;
       taxRowsHtml = `
         <tr>
-          <td style="padding: 4px 0; color: #64748b; font-size: 11.5px;">CGST (50%):</td>
-          <td style="padding: 4px 0; text-align: right; font-weight: 600; color: #1e293b; font-size: 11.5px;">+₹${cgstVal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+          <td style="padding: 4px 0; color: #666666; font-size: 11.5px;">CGST (50%):</td>
+          <td style="padding: 4px 0; text-align: right; font-weight: 600; color: #14242D; font-size: 11.5px;">+₹${cgstVal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
         </tr>
         <tr>
-          <td style="padding: 4px 0; color: #64748b; font-size: 11.5px;">SGST (50%):</td>
-          <td style="padding: 4px 0; text-align: right; font-weight: 600; color: #1e293b; font-size: 11.5px;">+₹${sgstVal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+          <td style="padding: 4px 0; color: #666666; font-size: 11.5px;">SGST (50%):</td>
+          <td style="padding: 4px 0; text-align: right; font-weight: 600; color: #14242D; font-size: 11.5px;">+₹${sgstVal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
         </tr>
       `;
     }
@@ -826,37 +841,37 @@ export async function printBusinessDocument(rawOptions: DocumentPrintOptions): P
   // Build items rows
   const itemsHtml = items.length > 0 ? items.map((it, idx) => `
     <tr>
-      <td style="padding: 8px 10px; border-bottom: 1px solid #e2e8f0; font-size: 11.5px; text-align: center; color: #64748b;">${idx + 1}</td>
-      <td style="padding: 8px 10px; border-bottom: 1px solid #e2e8f0; font-size: 11.5px; font-weight: 600; color: #0f172a;">
-        ${it.name}${it.isWholesaleApplied ? ' <span style="display:inline-block;padding:1px 6px;border-radius:9999px;background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;font-size:9px;font-weight:700;vertical-align:middle;margin-left:4px;">Wholesale</span>' : ''}
-        ${it.sku ? `<div style="font-size: 10px; color: #64748b; font-weight: normal; margin-top: 1px;">SKU: ${it.sku}</div>` : ''}
-        ${it.remarks ? `<div style="font-size: 10px; color: #0284c7; margin-top: 1px;">${it.remarks}</div>` : ''}
+      <td style="padding: 8px 10px; border-bottom: 1px solid #DDDDDD; font-size: 11.5px; text-align: center; color: #666666;">${idx + 1}</td>
+      <td style="padding: 8px 10px; border-bottom: 1px solid #DDDDDD; font-size: 11.5px; font-weight: 600; color: #14242D;">
+        ${it.name}${it.isWholesaleApplied ? ' <span style="display:inline-block;padding:1px 6px;border-radius:9999px;background:#E1F0E5;color:#116A33;border:1px solid #E1F0E5;font-size:9px;font-weight:700;vertical-align:middle;margin-left:4px;">Wholesale</span>' : ''}
+        ${it.sku ? `<div style="font-size: 10px; color: #666666; font-weight: normal; margin-top: 1px;">SKU: ${it.sku}</div>` : ''}
+        ${it.remarks ? `<div style="font-size: 10px; color: #1D4ED8; margin-top: 1px;">${it.remarks}</div>` : ''}
       </td>
-      ${hasBatchColumn ? `<td style="padding: 8px 10px; border-bottom: 1px solid #e2e8f0; font-size: 11px; text-align: center; color: #33077C; font-family: monospace; font-weight: 700;">${it.batch || '—'}</td>` : ''}
-      <td style="padding: 8px 10px; border-bottom: 1px solid #e2e8f0; font-size: 11.5px; text-align: center; font-weight: 700; color: #0f172a;">
-        ${it.quantity ?? 1} ${displayUnit(it.unit) ? `<span style="font-size: 10px; font-weight: normal; color: #64748b;">${displayUnit(it.unit)}</span>` : ''}
+      ${hasBatchColumn ? `<td style="padding: 8px 10px; border-bottom: 1px solid #DDDDDD; font-size: 11px; text-align: center; color: #153A4C; font-family: monospace; font-weight: 700;">${it.batch || '—'}</td>` : ''}
+      <td style="padding: 8px 10px; border-bottom: 1px solid #DDDDDD; font-size: 11.5px; text-align: center; font-weight: 700; color: #14242D;">
+        ${it.quantity ?? 1} ${displayUnit(it.unit) ? `<span style="font-size: 10px; font-weight: normal; color: #666666;">${displayUnit(it.unit)}</span>` : ''}
       </td>
-      ${it.unitPrice !== undefined ? `<td style="padding: 8px 10px; border-bottom: 1px solid #e2e8f0; font-size: 11.5px; text-align: right; color: #0f172a;">₹${Number(it.unitPrice).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>` : ''}
-      ${showDiscountColumn ? `<td style="padding: 8px 10px; border-bottom: 1px solid #e2e8f0; font-size: 11px; text-align: right; color: #0f172a; white-space: nowrap;">${formatDocumentDiscountCell(it, '₹')}</td>` : ''}
-      ${showTaxColumn ? `<td style="padding: 8px 10px; border-bottom: 1px solid #e2e8f0; font-size: 11px; text-align: right; color: #0f172a; white-space: nowrap;">${formatDocumentTaxCell(it, isGstActive, '₹')}</td>` : ''}
-      <td style="padding: 8px 10px; border-bottom: 1px solid #e2e8f0; font-size: 11.5px; text-align: right; font-weight: 700; color: #0f172a;">
+      ${it.unitPrice !== undefined ? `<td style="padding: 8px 10px; border-bottom: 1px solid #DDDDDD; font-size: 11.5px; text-align: right; color: #14242D;">₹${Number(it.unitPrice).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>` : ''}
+      ${showDiscountColumn ? `<td style="padding: 8px 10px; border-bottom: 1px solid #DDDDDD; font-size: 11px; text-align: right; color: #14242D; white-space: nowrap;">${formatDocumentDiscountCell(it, '₹')}</td>` : ''}
+      ${showTaxColumn ? `<td style="padding: 8px 10px; border-bottom: 1px solid #DDDDDD; font-size: 11px; text-align: right; color: #14242D; white-space: nowrap;">${formatDocumentTaxCell(it, isGstActive, '₹')}</td>` : ''}
+      <td style="padding: 8px 10px; border-bottom: 1px solid #DDDDDD; font-size: 11.5px; text-align: right; font-weight: 700; color: #14242D;">
         ₹${Number(it.total ?? (Number(it.quantity || 1) * Number(it.unitPrice || 0))).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
       </td>
     </tr>
   `).join('') + ((showDiscountColumn || showTaxColumn) ? `
-    <tr style="background: #f8fafc;">
-      <td style="padding: 7px 10px; border-top: 1.5px solid #cbd5e1; font-size: 11px; font-weight: 700; color: #334155;"></td>
-      <td style="padding: 7px 10px; border-top: 1.5px solid #cbd5e1; font-size: 11px; font-weight: 700; color: #334155;">Total</td>
-      ${hasBatchColumn ? '<td style="padding: 7px 10px; border-top: 1.5px solid #cbd5e1;"></td>' : ''}
-      <td style="padding: 7px 10px; border-top: 1.5px solid #cbd5e1;"></td>
-      ${hasUnitPriceColumn ? '<td style="padding: 7px 10px; border-top: 1.5px solid #cbd5e1;"></td>' : ''}
-      ${showDiscountColumn ? `<td style="padding: 7px 10px; border-top: 1.5px solid #cbd5e1; font-size: 11px; font-weight: 700; text-align: right; color: #0f172a;">${colTotals.discountTotal !== undefined ? `₹${fmtDocMoney(colTotals.discountTotal)}` : '—'}</td>` : ''}
-      ${showTaxColumn ? `<td style="padding: 7px 10px; border-top: 1.5px solid #cbd5e1; font-size: 11px; font-weight: 700; text-align: right; color: #0f172a;">${colTotals.taxTotal !== undefined ? `₹${fmtDocMoney(colTotals.taxTotal)}` : '—'}</td>` : ''}
-      <td style="padding: 7px 10px; border-top: 1.5px solid #cbd5e1; font-size: 11.5px; font-weight: 800; text-align: right; color: #0f172a;">${colTotals.amountTotal !== undefined ? `₹${fmtDocMoney(colTotals.amountTotal)}` : ''}</td>
+    <tr style="background: #FAFAFA;">
+      <td style="padding: 7px 10px; border-top: 1.5px solid #DDDDDD; font-size: 11px; font-weight: 700; color: #494949;"></td>
+      <td style="padding: 7px 10px; border-top: 1.5px solid #DDDDDD; font-size: 11px; font-weight: 700; color: #494949;">Total</td>
+      ${hasBatchColumn ? '<td style="padding: 7px 10px; border-top: 1.5px solid #DDDDDD;"></td>' : ''}
+      <td style="padding: 7px 10px; border-top: 1.5px solid #DDDDDD;"></td>
+      ${hasUnitPriceColumn ? '<td style="padding: 7px 10px; border-top: 1.5px solid #DDDDDD;"></td>' : ''}
+      ${showDiscountColumn ? `<td style="padding: 7px 10px; border-top: 1.5px solid #DDDDDD; font-size: 11px; font-weight: 700; text-align: right; color: #14242D;">${colTotals.discountTotal !== undefined ? `₹${fmtDocMoney(colTotals.discountTotal)}` : '—'}</td>` : ''}
+      ${showTaxColumn ? `<td style="padding: 7px 10px; border-top: 1.5px solid #DDDDDD; font-size: 11px; font-weight: 700; text-align: right; color: #14242D;">${colTotals.taxTotal !== undefined ? `₹${fmtDocMoney(colTotals.taxTotal)}` : '—'}</td>` : ''}
+      <td style="padding: 7px 10px; border-top: 1.5px solid #DDDDDD; font-size: 11.5px; font-weight: 800; text-align: right; color: #14242D;">${colTotals.amountTotal !== undefined ? `₹${fmtDocMoney(colTotals.amountTotal)}` : ''}</td>
     </tr>
   ` : '') : `
     <tr>
-      <td colspan="8" style="padding: 24px; text-align: center; color: #94a3b8; font-style: italic;">No line items detailed in this record.</td>
+      <td colspan="8" style="padding: 24px; text-align: center; color: #666666; font-style: italic;">No line items detailed in this record.</td>
     </tr>
   `;
 
@@ -870,56 +885,62 @@ export async function printBusinessDocument(rawOptions: DocumentPrintOptions): P
         <title>${docTypeTitle} - ${docNo}</title>
         <meta charset="utf-8" />
         <style>
-          @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
-          * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', -apple-system, sans-serif; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-          body { background: #fff; color: #0f172a; padding: 28px; font-size: 12px; line-height: 1.45; }
+          @import url('https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap');
+          * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Archivo', -apple-system, sans-serif; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+          body { background: #fff; color: #14242D; padding: 28px; font-size: 12px; line-height: 1.45; }
           @page { margin: 10mm 12mm; size: portrait; }
           @media print {
             body { padding: 0; }
             .no-print { display: none !important; }
           }
-          .container { max-width: 820px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 12px; padding: 24px; }
-          .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2.5px solid #33077C; padding-bottom: 16px; margin-bottom: 18px; }
-          .company-title { font-size: 20px; font-weight: 900; color: #33077C; letter-spacing: -0.3px; }
-          .company-sub { font-size: 11px; color: #64748b; margin-top: 2px; line-height: 1.4; }
+          .container { max-width: 820px; margin: 0 auto; border: 1px solid #DDDDDD; border-radius: 6px; padding: 24px; }
+          /* Two equal columns (firm details | bill details), same split as the Billed To / Record Details box below. */
+          .header { display: grid; grid-template-columns: 1fr 1fr; column-gap: 16px; align-items: start; border-bottom: 2.5px solid #153A4C; padding-bottom: 16px; margin-bottom: 18px; }
+          .header-firm { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
+          .header-firm-text { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+          .company-title { font-size: 20px; font-weight: 900; color: #153A4C; letter-spacing: -0.3px; }
+          .company-sub { font-size: 11px; color: #666666; margin-top: 2px; line-height: 1.4; }
           .doc-header { text-align: right; }
-          .doc-title { font-size: 18px; font-weight: 900; color: #0f172a; text-transform: uppercase; letter-spacing: 0.5px; }
-          .doc-no { font-size: 13px; font-weight: 700; color: #33077C; margin-top: 3px; font-family: monospace; }
+          .doc-title { font-size: 18px; font-weight: 900; color: #14242D; text-transform: uppercase; letter-spacing: 0.5px; }
+          .doc-no { font-size: 13px; font-weight: 700; color: #153A4C; margin-top: 3px; font-family: monospace; }
           .meta-pill { display: inline-block; padding: 2.5px 8.5px; border-radius: 9999px; font-size: 10px; font-weight: 700; text-transform: uppercase; margin-top: 5px; }
-          .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 18px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 16px; }
-          .section-title { font-size: 10px; font-weight: 800; text-transform: uppercase; color: #64748b; letter-spacing: 0.5px; margin-bottom: 4px; }
-          .party-name { font-size: 13.5px; font-weight: 800; color: #0f172a; }
-          .meta-row { display: flex; justify-content: space-between; font-size: 11.5px; margin-bottom: 2.5px; color: #475569; }
-          .meta-row strong { color: #0f172a; font-weight: 600; }
+          .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 18px; background: #FAFAFA; border: 1px solid #DDDDDD; border-radius: 6px; padding: 12px 16px; }
+          .section-title { font-size: 10px; font-weight: 800; text-transform: uppercase; color: #666666; letter-spacing: 0.5px; margin-bottom: 4px; }
+          .party-name { font-size: 13.5px; font-weight: 800; color: #14242D; }
+          .meta-row { display: flex; justify-content: space-between; font-size: 11.5px; margin-bottom: 2.5px; color: #494949; }
+          .meta-row strong { color: #14242D; font-weight: 600; }
           table { width: 100%; border-collapse: collapse; margin-bottom: 16px; font-size: 11.5px; }
-          th { background: #33077C !important; color: #ffffff !important; font-size: 10.5px; text-transform: uppercase; font-weight: 700; padding: 8px 10px; letter-spacing: 0.3px; }
-          .summary-card { width: 330px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 14px; }
-          .grand-total-row { border-top: 1.5px solid #33077C; border-bottom: 1.5px solid #33077C; padding: 6px 0; font-size: 13.5px; font-weight: 900; color: #33077C; }
-          .sign-area { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 36px; padding-top: 14px; border-top: 1px dashed #cbd5e1; }
-          .sign-box { text-align: center; min-width: 170px; border-top: 1px solid #475569; padding-top: 4px; font-size: 10.5px; font-weight: 700; color: #334155; }
+          th { background: #153A4C !important; color: #ffffff !important; font-size: 10.5px; text-transform: uppercase; font-weight: 700; padding: 8px 10px; letter-spacing: 0.3px; }
+          .summary-card { width: 330px; background: #FAFAFA; border: 1px solid #DDDDDD; border-radius: 6px; padding: 12px 14px; }
+          .grand-total-row { border-top: 1.5px solid #153A4C; border-bottom: 1.5px solid #153A4C; padding: 6px 0; font-size: 13.5px; font-weight: 900; color: #153A4C; }
+          .sign-area { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 36px; padding-top: 14px; border-top: 1px dashed #DDDDDD; }
+          .sign-box { position: relative; text-align: center; min-width: 170px; border-top: 1px solid #494949; padding-top: 4px; font-size: 10.5px; font-weight: 700; color: #494949; }
         </style>
       </head>
       <body>
         <div class="container">
           <!-- 1. Header -->
           <div class="header">
-            <div>
-              <div class="company-title">${companyName}</div>
-              <div class="company-sub">
-                ${[companySubtitle, companyAddress].filter(Boolean).join('<br/>')}${companySubtitle || companyAddress ? '<br/>' : ''}
-                ${[
-                  companyGstin ? `GSTIN: <strong>${companyGstin}</strong>` : '',
-                  companyPhone ? `Phone: ${companyPhone}` : '',
-                  companyEmail ? `Email: ${companyEmail}` : '',
-                ].filter(Boolean).join(' | ')}
+            <div class="header-firm">
+              ${companyLogo ? `<img src="${String(companyLogo).replace(/"/g, '&quot;')}" alt="${String(companyName || 'Logo').replace(/"/g, '&quot;')}" style="width: 52px; height: 52px; object-fit: contain; border-radius: 8px; border: 1px solid #e2e8f0; background: #ffffff; padding: 2px; flex-shrink: 0;" onerror="this.style.display='none'" />` : ''}
+              <div class="header-firm-text">
+                <div class="company-title">${companyName}</div>
+                <div class="company-sub">
+                  ${[companySubtitle, companyAddress].filter(Boolean).join('<br/>')}${companySubtitle || companyAddress ? '<br/>' : ''}
+                  ${[
+                    companyGstin ? `GSTIN: <strong>${companyGstin}</strong>` : '',
+                    companyPhone ? `Phone: ${companyPhone}` : '',
+                    companyEmail ? `Email: ${companyEmail}` : '',
+                  ].filter(Boolean).join(' | ')}
+                </div>
               </div>
             </div>
             <div class="doc-header">
               <div class="doc-title">${docTypeTitle}</div>
               <div class="doc-no"># ${docNo}</div>
               ${status ? `<span class="meta-pill" style="${statusBgMap[statusColor] || statusBgMap.purple}">${status}</span>` : ''}
-              <div style="font-size: 11px; color: #64748b; margin-top: 4px;">Date: <strong>${docDate}</strong></div>
-              ${dueDate ? `<div style="font-size: 11px; color: #64748b;">Due Date: <strong>${dueDate}</strong></div>` : ''}
+              <div style="font-size: 11px; color: #666666; margin-top: 4px;">Date: <strong>${docDate}</strong></div>
+              ${dueDate ? `<div style="font-size: 11px; color: #666666;">Due Date: <strong>${dueDate}</strong></div>` : ''}
             </div>
           </div>
 
@@ -928,11 +949,11 @@ export async function printBusinessDocument(rawOptions: DocumentPrintOptions): P
             <div>
               <div class="section-title">${partyTitle}</div>
               <div class="party-name">${partyName}</div>
-              ${partyCompany ? `<div style="font-size: 11.5px; color: #475569; margin-top: 1px;">${partyCompany}</div>` : ''}
-              ${partyGstin ? `<div style="font-size: 11px; color: #475569; margin-top: 1px;">GSTIN: <strong>${partyGstin}</strong></div>` : ''}
-              ${partyPhone ? `<div style="font-size: 11px; color: #475569;">Phone: ${partyPhone}</div>` : ''}
-              ${partyEmail ? `<div style="font-size: 11px; color: #475569;">Email: ${partyEmail}</div>` : ''}
-              ${partyAddress ? `<div style="font-size: 11px; color: #64748b; margin-top: 2px;">${partyAddress}</div>` : ''}
+              ${partyCompany ? `<div style="font-size: 11.5px; color: #494949; margin-top: 1px;">${partyCompany}</div>` : ''}
+              ${partyGstin ? `<div style="font-size: 11px; color: #494949; margin-top: 1px;">GSTIN: <strong>${partyGstin}</strong></div>` : ''}
+              ${partyPhone ? `<div style="font-size: 11px; color: #494949;">Phone: ${partyPhone}</div>` : ''}
+              ${partyEmail ? `<div style="font-size: 11px; color: #494949;">Email: ${partyEmail}</div>` : ''}
+              ${partyAddress ? `<div style="font-size: 11px; color: #666666; margin-top: 2px;">${partyAddress}</div>` : ''}
             </div>
             <div>
               <div class="section-title">Record Details</div>
@@ -963,19 +984,19 @@ export async function printBusinessDocument(rawOptions: DocumentPrintOptions): P
 
           <!-- 4. Summary & Totals -->
           <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px; gap: 20px;">
-            <div style="flex: 1; font-size: 11px; color: #64748b;">
-              <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 12px; margin-bottom: 8px;">
-                <span style="font-weight: 700; color: #475569; text-transform: uppercase; font-size: 10px; display: block; margin-bottom: 2px;">Amount in Words:</span>
-                <span style="font-weight: 700; color: #33077C; font-size: 11.5px;">${calculatedWords}</span>
+            <div style="flex: 1; font-size: 11px; color: #666666;">
+              <div style="background: #FAFAFA; border: 1px solid #DDDDDD; border-radius: 6px; padding: 10px 12px; margin-bottom: 8px;">
+                <span style="font-weight: 700; color: #494949; text-transform: uppercase; font-size: 10px; display: block; margin-bottom: 2px;">Amount in Words:</span>
+                <span style="font-weight: 700; color: #153A4C; font-size: 11.5px;">${calculatedWords}</span>
               </div>
               ${notes ? `
-                <div style="margin-top: 6px; padding: 8px 10px; background: #fafafa; border-radius: 6px; border: 1px solid #f1f5f9;">
-                  <strong style="color: #475569;">Notes:</strong> ${notes}
+                <div style="margin-top: 6px; padding: 8px 10px; background: #fafafa; border-radius: 6px; border: 1px solid #E9EFF2;">
+                  <strong style="color: #494949;">Notes:</strong> ${notes}
                 </div>
               ` : ''}
               ${terms ? `
-                <div style="margin-top: 6px; padding: 8px 10px; background: #fafafa; border-radius: 6px; border: 1px solid #f1f5f9; font-size: 10.5px; line-height: 1.4;">
-                  <strong style="color: #475569;">Terms &amp; Conditions:</strong><br/>
+                <div style="margin-top: 6px; padding: 8px 10px; background: #fafafa; border-radius: 6px; border: 1px solid #E9EFF2; font-size: 10.5px; line-height: 1.4;">
+                  <strong style="color: #494949;">Terms &amp; Conditions:</strong><br/>
                   ${terms}
                 </div>
               ` : ''}
@@ -985,33 +1006,33 @@ export async function printBusinessDocument(rawOptions: DocumentPrintOptions): P
               <table style="width: 100%; margin-bottom: 0;">
                 ${subtotal !== undefined ? `
                   <tr>
-                    <td style="padding: 3px 0; color: #64748b; font-size: 11.5px;">Subtotal:</td>
-                    <td style="padding: 3px 0; text-align: right; font-weight: 600; color: #1e293b; font-size: 11.5px;">₹${subtotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+                    <td style="padding: 3px 0; color: #666666; font-size: 11.5px;">Subtotal:</td>
+                    <td style="padding: 3px 0; text-align: right; font-weight: 600; color: #14242D; font-size: 11.5px;">₹${subtotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
                   </tr>
                 ` : ''}
                 ${discount > 0 ? `
                   <tr>
-                    <td style="padding: 3px 0; color: #16a34a; font-size: 11.5px;">Discount:</td>
-                    <td style="padding: 3px 0; text-align: right; font-weight: 600; color: #16a34a; font-size: 11.5px;">-₹${discount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+                    <td style="padding: 3px 0; color: #116A33; font-size: 11.5px;">Discount:</td>
+                    <td style="padding: 3px 0; text-align: right; font-weight: 600; color: #116A33; font-size: 11.5px;">-₹${discount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
                   </tr>
                 ` : ''}
                 ${taxRowsHtml}
                 ${shipping > 0 ? `
                   <tr>
-                    <td style="padding: 3px 0; color: #64748b; font-size: 11.5px;">Shipping / Freight:</td>
-                    <td style="padding: 3px 0; text-align: right; font-weight: 600; color: #1e293b; font-size: 11.5px;">+₹${shipping.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+                    <td style="padding: 3px 0; color: #666666; font-size: 11.5px;">Shipping / Freight:</td>
+                    <td style="padding: 3px 0; text-align: right; font-weight: 600; color: #14242D; font-size: 11.5px;">+₹${shipping.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
                   </tr>
                 ` : ''}
                 ${otherCharges > 0 ? `
                   <tr>
-                    <td style="padding: 3px 0; color: #64748b; font-size: 11.5px;">Other Charges:</td>
-                    <td style="padding: 3px 0; text-align: right; font-weight: 600; color: #1e293b; font-size: 11.5px;">+₹${otherCharges.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+                    <td style="padding: 3px 0; color: #666666; font-size: 11.5px;">Other Charges:</td>
+                    <td style="padding: 3px 0; text-align: right; font-weight: 600; color: #14242D; font-size: 11.5px;">+₹${otherCharges.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
                   </tr>
                 ` : ''}
                 ${roundOff !== undefined && roundOff !== 0 ? `
                   <tr>
-                    <td style="padding: 3px 0; color: #64748b; font-size: 11.5px;">Round Off:</td>
-                    <td style="padding: 3px 0; text-align: right; font-weight: 600; color: #1e293b; font-size: 11.5px;">${roundOff > 0 ? '+' : ''}₹${roundOff.toFixed(2)}</td>
+                    <td style="padding: 3px 0; color: #666666; font-size: 11.5px;">Round Off:</td>
+                    <td style="padding: 3px 0; text-align: right; font-weight: 600; color: #14242D; font-size: 11.5px;">${roundOff > 0 ? '+' : ''}₹${roundOff.toFixed(2)}</td>
                   </tr>
                 ` : ''}
                 <tr class="grand-total-row">
@@ -1020,14 +1041,14 @@ export async function printBusinessDocument(rawOptions: DocumentPrintOptions): P
                 </tr>
                 ${paidAmount !== undefined ? `
                   <tr>
-                    <td style="padding: 4px 0 2px; color: #16a34a; font-size: 11.5px; font-weight: 600;">${paidAmountLabel}:</td>
-                    <td style="padding: 4px 0 2px; text-align: right; font-weight: 600; color: #16a34a; font-size: 11.5px;">₹${paidAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+                    <td style="padding: 4px 0 2px; color: #116A33; font-size: 11.5px; font-weight: 600;">${paidAmountLabel}:</td>
+                    <td style="padding: 4px 0 2px; text-align: right; font-weight: 600; color: #116A33; font-size: 11.5px;">₹${paidAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
                   </tr>
                 ` : ''}
                 ${balance !== undefined ? `
                   <tr>
-                    <td style="padding: 2px 0 0; color: #d97706; font-size: 11.5px; font-weight: 700;">${balanceLabel}:</td>
-                    <td style="padding: 2px 0 0; text-align: right; font-weight: 700; color: #d97706; font-size: 12px;">₹${balance.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+                    <td style="padding: 2px 0 0; color: #8A5100; font-size: 11.5px; font-weight: 700;">${balanceLabel}:</td>
+                    <td style="padding: 2px 0 0; text-align: right; font-weight: 700; color: #8A5100; font-size: 12px;">₹${balance.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
                   </tr>
                 ` : ''}
               </table>
@@ -1042,13 +1063,14 @@ export async function printBusinessDocument(rawOptions: DocumentPrintOptions): P
               </div>
             ` : '<div></div>'}
             <div class="sign-box">
+              ${companySignature ? `<img src="${String(companySignature).replace(/"/g, '&quot;')}" alt="Signature" style="position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); max-height: 48px; max-width: 150px; object-fit: contain; margin-bottom: 2px;" onerror="this.style.display='none'" />` : ''}
               ${primarySignatoryLabel}
             </div>
           </div>
 
           <!-- 6. Bottom Notice -->
-          <div style="margin-top: 18px; padding-top: 8px; border-top: 1px dashed #e2e8f0; text-align: center; color: #94a3b8; font-size: 9.5px;">
-            This is a computer-generated business document issued via YAA CRM. Generated on ${pdfToday()} at ${new Date().toLocaleTimeString('en-IN')}.
+          <div style="margin-top: 18px; padding-top: 8px; border-top: 1px dashed #DDDDDD; text-align: center; color: #666666; font-size: 9.5px;">
+            This is a computer-generated business document issued via YAA ERP. Generated on ${pdfToday()} at ${new Date().toLocaleTimeString('en-IN')}.
           </div>
         </div>
 
@@ -1076,7 +1098,16 @@ export async function downloadBusinessDocument(
   filename?: string
 ): Promise<void> {
   const options = await withCompanyProfile(rawOptions);
-  const blob = await pdf(React.createElement(BusinessPDFDocument, { options }) as any).toBlob();
+  const safeSignature = await fetchLogoDataUri(options.companySignature);
+  const blob = await renderPdfBlob(options.companyLogo, (safeLogo) =>
+    React.createElement(BusinessPDFDocument, {
+      options: {
+        ...options,
+        companyLogo: safeLogo || undefined,
+        companySignature: safeSignature || undefined,
+      },
+    }) as any
+  );
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
@@ -1104,6 +1135,7 @@ export async function downloadPaymentReceipt(rawOptions: PaymentReceiptOptions, 
     companyGstin: rawOptions.companyGstin,
     companyPhone: rawOptions.companyPhone,
     companyEmail: rawOptions.companyEmail,
+    companyLogo: rawOptions.companyLogo,
   });
   const options: PaymentReceiptOptions = {
     ...rawOptions,
@@ -1115,8 +1147,13 @@ export async function downloadPaymentReceipt(rawOptions: PaymentReceiptOptions, 
     companyGstin: profile.companyGstin,
     companyPhone: profile.companyPhone,
     companyEmail: profile.companyEmail,
+    companyLogo: profile.companyLogo,
   };
-  const blob = await pdf(React.createElement(PaymentReceiptPDF, { options }) as any).toBlob();
+  const blob = await renderPdfBlob(options.companyLogo, (safeLogo) =>
+    React.createElement(PaymentReceiptPDF, {
+      options: { ...options, companyLogo: safeLogo || undefined },
+    }) as any
+  );
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;

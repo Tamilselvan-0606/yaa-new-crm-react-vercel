@@ -749,6 +749,8 @@ const TECHNICAL_PATTERNS = [
   /^(invalid input|validation failed|bad request|internal server error)$/i,
 ];
 
+const PLAN_REFUSAL_CODES = ['MODULE_NOT_IN_PLAN', 'PLAN_NOT_SELF_SERVE', 'PLAN_CHANGE_NOT_ALLOWED', 'MODULE_PERMISSIONS_FORBIDDEN', 'TRIAL_EXPIRED_READ_ONLY'];
+
 /**
  * Turns any thrown error into a message that is safe to show to a user.
  * Backend messages are kept when they read like sentences; raw HTTP / stack text is replaced by `fallback`.
@@ -762,6 +764,8 @@ export const getApiErrorMessage = (err: any, fallback = 'Something went wrong. P
     return 'Unable to reach the server. Please check your connection and try again.';
   }
   if (status === 401) return 'Your session has expired. Please sign in again.';
+  // Refused by the plan, not by the user's role: the server says why.
+  if (status === 403 && raw && PLAN_REFUSAL_CODES.includes(data?.error?.code)) return raw;
   if (status === 403) return 'You do not have permission to perform this action.';
   if (status === 404) return 'The record could not be found. It may have been deleted.';
   if (status === 409 && (!raw || TECHNICAL_PATTERNS.some((p) => p.test(raw)))) {

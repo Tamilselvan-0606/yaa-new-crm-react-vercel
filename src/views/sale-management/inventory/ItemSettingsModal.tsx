@@ -317,7 +317,7 @@ export const ItemSettingsModal: React.FC<ItemSettingsModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-60 flex items-center justify-center p-2.5 sm:p-4 bg-slate-950/60 backdrop-blur-xs animate-in fade-in duration-100"
+      className="fixed inset-0 z-60 flex items-center justify-center p-2.5 sm:p-4 bg-overlay backdrop-blur-xs animate-in fade-in duration-100"
       onClick={(e) => {
         if (e.target === e.currentTarget) handleRequestClose();
       }}
@@ -415,7 +415,7 @@ export const ItemSettingsModal: React.FC<ItemSettingsModalProps> = ({
           <button
             type="button"
             onClick={handleSaveAndClose}
-            className="h-9 px-5 rounded-xl bg-[#33077C] hover:bg-[#4309A2] text-white text-xs font-bold shadow-sm flex items-center gap-1.5 cursor-pointer transition-colors"
+            className="h-9 px-5 rounded-xl bg-primary hover:bg-primary text-white text-xs font-bold shadow-sm flex items-center gap-1.5 cursor-pointer transition-colors"
           >
             <Check className="w-4 h-4 stroke-[2.5]" />
             <span>Done</span>
@@ -424,7 +424,7 @@ export const ItemSettingsModal: React.FC<ItemSettingsModalProps> = ({
 
         {/* Confirmation Dialog: Reset Defaults */}
         {confirmResetOpen && (
-          <div className="fixed inset-0 z-70 flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-xs">
+          <div className="fixed inset-0 z-70 flex items-center justify-center p-4 bg-overlay backdrop-blur-xs">
             <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-sm w-full p-5 space-y-4">
               <div className="flex items-start gap-3">
                 <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
@@ -455,7 +455,7 @@ export const ItemSettingsModal: React.FC<ItemSettingsModalProps> = ({
                     setConfirmResetOpen(false);
                     toast.info("Defaults staged. Click Done to save changes.");
                   }}
-                  className="h-8 px-3.5 rounded-xl bg-[#33077C] hover:bg-[#4309A2] text-white text-xs font-bold cursor-pointer"
+                  className="h-8 px-3.5 rounded-xl bg-primary hover:bg-primary text-white text-xs font-bold cursor-pointer"
                 >
                   Reset Defaults
                 </button>
@@ -466,10 +466,10 @@ export const ItemSettingsModal: React.FC<ItemSettingsModalProps> = ({
 
         {/* Confirmation Dialog: Unsaved Changes */}
         {confirmDiscardOpen && (
-          <div className="fixed inset-0 z-70 flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-xs">
+          <div className="fixed inset-0 z-70 flex items-center justify-center p-4 bg-overlay backdrop-blur-xs">
             <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-sm w-full p-5 space-y-4">
               <div className="flex items-start gap-3">
-                <div className="w-9 h-9 rounded-xl bg-purple-100 text-[#33077C] flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-xl bg-purple-100 text-primary-text flex items-center justify-center shrink-0">
                   <AlertTriangle className="w-5 h-5" />
                 </div>
                 <div>
@@ -505,7 +505,7 @@ export const ItemSettingsModal: React.FC<ItemSettingsModalProps> = ({
                     setConfirmDiscardOpen(false);
                     handleSaveAndClose();
                   }}
-                  className="h-8 px-3.5 rounded-xl bg-[#33077C] hover:bg-[#4309A2] text-white text-xs font-bold cursor-pointer"
+                  className="h-8 px-3.5 rounded-xl bg-primary hover:bg-primary text-white text-xs font-bold cursor-pointer"
                 >
                   Save &amp; Close
                 </button>

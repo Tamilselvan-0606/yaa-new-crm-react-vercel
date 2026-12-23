@@ -34,9 +34,9 @@ const VARIANTS = {
     base: 'w-8 h-8 rounded-lg hover:scale-110 active:scale-95 transition-all shadow-2xs cursor-pointer',
     empty: 'w-8 h-8 rounded-lg',
     tones: {
-      phone: 'bg-[#EBF3FF] hover:bg-[#dbeafe] text-[#2563EB]',
-      wa: 'bg-[#ECFDF5] hover:bg-[#d1fae5] text-[#059669]',
-      email: 'bg-[#FEEFEE] hover:bg-[#fee2e2] text-[#EF4444]',
+      phone: 'bg-info-tint hover:bg-info-tint text-info',
+      wa: 'bg-success-tint hover:bg-success-tint text-success',
+      email: 'bg-danger-tint hover:bg-danger-tint text-danger',
     } as Record<Channel, string>,
   },
   circle: {
@@ -46,7 +46,7 @@ const VARIANTS = {
     tones: {
       phone: 'bg-blue-50 hover:bg-blue-600 text-blue-600',
       wa: 'bg-emerald-50 hover:bg-emerald-600 text-emerald-600',
-      email: 'bg-purple-50 hover:bg-[#33077C] text-[#33077C]',
+      email: 'bg-purple-50 hover:bg-primary text-primary-text',
     } as Record<Channel, string>,
   },
 };
@@ -91,7 +91,7 @@ export const ContactCopyButtons: React.FC<ContactCopyButtonsProps> = ({
             </button>
             <div
               className={`transition-all duration-200 pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 px-2 py-0.5 text-white text-[11px] font-semibold rounded-md shadow-md whitespace-nowrap z-30 ${
-                copied ? 'opacity-100 bg-emerald-600 scale-100' : 'opacity-0 group-hover:opacity-100 bg-slate-900'
+                copied ? 'opacity-100 bg-emerald-600 scale-100' : 'opacity-0 group-hover:opacity-100 bg-ink'
               }`}
             >
               {copied ? 'Copied!' : displayValue}

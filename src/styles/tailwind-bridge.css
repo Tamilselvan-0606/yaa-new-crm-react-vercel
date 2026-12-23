@@ -1,0 +1,342 @@
+/* styles/tailwind-bridge.css — GENERATED. Maps Tailwind's palette, radii and shadows onto the
+   YaaERP tokens so existing screens follow the design system in light and dark mode.
+   New code should use the token colours (bg-ink, bg-card-tint, text-primary-text, ...) or ui/ui.tsx. */
+
+@theme inline {
+  --font-sans: 'Archivo', system-ui, sans-serif;
+  --font-serif: 'Archivo', system-ui, sans-serif;
+  --font-mono: 'Space Mono', ui-monospace, monospace;
+
+  /* Design tokens as Tailwind colours */
+  --color-ink: var(--ink);
+  --color-ink-raised: var(--ink-raised);
+  --color-primary: var(--primary);
+  --color-primary-text: var(--primary-text);
+  --color-primary-strong: var(--primary-strong);
+  --color-highlight: var(--highlight);
+  --color-on-highlight: var(--on-highlight);
+  --color-accent-on-dark: var(--accent-on-dark);
+  --color-text-on-dark: var(--text-on-dark);
+  --color-chart-muted: var(--chart-muted);
+  --color-page: var(--bg);
+  --color-card: var(--card);
+  --color-card-tint: var(--card-tint);
+  --color-tint: var(--tint);
+  --color-tint-strong: var(--tint-strong);
+  --color-paper: var(--paper);
+  --color-surface-muted: var(--surface-muted);
+  --color-line: var(--border);
+  --color-overlay: var(--overlay);
+  --color-fg: var(--text);
+  --color-fg-secondary: var(--text-secondary);
+  --color-fg-muted: var(--text-muted);
+  --color-success: var(--success);
+  --color-success-tint: var(--success-tint);
+  --color-warning: var(--warning);
+  --color-warning-tint: var(--warning-tint);
+  --color-danger: var(--danger);
+  --color-danger-tint: var(--danger-tint);
+  --color-info: var(--info);
+  --color-info-tint: var(--info-tint);
+  --color-status-orange: var(--orange);
+  --color-on-status: var(--on-status);
+
+  /* Legacy names still used by older components */
+  --color-accent: var(--primary);
+  --color-surface: var(--card);
+  --color-bg: var(--bg);
+  --color-border: var(--border);
+
+  /* Tailwind palette -> tokens */
+  --color-slate-50: var(--paper);
+  --color-slate-100: var(--tint);
+  --color-slate-200: var(--border);
+  --color-slate-300: color-mix(in srgb, var(--border) 70%, var(--text-muted));
+  --color-slate-400: color-mix(in srgb, var(--text-muted) 75%, var(--border));
+  --color-slate-500: var(--text-muted);
+  --color-slate-600: var(--text-secondary);
+  --color-slate-700: color-mix(in srgb, var(--text-secondary) 50%, var(--text));
+  --color-slate-800: var(--text);
+  --color-slate-900: var(--text);
+  --color-slate-950: var(--text);
+  --color-gray-50: var(--paper);
+  --color-gray-100: var(--tint);
+  --color-gray-200: var(--border);
+  --color-gray-300: color-mix(in srgb, var(--border) 70%, var(--text-muted));
+  --color-gray-400: color-mix(in srgb, var(--text-muted) 75%, var(--border));
+  --color-gray-500: var(--text-muted);
+  --color-gray-600: var(--text-secondary);
+  --color-gray-700: color-mix(in srgb, var(--text-secondary) 50%, var(--text));
+  --color-gray-800: var(--text);
+  --color-gray-900: var(--text);
+  --color-gray-950: var(--text);
+  --color-zinc-50: var(--paper);
+  --color-zinc-100: var(--tint);
+  --color-zinc-200: var(--border);
+  --color-zinc-300: color-mix(in srgb, var(--border) 70%, var(--text-muted));
+  --color-zinc-400: color-mix(in srgb, var(--text-muted) 75%, var(--border));
+  --color-zinc-500: var(--text-muted);
+  --color-zinc-600: var(--text-secondary);
+  --color-zinc-700: color-mix(in srgb, var(--text-secondary) 50%, var(--text));
+  --color-zinc-800: var(--text);
+  --color-zinc-900: var(--text);
+  --color-zinc-950: var(--text);
+  --color-neutral-50: var(--paper);
+  --color-neutral-100: var(--tint);
+  --color-neutral-200: var(--border);
+  --color-neutral-300: color-mix(in srgb, var(--border) 70%, var(--text-muted));
+  --color-neutral-400: color-mix(in srgb, var(--text-muted) 75%, var(--border));
+  --color-neutral-500: var(--text-muted);
+  --color-neutral-600: var(--text-secondary);
+  --color-neutral-700: color-mix(in srgb, var(--text-secondary) 50%, var(--text));
+  --color-neutral-800: var(--text);
+  --color-neutral-900: var(--text);
+  --color-neutral-950: var(--text);
+  --color-stone-50: var(--paper);
+  --color-stone-100: var(--tint);
+  --color-stone-200: var(--border);
+  --color-stone-300: color-mix(in srgb, var(--border) 70%, var(--text-muted));
+  --color-stone-400: color-mix(in srgb, var(--text-muted) 75%, var(--border));
+  --color-stone-500: var(--text-muted);
+  --color-stone-600: var(--text-secondary);
+  --color-stone-700: color-mix(in srgb, var(--text-secondary) 50%, var(--text));
+  --color-stone-800: var(--text);
+  --color-stone-900: var(--text);
+  --color-stone-950: var(--text);
+  --color-purple-50: var(--tint);
+  --color-purple-100: var(--tint-strong);
+  --color-purple-200: color-mix(in srgb, var(--primary-text) 25%, var(--card));
+  --color-purple-300: color-mix(in srgb, var(--primary-text) 40%, var(--card));
+  --color-purple-400: color-mix(in srgb, var(--primary-text) 70%, var(--card));
+  --color-purple-500: var(--primary);
+  --color-purple-600: var(--primary);
+  --color-purple-700: var(--primary-text);
+  --color-purple-800: var(--primary-text);
+  --color-purple-900: var(--primary-text);
+  --color-purple-950: var(--ink);
+  --color-violet-50: var(--tint);
+  --color-violet-100: var(--tint-strong);
+  --color-violet-200: color-mix(in srgb, var(--primary-text) 25%, var(--card));
+  --color-violet-300: color-mix(in srgb, var(--primary-text) 40%, var(--card));
+  --color-violet-400: color-mix(in srgb, var(--primary-text) 70%, var(--card));
+  --color-violet-500: var(--primary);
+  --color-violet-600: var(--primary);
+  --color-violet-700: var(--primary-text);
+  --color-violet-800: var(--primary-text);
+  --color-violet-900: var(--primary-text);
+  --color-violet-950: var(--ink);
+  --color-indigo-50: var(--tint);
+  --color-indigo-100: var(--tint-strong);
+  --color-indigo-200: color-mix(in srgb, var(--primary-text) 25%, var(--card));
+  --color-indigo-300: color-mix(in srgb, var(--primary-text) 40%, var(--card));
+  --color-indigo-400: color-mix(in srgb, var(--primary-text) 70%, var(--card));
+  --color-indigo-500: var(--primary);
+  --color-indigo-600: var(--primary);
+  --color-indigo-700: var(--primary-text);
+  --color-indigo-800: var(--primary-text);
+  --color-indigo-900: var(--primary-text);
+  --color-indigo-950: var(--ink);
+  --color-fuchsia-50: var(--tint);
+  --color-fuchsia-100: var(--tint-strong);
+  --color-fuchsia-200: color-mix(in srgb, var(--primary-text) 25%, var(--card));
+  --color-fuchsia-300: color-mix(in srgb, var(--primary-text) 40%, var(--card));
+  --color-fuchsia-400: color-mix(in srgb, var(--primary-text) 70%, var(--card));
+  --color-fuchsia-500: var(--primary);
+  --color-fuchsia-600: var(--primary);
+  --color-fuchsia-700: var(--primary-text);
+  --color-fuchsia-800: var(--primary-text);
+  --color-fuchsia-900: var(--primary-text);
+  --color-fuchsia-950: var(--ink);
+  --color-emerald-50: var(--success-tint);
+  --color-emerald-100: color-mix(in srgb, var(--success) 12%, var(--card));
+  --color-emerald-200: color-mix(in srgb, var(--success) 25%, var(--card));
+  --color-emerald-300: color-mix(in srgb, var(--success) 40%, var(--card));
+  --color-emerald-400: color-mix(in srgb, var(--success) 75%, var(--card));
+  --color-emerald-500: var(--success);
+  --color-emerald-600: var(--success);
+  --color-emerald-700: var(--success);
+  --color-emerald-800: var(--success);
+  --color-emerald-900: var(--success);
+  --color-emerald-950: var(--success);
+  --color-green-50: var(--success-tint);
+  --color-green-100: color-mix(in srgb, var(--success) 12%, var(--card));
+  --color-green-200: color-mix(in srgb, var(--success) 25%, var(--card));
+  --color-green-300: color-mix(in srgb, var(--success) 40%, var(--card));
+  --color-green-400: color-mix(in srgb, var(--success) 75%, var(--card));
+  --color-green-500: var(--success);
+  --color-green-600: var(--success);
+  --color-green-700: var(--success);
+  --color-green-800: var(--success);
+  --color-green-900: var(--success);
+  --color-green-950: var(--success);
+  --color-teal-50: var(--success-tint);
+  --color-teal-100: color-mix(in srgb, var(--success) 12%, var(--card));
+  --color-teal-200: color-mix(in srgb, var(--success) 25%, var(--card));
+  --color-teal-300: color-mix(in srgb, var(--success) 40%, var(--card));
+  --color-teal-400: color-mix(in srgb, var(--success) 75%, var(--card));
+  --color-teal-500: var(--success);
+  --color-teal-600: var(--success);
+  --color-teal-700: var(--success);
+  --color-teal-800: var(--success);
+  --color-teal-900: var(--success);
+  --color-teal-950: var(--success);
+  --color-lime-50: var(--success-tint);
+  --color-lime-100: color-mix(in srgb, var(--success) 12%, var(--card));
+  --color-lime-200: color-mix(in srgb, var(--success) 25%, var(--card));
+  --color-lime-300: color-mix(in srgb, var(--success) 40%, var(--card));
+  --color-lime-400: color-mix(in srgb, var(--success) 75%, var(--card));
+  --color-lime-500: var(--success);
+  --color-lime-600: var(--success);
+  --color-lime-700: var(--success);
+  --color-lime-800: var(--success);
+  --color-lime-900: var(--success);
+  --color-lime-950: var(--success);
+  --color-rose-50: var(--danger-tint);
+  --color-rose-100: color-mix(in srgb, var(--danger) 12%, var(--card));
+  --color-rose-200: color-mix(in srgb, var(--danger) 25%, var(--card));
+  --color-rose-300: color-mix(in srgb, var(--danger) 40%, var(--card));
+  --color-rose-400: color-mix(in srgb, var(--danger) 75%, var(--card));
+  --color-rose-500: var(--danger);
+  --color-rose-600: var(--danger);
+  --color-rose-700: var(--danger);
+  --color-rose-800: var(--danger);
+  --color-rose-900: var(--danger);
+  --color-rose-950: var(--danger);
+  --color-red-50: var(--danger-tint);
+  --color-red-100: color-mix(in srgb, var(--danger) 12%, var(--card));
+  --color-red-200: color-mix(in srgb, var(--danger) 25%, var(--card));
+  --color-red-300: color-mix(in srgb, var(--danger) 40%, var(--card));
+  --color-red-400: color-mix(in srgb, var(--danger) 75%, var(--card));
+  --color-red-500: var(--danger);
+  --color-red-600: var(--danger);
+  --color-red-700: var(--danger);
+  --color-red-800: var(--danger);
+  --color-red-900: var(--danger);
+  --color-red-950: var(--danger);
+  --color-pink-50: var(--danger-tint);
+  --color-pink-100: color-mix(in srgb, var(--danger) 12%, var(--card));
+  --color-pink-200: color-mix(in srgb, var(--danger) 25%, var(--card));
+  --color-pink-300: color-mix(in srgb, var(--danger) 40%, var(--card));
+  --color-pink-400: color-mix(in srgb, var(--danger) 75%, var(--card));
+  --color-pink-500: var(--danger);
+  --color-pink-600: var(--danger);
+  --color-pink-700: var(--danger);
+  --color-pink-800: var(--danger);
+  --color-pink-900: var(--danger);
+  --color-pink-950: var(--danger);
+  --color-amber-50: var(--warning-tint);
+  --color-amber-100: color-mix(in srgb, var(--warning) 12%, var(--card));
+  --color-amber-200: color-mix(in srgb, var(--warning) 25%, var(--card));
+  --color-amber-300: color-mix(in srgb, var(--warning) 40%, var(--card));
+  --color-amber-400: color-mix(in srgb, var(--warning) 75%, var(--card));
+  --color-amber-500: var(--warning);
+  --color-amber-600: var(--warning);
+  --color-amber-700: var(--warning);
+  --color-amber-800: var(--warning);
+  --color-amber-900: var(--warning);
+  --color-amber-950: var(--warning);
+  --color-yellow-50: var(--warning-tint);
+  --color-yellow-100: color-mix(in srgb, var(--warning) 12%, var(--card));
+  --color-yellow-200: color-mix(in srgb, var(--warning) 25%, var(--card));
+  --color-yellow-300: color-mix(in srgb, var(--warning) 40%, var(--card));
+  --color-yellow-400: color-mix(in srgb, var(--warning) 75%, var(--card));
+  --color-yellow-500: var(--warning);
+  --color-yellow-600: var(--warning);
+  --color-yellow-700: var(--warning);
+  --color-yellow-800: var(--warning);
+  --color-yellow-900: var(--warning);
+  --color-yellow-950: var(--warning);
+  --color-blue-50: var(--info-tint);
+  --color-blue-100: color-mix(in srgb, var(--info) 12%, var(--card));
+  --color-blue-200: color-mix(in srgb, var(--info) 25%, var(--card));
+  --color-blue-300: color-mix(in srgb, var(--info) 40%, var(--card));
+  --color-blue-400: color-mix(in srgb, var(--info) 75%, var(--card));
+  --color-blue-500: var(--info);
+  --color-blue-600: var(--info);
+  --color-blue-700: var(--info);
+  --color-blue-800: var(--info);
+  --color-blue-900: var(--info);
+  --color-blue-950: var(--info);
+  --color-sky-50: var(--info-tint);
+  --color-sky-100: color-mix(in srgb, var(--info) 12%, var(--card));
+  --color-sky-200: color-mix(in srgb, var(--info) 25%, var(--card));
+  --color-sky-300: color-mix(in srgb, var(--info) 40%, var(--card));
+  --color-sky-400: color-mix(in srgb, var(--info) 75%, var(--card));
+  --color-sky-500: var(--info);
+  --color-sky-600: var(--info);
+  --color-sky-700: var(--info);
+  --color-sky-800: var(--info);
+  --color-sky-900: var(--info);
+  --color-sky-950: var(--info);
+  --color-cyan-50: var(--info-tint);
+  --color-cyan-100: color-mix(in srgb, var(--info) 12%, var(--card));
+  --color-cyan-200: color-mix(in srgb, var(--info) 25%, var(--card));
+  --color-cyan-300: color-mix(in srgb, var(--info) 40%, var(--card));
+  --color-cyan-400: color-mix(in srgb, var(--info) 75%, var(--card));
+  --color-cyan-500: var(--info);
+  --color-cyan-600: var(--info);
+  --color-cyan-700: var(--info);
+  --color-cyan-800: var(--info);
+  --color-cyan-900: var(--info);
+  --color-cyan-950: var(--info);
+  --color-orange-50: color-mix(in srgb, var(--orange) 10%, var(--card));
+  --color-orange-100: color-mix(in srgb, var(--orange) 12%, var(--card));
+  --color-orange-200: color-mix(in srgb, var(--orange) 25%, var(--card));
+  --color-orange-300: color-mix(in srgb, var(--orange) 40%, var(--card));
+  --color-orange-400: color-mix(in srgb, var(--orange) 75%, var(--card));
+  --color-orange-500: var(--orange);
+  --color-orange-600: var(--orange);
+  --color-orange-700: var(--orange);
+  --color-orange-800: var(--orange);
+  --color-orange-900: var(--orange);
+  --color-orange-950: var(--orange);
+
+  /* Corners: 4px controls, 6px cards and panels (§5) */
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 4px;
+  --radius-lg: 6px;
+  --radius-xl: 6px;
+  --radius-2xl: 6px;
+  --radius-3xl: 6px;
+  --radius-4xl: 6px;
+
+  /* No shadows: separate areas with colour (§1) */
+  --shadow-2xs: 0 0 #0000;
+  --shadow-xs: 0 0 #0000;
+  --shadow-sm: 0 0 #0000;
+  --shadow-md: 0 0 #0000;
+  --shadow-lg: 0 0 #0000;
+  --shadow-xl: 0 0 #0000;
+  --shadow-2xl: 0 0 #0000;
+  --inset-shadow-2xs: 0 0 #0000;
+  --inset-shadow-xs: 0 0 #0000;
+  --inset-shadow-sm: 0 0 #0000;
+  --drop-shadow-xs: 0 0 #0000;
+  --drop-shadow-sm: 0 0 #0000;
+  --drop-shadow-md: 0 0 #0000;
+  --drop-shadow-lg: 0 0 #0000;
+  --drop-shadow-xl: 0 0 #0000;
+  --drop-shadow-2xl: 0 0 #0000;
+}
+
+/* Bare `shadow` and blur effects (glass) are not part of the look. */
+@utility shadow { box-shadow: none; }
+@utility backdrop-blur-xs { backdrop-filter: none; }
+@utility backdrop-blur-sm { backdrop-filter: none; }
+@utility backdrop-blur { backdrop-filter: none; }
+@utility backdrop-blur-md { backdrop-filter: none; }
+@utility backdrop-blur-lg { backdrop-filter: none; }
+
+@layer utilities {
+  /* White panels follow the card token in dark mode; white text stays white. */
+  :root[data-theme='dark'] :is(.bg-white, .bg-white\/95, .bg-white\/90, .bg-white\/80, .hover\:bg-white:hover, .from-white) {
+    background-color: var(--card);
+  }
+
+  :root[data-theme='dark'] :is(.bg-emerald-500, .bg-emerald-600, .bg-emerald-700, .bg-emerald-800, .bg-green-500, .bg-green-600, .bg-green-700, .bg-green-800, .bg-teal-500, .bg-teal-600, .bg-teal-700, .bg-teal-800, .bg-lime-500, .bg-lime-600, .bg-lime-700, .bg-lime-800, .bg-rose-500, .bg-rose-600, .bg-rose-700, .bg-rose-800, .bg-red-500, .bg-red-600, .bg-red-700, .bg-red-800, .bg-pink-500, .bg-pink-600, .bg-pink-700, .bg-pink-800, .bg-amber-500, .bg-amber-600, .bg-amber-700, .bg-amber-800, .bg-yellow-500, .bg-yellow-600, .bg-yellow-700, .bg-yellow-800, .bg-blue-500, .bg-blue-600, .bg-blue-700, .bg-blue-800, .bg-sky-500, .bg-sky-600, .bg-sky-700, .bg-sky-800, .bg-cyan-500, .bg-cyan-600, .bg-cyan-700, .bg-cyan-800, .bg-orange-500, .bg-orange-600, .bg-orange-700, .bg-orange-800),
+  :root[data-theme='dark'] :is(.hover\:bg-emerald-500:hover, .hover\:bg-emerald-600:hover, .hover\:bg-emerald-700:hover, .hover\:bg-emerald-800:hover, .hover\:bg-green-500:hover, .hover\:bg-green-600:hover, .hover\:bg-green-700:hover, .hover\:bg-green-800:hover, .hover\:bg-teal-500:hover, .hover\:bg-teal-600:hover, .hover\:bg-teal-700:hover, .hover\:bg-teal-800:hover, .hover\:bg-lime-500:hover, .hover\:bg-lime-600:hover, .hover\:bg-lime-700:hover, .hover\:bg-lime-800:hover, .hover\:bg-rose-500:hover, .hover\:bg-rose-600:hover, .hover\:bg-rose-700:hover, .hover\:bg-rose-800:hover, .hover\:bg-red-500:hover, .hover\:bg-red-600:hover, .hover\:bg-red-700:hover, .hover\:bg-red-800:hover, .hover\:bg-pink-500:hover, .hover\:bg-pink-600:hover, .hover\:bg-pink-700:hover, .hover\:bg-pink-800:hover, .hover\:bg-amber-500:hover, .hover\:bg-amber-600:hover, .hover\:bg-amber-700:hover, .hover\:bg-amber-800:hover, .hover\:bg-yellow-500:hover, .hover\:bg-yellow-600:hover, .hover\:bg-yellow-700:hover, .hover\:bg-yellow-800:hover, .hover\:bg-blue-500:hover, .hover\:bg-blue-600:hover, .hover\:bg-blue-700:hover, .hover\:bg-blue-800:hover, .hover\:bg-sky-500:hover, .hover\:bg-sky-600:hover, .hover\:bg-sky-700:hover, .hover\:bg-sky-800:hover, .hover\:bg-cyan-500:hover, .hover\:bg-cyan-600:hover, .hover\:bg-cyan-700:hover, .hover\:bg-cyan-800:hover, .hover\:bg-orange-500:hover, .hover\:bg-orange-600:hover, .hover\:bg-orange-700:hover, .hover\:bg-orange-800:hover),
+  :root[data-theme='dark'] :is(.bg-emerald-500, .bg-emerald-600, .bg-emerald-700, .bg-emerald-800, .bg-green-500, .bg-green-600, .bg-green-700, .bg-green-800, .bg-teal-500, .bg-teal-600, .bg-teal-700, .bg-teal-800, .bg-lime-500, .bg-lime-600, .bg-lime-700, .bg-lime-800, .bg-rose-500, .bg-rose-600, .bg-rose-700, .bg-rose-800, .bg-red-500, .bg-red-600, .bg-red-700, .bg-red-800, .bg-pink-500, .bg-pink-600, .bg-pink-700, .bg-pink-800, .bg-amber-500, .bg-amber-600, .bg-amber-700, .bg-amber-800, .bg-yellow-500, .bg-yellow-600, .bg-yellow-700, .bg-yellow-800, .bg-blue-500, .bg-blue-600, .bg-blue-700, .bg-blue-800, .bg-sky-500, .bg-sky-600, .bg-sky-700, .bg-sky-800, .bg-cyan-500, .bg-cyan-600, .bg-cyan-700, .bg-cyan-800, .bg-orange-500, .bg-orange-600, .bg-orange-700, .bg-orange-800) :is(.text-white, svg) {
+    color: var(--on-status);
+  }
+}

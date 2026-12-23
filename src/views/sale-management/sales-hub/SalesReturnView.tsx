@@ -825,7 +825,7 @@ export const SalesReturnView: React.FC = () => {
         exportTableToExcel({
           filename: `Sales_Return_Report_${new Date().toISOString().split("T")[0]}`,
           sheetName: "Sales Return",
-          title: "YAA CREATIONS CRM - SALES RETURN & TRANSACTION REPORT",
+          title: "YAA CREATIONS ERP - SALES RETURN & TRANSACTION REPORT",
           subtitle: `Filter: ${selectedPeriod} | Total Records: ${reportTransactions.length} | Generated: ${new Date().toLocaleDateString("en-GB")}`,
           columns: [
             { header: "#", key: "srNo", align: "center", width: 8 },
@@ -1518,6 +1518,8 @@ export const SalesReturnView: React.FC = () => {
       companyGstin: docProfile.companyGstin,
       companyPhone: docProfile.companyPhone,
       companyEmail: docProfile.companyEmail,
+      companyLogo: docProfile.logo || undefined,
+      companySignature: docProfile.signature || undefined,
       partyTitle: "Customer Details",
       partyName: pName,
       partyCompany: origReturn?.customerCompany || customer?.company,
@@ -1652,7 +1654,7 @@ export const SalesReturnView: React.FC = () => {
       (c) => c.name.toLowerCase() === tx.partyName.toLowerCase(),
     );
     const email = customer?.email || "";
-    const subject = encodeURIComponent(`Sales Return ${tx.refNo} from YAA CRM`);
+    const subject = encodeURIComponent(`Sales Return ${tx.refNo} from YAA ERP`);
     const body = encodeURIComponent(
       `Dear ${tx.partyName},\n\n` +
         `Here are the details of your Sales Return Voucher:\n\n` +
@@ -1685,7 +1687,7 @@ export const SalesReturnView: React.FC = () => {
         `*Return Amount:* ₹${Number(tx.total || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}\n` +
         `*Refunded Amount:* ₹${Number(tx.receivedPaid || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}\n` +
         `*Balance:* ₹${Number(tx.balance || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}\n\n` +
-        `Thank you for choosing YAA CRM!`,
+        `Thank you for choosing YAA ERP!`,
     );
     const waUrl = cleanPhone
       ? `https://wa.me/${cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone}?text=${text}`
@@ -1771,7 +1773,7 @@ export const SalesReturnView: React.FC = () => {
       {/* 1. Top Header Card */}
       <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-[220px] flex-1">
-          <div className="w-8 h-8 rounded-lg bg-[#33077C]/10 text-[#33077C] flex items-center justify-center font-bold shrink-0">
+          <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary-text flex items-center justify-center font-bold shrink-0">
             <RotateCcw className="w-4 h-4" />
           </div>
           <div>
@@ -1779,11 +1781,8 @@ export const SalesReturnView: React.FC = () => {
               <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
                 Sales Return
               </h1>
-              <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-purple-50 text-[#33077C] border border-purple-200">
-                {serverTotal || (salesReturns || []).length} total
-              </span>
               {isFetching && (
-                <Loader2 className="w-4 h-4 text-[#33077C] animate-spin" />
+                <Loader2 className="w-4 h-4 text-primary-text animate-spin" />
               )}
             </div>
             <p className="text-xs sm:text-sm text-slate-500 font-medium mt-1">
@@ -1809,7 +1808,7 @@ export const SalesReturnView: React.FC = () => {
             size="md"
             icon={<Plus className="w-4 h-4 text-white stroke-[2.5]" />}
             onClick={handleOpenCreateModal}
-            className="bg-[#33077C] hover:bg-[#280563] text-white shadow-sm hover:shadow transition-all"
+            className="bg-primary hover:bg-ink text-white shadow-sm hover:shadow transition-all"
           >
             Add Sales Return
           </Button>
@@ -1889,7 +1888,7 @@ export const SalesReturnView: React.FC = () => {
           <div className="flex items-center gap-3 pr-1 flex-wrap sm:flex-nowrap">
             <span className="text-xs font-semibold text-slate-500 shrink-0">
               Total Returns :{" "}
-              <span className="text-[#33077C] font-bold">
+              <span className="text-primary-text font-bold">
                 {serverTotal || filteredTransactions.length}
               </span>
             </span>
@@ -1903,7 +1902,7 @@ export const SalesReturnView: React.FC = () => {
       >
         {isInitialLoading && filteredTransactions.length === 0 ? (
           <div className="py-20 px-4 flex flex-col items-center justify-center text-center space-y-3">
-            <Loader2 className="w-10 h-10 text-[#33077C] animate-spin" />
+            <Loader2 className="w-10 h-10 text-primary-text animate-spin" />
             <h3 className="text-base font-bold text-slate-800">
               Loading Sales Returns...
             </h3>
@@ -1929,7 +1928,7 @@ export const SalesReturnView: React.FC = () => {
             <button
               type="button"
               onClick={handleOpenCreateModal}
-              className="h-10 px-5 rounded-xl bg-[#33077C] hover:bg-[#4309A2] text-white text-xs sm:text-sm font-bold shadow-md shadow-[#33077C]/20 hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center gap-2"
+              className="h-10 px-5 rounded-xl bg-primary hover:bg-primary text-white text-xs sm:text-sm font-bold shadow-md shadow-primary/20 hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center gap-2"
             >
               <Plus className="w-4 h-4 stroke-[2.5]" />
               <span>Add Sales Return</span>
@@ -2024,7 +2023,7 @@ export const SalesReturnView: React.FC = () => {
                             {row.partyName}
                           </span>
                           {resolvedCustomerCode && (
-                            <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-purple-50 text-[#33077C] border border-purple-200/80">
+                            <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-purple-50 text-primary-text border border-purple-200/80">
                               {resolvedCustomerCode}
                             </span>
                           )}
@@ -2032,7 +2031,7 @@ export const SalesReturnView: React.FC = () => {
                         {resolvedPhone && (
                           <div>
                             <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-800 text-[11px] font-semibold font-mono tracking-tight">
-                              <Phone className="w-3 h-3 text-[#33077C] shrink-0" />
+                              <Phone className="w-3 h-3 text-primary-text shrink-0" />
                               {resolvedPhone}
                             </span>
                           </div>
@@ -2052,7 +2051,7 @@ export const SalesReturnView: React.FC = () => {
                       {/* TYPE */}
                       <td className="py-3.5 px-3.5 font-semibold text-slate-700 border-r border-slate-200 whitespace-nowrap align-middle">
                         <span
-                          className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-bold ${"bg-purple-50 text-[#33077C] border border-purple-200"}`}
+                          className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-bold ${"bg-purple-50 text-primary-text border border-purple-200"}`}
                         >
                           {row.type}
                         </span>
@@ -2168,7 +2167,7 @@ export const SalesReturnView: React.FC = () => {
         <div className="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between text-xs sm:text-sm font-bold text-slate-700 gap-2">
           <div>
             Total Amount:{" "}
-            <span className="text-[#33077C] font-black">
+            <span className="text-primary-text font-black">
               ₹
               {Number(
                 (apiSummary ? apiSummary.totalAmount : ledgerTotals.totalSum) ||
@@ -2382,7 +2381,7 @@ export const SalesReturnView: React.FC = () => {
                   }
                   readOnly
                   placeholder="Auto-generated on save"
-                  className="w-full h-11 px-4 bg-purple-50/70 border border-purple-200/90 rounded-xl text-xs sm:text-[13px] font-extrabold text-[#33077C] font-mono outline-none cursor-default"
+                  className="w-full h-11 px-4 bg-purple-50/70 border border-purple-200/90 rounded-xl text-xs sm:text-[13px] font-extrabold text-primary-text font-mono outline-none cursor-default"
                 />
               </div>
 
@@ -2411,7 +2410,7 @@ export const SalesReturnView: React.FC = () => {
               </div>
               <div className="overflow-x-auto max-h-60">
                 <table className="w-full min-w-[640px] text-left text-xs">
-                  <thead className="bg-[#33077C] text-white font-bold uppercase text-[11px] tracking-wider">
+                  <thead className="bg-primary text-white font-bold uppercase text-[11px] tracking-wider">
                     <tr>
                       <th className="p-2.5 text-white">Item Name</th>
                       <th className="p-2.5 text-center text-white">Batch No</th>
@@ -2457,7 +2456,7 @@ export const SalesReturnView: React.FC = () => {
                                 setReturnItems(updated);
                               }}
                               placeholder="Batch No"
-                              className="w-24 h-8 px-2 text-center bg-slate-50 border border-slate-200 rounded-lg text-xs font-mono font-semibold text-[#33077C] outline-none focus:border-[#4309A2] focus:bg-white"
+                              className="w-24 h-8 px-2 text-center bg-slate-50 border border-slate-200 rounded-lg text-xs font-mono font-semibold text-primary-text outline-none focus:border-primary focus:bg-white"
                             />
                           </td>
                           <td className="p-2.5 text-center text-slate-500">
@@ -2493,7 +2492,7 @@ export const SalesReturnView: React.FC = () => {
                                 };
                                 setReturnItems(updated);
                               }}
-                              className="w-16 h-8 px-2 text-center bg-white border border-slate-200 rounded-lg font-bold outline-none focus:border-[#4309A2]"
+                              className="w-16 h-8 px-2 text-center bg-white border border-slate-200 rounded-lg font-bold outline-none focus:border-primary"
                             />
                             <FormError
                               message={
@@ -2525,7 +2524,7 @@ export const SalesReturnView: React.FC = () => {
                               ))}
                             </select>
                           </td>
-                          <td className="p-2.5 text-right font-bold text-[#33077C]">
+                          <td className="p-2.5 text-right font-bold text-primary-text">
                             ₹
                             {item.returnAmount.toLocaleString("en-IN", {
                               minimumFractionDigits: 2,
@@ -2599,7 +2598,7 @@ export const SalesReturnView: React.FC = () => {
               <button
                 type="submit"
                 disabled={isSaving}
-                className="h-10 px-6 rounded-xl bg-[#33077C] hover:bg-[#4309A2] text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center gap-2"
+                className="h-10 px-6 rounded-xl bg-primary hover:bg-primary text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center gap-2"
               >
                 {isSaving ? (
                   <Loader2 className="w-4 h-4 animate-spin text-white" />
@@ -2642,7 +2641,7 @@ export const SalesReturnView: React.FC = () => {
                 ).profile;
                 return (
                   <div>
-                    <h2 className="text-2xl font-black text-[#33077C]">
+                    <h2 className="text-2xl font-black text-primary-text">
                       {previewProfile.companyName}
                     </h2>
                     <p className="text-xs text-slate-500 mt-1">
@@ -2708,7 +2707,7 @@ export const SalesReturnView: React.FC = () => {
 
             <div className="overflow-x-auto rounded-xl border border-slate-200">
               <table className="w-full min-w-[560px] text-xs text-left">
-                <thead className="bg-[#33077C] text-white font-bold uppercase text-[11px] tracking-wider">
+                <thead className="bg-primary text-white font-bold uppercase text-[11px] tracking-wider">
                   <tr>
                     <th className="p-2.5 text-white">#</th>
                     <th className="p-2.5 text-white">Returned Item</th>
@@ -2726,7 +2725,7 @@ export const SalesReturnView: React.FC = () => {
                       <td className="p-2.5 font-bold text-slate-800">
                         {it.productName}
                       </td>
-                      <td className="p-2.5 text-center font-mono font-bold text-[#33077C]">
+                      <td className="p-2.5 text-center font-mono font-bold text-primary-text">
                         {it.batch || "—"}
                       </td>
                       <td className="p-2.5 text-center">{it.returnQuantity}</td>
@@ -2734,7 +2733,7 @@ export const SalesReturnView: React.FC = () => {
                         ₹{Number(it.unitPrice || 0).toLocaleString("en-IN")}
                       </td>
                       <td className="p-2.5 text-slate-600">{it.reason}</td>
-                      <td className="p-2.5 text-right font-bold text-[#33077C]">
+                      <td className="p-2.5 text-right font-bold text-primary-text">
                         ₹
                         {Number(
                           it.returnAmount ||
@@ -2779,7 +2778,7 @@ export const SalesReturnView: React.FC = () => {
                     handlePrintReturn(selectedReturn);
                   }
                 }}
-                className="h-10 px-5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold flex items-center gap-2 shadow-md transition disabled:opacity-50 whitespace-nowrap justify-center"
+                className="h-10 px-5 rounded-xl bg-ink hover:bg-ink text-white text-xs font-bold flex items-center gap-2 shadow-md transition disabled:opacity-50 whitespace-nowrap justify-center"
               >
                 {isPrinting ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -2796,7 +2795,7 @@ export const SalesReturnView: React.FC = () => {
                     handleDownloadReturn(selectedReturn);
                   }
                 }}
-                className="h-10 px-5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold flex items-center gap-2 shadow-md transition disabled:opacity-50 whitespace-nowrap justify-center"
+                className="h-10 px-5 rounded-xl bg-status-orange hover:bg-status-orange text-white text-xs font-bold flex items-center gap-2 shadow-md transition disabled:opacity-50 whitespace-nowrap justify-center"
               >
                 {isDownloading ? (
                   <Loader2 className="w-4 h-4 animate-spin" />

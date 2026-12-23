@@ -202,7 +202,7 @@ export const DEFAULT_VYAPAR_SETTINGS: VyaparSaleSettings = {
   print: {
     printerType: "Regular",
     regularPrinterDefault: true,
-    themeName: "Royal Violet (CRM)",
+    themeName: "Royal Violet (ERP)",
     printTextSize: "Medium",
     pageSize: "A4",
     orientation: "Portrait",

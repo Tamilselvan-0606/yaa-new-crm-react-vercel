@@ -22,14 +22,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 42,
     fontSize: 9,
     fontFamily: PDF_FONT,
-    color: '#334155', // slate-700
+    color: '#494949', // slate-700
     backgroundColor: '#FFFFFF',
   },
   // Top Title
   mainTitle: {
     fontSize: 16,
     fontFamily: PDF_FONT_BOLD,
-    color: '#0F172A',
+    color: '#14242D',
     marginBottom: 16,
     letterSpacing: -0.3,
   },
@@ -50,13 +50,13 @@ const styles = StyleSheet.create({
   },
   headerMetaLabel: {
     width: 140,
-    color: '#64748B', // slate-500
+    color: '#666666', // slate-500
     fontSize: 10,
     fontFamily: PDF_FONT,
   },
   headerMetaColon: {
     width: 12,
-    color: '#64748B',
+    color: '#666666',
     fontSize: 10,
     fontFamily: PDF_FONT_BOLD,
     textAlign: 'left',
@@ -64,7 +64,7 @@ const styles = StyleSheet.create({
   headerMetaValue: {
     fontSize: 9.5,
     fontFamily: PDF_FONT_BOLD,
-    color: '#334155', // slate-700
+    color: '#494949', // slate-700
   },
   // Header Right: Company Branding
   logoContainer: {
@@ -80,7 +80,7 @@ const styles = StyleSheet.create({
   // Divider
   dashedLine: {
     borderBottomWidth: 1,
-    borderBottomColor: '#CBD5E1', // slate-300
+    borderBottomColor: '#DDDDDD', // slate-300
     borderBottomStyle: 'dashed',
     marginTop: 4,
     marginBottom: 16,
@@ -97,9 +97,9 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 12.5,
     fontFamily: PDF_FONT_BOLD,
-    color: '#33077C',
+    color: '#153A4C',
     borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
+    borderBottomColor: '#E9EFF2',
     paddingBottom: 5,
     marginBottom: 8,
   },
@@ -111,20 +111,20 @@ const styles = StyleSheet.create({
   billingLabel: {
     width: 102,
     fontFamily: PDF_FONT_BOLD,
-    color: '#334155', // slate-700
+    color: '#494949', // slate-700
     fontSize: 9,
   },
   billingColon: {
     width: 14,
     fontFamily: PDF_FONT_BOLD,
-    color: '#475569',
+    color: '#494949',
     fontSize: 9,
     textAlign: 'left',
   },
   billingValue: {
     flex: 1,
     fontFamily: PDF_FONT,
-    color: '#334155',
+    color: '#494949',
     fontSize: 9,
     lineHeight: 1.35,
   },
@@ -133,11 +133,11 @@ const styles = StyleSheet.create({
     marginTop: 6,
     marginBottom: 0,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#DDDDDD',
   },
   tableHeader: {
     flexDirection: 'row',
-    backgroundColor: '#2B3991',
+    backgroundColor: '#153A4C',
     color: '#FFFFFF',
     fontFamily: PDF_FONT_BOLD,
     fontSize: 7.5,
@@ -154,7 +154,7 @@ const styles = StyleSheet.create({
   tableRow: {
     flexDirection: 'row',
     borderTopWidth: 1,
-    borderTopColor: '#E2E8F0',
+    borderTopColor: '#DDDDDD',
     fontSize: 7.5,
     alignItems: 'stretch',
     minHeight: 34,
@@ -166,7 +166,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     paddingHorizontal: 2,
     borderRightWidth: 1,
-    borderRightColor: '#E2E8F0',
+    borderRightColor: '#DDDDDD',
     justifyContent: 'center',
   },
   colNum: { width: '4%', textAlign: 'center' },
@@ -191,7 +191,7 @@ const styles = StyleSheet.create({
     width: '55%',
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#DDDDDD',
     paddingTop: 10,
     paddingBottom: 10,
     paddingHorizontal: 14,
@@ -202,14 +202,14 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
   },
   summaryLabel: {
-    color: '#475569', // slate-600
+    color: '#494949', // slate-600
     fontSize: 9,
     fontFamily: PDF_FONT,
     lineHeight: 1.4,
   },
   summaryValue: {
     fontFamily: PDF_FONT,
-    color: '#334155', // slate-700
+    color: '#494949', // slate-700
     fontSize: 9,
     lineHeight: 1.4,
   },
@@ -218,7 +218,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     borderTopWidth: 1,
-    borderTopColor: '#E2E8F0',
+    borderTopColor: '#DDDDDD',
     paddingVertical: 5,
     marginTop: 4,
     marginBottom: 2,
@@ -226,12 +226,12 @@ const styles = StyleSheet.create({
   summaryGrandTotalLabel: {
     fontSize: 9.5,
     fontFamily: PDF_FONT_BOLD,
-    color: '#334155', // slate-700
+    color: '#494949', // slate-700
   },
   summaryGrandTotalValue: {
     fontSize: 10,
     fontFamily: PDF_FONT_BOLD,
-    color: '#334155', // slate-700
+    color: '#494949', // slate-700
   },
 
   // Bottom Section
@@ -250,7 +250,7 @@ const styles = StyleSheet.create({
   },
   signDate: {
     fontSize: 8,
-    color: '#64748B',
+    color: '#666666',
     marginBottom: 4,
     textAlign: 'right',
   },
@@ -262,7 +262,7 @@ const styles = StyleSheet.create({
   },
   signBorder: {
     borderTopWidth: 1,
-    borderTopColor: '#CBD5E1',
+    borderTopColor: '#DDDDDD',
     width: 175,
     paddingTop: 6,
     alignItems: 'flex-end',
@@ -270,7 +270,7 @@ const styles = StyleSheet.create({
   signCompany: {
     fontSize: 9.5,
     fontFamily: PDF_FONT_BOLD,
-    color: '#0F172A',
+    color: '#14242D',
     textAlign: 'right',
     marginBottom: 3,
   },
@@ -287,7 +287,7 @@ const styles = StyleSheet.create({
   signAuthText: {
     fontSize: 8,
     fontFamily: PDF_FONT_BOLD,
-    color: '#33077C',
+    color: '#153A4C',
     textTransform: 'uppercase',
     letterSpacing: 0.6,
     textAlign: 'right',
@@ -523,11 +523,11 @@ export const EstimatePDFDocument: React.FC<EstimatePDFDocumentProps> = ({
               >
                 <Text style={[styles.tableCell, styles.colNum, { fontFamily: PDF_FONT_BOLD }]}>{idx + 1}</Text>
                 <View style={[styles.tableCell, styles.colItem]}>
-                  <Text style={{ fontFamily: PDF_FONT_BOLD, color: '#0F172A' }}>
+                  <Text style={{ fontFamily: PDF_FONT_BOLD, color: '#14242D' }}>
                     {it.description}
                   </Text>
                   {it.subDescription ? (
-                    <Text style={{ fontSize: 6.5, color: '#64748B', marginTop: 2 }}>
+                    <Text style={{ fontSize: 6.5, color: '#666666', marginTop: 2 }}>
                       {it.subDescription}
                     </Text>
                   ) : null}
@@ -539,7 +539,7 @@ export const EstimatePDFDocument: React.FC<EstimatePDFDocumentProps> = ({
                 <Text style={[styles.tableCell, styles.colDisc]}>₹{itemDisc.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Text>
                 <Text style={[styles.tableCell, styles.colCgst]}>₹{halfTax.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Text>
                 <Text style={[styles.tableCell, styles.colSgst]}>₹{halfTax.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Text>
-                <Text style={[styles.tableCell, styles.colTotal, { fontFamily: PDF_FONT_BOLD, color: '#0F172A' }]}>
+                <Text style={[styles.tableCell, styles.colTotal, { fontFamily: PDF_FONT_BOLD, color: '#14242D' }]}>
                   ₹{itemTotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </Text>
               </View>
@@ -578,7 +578,7 @@ export const EstimatePDFDocument: React.FC<EstimatePDFDocumentProps> = ({
         {/* 7. Bottom Settlement / Footer Section */}
         <View style={{ marginTop: 'auto', paddingTop: 16 }}>
           <View style={{ paddingTop: 4, alignItems: 'center' }}>
-            <Text style={{ fontSize: 8, fontFamily: PDF_FONT, color: '#64748B', textAlign: 'center' }}>
+            <Text style={{ fontSize: 8, fontFamily: PDF_FONT, color: '#666666', textAlign: 'center' }}>
               This is an electronically generated document, no signature is required.
             </Text>
           </View>

@@ -168,7 +168,7 @@ export const GeneralSettingsPanel: React.FC<GeneralSettingsPanelProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200/80">
         <div>
           <div className="flex items-center gap-2">
-            <Sliders className="w-4 h-4 text-[#33077C]" />
+            <Sliders className="w-4 h-4 text-primary-text" />
             <h3 className="text-base sm:text-lg font-bold text-slate-900">
               General Settings
             </h3>
@@ -181,7 +181,7 @@ export const GeneralSettingsPanel: React.FC<GeneralSettingsPanelProps> = ({
           type="button"
           disabled={isSavingGeneral}
           onClick={() => void handleSaveGeneralSettings()}
-          className="h-9 sm:h-10 px-4 sm:px-5 bg-[#33077C] hover:bg-[#432eb5] text-white text-xs sm:text-[13px] font-bold rounded-xl shadow-md hover:shadow-lg transition-all active:scale-[0.98] inline-flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 self-start sm:self-auto disabled:opacity-50"
+          className="h-9 sm:h-10 px-4 sm:px-5 bg-primary hover:bg-primary text-white text-xs sm:text-[13px] font-bold rounded-xl shadow-md hover:shadow-lg transition-all active:scale-[0.98] inline-flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 self-start sm:self-auto disabled:opacity-50"
         >
           {isSavingGeneral ? (
             <Loader2 className="w-4 h-4 animate-spin" />
@@ -204,7 +204,7 @@ export const GeneralSettingsPanel: React.FC<GeneralSettingsPanelProps> = ({
               type="checkbox"
               checked={genGstinNumber}
               onChange={(e) => setGenGstinNumber(e.target.checked)}
-              className="w-4 h-4 rounded border-slate-300 text-[#33077C] focus:ring-[#33077C]/20 cursor-pointer"
+              className="w-4 h-4 rounded border-slate-300 text-primary-text focus:ring-primary/20 cursor-pointer"
             />
             <span>GSTIN Number</span>
             <SettingsInfoPopover info={SETTINGS_INFO.gstinNumber} />
@@ -215,7 +215,7 @@ export const GeneralSettingsPanel: React.FC<GeneralSettingsPanelProps> = ({
               type="checkbox"
               checked={genStopNegativeStock}
               onChange={(e) => setGenStopNegativeStock(e.target.checked)}
-              className="w-4 h-4 rounded border-slate-300 text-[#33077C] focus:ring-[#33077C]/20 cursor-pointer"
+              className="w-4 h-4 rounded border-slate-300 text-primary-text focus:ring-primary/20 cursor-pointer"
             />
             <span>Stop Sale on Negative Stock</span>
             <SettingsInfoPopover info={SETTINGS_INFO.stopSaleOnNegativeStock} />
@@ -226,7 +226,7 @@ export const GeneralSettingsPanel: React.FC<GeneralSettingsPanelProps> = ({
               type="checkbox"
               checked={poDetailsOnTransactions}
               onChange={(e) => setPoDetailsOnTransactions(e.target.checked)}
-              className="w-4 h-4 rounded border-slate-300 text-[#33077C] focus:ring-[#33077C]/20 cursor-pointer"
+              className="w-4 h-4 rounded border-slate-300 text-primary-text focus:ring-primary/20 cursor-pointer"
             />
             <span>Customers P.O. Details on Transactions</span>
             <SettingsInfoPopover
@@ -239,7 +239,7 @@ export const GeneralSettingsPanel: React.FC<GeneralSettingsPanelProps> = ({
               type="checkbox"
               checked={ewayBillNo}
               onChange={(e) => setEwayBillNo(e.target.checked)}
-              className="w-4 h-4 rounded border-slate-300 text-[#33077C] focus:ring-[#33077C]/20 cursor-pointer"
+              className="w-4 h-4 rounded border-slate-300 text-primary-text focus:ring-primary/20 cursor-pointer"
             />
             <span>E way bill no</span>
             <SettingsInfoPopover info={SETTINGS_INFO.eWayBillNo} />
@@ -257,7 +257,7 @@ export const GeneralSettingsPanel: React.FC<GeneralSettingsPanelProps> = ({
               type="checkbox"
               checked={genMoreEstimate}
               onChange={(e) => setGenMoreEstimate(e.target.checked)}
-              className="w-4 h-4 rounded border-slate-300 text-[#33077C] focus:ring-[#33077C]/20 cursor-pointer"
+              className="w-4 h-4 rounded border-slate-300 text-primary-text focus:ring-primary/20 cursor-pointer"
             />
             <span>Estimate/Quotation</span>
             <SettingsInfoPopover info={SETTINGS_INFO.estimateQuotation} />
@@ -268,7 +268,7 @@ export const GeneralSettingsPanel: React.FC<GeneralSettingsPanelProps> = ({
               type="checkbox"
               checked={genMoreProforma}
               onChange={(e) => setGenMoreProforma(e.target.checked)}
-              className="w-4 h-4 rounded border-slate-300 text-[#33077C] focus:ring-[#33077C]/20 cursor-pointer"
+              className="w-4 h-4 rounded border-slate-300 text-primary-text focus:ring-primary/20 cursor-pointer"
             />
             <span>Proforma Invoice</span>
             <SettingsInfoPopover info={SETTINGS_INFO.proformaInvoice} />
@@ -279,7 +279,7 @@ export const GeneralSettingsPanel: React.FC<GeneralSettingsPanelProps> = ({
               type="checkbox"
               checked={genMoreSaleOrder}
               onChange={(e) => setGenMoreSaleOrder(e.target.checked)}
-              className="w-4 h-4 rounded border-slate-300 text-[#33077C] focus:ring-[#33077C]/20 cursor-pointer"
+              className="w-4 h-4 rounded border-slate-300 text-primary-text focus:ring-primary/20 cursor-pointer"
             />
             <span>Sale/Purchase Order</span>
             <SettingsInfoPopover info={SETTINGS_INFO.salePurchaseOrder} />
@@ -290,7 +290,7 @@ export const GeneralSettingsPanel: React.FC<GeneralSettingsPanelProps> = ({
               type="checkbox"
               checked={genMoreDeliveryChallan}
               onChange={(e) => setGenMoreDeliveryChallan(e.target.checked)}
-              className="w-4 h-4 rounded border-slate-300 text-[#33077C] focus:ring-[#33077C]/20 cursor-pointer"
+              className="w-4 h-4 rounded border-slate-300 text-primary-text focus:ring-primary/20 cursor-pointer"
             />
             <span>Delivery Challan</span>
             <SettingsInfoPopover info={SETTINGS_INFO.deliveryChallan} />
@@ -301,7 +301,7 @@ export const GeneralSettingsPanel: React.FC<GeneralSettingsPanelProps> = ({
               type="checkbox"
               checked={genMoreExpenses}
               onChange={(e) => setGenMoreExpenses(e.target.checked)}
-              className="w-4 h-4 rounded border-slate-300 text-[#33077C] focus:ring-[#33077C]/20 cursor-pointer"
+              className="w-4 h-4 rounded border-slate-300 text-primary-text focus:ring-primary/20 cursor-pointer"
             />
             <span>Expenses</span>
             <SettingsInfoPopover info={SETTINGS_INFO.expenses} />
@@ -312,7 +312,7 @@ export const GeneralSettingsPanel: React.FC<GeneralSettingsPanelProps> = ({
               type="checkbox"
               checked={genMoreSalesRep}
               onChange={(e) => setGenMoreSalesRep(e.target.checked)}
-              className="w-4 h-4 rounded border-slate-300 text-[#33077C] focus:ring-[#33077C]/20 cursor-pointer"
+              className="w-4 h-4 rounded border-slate-300 text-primary-text focus:ring-primary/20 cursor-pointer"
             />
             <span>Sales Representative</span>
             <SettingsInfoPopover info={SETTINGS_INFO.salesRepresentative} />
@@ -323,7 +323,7 @@ export const GeneralSettingsPanel: React.FC<GeneralSettingsPanelProps> = ({
               type="checkbox"
               checked={genMoreCollection}
               onChange={(e) => setGenMoreCollection(e.target.checked)}
-              className="w-4 h-4 rounded border-slate-300 text-[#33077C] focus:ring-[#33077C]/20 cursor-pointer"
+              className="w-4 h-4 rounded border-slate-300 text-primary-text focus:ring-primary/20 cursor-pointer"
             />
             <span>Collections</span>
             <SettingsInfoPopover info={SETTINGS_INFO.collections} />
@@ -338,7 +338,7 @@ export const GeneralSettingsPanel: React.FC<GeneralSettingsPanelProps> = ({
                 type="checkbox"
                 checked={genMultiFirmEnabled}
                 onChange={(e) => setGenMultiFirmEnabled(e.target.checked)}
-                className="w-4 h-4 rounded border-slate-300 text-[#33077C] focus:ring-[#33077C]/20 cursor-pointer"
+                className="w-4 h-4 rounded border-slate-300 text-primary-text focus:ring-primary/20 cursor-pointer"
               />
               <span>Multi Firm</span>
             </label>
@@ -362,7 +362,7 @@ export const GeneralSettingsPanel: React.FC<GeneralSettingsPanelProps> = ({
                     onClick={() => setGenSelectedFirmId(firm.id)}
                     className={`flex items-center justify-between px-3 py-2.5 rounded-[4px] border cursor-pointer transition-all ${
                       isSelected
-                        ? "border-[#33077C] bg-purple-50/30"
+                        ? "border-primary bg-purple-50/30"
                         : "border-slate-200 bg-white hover:border-slate-300"
                     }`}
                   >
@@ -372,7 +372,7 @@ export const GeneralSettingsPanel: React.FC<GeneralSettingsPanelProps> = ({
                         name="genSelectedFirm"
                         checked={isSelected}
                         onChange={() => setGenSelectedFirmId(firm.id)}
-                        className="w-4 h-4 text-[#33077C] border-slate-300 focus:ring-[#33077C]/20 cursor-pointer"
+                        className="w-4 h-4 text-primary-text border-slate-300 focus:ring-primary/20 cursor-pointer"
                       />
                       <span className="text-xs sm:text-[13px] font-medium text-slate-700">
                         {firm.name}

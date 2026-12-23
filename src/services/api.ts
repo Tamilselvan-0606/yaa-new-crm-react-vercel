@@ -42,7 +42,7 @@ import { subOrganizationApi } from '../api/platform/subOrganizationApi';
 export { authApi };
 export type { ApiUser, ApiLoginResponse };
 
-// Create Axios Instance for CRM business operations targeting backend
+// Create Axios Instance for ERP business operations targeting backend
 export const axiosClient: AxiosInstance = axios.create({
   baseURL: API_BASE_URL,
   withCredentials: true,
@@ -103,6 +103,8 @@ export interface JwtPayload {
   department?: string;
   exp: number;
 }
+
+export type PlanAccess = Pick<User, 'moduleAccess' | 'planSelectionPending'>;
 
 class ApiService {
   getToken(): string | null {
@@ -224,6 +226,7 @@ class ApiService {
     }
 
     const normOrgTypeStr = orgType !== undefined && orgType !== null ? String(orgType).trim() : '';
+    const normOrgTypeUpper = normOrgTypeStr.toUpperCase();
     const normOrgTypeName = String(orgTypeName ?? '').replace(/_/g, ' ').toUpperCase().trim();
 
     if (normOrgTypeStr !== '') {
@@ -232,19 +235,30 @@ class ApiService {
     }
 
     // Immediately synchronize active suite mode based on organization capability
-    if (normOrgTypeStr === '1' || normOrgTypeName === 'CLIENT MANAGEMENT') {
+    if (
+      normOrgTypeStr === '1' ||
+      normOrgTypeUpper === 'SOFTWARE' ||
+      normOrgTypeName === 'SOFTWARE' ||
+      normOrgTypeName === 'CLIENT MANAGEMENT'
+    ) {
       localStorage.setItem('active_org_type_view', 'Client Management');
       localStorage.setItem('active_org_type_orgsuperadmin', 'Client Management');
       localStorage.setItem('user_organization_type', '1');
       localStorage.setItem('user_organization_type_name', 'CLIENT_MANAGEMENT');
       window.dispatchEvent(new CustomEvent('orgTypeChanged', { detail: 'Client Management' }));
-    } else if (normOrgTypeStr === '2' || normOrgTypeName === 'SALE MANAGEMENT' || normOrgTypeName === 'SALES MANAGEMENT') {
+    } else if (
+      normOrgTypeStr === '2' ||
+      normOrgTypeUpper === 'RETAIL' ||
+      normOrgTypeName === 'RETAIL' ||
+      normOrgTypeName === 'SALE MANAGEMENT' ||
+      normOrgTypeName === 'SALES MANAGEMENT'
+    ) {
       localStorage.setItem('active_org_type_view', 'Sales Management');
       localStorage.setItem('active_org_type_orgsuperadmin', 'Sales Management');
       localStorage.setItem('user_organization_type', '2');
       localStorage.setItem('user_organization_type_name', 'SALE_MANAGEMENT');
       window.dispatchEvent(new CustomEvent('orgTypeChanged', { detail: 'Sales Management' }));
-    } else if (normOrgTypeStr === '0' || normOrgTypeName === 'ALL') {
+    } else if (normOrgTypeStr === '0' || normOrgTypeUpper === 'ALL' || normOrgTypeName === 'ALL') {
       localStorage.setItem('user_organization_type', '0');
       localStorage.setItem('user_organization_type_name', 'ALL');
       if (!localStorage.getItem('active_org_type_view')) {
@@ -392,6 +406,28 @@ class ApiService {
     window.dispatchEvent(new CustomEvent('orgTypeChanged', { detail: view }));
   }
 
+  /** `moduleAccess` and `planSelectionPending` from a login, refresh or /auth/me response; undefined when it has none. */
+  private readPlanAccess(response: any): PlanAccess {
+    const sources = [response?.data, response, response?.data?.user, response?.user];
+    const read = (key: keyof PlanAccess) => sources.find((s) => s && s[key] !== undefined)?.[key];
+    return { moduleAccess: read('moduleAccess'), planSelectionPending: read('planSelectionPending') };
+  }
+
+  /** A response without the fields says nothing about the plan, so the same user keeps what an earlier one gave. */
+  private withPlanAccess(appUser: User, response: any): User {
+    const access = this.readPlanAccess(response);
+    const cached = this.getUser();
+    const previous = cached?.id === appUser.id ? cached : undefined;
+    appUser.moduleAccess = access.moduleAccess === undefined ? previous?.moduleAccess : access.moduleAccess;
+    appUser.planSelectionPending = access.planSelectionPending ?? previous?.planSelectionPending;
+    return appUser;
+  }
+
+  /** GET /auth/me, reading only what the organization's plan allows now. */
+  async getPlanAccess(): Promise<PlanAccess> {
+    return this.readPlanAccess(await authApi.getCurrentUser());
+  }
+
   // Auth: Delegated to centralized src/api/auth/authApi.ts
   async establishAuthSession(data: any): Promise<{ success: boolean; token: string; user: User }> {
     const token =
@@ -420,7 +456,7 @@ class ApiService {
       // The previous login's organization scope must not leak into this one (set before the user is mapped,
       // because mapping stores this login's own organization).
       this.clearOrganizationScope();
-      const appUser = this.mapApiUserToAppUser(enrichedUserObj);
+      const appUser = this.withPlanAccess(this.mapApiUserToAppUser(enrichedUserObj), data);
       if (data?.data?.subscription || data?.subscription) {
         (appUser as any).subscription = data?.data?.subscription || data?.subscription;
       }
@@ -460,7 +496,9 @@ class ApiService {
     const userObj = data?.user || data?.data?.user;
 
     if (token) {
-      const appUser = userObj ? this.mapApiUserToAppUser(userObj) : (this.getUser() as User);
+      const appUser = userObj
+        ? this.withPlanAccess(this.mapApiUserToAppUser(userObj), data)
+        : (this.getUser() as User);
       this.setToken(token);
       if (appUser?.id) this.setUserId(appUser.id);
       if (appUser) localStorage.setItem(USER_CACHE_STORAGE_KEY, JSON.stringify(appUser));
@@ -506,7 +544,7 @@ class ApiService {
       const data = await authApi.getCurrentUser();
       const userObj = data?.user || (data as any)?.data?.user || (data as any);
       if (userObj && (userObj.id || userObj.email)) {
-        const appUser = this.mapApiUserToAppUser(userObj);
+        const appUser = this.withPlanAccess(this.mapApiUserToAppUser(userObj), data);
         if (appUser?.id) this.setUserId(appUser.id);
         await this.applyScopedSuite(appUser, userObj);
         localStorage.setItem(USER_CACHE_STORAGE_KEY, JSON.stringify(appUser));

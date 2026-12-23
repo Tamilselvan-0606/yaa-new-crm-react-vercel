@@ -60,7 +60,7 @@ export const WhatsAppIntegrationPanel: React.FC = () => {
                 "WhatsApp configuration updated for this session.",
               )
             }
-            className="h-9 sm:h-10 px-4 sm:px-5 bg-[#33077C] hover:bg-[#432eb5] text-white text-xs sm:text-[13px] font-bold rounded-xl shadow-md hover:shadow-lg transition-all active:scale-[0.98] inline-flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
+            className="h-9 sm:h-10 px-4 sm:px-5 bg-primary hover:bg-primary text-white text-xs sm:text-[13px] font-bold rounded-xl shadow-md hover:shadow-lg transition-all active:scale-[0.98] inline-flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
           >
             <Save className="w-4 h-4" />
             <span>Save Changes</span>
@@ -87,7 +87,7 @@ export const WhatsAppIntegrationPanel: React.FC = () => {
             <select
               value={whatsappProvider}
               onChange={(e) => setWhatsappProvider(e.target.value)}
-              className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 rounded-[4px] text-xs sm:text-[13px] font-medium text-slate-800 outline-none focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10 transition-all cursor-pointer"
+              className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 rounded-[4px] text-xs sm:text-[13px] font-medium text-slate-800 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all cursor-pointer"
             >
               <option value="meta_cloud">Meta Cloud API (Official)</option>
               <option value="wati">Wati.io</option>
@@ -105,7 +105,7 @@ export const WhatsAppIntegrationPanel: React.FC = () => {
               value={whatsappPhoneNumberId}
               onChange={(e) => setWhatsappPhoneNumberId(e.target.value)}
               placeholder="e.g. 104829104829104"
-              className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 rounded-[4px] text-xs sm:text-[13px] font-medium text-slate-800 outline-none focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10 transition-all font-mono"
+              className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 rounded-[4px] text-xs sm:text-[13px] font-medium text-slate-800 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all font-mono"
             />
           </div>
 
@@ -118,7 +118,7 @@ export const WhatsAppIntegrationPanel: React.FC = () => {
               value={whatsappBusinessAccountId}
               onChange={(e) => setWhatsappBusinessAccountId(e.target.value)}
               placeholder="e.g. 209384029384029"
-              className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 rounded-[4px] text-xs sm:text-[13px] font-medium text-slate-800 outline-none focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10 transition-all font-mono"
+              className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 rounded-[4px] text-xs sm:text-[13px] font-medium text-slate-800 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all font-mono"
             />
           </div>
 
@@ -131,7 +131,7 @@ export const WhatsAppIntegrationPanel: React.FC = () => {
               value={whatsappAccessToken}
               onChange={(e) => setWhatsappAccessToken(e.target.value)}
               placeholder="••••••••••••••••••••••••••••••••••••••••"
-              className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 rounded-[4px] text-xs sm:text-[13px] font-medium text-slate-800 outline-none focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10 transition-all font-mono"
+              className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 rounded-[4px] text-xs sm:text-[13px] font-medium text-slate-800 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all font-mono"
             />
           </div>
         </div>
@@ -177,7 +177,7 @@ export const WhatsAppIntegrationPanel: React.FC = () => {
               className="flex items-center justify-between py-3.5 px-2 hover:bg-slate-50/70 rounded-lg cursor-pointer transition-colors group"
             >
               <div className="space-y-0.5 pr-4">
-                <span className="text-xs sm:text-[13px] font-semibold text-slate-800 block group-hover:text-[#33077C] transition-colors">
+                <span className="text-xs sm:text-[13px] font-semibold text-slate-800 block group-hover:text-primary-text transition-colors">
                   {trigger.title}
                 </span>
                 <span className="text-[11px] text-slate-400 block font-normal">
@@ -188,7 +188,7 @@ export const WhatsAppIntegrationPanel: React.FC = () => {
                 type="checkbox"
                 checked={trigger.checked}
                 onChange={(e) => trigger.onChange(e.target.checked)}
-                className="w-4.5 h-4.5 rounded border-slate-300 text-[#33077C] focus:ring-[#33077C] accent-[#33077C] cursor-pointer shrink-0"
+                className="w-4.5 h-4.5 rounded border-slate-300 text-primary-text focus:ring-primary accent-primary cursor-pointer shrink-0"
               />
             </label>
           ))}

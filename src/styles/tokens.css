@@ -1,0 +1,96 @@
+/* styles/tokens.css — YaaERP design tokens. Never write colour values in components; use these. */
+:root {
+  color-scheme: light;
+
+  --ink: #153a4c;
+  --ink-raised: #1f4a5f;
+  --primary: #153a4c;
+  --primary-text: #153a4c;
+  --primary-strong: #0e2a38;
+  --highlight: #ffc24b;
+  --on-highlight: #153a4c;
+  --accent-on-dark: #7fb2c8;
+  --text-on-dark: #b7c9d2;
+  --chart-muted: #b9cbd4;
+
+  --bg: #efefef;
+  --card: #ffffff;
+  --card-tint: #e1ebef;
+  --tint: #e9eff2;
+  --tint-strong: #dce6ea;
+  --paper: #fafafa;
+  --surface-muted: #e6e6e6;
+  --border: #dddddd;
+  --overlay: rgba(14, 42, 56, 0.55);
+
+  --text: #14242d;
+  --text-secondary: #494949;
+  --text-muted: #666666;
+
+  --success: #116a33;
+  --success-tint: #e1f0e5;
+  --warning: #8a5100;
+  --warning-tint: #f7edd8;
+  --danger: #c0262d;
+  --danger-tint: #f9e3e3;
+  --info: #1d4ed8;
+  --info-tint: #e2e9fa;
+  --orange: #b23a0a;
+  --on-status: #ffffff;
+
+  --font: 'Archivo', system-ui, sans-serif;
+  --font-mono: 'Space Mono', ui-monospace, monospace;
+
+  --r-sm: 4px;
+  --r-md: 6px;
+
+  --page-x: 16px;
+  --control-h: 50px;
+  --sidebar-w: 264px;
+
+  --ease-out: cubic-bezier(0.33, 1, 0.68, 1);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --ink: #1c485c;
+  --ink-raised: #26586e;
+  --primary: #357793;
+  --primary-text: #8fc3d9;
+  --primary-strong: #cfe3ec;
+  --chart-muted: #35596a;
+
+  --bg: #0b1a22;
+  --card: #132830;
+  --card-tint: #15303b;
+  --tint: #1b3642;
+  --tint-strong: #234757;
+  --paper: #0f2129;
+  --surface-muted: #1c3641;
+  --border: #25414d;
+  --overlay: rgba(0, 0, 0, 0.65);
+
+  --text: #eaf1f4;
+  --text-secondary: #afc0c8;
+  --text-muted: #8fa3ac;
+
+  --success: #4fd388;
+  --success-tint: #173a2a;
+  --warning: #f5be55;
+  --warning-tint: #3a301b;
+  --danger: #f27480;
+  --danger-tint: #3d2229;
+  --info: #85b6ff;
+  --info-tint: #1a3050;
+  --orange: #fb9a5b;
+  --on-status: #0b1a22;
+}
+
+@media (min-width: 640px) {
+  :root { --page-x: 24px; }
+}
+/* [Web] Slightly tighter controls where there is a mouse and room. */
+@media (min-width: 1024px) and (pointer: fine) {
+  :root { --page-x: 32px; --control-h: 44px; }
+}

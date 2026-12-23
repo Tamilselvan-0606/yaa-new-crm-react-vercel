@@ -48,8 +48,8 @@ export const ImageAttachmentBox: React.FC<ImageAttachmentBoxProps> = ({
     <div className="p-3.5 bg-slate-50/70 border border-purple-100 rounded-xl space-y-2 animate-in fade-in duration-100 text-xs">
       <FormLabel>Attach Image</FormLabel>
       <div className="flex items-center gap-3 flex-wrap">
-        <label className="px-3 py-1.5 bg-white border border-slate-200 hover:border-[#33077C] rounded-lg font-semibold text-slate-700 cursor-pointer flex items-center gap-1.5 transition-colors">
-          <ImageIcon className="w-3.5 h-3.5 text-[#33077C]" />
+        <label className="px-3 py-1.5 bg-white border border-slate-200 hover:border-primary rounded-lg font-semibold text-slate-700 cursor-pointer flex items-center gap-1.5 transition-colors">
+          <ImageIcon className="w-3.5 h-3.5 text-primary-text" />
           <span>Choose Image</span>
           <input
             type="file"

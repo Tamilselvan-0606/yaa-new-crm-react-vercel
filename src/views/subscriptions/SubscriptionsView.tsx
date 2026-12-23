@@ -47,7 +47,7 @@ import {
   FileText,
 } from 'lucide-react';
 import { Modal } from '../../components/common/Modal';
-import { PlanFormModal } from '../../components/forms/PlanFormModal';
+import { APPLICATION_MODULES, PLATFORM_BILLING_CYCLE_OPTIONS, PlanFormModal } from '../../components/forms/PlanFormModal';
 import { CustomSelect } from '../../components/common/CustomSelect';
 import { SearchBar } from '../../components/common/SearchBar';
 import { FilterDropdown } from '../../components/common/FilterDropdown';
@@ -55,6 +55,7 @@ import { ContactCopyButtons } from '../../components/common/ContactCopyButtons';
 import { PlanBadge, PlanStatusBadge, SubscriptionStatusBadge, dotColorFor } from '../../components/common/SubscriptionBadges';
 import {  alphabetsOnly,  digitsOnly,  emailAddress,  indianMobile,  lettersOnly,  liveMobileStartError,  nonNegativeAmount,  required,  validateFields,} from '../../utils/fieldValidators';
 import { useCopyToClipboard } from '../../hooks/useCopyToClipboard';
+import { getApiErrorMessage } from '../../utils/formValidation';
 import { useRowActionMenu } from '../../hooks/useRowActionMenu';
 import { Button } from '../../components/common/Button';
 import { Pagination } from '../../components/common/Pagination';
@@ -66,6 +67,7 @@ import {
   OrganizationApiItem,
   organizationSubscriptionApi,
   OrganizationSubscriptionApiItem,
+  SUBSCRIPTION_PAYMENT_METHODS,
   clientSubscriptionApi,
   ClientSubscriptionApiItem,
   clientProductApi,
@@ -96,11 +98,18 @@ export interface OrgSubscriptionItem {
   bonusMonths?: number;
   startDate: string;
   endDate: string;
-  status: 'Active' | 'Expiring Soon' | 'Expired' | 'Cancelled';
+  status: 'Pending' | 'Active' | 'Expiring Soon' | 'Expired' | 'Cancelled';
   autoRenew: boolean;
   notes?: string;
   subscriptionNumber?: string;
 }
+
+const paymentInputClass = (hasError: boolean) =>
+  `w-full h-11 px-4 bg-white rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none transition-all ${
+    hasError
+      ? 'border border-red-500 focus:border-red-500 focus:ring-4 focus:ring-red-500/10'
+      : 'border border-slate-200 hover:border-slate-300 focus:border-primary focus:ring-4 focus:ring-primary/10'
+  }`;
 
 const PRODUCT_ICONS: Record<string, any> = {
   prod_1: Boxes,
@@ -329,6 +338,13 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
   const [orgSubAutoRenew, setOrgSubAutoRenew] = useState(true);
   const [orgSubNotes, setOrgSubNotes] = useState('');
   const [orgSubErrors, setOrgSubErrors] = useState<Record<string, string>>({});
+
+  // Confirm Payment: a plan chosen by an organization stays Pending until its payment is confirmed
+  const [payingOrgSub, setPayingOrgSub] = useState<OrgSubscriptionItem | null>(null);
+  const [paymentForm, setPaymentForm] = useState({ reference: '', amount: '', paidAt: '', method: 'UPI' });
+  const [paymentErrors, setPaymentErrors] = useState<Record<string, string>>({});
+  const [isConfirmingPayment, setIsConfirmingPayment] = useState(false);
+  const paymentInFlight = useRef(false); // blocks a second submit that lands before the button is disabled
 
   // Confirmation Modal State for Delete / Cancel
   const [subConfirmAction, setSubConfirmAction] = useState<{
@@ -576,6 +592,8 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
     pricingType: (p.pricingType as PricingType) || 'Fixed',
     tier: (p.tier as any) || 'Enterprise',
     features: p.features || [],
+    permissions: p.modulePermissions ?? undefined,
+    permissionsConfigured: p.modulePermissionsConfigured,
     description: p.description || '',
     maxBranchLimit: p.limits?.branches ?? 5,
     specs: {
@@ -731,6 +749,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
               branches: branchLimit,
               storageGB,
             },
+            modulePermissions: planData.permissions,
             isPopular: !!planData.isPopular,
           });
           showToast('success', 'Plan Updated', `Successfully updated "${planData.name}".`);
@@ -752,6 +771,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
               branches: branchLimit,
               storageGB,
             },
+            modulePermissions: planData.permissions,
             isPopular: !!planData.isPopular,
           });
           showToast('success', 'Plan Created', `New enterprise plan "${planData.name}" created.`);
@@ -1254,6 +1274,55 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
     }
   };
 
+  const handleOpenConfirmPayment = (sub: OrgSubscriptionItem) => {
+    const now = new Date();
+    const today = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+    setPaymentForm({ reference: '', amount: String(sub.amountWithGst ?? sub.amount ?? ''), paidAt: today, method: 'UPI' });
+    setPaymentErrors({});
+    setPayingOrgSub(sub);
+  };
+
+  // The server needs a reference that is used only once. A cash payment has none, so the subscription number stands in.
+  const defaultPaymentReference = payingOrgSub
+    ? `${paymentForm.method.toUpperCase().replace(/\s+/g, '-')}-${payingOrgSub.subscriptionNumber || payingOrgSub.id}`
+    : '';
+
+  const setPaymentField = (field: keyof typeof paymentForm, value: string) => {
+    setPaymentForm((prev) => ({ ...prev, [field]: value }));
+    setPaymentErrors((prev) => ({ ...prev, [field]: '' }));
+  };
+
+  const handleConfirmPayment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!payingOrgSub || paymentInFlight.current) return;
+    const errors = validateFields([
+      ['amount', Number(paymentForm.amount) > 0 ? paymentForm.amount : '', [required('Amount Received is required')]],
+      ['paidAt', paymentForm.paidAt, [required('Payment Date is required')]],
+      ['method', paymentForm.method, [required('Payment Method is required')]],
+    ]);
+    setPaymentErrors(errors);
+    if (Object.keys(errors).length > 0) return;
+    paymentInFlight.current = true;
+    setIsConfirmingPayment(true);
+    try {
+      await organizationSubscriptionApi.confirmPayment(payingOrgSub.id, {
+        paymentReference: paymentForm.reference.trim() || defaultPaymentReference,
+        amountReceived: Number(paymentForm.amount),
+        paidAt: paymentForm.paidAt,
+        paymentMethod: paymentForm.method,
+      });
+      showToast('success', 'Payment Confirmed', `${payingOrgSub.plan} is now active for ${payingOrgSub.orgName}.`);
+      setPayingOrgSub(null);
+      await loadOrganizationSubscriptions();
+    } catch (err) {
+      console.error('Failed to confirm the payment:', err);
+      showToast('error', 'Payment Not Confirmed', getApiErrorMessage(err, 'The payment could not be confirmed. Please try again.'));
+    } finally {
+      paymentInFlight.current = false;
+      setIsConfirmingPayment(false);
+    }
+  };
+
   const handleRenewOrgSubscription = async (sub: OrgSubscriptionItem) => {
     try {
       await organizationSubscriptionApi.renewOrganizationSubscription(sub.id, {
@@ -1413,7 +1482,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
   const mappedClientSubs = useMemo<SubscriptionItem[]>(() => {
     return apiClientSubs.map((item) => {
       const custName = item.customer?.company || item.customer?.name || 'Client';
-      const prodName = item.product?.name || 'CRM Product';
+      const prodName = item.product?.name || 'ERP Product';
       const planName = item.plan?.name || item.billingCycle || '-';
 
       return {
@@ -1528,7 +1597,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
               onClick={() => setViewMode('plans')}
               className={`px-4 py-2.5 rounded-xl text-xs sm:text-[13px] font-bold transition-all cursor-pointer flex items-center gap-2 ${
                 viewMode === 'plans'
-                  ? 'bg-[#33077C] text-white shadow-sm'
+                  ? 'bg-primary text-white shadow-sm'
                   : 'bg-white text-slate-700 border border-slate-200 hover:border-slate-300 shadow-2xs'
               }`}
             >
@@ -1543,7 +1612,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
               onClick={() => setViewMode('subscriptions')}
               className={`px-4 py-2.5 rounded-xl text-xs sm:text-[13px] font-bold transition-all cursor-pointer flex items-center gap-2 ${
                 viewMode === 'subscriptions'
-                  ? 'bg-[#33077C] text-white shadow-sm'
+                  ? 'bg-primary text-white shadow-sm'
                   : 'bg-white text-slate-700 border border-slate-200 hover:border-slate-300 shadow-2xs'
               }`}
             >
@@ -1606,6 +1675,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                     <FilterDropdown
                       options={[
                         { label: 'Status : All', value: 'ALL' },
+                        { label: 'Pending', value: 'Pending', dotColor: '#3b82f6' },
                         { label: 'Active', value: 'Active', dotColor: '#10b981' },
                         { label: 'Expiring Soon', value: 'Expiring Soon', dotColor: '#f59e0b' },
                         { label: 'Expired', value: 'Expired', dotColor: '#f43f5e' },
@@ -1620,7 +1690,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                 rightSlot={
                   <span className="text-xs font-semibold text-slate-500 pr-2">
                     Total Subscriptions :{' '}
-                    <span className="text-[#33077C] font-bold">{apiOrgSubsTotal}</span>
+                    <span className="text-primary-text font-bold">{apiOrgSubsTotal}</span>
                   </span>
                 }
               />
@@ -1630,14 +1700,14 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse border border-slate-200 min-w-[950px]">
                     <thead>
-                      <tr className="bg-[#33077C] text-[11px] sm:text-[12px] font-bold text-white tracking-wider uppercase">
-                        <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white">ORGANIZATION</th>
-                        <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white">PLAN</th>
-                        <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white">START DATE</th>
-                        <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white">EXPIRY DATE</th>
-                        <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white">AMOUNT</th>
-                        <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white">STATUS</th>
-                        <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white text-center">ACTION</th>
+                      <tr className="bg-primary text-[11px] sm:text-[12px] font-bold text-white tracking-wider uppercase">
+                        <th className="py-4 px-5 border border-primary/30 bg-primary text-white">ORGANIZATION</th>
+                        <th className="py-4 px-5 border border-primary/30 bg-primary text-white">PLAN</th>
+                        <th className="py-4 px-5 border border-primary/30 bg-primary text-white">START DATE</th>
+                        <th className="py-4 px-5 border border-primary/30 bg-primary text-white">EXPIRY DATE</th>
+                        <th className="py-4 px-5 border border-primary/30 bg-primary text-white">AMOUNT</th>
+                        <th className="py-4 px-5 border border-primary/30 bg-primary text-white">STATUS</th>
+                        <th className="py-4 px-5 border border-primary/30 bg-primary text-white text-center">ACTION</th>
                       </tr>
                     </thead>
                     <tbody className="text-sm">
@@ -1645,7 +1715,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                         <tr>
                           <td colSpan={7} className="py-16 text-center text-slate-400 border border-slate-200 font-medium">
                             <div className="flex flex-col items-center justify-center gap-2">
-                              <div className="w-7 h-7 border-3 border-[#33077C] border-t-transparent rounded-full animate-spin" />
+                              <div className="w-7 h-7 border-3 border-primary border-t-transparent rounded-full animate-spin" />
                               <span className="text-xs text-slate-500 font-medium">Loading organization subscriptions...</span>
                             </div>
                           </td>
@@ -1663,14 +1733,14 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                               {/* 1. Organization */}
                               <td className="py-4 px-5 border border-slate-200">
                                 <div className="flex items-center gap-3">
-                                  <div className="w-10 h-10 rounded-full bg-[#33077C] text-white flex items-center justify-center font-bold text-xs tracking-wider shadow-xs shrink-0">
+                                  <div className="w-10 h-10 rounded-full bg-primary text-white flex items-center justify-center font-bold text-xs tracking-wider shadow-xs shrink-0">
                                     {(sub.orgName || 'OR').replace(/[^a-zA-Z]/g, '').slice(0, 2).toUpperCase() || 'OR'}
                                   </div>
                                   <div className="min-w-0">
                                     <div className="flex items-center gap-1.5 flex-wrap">
                                       <span className="font-bold text-slate-900 text-sm">{sub.orgName}</span>
                                       {sub.orgCode && (
-                                        <span className="text-xs font-semibold text-[#4309A2]">({sub.orgCode})</span>
+                                        <span className="text-xs font-semibold text-primary-text">({sub.orgCode})</span>
                                       )}
                                     </div>
                                     {sub.contactPerson && (
@@ -1704,7 +1774,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                               {/* 5. Amount */}
                               <td className="py-4 px-5 border border-slate-200 whitespace-nowrap">
                                 <p className="font-bold text-slate-900 text-xs sm:text-[14px]">
-                                  ₹{sub.amount.toLocaleString()}{' '}
+                                  ₹{sub.amount.toLocaleString('en-IN')}{' '}
                                   <span className="text-[11px] text-slate-500 font-normal">/ {sub.billingCycle}</span>
                                 </p>
                               </td>
@@ -1721,7 +1791,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                                     type="button"
                                     title="Subscription Actions"
                                     onClick={(e) => rowMenu.toggle(e, sub.id)}
-                                    className="w-8 h-8 rounded-lg bg-[#33077C] hover:bg-[#432fb3] flex items-center justify-center text-white shadow-xs transition-all hover:scale-105 active:scale-95 mx-auto cursor-pointer"
+                                    className="w-8 h-8 rounded-lg bg-primary hover:bg-primary flex items-center justify-center text-white shadow-xs transition-all hover:scale-105 active:scale-95 mx-auto cursor-pointer"
                                   >
                                     <MoreVertical className="w-4 h-4 fill-white" />
                                   </button>
@@ -1746,7 +1816,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                                       >
                                         <span
                                           style={{ width: '26.25px', height: '26.25px' }}
-                                          className="rounded-full bg-[#F97316] flex items-center justify-center shrink-0 shadow-2xs"
+                                          className="rounded-full bg-status-orange flex items-center justify-center shrink-0 shadow-2xs"
                                         >
                                           <Eye style={{ width: '13.13px', height: '13.13px' }} className="text-white stroke-[2.2]" />
                                         </span>
@@ -1757,17 +1827,18 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                                         type="button"
                                         onClick={() => {
                                           rowMenu.close();
-                                          handleRenewOrgSubscription(sub);
+                                          if (sub.status === 'Pending') handleOpenConfirmPayment(sub);
+                                          else handleRenewOrgSubscription(sub);
                                         }}
                                         className="w-full px-3 py-2 text-left text-[13px] font-bold text-slate-800 hover:bg-slate-50 rounded-xl flex items-center gap-3 cursor-pointer transition-colors"
                                       >
                                         <span
                                           style={{ width: '26.25px', height: '26.25px' }}
-                                          className="rounded-full bg-[#F59E0B] flex items-center justify-center shrink-0 shadow-2xs"
+                                          className="rounded-full bg-warning flex items-center justify-center shrink-0 shadow-2xs"
                                         >
                                           <History style={{ width: '13.13px', height: '13.13px' }} className="text-white stroke-[2.2]" />
                                         </span>
-                                        <span>Renew</span>
+                                        <span>{sub.status === 'Pending' ? 'Confirm Payment' : 'Renew'}</span>
                                       </button>
 
                                       <button
@@ -1780,7 +1851,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                                       >
                                         <span
                                           style={{ width: '26.25px', height: '26.25px' }}
-                                          className="rounded-full bg-[#3B82F6] flex items-center justify-center shrink-0 shadow-2xs"
+                                          className="rounded-full bg-info flex items-center justify-center shrink-0 shadow-2xs"
                                         >
                                           <Pencil style={{ width: '13.13px', height: '13.13px' }} className="text-white stroke-[2.2]" />
                                         </span>
@@ -1803,11 +1874,11 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                                             extraData: sub,
                                           });
                                         }}
-                                        className="w-full px-3 py-2 text-left text-[13px] font-bold text-[#E11D48] hover:bg-rose-50/70 rounded-xl flex items-center gap-3 cursor-pointer transition-colors"
+                                        className="w-full px-3 py-2 text-left text-[13px] font-bold text-danger hover:bg-rose-50/70 rounded-xl flex items-center gap-3 cursor-pointer transition-colors"
                                       >
                                         <span
                                           style={{ width: '26.25px', height: '26.25px' }}
-                                          className="rounded-full bg-[#E11D48] flex items-center justify-center shrink-0 shadow-2xs"
+                                          className="rounded-full bg-danger flex items-center justify-center shrink-0 shadow-2xs"
                                         >
                                           <Trash2 style={{ width: '13.13px', height: '13.13px' }} className="text-white stroke-[2.2]" />
                                         </span>
@@ -1898,7 +1969,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                   <div className="flex items-center gap-3 pr-1">
                     <span className="text-xs font-semibold text-slate-500">
                       Total Subscriptions :{' '}
-                      <span className="text-[#33077C] font-bold">{apiClientSubsTotal}</span>
+                      <span className="text-primary-text font-bold">{apiClientSubsTotal}</span>
                     </span>
                   </div>
                 }
@@ -1909,14 +1980,14 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse border border-slate-200 min-w-[950px]">
 <thead>
-                      <tr className="bg-[#33077C] text-[11px] sm:text-[12px] font-bold text-white tracking-wider uppercase">
-                        <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white">SUBSCRIPTION & CLIENT</th>
-                        <th className="py-4 px-4 border border-[#33077C]/30 bg-[#33077C] text-white text-center">CONTACT INFO</th>
-                        <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white">PRODUCT & OFFERING</th>
-                        <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white">PLAN & PRICING</th>
-                        <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white text-center">STATUS & CYCLE</th>
-                        <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white">NEXT RENEWAL</th>
-                        <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white text-center">ACTION</th>
+                      <tr className="bg-primary text-[11px] sm:text-[12px] font-bold text-white tracking-wider uppercase">
+                        <th className="py-4 px-5 border border-primary/30 bg-primary text-white">SUBSCRIPTION & CLIENT</th>
+                        <th className="py-4 px-4 border border-primary/30 bg-primary text-white text-center">CONTACT INFO</th>
+                        <th className="py-4 px-5 border border-primary/30 bg-primary text-white">PRODUCT & OFFERING</th>
+                        <th className="py-4 px-5 border border-primary/30 bg-primary text-white">PLAN & PRICING</th>
+                        <th className="py-4 px-5 border border-primary/30 bg-primary text-white text-center">STATUS & CYCLE</th>
+                        <th className="py-4 px-5 border border-primary/30 bg-primary text-white">NEXT RENEWAL</th>
+                        <th className="py-4 px-5 border border-primary/30 bg-primary text-white text-center">ACTION</th>
                       </tr>
                     </thead>
                     <tbody className="text-sm">
@@ -1924,7 +1995,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                         <tr>
                           <td colSpan={7} className="py-16 text-center text-slate-400 border border-slate-200 font-medium">
                             <div className="flex flex-col items-center justify-center gap-2">
-                              <div className="w-7 h-7 border-3 border-[#33077C] border-t-transparent rounded-full animate-spin" />
+                              <div className="w-7 h-7 border-3 border-primary border-t-transparent rounded-full animate-spin" />
                               <span className="text-xs text-slate-500 font-medium">Loading client subscriptions...</span>
                             </div>
                           </td>
@@ -1937,7 +2008,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                         </tr>
                       ) : (
                         pagedSubs.map((sub: any, idx) => {
-                          const prodName = sub.product?.name || sub.productOrService || sub.productName || 'CRM Product';
+                          const prodName = sub.product?.name || sub.productOrService || sub.productName || 'ERP Product';
                           const displayId = sub.subscriptionNumber || formatDisplaySubId(sub.id, (safeSubsPage - 1) * subsPageSize + 101 + idx);
                           const contactName = sub.customer?.name || 'Primary Account Holder';
                           const phone = sub.customer?.phone || '';
@@ -1950,7 +2021,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                               <td className="py-4 px-5 border border-slate-200">
                                 <div className="flex items-center gap-1.5 flex-wrap">
                                   <span className="font-bold text-slate-900 text-sm">{sub.customerName}</span>
-                                  <span className="text-xs font-semibold text-[#4309A2]">({displayId})</span>
+                                  <span className="text-xs font-semibold text-primary-text">({displayId})</span>
                                 </div>
                                 <p className="text-xs text-slate-500 font-medium mt-0.5">
                                   {contactName}
@@ -1983,9 +2054,9 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
 
                               {/* 4. Plan & Fee */}
                               <td className="py-4 px-5 border border-slate-200">
-                                <p className="font-bold text-[#33077C] text-xs sm:text-[13px]">{sub.plan}</p>
+                                <p className="font-bold text-primary-text text-xs sm:text-[13px]">{sub.plan}</p>
                                 <p className="text-xs font-bold text-slate-900 mt-0.5">
-                                  ₹{Number(sub.amount || 0).toLocaleString()} <span className="text-[11px] text-slate-500 font-normal">/ {sub.billingCycle}</span>
+                                  ₹{Number(sub.amount || 0).toLocaleString('en-IN')} <span className="text-[11px] text-slate-500 font-normal">/ {sub.billingCycle}</span>
                                 </p>
                               </td>
 
@@ -2015,7 +2086,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                                     type="button"
                                     title="Subscription Actions"
                                     onClick={(e) => rowMenu.toggle(e, sub.id)}
-                                    className="w-8 h-8 rounded-lg bg-[#33077C] hover:bg-[#432fb3] flex items-center justify-center text-white shadow-xs transition-all hover:scale-105 active:scale-95 mx-auto cursor-pointer"
+                                    className="w-8 h-8 rounded-lg bg-primary hover:bg-primary flex items-center justify-center text-white shadow-xs transition-all hover:scale-105 active:scale-95 mx-auto cursor-pointer"
                                   >
                                     <MoreVertical className="w-4 h-4 fill-white" />
                                   </button>
@@ -2040,7 +2111,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                                       >
                                         <span
                                           style={{ width: '26.25px', height: '26.25px' }}
-                                          className="rounded-full bg-[#F97316] flex items-center justify-center shrink-0 shadow-2xs"
+                                          className="rounded-full bg-status-orange flex items-center justify-center shrink-0 shadow-2xs"
                                         >
                                           <Eye style={{ width: '13.13px', height: '13.13px' }} className="text-white stroke-[2.2]" />
                                         </span>
@@ -2057,7 +2128,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                                       >
                                         <span
                                           style={{ width: '26.25px', height: '26.25px' }}
-                                          className="rounded-full bg-[#3B82F6] flex items-center justify-center shrink-0 shadow-2xs"
+                                          className="rounded-full bg-info flex items-center justify-center shrink-0 shadow-2xs"
                                         >
                                           <Pencil style={{ width: '13.13px', height: '13.13px' }} className="text-white stroke-[2.2]" />
                                         </span>
@@ -2080,11 +2151,11 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                                             extraData: sub,
                                           });
                                         }}
-                                        className="w-full px-3 py-2 text-left text-[13px] font-bold text-[#E11D48] hover:bg-rose-50/70 rounded-xl flex items-center gap-3 cursor-pointer transition-colors"
+                                        className="w-full px-3 py-2 text-left text-[13px] font-bold text-danger hover:bg-rose-50/70 rounded-xl flex items-center gap-3 cursor-pointer transition-colors"
                                       >
                                         <span
                                           style={{ width: '26.25px', height: '26.25px' }}
-                                          className="rounded-full bg-[#E11D48] flex items-center justify-center shrink-0 shadow-2xs"
+                                          className="rounded-full bg-danger flex items-center justify-center shrink-0 shadow-2xs"
                                         >
                                           <Trash2 style={{ width: '13.13px', height: '13.13px' }} className="text-white stroke-[2.2]" />
                                         </span>
@@ -2161,7 +2232,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                 rightSlot={
                   <span className="text-xs font-semibold text-slate-500 pr-2">
                     Total Plans :{' '}
-                    <span className="text-[#33077C] font-bold">{isSuperAdmin ? apiPlansTotal : filteredPlansList.length}</span>
+                    <span className="text-primary-text font-bold">{isSuperAdmin ? apiPlansTotal : filteredPlansList.length}</span>
                   </span>
                 }
               />
@@ -2171,14 +2242,14 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse border border-slate-200 min-w-[950px]">
 <thead>
-                      <tr className="bg-[#33077C] text-[11px] sm:text-[12px] font-bold text-white tracking-wider uppercase">
-                        <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white">PLAN NAME</th>
-                        <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white">PRICE</th>
-                        <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white">TOTAL PRICE WITH GST</th>
-                        <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white">BILLING CYCLE</th>
-                        <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white">PLAN TYPE</th>
-                        <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white text-center">STATUS</th>
-                        <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white text-center">ACTION</th>
+                      <tr className="bg-primary text-[11px] sm:text-[12px] font-bold text-white tracking-wider uppercase">
+                        <th className="py-4 px-5 border border-primary/30 bg-primary text-white">PLAN NAME</th>
+                        <th className="py-4 px-5 border border-primary/30 bg-primary text-white">PRICE</th>
+                        <th className="py-4 px-5 border border-primary/30 bg-primary text-white">TOTAL PRICE WITH GST</th>
+                        <th className="py-4 px-5 border border-primary/30 bg-primary text-white">BILLING CYCLE</th>
+                        <th className="py-4 px-5 border border-primary/30 bg-primary text-white">PLAN TYPE</th>
+                        <th className="py-4 px-5 border border-primary/30 bg-primary text-white text-center">STATUS</th>
+                        <th className="py-4 px-5 border border-primary/30 bg-primary text-white text-center">ACTION</th>
                       </tr>
                     </thead>
                     <tbody className="text-sm">
@@ -2186,7 +2257,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                         <tr>
                           <td colSpan={8} className="py-16 text-center text-slate-400 border border-slate-200 font-medium">
                             <div className="flex flex-col items-center justify-center gap-2">
-                              <div className="w-7 h-7 border-3 border-[#33077C] border-t-transparent rounded-full animate-spin" />
+                              <div className="w-7 h-7 border-3 border-primary border-t-transparent rounded-full animate-spin" />
                               <span className="text-xs text-slate-500 font-medium">Loading subscription plans...</span>
                             </div>
                           </td>
@@ -2220,7 +2291,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                                   {isCustom ? (
                                     <span className="text-slate-700">Custom Quote</span>
                                   ) : (
-                                    `${currencySymbol}${basePrice.toLocaleString()}`
+                                    `${currencySymbol}${basePrice.toLocaleString('en-IN')}`
                                   )}
                                 </span>
                               </td>
@@ -2232,7 +2303,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                                 ) : (
                                   <div className="flex items-baseline gap-1.5 whitespace-nowrap">
                                     <span className="font-bold text-[#33077C] text-sm sm:text-base">
-                                      {currencySymbol}{totalPriceWithGst.toLocaleString()}
+                                      {currencySymbol}{totalPriceWithGst.toLocaleString('en-IN')}
                                     </span>
                                     <span className="text-[11px] text-slate-400 font-medium whitespace-nowrap">
                                       (Incl. 18% GST)
@@ -2247,8 +2318,8 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                                   const cycle = plan.billingCycle || 'Monthly';
                                   const isYearly = cycle.toLowerCase().includes('year') || cycle.toLowerCase().includes('annual');
                                   const badgeClass = isYearly
-                                    ? 'bg-purple-50 text-[#33077C]'
-                                    : 'bg-[#FFF4EB] text-[#FF5A1F]';
+                                    ? 'bg-purple-50 text-primary-text'
+                                    : 'bg-orange-50 text-status-orange';
                                   return (
                                     <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold ${badgeClass}`}>
                                       {cycle}
@@ -2278,7 +2349,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                                     type="button"
                                     title="Plan Actions"
                                     onClick={(e) => rowMenu.toggle(e, plan.id)}
-                                    className="w-8 h-8 rounded-lg bg-[#33077C] hover:bg-[#432fb3] flex items-center justify-center text-white shadow-xs transition-all hover:scale-105 active:scale-95 mx-auto cursor-pointer"
+                                    className="w-8 h-8 rounded-lg bg-primary hover:bg-primary flex items-center justify-center text-white shadow-xs transition-all hover:scale-105 active:scale-95 mx-auto cursor-pointer"
                                   >
                                     <MoreVertical className="w-4 h-4 fill-white" />
                                   </button>
@@ -2303,7 +2374,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                                       >
                                         <span
                                           style={{ width: '26.25px', height: '26.25px' }}
-                                          className="rounded-full bg-[#F97316] flex items-center justify-center shrink-0 shadow-2xs"
+                                          className="rounded-full bg-status-orange flex items-center justify-center shrink-0 shadow-2xs"
                                         >
                                           <Eye style={{ width: '13.13px', height: '13.13px' }} className="text-white stroke-[2.2]" />
                                         </span>
@@ -2320,7 +2391,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                                       >
                                         <span
                                           style={{ width: '26.25px', height: '26.25px' }}
-                                          className="rounded-full bg-[#6342E8] flex items-center justify-center shrink-0 shadow-2xs"
+                                          className="rounded-full bg-primary flex items-center justify-center shrink-0 shadow-2xs"
                                         >
                                           <Edit2 style={{ width: '13.13px', height: '13.13px' }} className="text-white stroke-[2.2]" />
                                         </span>
@@ -2337,7 +2408,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                                       >
                                         <span
                                           style={{ width: '26.25px', height: '26.25px' }}
-                                          className="rounded-full bg-[#F59E0B] flex items-center justify-center shrink-0 shadow-2xs"
+                                          className="rounded-full bg-warning flex items-center justify-center shrink-0 shadow-2xs"
                                         >
                                           <Copy style={{ width: '13.13px', height: '13.13px' }} className="text-white stroke-[2.2]" />
                                         </span>
@@ -2360,11 +2431,11 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                                             extraData: { product, plan },
                                           });
                                         }}
-                                        className="w-full px-3 py-2 text-left text-[13px] font-bold text-[#E11D48] hover:bg-rose-50/70 rounded-xl flex items-center gap-3 cursor-pointer transition-colors"
+                                        className="w-full px-3 py-2 text-left text-[13px] font-bold text-danger hover:bg-rose-50/70 rounded-xl flex items-center gap-3 cursor-pointer transition-colors"
                                       >
                                         <span
                                           style={{ width: '26.25px', height: '26.25px' }}
-                                          className="rounded-full bg-[#E11D48] flex items-center justify-center shrink-0 shadow-2xs"
+                                          className="rounded-full bg-danger flex items-center justify-center shrink-0 shadow-2xs"
                                         >
                                           <Trash2 style={{ width: '13.13px', height: '13.13px' }} className="text-white stroke-[2.2]" />
                                         </span>
@@ -2450,7 +2521,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                 rightSlot={
                   <span className="text-xs font-semibold text-slate-500 pr-2">
                     Total Plans :{' '}
-                    <span className="text-[#33077C] font-bold">{filteredPlansList.length}</span>
+                    <span className="text-primary-text font-bold">{filteredPlansList.length}</span>
                   </span>
                 }
               />
@@ -2460,14 +2531,14 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse border border-slate-200 min-w-[950px]">
 <thead>
-                      <tr className="bg-[#33077C] text-[11px] sm:text-[12px] font-bold text-white tracking-wider uppercase">
-                        <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white">PRODUCT NAME</th>
-                        <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white">PLAN NAME</th>
-                        <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white">PRICE</th>
-                        <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white">TOTAL PRICE WITH GST</th>
-                        <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white">BILLING CYCLE</th>
-                        <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white text-center">STATUS</th>
-                        <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white text-center">ACTION</th>
+                      <tr className="bg-primary text-[11px] sm:text-[12px] font-bold text-white tracking-wider uppercase">
+                        <th className="py-4 px-5 border border-primary/30 bg-primary text-white">PRODUCT NAME</th>
+                        <th className="py-4 px-5 border border-primary/30 bg-primary text-white">PLAN NAME</th>
+                        <th className="py-4 px-5 border border-primary/30 bg-primary text-white">PRICE</th>
+                        <th className="py-4 px-5 border border-primary/30 bg-primary text-white">TOTAL PRICE WITH GST</th>
+                        <th className="py-4 px-5 border border-primary/30 bg-primary text-white">BILLING CYCLE</th>
+                        <th className="py-4 px-5 border border-primary/30 bg-primary text-white text-center">STATUS</th>
+                        <th className="py-4 px-5 border border-primary/30 bg-primary text-white text-center">ACTION</th>
                       </tr>
                     </thead>
                     <tbody className="text-sm">
@@ -2475,7 +2546,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                         <tr>
                           <td colSpan={7} className="py-16 text-center text-slate-400 border border-slate-200 font-medium">
                             <div className="flex flex-col items-center justify-center gap-2">
-                              <div className="w-7 h-7 border-3 border-[#33077C] border-t-transparent rounded-full animate-spin" />
+                              <div className="w-7 h-7 border-3 border-primary border-t-transparent rounded-full animate-spin" />
                               <span className="text-xs text-slate-500 font-medium">Loading subscription plans...</span>
                             </div>
                           </td>
@@ -2500,7 +2571,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                               {/* 1. Product Name */}
                               <td className="py-4 px-5 border border-slate-200">
                                 <span className="font-bold text-slate-900 text-sm block">
-                                  {product?.name || 'CRM Product'}
+                                  {product?.name || 'ERP Product'}
                                 </span>
                               </td>
 
@@ -2517,7 +2588,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                                   {isCustom ? (
                                     <span className="text-slate-700">Custom Quote</span>
                                   ) : (
-                                    `${currencySymbol}${basePrice.toLocaleString()}`
+                                    `${currencySymbol}${basePrice.toLocaleString('en-IN')}`
                                   )}
                                 </span>
                               </td>
@@ -2529,7 +2600,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                                 ) : (
                                   <div className="flex items-baseline gap-1.5 whitespace-nowrap">
                                     <span className="font-bold text-[#33077C] text-sm sm:text-base">
-                                      {currencySymbol}{totalPriceWithGst.toLocaleString()}
+                                      {currencySymbol}{totalPriceWithGst.toLocaleString('en-IN')}
                                     </span>
                                     <span className="text-[11px] text-slate-400 font-medium whitespace-nowrap">
                                       (Incl. 18% GST)
@@ -2544,8 +2615,8 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                                   const cycle = plan.billingCycle || 'Monthly';
                                   const isYearly = cycle.toLowerCase().includes('year') || cycle.toLowerCase().includes('annual');
                                   const badgeClass = isYearly
-                                    ? 'bg-purple-50 text-[#33077C]'
-                                    : 'bg-[#FFF4EB] text-[#FF5A1F]';
+                                    ? 'bg-purple-50 text-primary-text'
+                                    : 'bg-orange-50 text-status-orange';
                                   return (
                                     <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold ${badgeClass}`}>
                                       {cycle}
@@ -2566,7 +2637,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                                     type="button"
                                     title="Plan Actions"
                                     onClick={(e) => rowMenu.toggle(e, plan.id)}
-                                    className="w-8 h-8 rounded-lg bg-[#33077C] hover:bg-[#432fb3] flex items-center justify-center text-white shadow-xs transition-all hover:scale-105 active:scale-95 mx-auto cursor-pointer"
+                                    className="w-8 h-8 rounded-lg bg-primary hover:bg-primary flex items-center justify-center text-white shadow-xs transition-all hover:scale-105 active:scale-95 mx-auto cursor-pointer"
                                   >
                                     <MoreVertical className="w-4 h-4 fill-white" />
                                   </button>
@@ -2591,7 +2662,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                                       >
                                         <span
                                           style={{ width: '26.25px', height: '26.25px' }}
-                                          className="rounded-full bg-[#F97316] flex items-center justify-center shrink-0 shadow-2xs"
+                                          className="rounded-full bg-status-orange flex items-center justify-center shrink-0 shadow-2xs"
                                         >
                                           <Eye style={{ width: '13.13px', height: '13.13px' }} className="text-white stroke-[2.2]" />
                                         </span>
@@ -2608,7 +2679,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                                       >
                                         <span
                                           style={{ width: '26.25px', height: '26.25px' }}
-                                          className="rounded-full bg-[#6342E8] flex items-center justify-center shrink-0 shadow-2xs"
+                                          className="rounded-full bg-primary flex items-center justify-center shrink-0 shadow-2xs"
                                         >
                                           <Edit2 style={{ width: '13.13px', height: '13.13px' }} className="text-white stroke-[2.2]" />
                                         </span>
@@ -2625,7 +2696,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                                       >
                                         <span
                                           style={{ width: '26.25px', height: '26.25px' }}
-                                          className="rounded-full bg-[#F59E0B] flex items-center justify-center shrink-0 shadow-2xs"
+                                          className="rounded-full bg-warning flex items-center justify-center shrink-0 shadow-2xs"
                                         >
                                           <Copy style={{ width: '13.13px', height: '13.13px' }} className="text-white stroke-[2.2]" />
                                         </span>
@@ -2648,11 +2719,11 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                                             extraData: { product, plan },
                                           });
                                         }}
-                                        className="w-full px-3 py-2 text-left text-[13px] font-bold text-[#E11D48] hover:bg-rose-50/70 rounded-xl flex items-center gap-3 cursor-pointer transition-colors"
+                                        className="w-full px-3 py-2 text-left text-[13px] font-bold text-danger hover:bg-rose-50/70 rounded-xl flex items-center gap-3 cursor-pointer transition-colors"
                                       >
                                         <span
                                           style={{ width: '26.25px', height: '26.25px' }}
-                                          className="rounded-full bg-[#E11D48] flex items-center justify-center shrink-0 shadow-2xs"
+                                          className="rounded-full bg-danger flex items-center justify-center shrink-0 shadow-2xs"
                                         >
                                           <Trash2 style={{ width: '13.13px', height: '13.13px' }} className="text-white stroke-[2.2]" />
                                         </span>
@@ -2758,7 +2829,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5 items-start">
                 <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs space-y-3.5">
                   <div className="flex items-center gap-2 pb-3 border-b border-slate-100 text-slate-900 font-bold text-sm">
-                    <div className="w-6 h-6 rounded-lg bg-indigo-50 text-[#33077C] flex items-center justify-center">
+                    <div className="w-6 h-6 rounded-lg bg-indigo-50 text-primary-text flex items-center justify-center">
                       <Tag className="w-3.5 h-3.5" />
                     </div>
                     <span>Pricing & Billing</span>
@@ -2773,7 +2844,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
 
                 <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs space-y-3.5">
                   <div className="flex items-center gap-2 pb-3 border-b border-slate-100 text-slate-900 font-bold text-sm">
-                    <div className="w-6 h-6 rounded-lg bg-indigo-50 text-[#33077C] flex items-center justify-center">
+                    <div className="w-6 h-6 rounded-lg bg-indigo-50 text-primary-text flex items-center justify-center">
                       <Check className="w-3.5 h-3.5" />
                     </div>
                     <span>Included Features</span>
@@ -2866,7 +2937,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5 items-start">
                 <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs space-y-3.5">
                   <div className="flex items-center gap-2 pb-3 border-b border-slate-100 text-slate-900 font-bold text-sm">
-                    <div className="w-6 h-6 rounded-lg bg-indigo-50 text-[#33077C] flex items-center justify-center">
+                    <div className="w-6 h-6 rounded-lg bg-indigo-50 text-primary-text flex items-center justify-center">
                       <Repeat className="w-3.5 h-3.5" />
                     </div>
                     <span>Product & Billing</span>
@@ -2889,7 +2960,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
 
                 <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs space-y-3.5">
                   <div className="flex items-center gap-2 pb-3 border-b border-slate-100 text-slate-900 font-bold text-sm">
-                    <div className="w-6 h-6 rounded-lg bg-indigo-50 text-[#33077C] flex items-center justify-center">
+                    <div className="w-6 h-6 rounded-lg bg-indigo-50 text-primary-text flex items-center justify-center">
                       <Building2 className="w-3.5 h-3.5" />
                     </div>
                     <span>Client & History</span>
@@ -2975,7 +3046,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5 items-start">
                 <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs space-y-3.5">
                   <div className="flex items-center gap-2 pb-3 border-b border-slate-100 text-slate-900 font-bold text-sm">
-                    <div className="w-6 h-6 rounded-lg bg-indigo-50 text-[#33077C] flex items-center justify-center">
+                    <div className="w-6 h-6 rounded-lg bg-indigo-50 text-primary-text flex items-center justify-center">
                       <Repeat className="w-3.5 h-3.5" />
                     </div>
                     <span>Plan & Billing</span>
@@ -2984,6 +3055,10 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                     {row('Plan', `${s.planName || '-'}${s.planCode ? ` (${s.planCode})` : ''}`, true)}
                     {row('Billing Cycle', s.billingCycle)}
                     {row('Amount', money(s.amount))}
+                    {!!s.discountAmount && row('Discount', `${money(s.discountAmount)}${s.discountType === 'Percentage' ? ` (${s.discountValue}%)` : ''}`)}
+                    {row('GST', `${money(s.gstAmount)} (${Number(s.gstRate) || 0}%)`)}
+                    {row('Total with GST', money(s.amountWithGst))}
+                    {!!s.bonusMonths && row('Bonus Months', s.bonusMonths)}
                     {row('Start Date', formatDisplayDate(s.startDate))}
                     {row('Expiry Date', formatDisplayDate(s.endDate))}
                     {row('Days Remaining', days === null || days === undefined ? '-' : `${days} day${days === 1 ? '' : 's'}`)}
@@ -2993,7 +3068,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
 
                 <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs space-y-3.5">
                   <div className="flex items-center gap-2 pb-3 border-b border-slate-100 text-slate-900 font-bold text-sm">
-                    <div className="w-6 h-6 rounded-lg bg-indigo-50 text-[#33077C] flex items-center justify-center">
+                    <div className="w-6 h-6 rounded-lg bg-indigo-50 text-primary-text flex items-center justify-center">
                       <Building2 className="w-3.5 h-3.5" />
                     </div>
                     <span>Contact & History</span>
@@ -3046,6 +3121,12 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
           </div>
         );
         const limits = Object.entries(p.limits || {}).filter(([, v]) => v !== null && v !== undefined);
+        // A module that is off covers all its submodules, so only the module is named
+        const restricted = APPLICATION_MODULES.flatMap((mod) =>
+          p.modulePermissions?.[mod.id] === 'none'
+            ? [mod.name]
+            : (mod.subModules ?? []).filter((sub) => p.modulePermissions?.[sub.id] === 'none').map((sub) => `${mod.name}: ${sub.name}`)
+        );
         const limitLabel = (k: string) => k.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase());
         return (
           <Modal
@@ -3081,7 +3162,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5 items-start">
                 <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs space-y-3.5">
                   <div className="flex items-center gap-2 pb-3 border-b border-slate-100 text-slate-900 font-bold text-sm">
-                    <div className="w-6 h-6 rounded-lg bg-indigo-50 text-[#33077C] flex items-center justify-center">
+                    <div className="w-6 h-6 rounded-lg bg-indigo-50 text-primary-text flex items-center justify-center">
                       <Tag className="w-3.5 h-3.5" />
                     </div>
                     <span>Pricing & Billing</span>
@@ -3098,7 +3179,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
 
                 <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs space-y-3.5">
                   <div className="flex items-center gap-2 pb-3 border-b border-slate-100 text-slate-900 font-bold text-sm">
-                    <div className="w-6 h-6 rounded-lg bg-indigo-50 text-[#33077C] flex items-center justify-center">
+                    <div className="w-6 h-6 rounded-lg bg-indigo-50 text-primary-text flex items-center justify-center">
                       <ShieldCheck className="w-3.5 h-3.5" />
                     </div>
                     <span>Limits & Usage</span>
@@ -3114,9 +3195,18 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                 </div>
               </div>
 
+              {p.modulePermissions && (
+                <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs space-y-2">
+                  <p className="text-slate-900 font-bold text-sm">Restricted Modules</p>
+                  <p className="text-xs sm:text-[13px] text-slate-600">
+                    {restricted.length > 0 ? restricted.join(', ') : 'None. This plan includes every module.'}
+                  </p>
+                </div>
+              )}
+
               <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs space-y-3">
                 <div className="flex items-center gap-2 pb-3 border-b border-slate-100 text-slate-900 font-bold text-sm">
-                  <div className="w-6 h-6 rounded-lg bg-indigo-50 text-[#33077C] flex items-center justify-center">
+                  <div className="w-6 h-6 rounded-lg bg-indigo-50 text-primary-text flex items-center justify-center">
                     <Check className="w-3.5 h-3.5" />
                   </div>
                   <span>Included Features</span>
@@ -3273,7 +3363,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                   className={`w-full h-11 px-4 bg-white rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none transition-all ${
                     subFormErrors.amount
                       ? 'border border-red-500 focus:border-red-500 focus:ring-4 focus:ring-red-500/10'
-                      : 'border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10'
+                      : 'border border-slate-200 hover:border-slate-300 focus:border-primary focus:ring-4 focus:ring-primary/10'
                   }`}
                 />
                 {subFormErrors.amount && (
@@ -3355,7 +3445,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                   placeholder="e.g. Annual maintenance contract included"
                   value={subNotes}
                   onChange={(e) => setSubNotes(e.target.value)}
-                  className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10 rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none transition-all"
+                  className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 focus:border-primary focus:ring-4 focus:ring-primary/10 rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none transition-all"
                 />
               </div>
             </div>
@@ -3372,7 +3462,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
             </button>
             <button
               type="submit"
-              className="h-10 px-5 rounded-xl bg-[#33077C] hover:bg-[#4309A2] text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center gap-2"
+              className="h-10 px-5 rounded-xl bg-primary hover:bg-primary text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center gap-2"
             >
               <Check className="w-4 h-4 stroke-[2.5]" />
               <span>{editingSub ? 'Save Changes' : 'Assign Subscription'}</span>
@@ -3453,12 +3543,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                     handleBillingCycleChangeInOrgModal(val as any);
                     if (orgSubErrors.billingCycle) setOrgSubErrors((prev) => ({ ...prev, billingCycle: '' }));
                   }}
-                  options={[
-                    { value: 'Monthly', label: 'Monthly' },
-                    { value: 'Quarterly', label: 'Quarterly' },
-                    { value: 'Half-Yearly', label: 'Half-Yearly' },
-                    { value: 'Yearly', label: 'Yearly' },
-                  ]}
+                  options={PLATFORM_BILLING_CYCLE_OPTIONS}
                   placeholder="Select Billing Cycle"
                   activeColor="brand"
                   error={!!orgSubErrors.billingCycle}
@@ -3481,7 +3566,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                     required
                     value={orgSubOrgName}
                     onChange={(e) => setOrgSubOrgName(e.target.value)}
-                    className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10 rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none transition-all"
+                    className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 focus:border-primary focus:ring-4 focus:ring-primary/10 rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none transition-all"
                   />
                 </div>
                 <div>
@@ -3492,7 +3577,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                     type="text"
                     value={orgSubOrgCode}
                     onChange={(e) => setOrgSubOrgCode(e.target.value)}
-                    className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10 rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none transition-all"
+                    className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 focus:border-primary focus:ring-4 focus:ring-primary/10 rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none transition-all"
                   />
                 </div>
                 <div>
@@ -3504,7 +3589,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                     value={orgSubIndustry}
                     onChange={(e) => setOrgSubIndustry(e.target.value)}
                     placeholder="e.g. Real Estate, IT, Retail"
-                    className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10 rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none transition-all"
+                    className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 focus:border-primary focus:ring-4 focus:ring-primary/10 rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none transition-all"
                   />
                 </div>
               </div>
@@ -3528,7 +3613,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                   className={`w-full h-11 px-4 bg-white rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none transition-all ${
                     orgSubErrors.amount
                       ? 'border border-red-500 focus:border-red-500 focus:ring-4 focus:ring-red-500/10'
-                      : 'border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10'
+                      : 'border border-slate-200 hover:border-slate-300 focus:border-primary focus:ring-4 focus:ring-primary/10'
                   }`}
                 />
                 {orgSubErrors.amount && (
@@ -3594,7 +3679,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                   className={`w-full h-11 px-4 bg-white rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none transition-all ${
                     orgSubErrors.discount
                       ? 'border border-red-500 focus:border-red-500 focus:ring-4 focus:ring-red-500/10'
-                      : 'border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10'
+                      : 'border border-slate-200 hover:border-slate-300 focus:border-primary focus:ring-4 focus:ring-primary/10'
                   }`}
                 />
                 {orgSubErrors.discount && (
@@ -3644,7 +3729,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                   className={`w-full h-11 px-4 bg-white rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none transition-all ${
                     orgSubErrors.amountWithGst
                       ? 'border border-red-500 focus:border-red-500 focus:ring-4 focus:ring-red-500/10'
-                      : 'border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10'
+                      : 'border border-slate-200 hover:border-slate-300 focus:border-primary focus:ring-4 focus:ring-primary/10'
                   }`}
                 />
                 {orgSubErrors.amountWithGst && (
@@ -3670,7 +3755,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                   className={`w-full h-11 px-4 bg-white rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none transition-all ${
                     orgSubErrors.contactPerson
                       ? 'border border-red-500 focus:border-red-500 focus:ring-4 focus:ring-red-500/10'
-                      : 'border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10'
+                      : 'border border-slate-200 hover:border-slate-300 focus:border-primary focus:ring-4 focus:ring-primary/10'
                   }`}
                 />
                 {orgSubErrors.contactPerson && (
@@ -3693,7 +3778,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                   className={`w-full h-11 px-4 bg-white rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none transition-all ${
                     orgSubErrors.email
                       ? 'border border-red-500 focus:border-red-500 focus:ring-4 focus:ring-red-500/10'
-                      : 'border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10'
+                      : 'border border-slate-200 hover:border-slate-300 focus:border-primary focus:ring-4 focus:ring-primary/10'
                   }`}
                 />
                 {orgSubErrors.email && (
@@ -3719,7 +3804,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                   className={`w-full h-11 px-4 bg-white rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none transition-all ${
                     orgSubErrors.phone
                       ? 'border border-red-500 focus:border-red-500 focus:ring-4 focus:ring-red-500/10'
-                      : 'border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10'
+                      : 'border border-slate-200 hover:border-slate-300 focus:border-primary focus:ring-4 focus:ring-primary/10'
                   }`}
                 />
                 {orgSubErrors.phone && (
@@ -3747,7 +3832,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                   className={`w-full h-11 px-4 bg-white rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none transition-all ${
                     orgSubErrors.bonusMonths
                       ? 'border border-red-500 focus:border-red-500 focus:ring-4 focus:ring-red-500/10'
-                      : 'border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10'
+                      : 'border border-slate-200 hover:border-slate-300 focus:border-primary focus:ring-4 focus:ring-primary/10'
                   }`}
                 />
                 {orgSubErrors.bonusMonths && (
@@ -3762,7 +3847,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                   type="text"
                   value={orgSubNotes}
                   onChange={(e) => setOrgSubNotes(e.target.value)}
-                  className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10 rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none transition-all"
+                  className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 focus:border-primary focus:ring-4 focus:ring-primary/10 rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none transition-all"
                 />
               </div>
             </div>
@@ -3780,10 +3865,98 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
             </button>
             <button
               type="submit"
-              className="h-10 px-5 rounded-xl bg-[#33077C] hover:bg-[#4309A2] text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center gap-2"
+              className="h-10 px-5 rounded-xl bg-primary hover:bg-primary text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center gap-2"
             >
               <Check className="w-4 h-4 stroke-[2.5]" />
               <span>{editingOrgSub ? 'Save Changes' : 'Save'}</span>
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Modal: Confirm Payment (Platform Admin) */}
+      <Modal
+        isOpen={!!payingOrgSub}
+        onClose={() => {
+          if (!isConfirmingPayment) setPayingOrgSub(null);
+        }}
+        title="Confirm Payment"
+        subtitle={payingOrgSub ? `${payingOrgSub.orgName} · ${payingOrgSub.plan}. The plan starts once you confirm.` : ''}
+        maxWidth="2xl"
+        headerGradient={true}
+        showBackIcon={true}
+        hideCloseButton={true}
+      >
+        <form onSubmit={handleConfirmPayment} noValidate className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label htmlFor="payment-reference" className="text-xs sm:text-[13px] font-medium text-slate-500 block mb-1.5">
+                Payment Reference (optional)
+              </label>
+              <input
+                id="payment-reference"
+                type="text"
+                placeholder="e.g. UTR123456"
+                value={paymentForm.reference}
+                onChange={(e) => setPaymentField('reference', e.target.value)}
+                className={paymentInputClass(false)}
+              />
+              {!paymentForm.reference.trim() && (
+                <p className="text-[11px] text-slate-500 mt-1">If left blank, {defaultPaymentReference} is saved.</p>
+              )}
+            </div>
+            <div>
+              <label htmlFor="payment-amount" className="text-xs sm:text-[13px] font-medium text-slate-500 block mb-1.5">
+                Amount Received (₹, with GST) <span className="text-rose-500 font-bold">*</span>
+              </label>
+              <input
+                id="payment-amount"
+                type="number"
+                min="0"
+                step="any"
+                value={paymentForm.amount}
+                onChange={(e) => setPaymentField('amount', e.target.value)}
+                className={paymentInputClass(!!paymentErrors.amount)}
+              />
+              {paymentErrors.amount && <p className="text-[11px] font-medium text-red-500 mt-1">{paymentErrors.amount}</p>}
+            </div>
+            <div>
+              <label className="text-xs sm:text-[13px] font-medium text-slate-500 block mb-1.5">
+                Payment Date <span className="text-rose-500 font-bold">*</span>
+              </label>
+              <DateInput value={paymentForm.paidAt} error={!!paymentErrors.paidAt} onChange={(v) => setPaymentField('paidAt', v)} />
+              {paymentErrors.paidAt && <p className="text-[11px] font-medium text-red-500 mt-1">{paymentErrors.paidAt}</p>}
+            </div>
+            <div>
+              <label className="text-xs sm:text-[13px] font-medium text-slate-500 block mb-1.5">
+                Payment Method <span className="text-rose-500 font-bold">*</span>
+              </label>
+              <CustomSelect
+                value={paymentForm.method}
+                error={!!paymentErrors.method}
+                onChange={(val) => setPaymentField('method', val)}
+                options={SUBSCRIPTION_PAYMENT_METHODS.map((method) => ({ value: method, label: method }))}
+                placeholder="Select Payment Method"
+                activeColor="brand"
+              />
+              {paymentErrors.method && <p className="text-[11px] font-medium text-red-500 mt-1">{paymentErrors.method}</p>}
+            </div>
+          </div>
+          <div className="pt-4 flex justify-end items-center gap-3 border-t border-slate-100">
+            <button
+              type="button"
+              disabled={isConfirmingPayment}
+              onClick={() => setPayingOrgSub(null)}
+              className="h-10 px-4 rounded-xl border border-slate-200 hover:border-slate-300 text-xs sm:text-[13px] font-bold text-slate-600 hover:bg-slate-50 cursor-pointer disabled:opacity-60"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={isConfirmingPayment}
+              className="h-10 px-5 rounded-xl bg-primary hover:bg-ink text-white text-xs sm:text-[13px] font-bold cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              {isConfirmingPayment ? 'Confirming...' : 'Confirm Payment'}
             </button>
           </div>
         </form>

@@ -1,15 +1,21 @@
 import React, { useState, useRef, useEffect, useLayoutEffect, Suspense } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { Lock } from 'lucide-react';
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Provider, useDispatch, useSelector } from 'react-redux';
 import { store, type RootState } from './store/store';
 import { toggleSidebar } from './store/uiSlice';
 import { SnackbarHost } from './utils/toast';
+import { DialogHost } from './ui/dialog';
 import { CustomThemeProvider } from './theme/ThemeContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { useMultiFirmEnabled } from './hooks/useMultiFirmEnabled';
+import { firstPageInPlan, useActiveOrgType, usePlanModules } from './hooks/useActiveOrgType';
 import { Sidebar } from './components/layout/Sidebar';
 import { Header } from './components/layout/Header';
 import { AppLoader } from './components/common/AppLoader';
+import { AppSplash } from './components/common/AppSplash';
+import { LandingPage } from './landing/LandingPage';
+import { useMediaQuery } from './hooks/useMediaQuery';
 
 // Views
 import { DashboardView } from './views/dashboard/DashboardView';
@@ -37,7 +43,7 @@ import { ReportsView } from './views/reports/ReportsView';
 import { AiCopilotView } from './views/ai-copilot/AiCopilotView';
 import { SettingsView } from './views/settings/SettingsView';
 import { QuotesView } from './views/quotes/QuotesView';
-import { LoginView } from './views/login/LoginView';
+import { isPlanChoicePending, LoginView, PlanSelection } from './views/login/LoginView';
 import { OrganizationView } from './views/organizations/OrganizationView';
 import { FirmsView } from './views/sale-management/firms/FirmsView';
 
@@ -70,6 +76,31 @@ import { CashInHandView } from './views/sale-management/cash-bank/CashInHandView
 import { PendingDuesView } from './views/pending-dues/PendingDuesView';
 import { SaleManagementAutoCapitalize } from './views/sale-management/utils/textUtils';
 
+/** Shown in place of a page that the organization's subscription plan does not include. */
+const ModuleNotInPlan: React.FC<{ planName?: string; homePath?: string }> = ({ planName, homePath }) => {
+  const navigate = useNavigate();
+  return (
+    <div className="min-h-[60vh] flex flex-col items-center justify-center text-center px-4">
+      <div className="w-14 h-14 rounded-2xl bg-tint text-primary-text flex items-center justify-center">
+        <Lock className="w-6 h-6" aria-hidden />
+      </div>
+      <h1 className="mt-4 text-lg font-bold text-slate-900">This module is not included in your plan</h1>
+      <p className="mt-1 text-sm text-slate-500 max-w-md">
+        {planName ? `Your current plan is ${planName}. ` : ''}To use this module, your organization needs a plan that includes it.
+      </p>
+      {homePath && (
+        <button
+          type="button"
+          onClick={() => navigate(homePath)}
+          className="mt-5 h-10 px-5 rounded-xl bg-primary hover:bg-ink text-white text-sm font-bold cursor-pointer"
+        >
+          Go back to my modules
+        </button>
+      )}
+    </div>
+  );
+};
+
 const MainLayout: React.FC = () => {
   const { currentUser, isAdmin, isSuperAdmin, isOrgSuperAdmin, isAuthenticated, isLoading } = useAuth();
   const userRole = (currentUser?.role || '').toString().toUpperCase();
@@ -84,7 +115,16 @@ const MainLayout: React.FC = () => {
     userRole !== 'SUPERADMIN';
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const dispatch = useDispatch();
-  const isSidebarCollapsed = useSelector((state: RootState) => state.ui.sidebarCollapsed);
+  const storedSidebarCollapsed = useSelector((state: RootState) => state.ui.sidebarCollapsed);
+  // Small laptops (1024–1279px): the full 264px sidebar leaves too little room for the pages,
+  // so it starts as the icon rail there. The toggle still expands it for this session.
+  const isCompactDesktop = useMediaQuery('(min-width: 1024px) and (max-width: 1279.98px)');
+  const [compactExpanded, setCompactExpanded] = useState(false);
+  const isSidebarCollapsed = isCompactDesktop ? !compactExpanded : storedSidebarCollapsed;
+  const toggleSidebarCollapse = () => {
+    if (isCompactDesktop) setCompactExpanded((v) => !v);
+    else dispatch(toggleSidebar());
+  };
   const { pathname } = useLocation();
   const mainRef = useRef<HTMLElement>(null);
 
@@ -97,6 +137,8 @@ const MainLayout: React.FC = () => {
   };
 
   useLayoutEffect(() => {
+    // No page animation on module switch: any fade or shift of the whole content area read as a blink.
+    // The switch is shown by the sidebar's slow cross-fade instead.
     scrollViewportToTop();
   }, [pathname]);
 
@@ -113,17 +155,28 @@ const MainLayout: React.FC = () => {
   const [quickTaskOpen, setQuickTaskOpen] = useState(false);
   const [quickContentOpen, setQuickContentOpen] = useState(false);
   const multiFirmEnabled = useMultiFirmEnabled();
+  const [, setPlanChosen] = useState(false);
+  const { isSaleManagement } = useActiveOrgType();
+  const { access: planAccess, isInPlan } = usePlanModules();
+  const planHomePath = firstPageInPlan(isSaleManagement, planAccess);
+  const isDashboardPath = pathname === '/' || pathname === '/sale-management' || pathname === '/sale-management/dashboard';
 
   if (isLoading) {
     return <AppLoader />;
   }
 
   if (!isAuthenticated) {
-    return <Navigate to="/login" replace />;
+    // Visitors to the home page see the landing page; any other address goes to sign in.
+    return pathname === '/' ? <LandingPage /> : <Navigate to="/login" replace />;
+  }
+
+  // A new business must choose a plan before it can use the app.
+  if (isPlanChoicePending(currentUser, isAdmin)) {
+    return <PlanSelection onChosen={() => setPlanChosen(true)} />;
   }
 
   return (
-    <div className="flex h-screen w-full bg-[#F5F7FA] overflow-hidden font-sans print:block print:h-auto print:overflow-visible print:bg-white">
+    <div className="flex h-screen w-full bg-page overflow-hidden font-sans print:block print:h-auto print:overflow-visible print:bg-white">
       {/* Auto-capitalize first letter of text inputs while typing in Sale Management */}
       <SaleManagementAutoCapitalize />
 
@@ -132,7 +185,7 @@ const MainLayout: React.FC = () => {
         isOpen={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
         collapsed={isSidebarCollapsed}
-        onToggleCollapse={() => dispatch(toggleSidebar())}
+        onToggleCollapse={toggleSidebarCollapse}
       />
 
       {/* Main Content Area */}
@@ -149,7 +202,7 @@ const MainLayout: React.FC = () => {
         <main
           ref={mainRef}
           className={`flex-1 overflow-y-auto p-3.5 sm:p-5 lg:p-6 w-full min-w-0 transition-all duration-200 ${
-            isSidebarCollapsed ? 'max-w-none' : 'max-w-[1600px] mx-auto'
+            'max-w-none'
           } print:block print:h-auto print:overflow-visible print:p-0 print:m-0 print:max-w-none`}
         >
           {isSuperAdmin && !isOrgSuperAdmin ? (
@@ -183,6 +236,13 @@ const MainLayout: React.FC = () => {
               <Route path="/settings" element={<SettingsView />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
+          ) : !isInPlan(pathname) ? (
+            // Everyone lands on the dashboard after signing in: without it, start on the first allowed page
+            isDashboardPath && planHomePath ? (
+              <Navigate to={planHomePath} replace />
+            ) : (
+              <ModuleNotInPlan planName={planAccess?.planName} homePath={planHomePath} />
+            )
           ) : (
             // ==========================================
             // ADMIN & STAFF ROUTES (UNCHANGED)
@@ -460,6 +520,11 @@ const MainLayout: React.FC = () => {
 
 const AppRoutes: React.FC = () => {
   const { isAuthenticated, isLoading } = useAuth();
+  const [booted, setBooted] = useState(!isLoading);
+  if (!booted && !isLoading) setBooted(true);
+
+  // The opening splash (public/app-splash.js) is already covering the first login check.
+  if (!booted && isLoading) return null;
 
   if (isLoading) {
     return <AppLoader />;
@@ -486,7 +551,9 @@ export default function App() {
           <BrowserRouter>
             <AppRoutes />
             <SnackbarHost />
+            <DialogHost />
           </BrowserRouter>
+          <AppSplash />
         </AuthProvider>
       </CustomThemeProvider>
     </Provider>

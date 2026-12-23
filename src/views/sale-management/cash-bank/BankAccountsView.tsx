@@ -519,7 +519,7 @@ export const BankAccountsView: React.FC = () => {
   return (
     <div className="space-y-5">
       {/* Banner (Preserved existing design) */}
-      <div className="bg-gradient-to-r from-[#33077C] to-[#500CC2] rounded-2xl p-5 text-white flex flex-wrap items-center justify-between gap-4 shadow-md">
+      <div className="bg-gradient-to-r from-primary to-primary rounded-2xl p-5 text-white flex flex-wrap items-center justify-between gap-4 shadow-md">
         <div className="flex items-center gap-3">
           <div className="w-11 h-11 rounded-xl bg-white/15 flex items-center justify-center border border-white/20">
             <Landmark className="w-5 h-5" />
@@ -550,7 +550,7 @@ export const BankAccountsView: React.FC = () => {
           <div className="text-xs font-semibold text-slate-500">
             Active Bank Accounts
           </div>
-          <div className="text-2xl font-black text-[#33077C] mt-1">
+          <div className="text-2xl font-black text-primary-text mt-1">
             {activeBankCount}
           </div>
         </div>
@@ -577,15 +577,15 @@ export const BankAccountsView: React.FC = () => {
         </div>
       </div>
 
-      {/* Master-Detail Split Workspace (Based on reference Image 1, keeping YAA CRM design) */}
+      {/* Master-Detail Split Workspace (Based on reference Image 1, keeping YAA ERP design) */}
       {isLoading ? (
         <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs py-16 flex flex-col items-center justify-center gap-2 text-xs text-slate-500">
-          <Loader2 className="w-6 h-6 animate-spin text-[#33077C]" />
+          <Loader2 className="w-6 h-6 animate-spin text-primary-text" />
           <span>Loading bank accounts...</span>
         </div>
       ) : banks.length === 0 ? (
         <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs py-14 px-4 text-center space-y-3">
-          <div className="w-14 h-14 rounded-2xl bg-purple-50 text-[#33077C] flex items-center justify-center mx-auto border border-purple-200">
+          <div className="w-14 h-14 rounded-2xl bg-purple-50 text-primary-text flex items-center justify-center mx-auto border border-purple-200">
             <Landmark className="w-7 h-7" />
           </div>
           <h3 className="text-sm font-bold text-slate-900">
@@ -616,7 +616,7 @@ export const BankAccountsView: React.FC = () => {
                   value={accountSearch}
                   onChange={(e) => setAccountSearch(e.target.value)}
                   placeholder="Search by Account/Amount"
-                  className="w-full h-9 pl-9 pr-3 rounded-xl border border-slate-200 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#33077C]"
+                  className="w-full h-9 pl-9 pr-3 rounded-xl border border-slate-200 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-primary"
                 />
               </div>
             </div>
@@ -632,7 +632,7 @@ export const BankAccountsView: React.FC = () => {
                       prev.by === "name" && prev.dir === "asc" ? "desc" : "asc",
                   }))
                 }
-                className="col-span-7 flex items-center gap-1 text-left hover:text-[#33077C] cursor-pointer"
+                className="col-span-7 flex items-center gap-1 text-left hover:text-primary-text cursor-pointer"
               >
                 <span>Account Name</span>
                 <ArrowUpDown className="w-3 h-3" />
@@ -648,7 +648,7 @@ export const BankAccountsView: React.FC = () => {
                         : "desc",
                   }))
                 }
-                className="col-span-5 flex items-center justify-end gap-1 hover:text-[#33077C] cursor-pointer"
+                className="col-span-5 flex items-center justify-end gap-1 hover:text-primary-text cursor-pointer"
               >
                 <span>Amount</span>
                 <ArrowUpDown className="w-3 h-3" />
@@ -672,7 +672,7 @@ export const BankAccountsView: React.FC = () => {
                       onClick={() => setSelectedBankId(b.id)}
                       className={`w-full grid grid-cols-12 items-center px-4 py-3 text-left transition-colors cursor-pointer ${
                         isSelected
-                          ? "bg-purple-50/90 border-l-4 border-l-[#33077C]"
+                          ? "bg-purple-50/90 border-l-4 border-l-primary"
                           : "hover:bg-slate-50 border-l-4 border-l-transparent"
                       }`}
                     >
@@ -682,7 +682,7 @@ export const BankAccountsView: React.FC = () => {
                             {getBankDisplayName(b)}
                           </span>
                           {b.isDefault && (
-                            <span className="px-1.5 py-0.5 rounded-full bg-purple-100 text-[#33077C] text-[9px] font-extrabold shrink-0">
+                            <span className="px-1.5 py-0.5 rounded-full bg-purple-100 text-primary-text text-[9px] font-extrabold shrink-0">
                               Default
                             </span>
                           )}
@@ -719,14 +719,14 @@ export const BankAccountsView: React.FC = () => {
               <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <div className="w-8 h-8 rounded-lg bg-purple-100/80 text-[#33077C] flex items-center justify-center shrink-0">
+                    <div className="w-8 h-8 rounded-lg bg-purple-100/80 text-primary-text flex items-center justify-center shrink-0">
                       <Building2 className="w-4 h-4" />
                     </div>
                     <h2 className="text-sm sm:text-base font-extrabold text-slate-900 truncate">
                       {getBankDisplayName(selectedBank)}
                     </h2>
                     {selectedBank.isDefault && (
-                      <span className="px-2 py-0.5 rounded-full bg-purple-100 text-[#33077C] text-[10px] font-extrabold">
+                      <span className="px-2 py-0.5 rounded-full bg-purple-100 text-primary-text text-[10px] font-extrabold">
                         Default
                       </span>
                     )}
@@ -775,7 +775,7 @@ export const BankAccountsView: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setIsDepositMenuOpen((prev) => !prev)}
-                      className="h-9 px-3.5 rounded-xl border border-[#33077C]/30 bg-purple-50/70 hover:bg-purple-100/80 text-[#33077C] text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                      className="h-9 px-3.5 rounded-xl border border-primary/30 bg-purple-50/70 hover:bg-purple-100/80 text-primary-text text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                     >
                       <ArrowLeftRight className="w-3.5 h-3.5" />
                       <span>Deposit / Withdraw</span>
@@ -806,7 +806,7 @@ export const BankAccountsView: React.FC = () => {
                           onClick={() => openDepositModal("transfer")}
                           className="w-full px-3.5 py-2 text-left hover:bg-purple-50 disabled:opacity-45 disabled:cursor-not-allowed flex items-center gap-2.5 text-slate-700 font-semibold cursor-pointer"
                         >
-                          <ArrowLeftRight className="w-4 h-4 text-[#33077C]" />
+                          <ArrowLeftRight className="w-4 h-4 text-primary-text" />
                           <span>Bank to Bank Transfer</span>
                         </button>
                         <div className="my-1 border-t border-slate-100" />
@@ -835,7 +835,7 @@ export const BankAccountsView: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => openEdit(selectedBank)}
-                    className="p-2 rounded-xl border border-slate-200 text-slate-600 hover:text-[#33077C] hover:bg-purple-50 cursor-pointer"
+                    className="p-2 rounded-xl border border-slate-200 text-slate-600 hover:text-primary-text hover:bg-purple-50 cursor-pointer"
                     title="Edit Bank Account"
                   >
                     <Pencil className="w-4 h-4" />
@@ -857,7 +857,7 @@ export const BankAccountsView: React.FC = () => {
                   <h3 className="text-xs sm:text-sm font-extrabold text-slate-900">
                     Transactions
                   </h3>
-                  <span className="px-2 py-0.5 rounded-full bg-purple-100/80 text-[#33077C] text-[10px] font-bold">
+                  <span className="px-2 py-0.5 rounded-full bg-purple-100/80 text-primary-text text-[10px] font-bold">
                     {bankTxns.length}
                   </span>
                 </div>
@@ -867,7 +867,7 @@ export const BankAccountsView: React.FC = () => {
                     value={txnTypeFilter}
                     onChange={(e) => setTxnTypeFilter(e.target.value)}
                     aria-label="Filter transactions by type"
-                    className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-[11px] font-semibold text-slate-600 focus:outline-none focus:border-[#33077C]"
+                    className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-[11px] font-semibold text-slate-600 focus:outline-none focus:border-primary"
                   >
                     <option value="All">All Types</option>
                     <option value="Opening Balance">Opening Balance</option>
@@ -898,14 +898,14 @@ export const BankAccountsView: React.FC = () => {
                           if (!txnSearch) setIsTxnSearchOpen(false);
                         }}
                         placeholder="Search transactions..."
-                        className="h-8 w-44 pl-8 pr-2.5 rounded-lg border border-slate-200 text-[11px] focus:outline-none focus:border-[#33077C]"
+                        className="h-8 w-44 pl-8 pr-2.5 rounded-lg border border-slate-200 text-[11px] focus:outline-none focus:border-primary"
                       />
                     </div>
                   ) : (
                     <button
                       type="button"
                       onClick={() => setIsTxnSearchOpen(true)}
-                      className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-500 hover:text-[#33077C] hover:border-purple-200 cursor-pointer"
+                      className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-500 hover:text-primary-text hover:border-purple-200 cursor-pointer"
                       title="Search Transactions"
                     >
                       <Search className="w-3.5 h-3.5" />
@@ -917,12 +917,12 @@ export const BankAccountsView: React.FC = () => {
               {/* Transactions Table / Empty State */}
               {isLoadingTxns ? (
                 <div className="py-16 flex flex-col items-center justify-center gap-2 text-xs text-slate-500">
-                  <Loader2 className="w-5 h-5 animate-spin text-[#33077C]" />
+                  <Loader2 className="w-5 h-5 animate-spin text-primary-text" />
                   <span>Loading transactions...</span>
                 </div>
               ) : bankTxns.length === 0 ? (
                 <div className="py-16 px-4 text-center space-y-2.5">
-                  <div className="w-14 h-14 rounded-full bg-purple-50 text-[#33077C] border border-purple-100 flex items-center justify-center mx-auto">
+                  <div className="w-14 h-14 rounded-full bg-purple-50 text-primary-text border border-purple-100 flex items-center justify-center mx-auto">
                     <ReceiptText className="w-6 h-6" />
                   </div>
                   <h4 className="text-sm font-bold text-slate-900">
@@ -949,7 +949,7 @@ export const BankAccountsView: React.FC = () => {
                                 d === "desc" ? "asc" : "desc",
                               )
                             }
-                            className="inline-flex items-center gap-1 hover:text-[#33077C] cursor-pointer"
+                            className="inline-flex items-center gap-1 hover:text-primary-text cursor-pointer"
                           >
                             <span>Date</span>
                             <ArrowUpDown className="w-3 h-3" />
@@ -1027,7 +1027,7 @@ export const BankAccountsView: React.FC = () => {
                   setForm({ ...form, accountDisplayName: e.target.value })
                 }
                 placeholder="Enter Account Display Name"
-                className="w-full h-10 px-3 rounded-xl border border-slate-200 focus:outline-none focus:border-[#33077C]"
+                className="w-full h-10 px-3 rounded-xl border border-slate-200 focus:outline-none focus:border-primary"
               />
             </div>
 
@@ -1043,7 +1043,7 @@ export const BankAccountsView: React.FC = () => {
                   setForm({ ...form, openingBalance: e.target.value })
                 }
                 placeholder="Enter Opening Balance"
-                className="w-full h-10 px-3 rounded-xl border border-slate-200 tabular-nums focus:outline-none focus:border-[#33077C]"
+                className="w-full h-10 px-3 rounded-xl border border-slate-200 tabular-nums focus:outline-none focus:border-primary"
               />
             </div>
 
@@ -1071,7 +1071,7 @@ export const BankAccountsView: React.FC = () => {
                     printBankDetailsOnInvoices: e.target.checked,
                   })
                 }
-                className="w-4 h-4 accent-[#33077C] rounded"
+                className="w-4 h-4 accent-primary rounded"
               />
               <span>Print Bank Details on Invoices</span>
               <span
@@ -1098,7 +1098,7 @@ export const BankAccountsView: React.FC = () => {
                     setForm({ ...form, accountNumber: e.target.value })
                   }
                   placeholder="Enter Account Number"
-                  className="w-full h-10 px-3 rounded-xl border border-slate-200 tabular-nums focus:outline-none focus:border-[#33077C]"
+                  className="w-full h-10 px-3 rounded-xl border border-slate-200 tabular-nums focus:outline-none focus:border-primary"
                 />
               </div>
 
@@ -1117,14 +1117,14 @@ export const BankAccountsView: React.FC = () => {
                       })
                     }
                     placeholder="Enter IFSC"
-                    className="w-full h-10 pl-3 pr-9 rounded-xl border border-slate-200 uppercase focus:outline-none focus:border-[#33077C]"
+                    className="w-full h-10 pl-3 pr-9 rounded-xl border border-slate-200 uppercase focus:outline-none focus:border-primary"
                   />
                   <button
                     type="button"
                     onClick={handleIfscLookup}
                     disabled={isLookingUpIfsc}
                     title="Lookup Bank & Branch by IFSC Code"
-                    className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-lg text-[#33077C] hover:bg-purple-50 cursor-pointer disabled:opacity-50"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-lg text-primary-text hover:bg-purple-50 cursor-pointer disabled:opacity-50"
                   >
                     {isLookingUpIfsc ? (
                       <Loader2 className="w-4 h-4 animate-spin" />
@@ -1147,7 +1147,7 @@ export const BankAccountsView: React.FC = () => {
                     setForm({ ...form, bankName: e.target.value })
                   }
                   placeholder="Enter Bank Name"
-                  className="w-full h-10 px-3 rounded-xl border border-slate-200 focus:outline-none focus:border-[#33077C]"
+                  className="w-full h-10 px-3 rounded-xl border border-slate-200 focus:outline-none focus:border-primary"
                 />
               </div>
 
@@ -1162,7 +1162,7 @@ export const BankAccountsView: React.FC = () => {
                     setForm({ ...form, accountHolderName: e.target.value })
                   }
                   placeholder="Enter Account Holder Name"
-                  className="w-full h-10 px-3 rounded-xl border border-slate-200 focus:outline-none focus:border-[#33077C]"
+                  className="w-full h-10 px-3 rounded-xl border border-slate-200 focus:outline-none focus:border-primary"
                 />
               </div>
 
@@ -1177,7 +1177,7 @@ export const BankAccountsView: React.FC = () => {
                     setForm({ ...form, branchName: e.target.value })
                   }
                   placeholder="Branch"
-                  className="w-full h-10 px-3 rounded-xl border border-slate-200 focus:outline-none focus:border-[#33077C]"
+                  className="w-full h-10 px-3 rounded-xl border border-slate-200 focus:outline-none focus:border-primary"
                 />
               </div>
 
@@ -1190,7 +1190,7 @@ export const BankAccountsView: React.FC = () => {
                   onChange={(e) =>
                     setForm({ ...form, accountType: e.target.value })
                   }
-                  className="w-full h-10 px-2.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-[#33077C]"
+                  className="w-full h-10 px-2.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-primary"
                 >
                   <option value="">Select Account Type</option>
                   <option value="Current">Current</option>
@@ -1210,7 +1210,7 @@ export const BankAccountsView: React.FC = () => {
                 onChange={(e) =>
                   setForm({ ...form, isDefault: e.target.checked })
                 }
-                className="w-4 h-4 accent-[#33077C] rounded"
+                className="w-4 h-4 accent-primary rounded"
               />
               <span>Set as Default Settlement Bank Account</span>
             </label>
@@ -1272,7 +1272,7 @@ export const BankAccountsView: React.FC = () => {
               onChange={(e) =>
                 setDepositForm({ ...depositForm, fromBankId: e.target.value })
               }
-              className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-[#33077C]"
+              className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-primary"
             >
               {banks.map((b) => (
                 <option key={b.id} value={b.id}>
@@ -1292,7 +1292,7 @@ export const BankAccountsView: React.FC = () => {
                 onChange={(e) =>
                   setDepositForm({ ...depositForm, toBankId: e.target.value })
                 }
-                className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-[#33077C]"
+                className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-primary"
               >
                 <option value="">Select Bank Account</option>
                 {banks
@@ -1369,7 +1369,7 @@ export const BankAccountsView: React.FC = () => {
                   setDepositForm({ ...depositForm, amount: e.target.value })
                 }
                 placeholder="0.00"
-                className="w-full h-10 px-3 rounded-xl border border-slate-200 tabular-nums font-bold focus:outline-none focus:border-[#33077C]"
+                className="w-full h-10 px-3 rounded-xl border border-slate-200 tabular-nums font-bold focus:outline-none focus:border-primary"
               />
             </div>
           </div>
@@ -1385,7 +1385,7 @@ export const BankAccountsView: React.FC = () => {
                 setDepositForm({ ...depositForm, note: e.target.value })
               }
               placeholder="Optional reference or remarks"
-              className="w-full h-10 px-3 rounded-xl border border-slate-200 focus:outline-none focus:border-[#33077C]"
+              className="w-full h-10 px-3 rounded-xl border border-slate-200 focus:outline-none focus:border-primary"
             />
           </div>
 

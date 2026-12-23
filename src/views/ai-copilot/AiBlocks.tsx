@@ -28,7 +28,7 @@ function CardHeader({ icon: Icon, title, right }: { icon: LucideIcon; title: str
   return (
     <div className="flex items-center justify-between gap-3 mb-4">
       <div className="flex items-center gap-2.5 min-w-0">
-        <span className="w-8 h-8 shrink-0 rounded-lg bg-gradient-to-br from-violet-100 to-fuchsia-50 text-[#5B21B6] flex items-center justify-center ring-1 ring-violet-200/60">
+        <span className="w-8 h-8 shrink-0 rounded-lg bg-gradient-to-br from-violet-100 to-fuchsia-50 text-primary-text flex items-center justify-center ring-1 ring-violet-200/60">
           <Icon className="w-4 h-4" />
         </span>
         <h4 className="text-sm font-bold text-slate-900 truncate">{title}</h4>
@@ -39,7 +39,7 @@ function CardHeader({ icon: Icon, title, right }: { icon: LucideIcon; title: str
 }
 
 const CountPill = ({ children }: { children: React.ReactNode }) => (
-  <span className="shrink-0 rounded-full bg-violet-50 text-[#5B21B6] text-[11px] font-semibold px-2.5 py-1 ring-1 ring-violet-200/60">{children}</span>
+  <span className="shrink-0 rounded-full bg-violet-50 text-primary-text text-[11px] font-semibold px-2.5 py-1 ring-1 ring-violet-200/60">{children}</span>
 );
 
 /** Animates a numeric value up from zero; non-numbers render as-is. */
@@ -62,7 +62,7 @@ const METRIC_STYLES: { match: RegExp; icon: LucideIcon; tint: string; bar: strin
   { match: /discount/i, icon: Tag, tint: 'bg-rose-100 text-rose-700', bar: 'from-rose-400 to-pink-500' },
   { match: /tax|gst/i, icon: BadgePercent, tint: 'bg-sky-100 text-sky-700', bar: 'from-sky-400 to-blue-500' },
   { match: /net/i, icon: IndianRupee, tint: 'bg-fuchsia-100 text-fuchsia-700', bar: 'from-fuchsia-500 to-violet-500' },
-  { match: /gross|sales|revenue/i, icon: TrendingUp, tint: 'bg-violet-100 text-violet-700', bar: 'from-[#33077C] to-violet-500' },
+  { match: /gross|sales|revenue/i, icon: TrendingUp, tint: 'bg-violet-100 text-violet-700', bar: 'from-primary to-violet-500' },
   { match: /invoice|bill|count|orders?/i, icon: ReceiptText, tint: 'bg-indigo-100 text-indigo-700', bar: 'from-indigo-500 to-violet-500' },
 ];
 const metricStyle = (label: string) =>
@@ -297,13 +297,13 @@ function ActionFooter({ actionId, expiresAt, state, onConfirm, onCancel, onReche
     content = (
       <motion.div key="pending" {...resultMotion} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <span className="flex items-center gap-1.5 text-[11px] text-slate-500">
-          <ShieldCheck className={`w-3.5 h-3.5 ${destructive ? 'text-rose-600' : 'text-[#6D28D9]'}`} />
+          <ShieldCheck className={`w-3.5 h-3.5 ${destructive ? 'text-rose-600' : 'text-primary-text'}`} />
           Nothing happens until you confirm{expiresAt ? ` · expires ${new Date(expiresAt).toLocaleTimeString()}` : ''}.
         </span>
         <div className="flex gap-2">
           <Button variant="secondary" size="sm" disabled={status === 'working'} onClick={() => onCancel(actionId)}>Cancel</Button>
           <Button variant="primary" size="sm" loading={status === 'working'} onClick={() => onConfirm(actionId)}
-            className={destructive ? 'bg-gradient-to-r from-rose-600 to-red-600 hover:brightness-110' : 'bg-gradient-to-r from-[#33077C] to-[#7C3AED] hover:brightness-110'}>{confirmLabel}</Button>
+            className={destructive ? 'bg-gradient-to-r from-rose-600 to-red-600 hover:brightness-110' : 'bg-gradient-to-r from-primary to-primary hover:brightness-110'}>{confirmLabel}</Button>
         </div>
       </motion.div>
     );
@@ -324,7 +324,7 @@ function Warnings({ warnings }: { warnings: string[] }) {
   );
 }
 
-const actionCard = `${card} border-violet-200 overflow-hidden before:absolute before:inset-x-0 before:top-0 before:h-1 before:bg-gradient-to-r before:from-[#33077C] before:via-violet-500 before:to-fuchsia-500`;
+const actionCard = `${card} border-violet-200 overflow-hidden before:absolute before:inset-x-0 before:top-0 before:h-1 before:bg-gradient-to-r before:from-primary before:via-violet-500 before:to-fuchsia-500`;
 
 /** Deleting is always a confirmation card, drawn in red so it cannot be mistaken for an ordinary change. */
 const dangerCard = `${card} border-rose-200 overflow-hidden before:absolute before:inset-x-0 before:top-0 before:h-1 before:bg-gradient-to-r before:from-rose-600 before:to-red-500`;
@@ -353,7 +353,7 @@ function EmailPreviewBlock({ block, ...actions }: { block: Extract<AiBlock, { ty
         <div className="relative flex rounded-lg bg-slate-100 p-0.5 text-[11px] font-semibold">
           {(['html', 'text'] as const).map((m) => (
             <button key={m} type="button" onClick={() => setMode(m)} className={`relative px-2.5 py-1 rounded-md transition-colors ${mode === m ? 'text-white' : 'text-slate-600 hover:text-slate-900'}`}>
-              {mode === m && <motion.span layoutId={`email-mode-${block.subject}`} className="absolute inset-0 rounded-md bg-[#33077C] shadow-sm" transition={{ type: 'spring', stiffness: 500, damping: 35 }} />}
+              {mode === m && <motion.span layoutId={`email-mode-${block.subject}`} className="absolute inset-0 rounded-md bg-primary shadow-sm" transition={{ type: 'spring', stiffness: 500, damping: 35 }} />}
               <span className="relative">{m === 'html' ? 'Preview' : 'Plain text'}</span>
             </button>
           ))}
@@ -470,7 +470,7 @@ function Inline({ text }: { text: string }) {
     <>
       {text.split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*\s][^*]*?\*)/g).map((part, i) => {
         if (part.startsWith('**') && part.endsWith('**') && part.length > 4) return <strong key={i} className="font-semibold text-slate-900">{part.slice(2, -2)}</strong>;
-        if (part.startsWith('`') && part.endsWith('`') && part.length > 2) return <code key={i} className="px-1.5 py-0.5 rounded-md bg-violet-50 text-[#5B21B6] text-[0.85em] font-mono">{part.slice(1, -1)}</code>;
+        if (part.startsWith('`') && part.endsWith('`') && part.length > 2) return <code key={i} className="px-1.5 py-0.5 rounded-md bg-violet-50 text-primary-text text-[0.85em] font-mono">{part.slice(1, -1)}</code>;
         if (part.startsWith('*') && part.endsWith('*') && part.length > 2) return <em key={i}>{part.slice(1, -1)}</em>;
         return <React.Fragment key={i}>{part}</React.Fragment>;
       })}
@@ -486,7 +486,7 @@ function MdTable({ block }: { block: Extract<MdBlock, { kind: 'table' }> }) {
     <div className="ai-scroll overflow-x-auto rounded-xl border border-slate-200/80 my-1">
       <table className="min-w-full text-xs">
         <thead>
-          <tr className="bg-gradient-to-r from-violet-50 to-fuchsia-50/40 text-[11px] uppercase tracking-wide text-[#5B21B6]">
+          <tr className="bg-gradient-to-r from-violet-50 to-fuchsia-50/40 text-[11px] uppercase tracking-wide text-primary-text">
             {block.head.map((h, c) => <th key={c} className={`px-3 py-2.5 font-semibold whitespace-nowrap border-b border-violet-100 ${ALIGN[block.align[c] ?? 'left']}`}><Inline text={h} /></th>)}
           </tr>
         </thead>
@@ -520,7 +520,7 @@ function MdBlockView({ block }: { block: MdBlock }) {
         <ul className="space-y-1.5">
           {block.items.map((item, i) => (
             <li key={i} className="flex gap-2.5">
-              <span className="mt-[0.55em] w-1.5 h-1.5 shrink-0 rounded-full bg-gradient-to-br from-[#33077C] to-fuchsia-500" />
+              <span className="mt-[0.55em] w-1.5 h-1.5 shrink-0 rounded-full bg-gradient-to-br from-primary to-fuchsia-500" />
               <span className="min-w-0"><Inline text={item} /></span>
             </li>
           ))}
@@ -531,14 +531,14 @@ function MdBlockView({ block }: { block: MdBlock }) {
         <ol className="space-y-1.5">
           {block.items.map((item, i) => (
             <li key={i} className="flex gap-2.5">
-              <span className="mt-0.5 w-5 h-5 shrink-0 rounded-md bg-violet-100 text-[#5B21B6] text-[10px] font-bold flex items-center justify-center">{i + 1}</span>
+              <span className="mt-0.5 w-5 h-5 shrink-0 rounded-md bg-violet-100 text-primary-text text-[10px] font-bold flex items-center justify-center">{i + 1}</span>
               <span className="min-w-0"><Inline text={item} /></span>
             </li>
           ))}
         </ol>
       );
     case 'table': return <MdTable block={block} />;
-    case 'code': return <pre className="ai-scroll overflow-x-auto rounded-xl bg-slate-900 text-slate-100 text-xs p-3 font-mono">{block.text}</pre>;
+    case 'code': return <pre className="ai-scroll overflow-x-auto rounded-xl bg-ink text-slate-100 text-xs p-3 font-mono">{block.text}</pre>;
     case 'hr': return <hr className="border-slate-200" />;
     default: return <p className="whitespace-pre-line"><Inline text={block.text} /></p>;
   }

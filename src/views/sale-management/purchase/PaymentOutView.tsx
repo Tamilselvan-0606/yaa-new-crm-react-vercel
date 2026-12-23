@@ -95,6 +95,21 @@ import { resolveDocumentNumberPreview } from '../../../utils/documentNumbering';
 
 import { formatDate } from '../utils/dateUtils';
 import { DateInput } from "../../../components/common/DateInput";
+import { useMultiFirmEnabled } from '../../../hooks/useMultiFirmEnabled';
+import { useCompanyDocumentProfile } from '../../../hooks/useCompanyDocumentProfile';
+import { extractDocumentFirmFields } from '../../../api/commerce/firmApi';
+import {
+  FirmSelectField,
+  FirmFilterDropdown,
+  useActiveFirms,
+  resolveRecordFirmDocument,
+  hydrateRecordFirmDetails,
+} from '../sales-hub/FirmSelectField';
+import {
+  FirmSelectionSource,
+  resolveFilterFirmId,
+  resolveFirmIdForPayload,
+} from '../../../utils/purchaseFirm';
 const PERIOD_FILTER_OPTIONS = [
   { label: 'Today', value: 'Today' },
   { label: 'All Payment-Out Invoices', value: 'All Payment-Out Invoices' },
@@ -138,10 +153,21 @@ export const PaymentOutView: React.FC = () => {
   const [linkPaymentsToInvoices, setLinkPaymentsToInvoices] = useState(false);
   const [pendingPaymentMode, setPendingPaymentMode] = useState('All');
   const [appliedPaymentMode, setAppliedPaymentMode] = useState('All');
+  const multiFirmEnabled = useMultiFirmEnabled();
+  const companyProfile = useCompanyDocumentProfile();
+  const { firms: activeFirms } = useActiveFirms();
+
   const [pendingSupplier, setPendingSupplier] = useState('All');
   const [appliedSupplier, setAppliedSupplier] = useState('All');
+  const [pendingFirmId, setPendingFirmId] = useState('All');
+  const [appliedFirmId, setAppliedFirmId] = useState('All');
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(5);
+
+  const [formFirmId, setFormFirmId] = useState('');
+  const [formFirmName, setFormFirmName] = useState('');
+  const [firmSelectionSource, setFirmSelectionSource] =
+    useState<FirmSelectionSource>('auto');
 
   const periodDropdownRef = useRef<HTMLDivElement>(null);
 
@@ -206,13 +232,16 @@ export const PaymentOutView: React.FC = () => {
       overrides?: {
         search?: string;
         status?: string;
+        firmId?: string;
         page?: number;
       }
     ) => {
       const targetPage = overrides?.page ?? currentPage;
       const targetSearch = overrides?.search !== undefined ? overrides.search : appliedSearch;
       const targetStatus = overrides?.status !== undefined ? overrides.status : appliedStatus;
-      const fetchKey = `${targetPage}_${pageSize}_${targetSearch.trim()}_${targetStatus}`;
+      const targetFirmId = overrides?.firmId !== undefined ? overrides.firmId : appliedFirmId;
+      const effectiveFirmId = multiFirmEnabled ? resolveFilterFirmId(targetFirmId) : undefined;
+      const fetchKey = `${targetPage}_${pageSize}_${targetSearch.trim()}_${targetStatus}_${effectiveFirmId || 'All'}`;
       if (isFetchingRef.current) return;
       if (!forceRefresh && lastFetchKeyRef.current === fetchKey) return;
 
@@ -227,6 +256,7 @@ export const PaymentOutView: React.FC = () => {
           limit: pageSize,
           search: targetSearch.trim() || undefined,
           status: statusParam,
+          firmId: effectiveFirmId,
           pagination_required: true,
         });
 
@@ -267,7 +297,7 @@ export const PaymentOutView: React.FC = () => {
         setIsApiLoading(false);
       }
     },
-    [currentPage, pageSize, appliedSearch, appliedStatus]
+    [currentPage, pageSize, appliedSearch, appliedStatus, appliedFirmId, multiFirmEnabled]
   );
 
   // Initial and reactive fetch on filter change
@@ -434,9 +464,12 @@ export const PaymentOutView: React.FC = () => {
   // Active pool of records: only the payment outs returned by the API
   const activePool = livePayments;
 
-  const { data: firmNumberingRes } = useGetNumberingSettingsQuery(undefined, {
-    skip: !isFormModalOpen,
-  });
+  const { data: firmNumberingRes } = useGetNumberingSettingsQuery(
+    multiFirmEnabled && formFirmId ? { firmId: formFirmId } : undefined,
+    {
+      skip: !isFormModalOpen,
+    },
+  );
 
   // Computed next preview number reflecting the new backend / Settings numbering format
   const computedPreviewNo = useMemo(() => {
@@ -475,6 +508,9 @@ export const PaymentOutView: React.FC = () => {
       return;
     }
     setEditingPaymentId(po.id);
+    setFormFirmId(multiFirmEnabled ? po.firmId || '' : '');
+    setFormFirmName(multiFirmEnabled ? po.firmName || '' : '');
+    setFirmSelectionSource('auto');
     reset({
       paymentNo: po.paymentNo,
       paymentOutManualNo: po.paymentOutManualNo || '',
@@ -500,6 +536,9 @@ export const PaymentOutView: React.FC = () => {
   const handleDuplicatePayment = (po: PaymentOut) => {
     loadFormMasterData();
     setEditingPaymentId(null);
+    setFormFirmId(multiFirmEnabled ? po.firmId || '' : '');
+    setFormFirmName(multiFirmEnabled ? po.firmName || '' : '');
+    setFirmSelectionSource('auto');
     const nextNo = ''; // server generates the payment number on save
     reset({
       paymentNo: nextNo,
@@ -578,6 +617,9 @@ export const PaymentOutView: React.FC = () => {
     setReceiptError(null);
     loadFormMasterData();
     setEditingPaymentId(null);
+    setFormFirmId('');
+    setFormFirmName('');
+    setFirmSelectionSource('auto');
     const nextNo = ''; // server generates the payment number on save
     reset({
       paymentNo: nextNo,
@@ -600,6 +642,10 @@ export const PaymentOutView: React.FC = () => {
     const po = mergedPurchases.find((p) => p.id === poId);
     if (po) {
       setValue('amount', po.balance > 0 ? po.balance : po.grandTotal);
+      if (multiFirmEnabled && firmSelectionSource === 'auto' && po.firmId) {
+        setFormFirmId(po.firmId);
+        setFormFirmName(po.firmName || '');
+      }
     }
   };
 
@@ -703,6 +749,11 @@ export const PaymentOutView: React.FC = () => {
           amount: numAmount,
           referenceNo: data.referenceNo,
           paymentOutManualNo: data.paymentOutManualNo,
+          firmId: resolveFirmIdForPayload({
+            multiFirmEnabled,
+            firmId: formFirmId,
+            selectionSource: firmSelectionSource,
+          }),
           notes: data.notes,
         });
 
@@ -741,6 +792,11 @@ export const PaymentOutView: React.FC = () => {
           amount: numAmount,
           referenceNo: data.referenceNo,
           paymentOutManualNo: data.paymentOutManualNo,
+          firmId: resolveFirmIdForPayload({
+            multiFirmEnabled,
+            firmId: formFirmId,
+            selectionSource: firmSelectionSource,
+          }),
           notes: data.notes,
         });
 
@@ -965,6 +1021,7 @@ export const PaymentOutView: React.FC = () => {
       limit: size,
       search: appliedSearch.trim() || undefined,
       status: appliedStatus !== 'All' ? appliedStatus : undefined,
+      firmId: multiFirmEnabled ? resolveFilterFirmId(appliedFirmId) : undefined,
       pagination_required: true,
     });
     return {
@@ -1030,6 +1087,7 @@ export const PaymentOutView: React.FC = () => {
     const excelRows = filteredPayments.map((p, idx) => ({
       sNo: idx + 1,
       paymentNo: p.paymentNo,
+      firmName: p.firmName || '—',
       paymentOutManualNo: p.paymentOutManualNo || '-',
       paymentDate: p.paymentDate,
       supplierName: p.supplierName,
@@ -1049,11 +1107,14 @@ export const PaymentOutView: React.FC = () => {
     exportTableToExcel({
       filename: `Payment_Out_Report_${new Date().toISOString().split('T')[0]}`,
       sheetName: 'Vendor Payments',
-      title: 'YAA CREATIONS CRM - PAYMENT OUT & VENDOR DISBURSEMENTS',
+      title: 'YAA CREATIONS ERP - PAYMENT OUT & VENDOR DISBURSEMENTS',
       subtitle: `Total Payments: ${filteredPayments.length} | Generated: ${new Date().toLocaleDateString('en-GB')}`,
       columns: [
         { header: '#', key: 'sNo', align: 'center', width: 8 },
         { header: 'Payment Out ID', key: 'paymentNo', align: 'center', width: 16 },
+        ...(multiFirmEnabled
+          ? [{ header: 'Firm', key: 'firmName', align: 'left' as const, width: 18 }]
+          : []),
         { header: 'Payment Out No.', key: 'paymentOutManualNo', align: 'center', width: 16 },
         { header: 'Payment Date', key: 'paymentDate', align: 'center', width: 14 },
         { header: 'Supplier Name', key: 'supplierName', align: 'left', width: 24 },
@@ -1077,6 +1138,12 @@ export const PaymentOutView: React.FC = () => {
 
   // Print & Download Payment-Out Voucher via universal printUtils
   const buildPaymentOutPrintOptions = (po: PaymentOut): DocumentPrintOptions => {
+    const { profile: docProfile, firmDisplayName } = resolveRecordFirmDocument(
+      po,
+      activeFirms,
+      companyProfile,
+      multiFirmEnabled,
+    );
     const matchedSup = mergedSuppliers.find((s) => s.id === po.supplierId || s.name === po.supplierName);
 
     return {
@@ -1085,6 +1152,14 @@ export const PaymentOutView: React.FC = () => {
       docDate: po.paymentDate,
       status: po.status || '',
       statusColor: po.status === 'Cancelled' ? 'rose' : po.status === 'Pending' ? 'amber' : 'emerald',
+      companyName: docProfile.companyName,
+      companySubtitle: docProfile.companySubtitle,
+      companyAddress: docProfile.companyAddress || undefined,
+      companyGstin: docProfile.companyGstin || undefined,
+      companyPhone: docProfile.companyPhone || undefined,
+      companyEmail: docProfile.companyEmail || undefined,
+      companyLogo: docProfile.logo || undefined,
+      companySignature: docProfile.signature || undefined,
       partyTitle: 'Paid To (Supplier / Vendor)',
       partyName: po.supplierName,
       partyPhone: (matchedSup as any)?.phone || (matchedSup as any)?.mobile,
@@ -1093,6 +1168,7 @@ export const PaymentOutView: React.FC = () => {
       partyGstin: (matchedSup as any)?.gstNumber,
       extraMeta: [
         { label: 'Payment Out ID', value: po.paymentNo },
+        ...(firmDisplayName ? [{ label: 'Firm', value: firmDisplayName }] : []),
         ...(po.paymentOutManualNo ? [{ label: 'Payment Out No', value: po.paymentOutManualNo }] : []),
         ...(po.paymentMode ? [{ label: 'Payment Mode', value: po.paymentMode }] : []),
         ...(po.purchaseNo ? [{ label: 'Against Bill #', value: po.purchaseNo }] : []),
@@ -1123,22 +1199,26 @@ export const PaymentOutView: React.FC = () => {
 
   // Load the latest record (GET /payments-out/:id) so print / download use server data
   const fetchLatestPaymentOut = async (po: PaymentOut): Promise<PaymentOut> => {
-    if (!po.id) return po;
+    if (!po.id) return hydrateRecordFirmDetails(po, activeFirms, multiFirmEnabled);
     try {
       const res = await workPaymentOutApi.getPaymentOutById(po.id);
       if (res?.data) {
         const mapped = mapApiPaymentOutToUi(res.data);
-        return {
-          ...po,
-          ...mapped,
-          paymentOutManualNo:
-            mapped.paymentOutManualNo || po.paymentOutManualNo || '',
-        };
+        return hydrateRecordFirmDetails(
+          {
+            ...po,
+            ...mapped,
+            paymentOutManualNo:
+              mapped.paymentOutManualNo || po.paymentOutManualNo || '',
+          },
+          activeFirms,
+          multiFirmEnabled,
+        );
       }
     } catch (err) {
       console.warn('Could not fetch latest payment out for print/download:', err);
     }
-    return po;
+    return hydrateRecordFirmDetails(po, activeFirms, multiFirmEnabled);
   };
 
   const handlePrintPaymentOut = async (po: PaymentOut) => {
@@ -1169,6 +1249,7 @@ export const PaymentOutView: React.FC = () => {
     onRows: (filteredPayments) => {
     const printRows = filteredPayments.map((p) => ({
       paymentNo: p.paymentNo,
+      firmName: p.firmName || '—',
       paymentOutManualNo: p.paymentOutManualNo || '—',
       paymentDate: p.paymentDate,
       supplierName: p.supplierName,
@@ -1189,6 +1270,9 @@ export const PaymentOutView: React.FC = () => {
       subtitle: `Total Payments: ${filteredPayments.length} | Period: ${appliedPeriod} | Mode: ${appliedPaymentMode}`,
       columns: [
         { header: 'Payment Out ID', key: 'paymentNo', width: '12%' },
+        ...(multiFirmEnabled
+          ? [{ header: 'Firm', key: 'firmName', width: '14%' }]
+          : []),
         { header: 'Payment Out No.', key: 'paymentOutManualNo', width: '12%' },
         { header: 'Date', key: 'paymentDate', width: '12%' },
         { header: 'Supplier Name', key: 'supplierName', width: '24%' },
@@ -1217,7 +1301,7 @@ export const PaymentOutView: React.FC = () => {
       <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-[220px] flex-1">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-[#33077C]/10 text-[#33077C] flex items-center justify-center font-bold shrink-0">
+            <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary-text flex items-center justify-center font-bold shrink-0">
               <CreditCard className="w-4.5 h-4.5" />
             </div>
             <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
@@ -1235,7 +1319,7 @@ export const PaymentOutView: React.FC = () => {
             size="md"
             className="flex-1 sm:flex-initial justify-center"
             onClick={handlePrintTableReport}
-            icon={<Printer className="w-4 h-4 text-[#33077C]" />}
+            icon={<Printer className="w-4 h-4 text-primary-text" />}
           >
             Print Report
           </Button>
@@ -1263,7 +1347,7 @@ export const PaymentOutView: React.FC = () => {
           <button
             type="button"
             onClick={() => setIsSettingsDrawerOpen(true)}
-            className="p-2 text-slate-500 hover:text-[#33077C] hover:bg-purple-50 rounded-xl transition-all cursor-pointer active:scale-95 shrink-0"
+            className="p-2 text-slate-500 hover:text-primary-text hover:bg-purple-50 rounded-xl transition-all cursor-pointer active:scale-95 shrink-0"
             title="Payment-Out Settings"
           >
             <Settings className="w-5 h-5 stroke-[2]" />
@@ -1309,7 +1393,7 @@ export const PaymentOutView: React.FC = () => {
         <div className="bg-white rounded-xl border border-slate-200 p-4.5 shadow-xs hover:border-slate-300 transition-all">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Online & Bank Paid</span>
-            <div className="w-8 h-8 rounded-lg bg-purple-50 text-[#33077C] flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-purple-50 text-primary-text flex items-center justify-center">
               <CreditCard className="w-4 h-4" />
             </div>
           </div>
@@ -1350,12 +1434,14 @@ export const PaymentOutView: React.FC = () => {
             appliedPeriod === pendingPeriod &&
             appliedPaymentMode === pendingPaymentMode &&
             appliedStatus === pendingStatus &&
+            appliedFirmId === pendingFirmId &&
             currentPage === 1;
 
           setAppliedSearch(trimmed);
           setAppliedPeriod(pendingPeriod);
           setAppliedPaymentMode(pendingPaymentMode);
           setAppliedStatus(pendingStatus);
+          setAppliedFirmId(pendingFirmId);
           setCurrentPage(1);
 
           if (isSame) {
@@ -1373,10 +1459,13 @@ export const PaymentOutView: React.FC = () => {
           setAppliedPaymentMode('All');
           setPendingStatus('All');
           setAppliedStatus('All');
+          setPendingFirmId('All');
+          setAppliedFirmId('All');
           setCurrentPage(1);
           fetchPaymentsOut(true, {
             search: '',
             status: 'All',
+            firmId: 'All',
             page: 1,
           });
         }}
@@ -1439,13 +1528,22 @@ export const PaymentOutView: React.FC = () => {
                 ]}
               />
             </div>
+
+            <div className="shrink-0">
+              <FirmFilterDropdown
+                value={pendingFirmId}
+                onChange={(val) => {
+                  setPendingFirmId(val);
+                }}
+              />
+            </div>
           </div>
         }
         rightSlot={
           <div className="flex items-center gap-3 pr-1 whitespace-nowrap">
             <span className="text-xs font-semibold text-slate-500">
               Total Payment Outs :{' '}
-              <span className="text-[#33077C] font-bold">{summary.totalVouchers}</span>
+              <span className="text-primary-text font-bold">{summary.totalVouchers}</span>
             </span>
           </div>
         }
@@ -1459,6 +1557,9 @@ export const PaymentOutView: React.FC = () => {
                 columns={[
                   { label: "PAYMENT OUT ID", align: "center", minWidth: "140px" },
                   { label: "PAYMENT OUT NO.", align: "center", minWidth: "130px" },
+                  ...(multiFirmEnabled
+                    ? [{ label: "FIRM", align: "left" as const, minWidth: "140px" }]
+                    : []),
                   { label: "DATE", align: "left", minWidth: "120px" },
                   { label: "SUPPLIER / VENDOR", align: "left", minWidth: "180px" },
                   { label: "PAYMENT MODE", align: "center", minWidth: "130px" },
@@ -1471,14 +1572,14 @@ export const PaymentOutView: React.FC = () => {
             <tbody className="text-sm">
               {isApiLoading ? (
                 <tr>
-                  <td colSpan={9} className="py-16 text-center text-slate-400 border border-slate-200 font-medium">
-                    <Loader2 className="w-8 h-8 mx-auto mb-2 text-[#33077C] animate-spin" />
+                  <td colSpan={multiFirmEnabled ? 10 : 9} className="py-16 text-center text-slate-400 border border-slate-200 font-medium">
+                    <Loader2 className="w-8 h-8 mx-auto mb-2 text-primary-text animate-spin" />
                     <p className="font-semibold text-slate-600 text-sm">Fetching outward payments from Work API...</p>
                   </td>
                 </tr>
               ) : displayedPayments.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="py-16 text-center text-slate-400 border border-slate-200 font-medium">
+                  <td colSpan={multiFirmEnabled ? 10 : 9} className="py-16 text-center text-slate-400 border border-slate-200 font-medium">
                     <CreditCard className="w-10 h-10 mx-auto mb-2 text-slate-300 stroke-[1.5]" />
                     <p className="font-semibold text-slate-600 text-sm">No payment outs found</p>
                     <p className="text-xs text-slate-400 mt-1">Record a new payment out when settling supplier dues</p>
@@ -1502,6 +1603,19 @@ export const PaymentOutView: React.FC = () => {
                       <td className="py-3.5 px-3 font-semibold text-slate-700 text-center border-r border-slate-200 whitespace-nowrap align-middle">
                         {po.paymentOutManualNo || '—'}
                       </td>
+
+                      {/* 1c. Firm */}
+                      {multiFirmEnabled && (
+                        <td className="py-3.5 px-4 border-r border-slate-200 whitespace-nowrap align-middle">
+                          {po.firmName ? (
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-purple-50 text-[#33077C] border border-purple-200 text-[11px] font-semibold">
+                              {po.firmName}
+                            </span>
+                          ) : (
+                            <span className="text-xs text-slate-400">—</span>
+                          )}
+                        </td>
+                      )}
 
                       {/* 2. Date */}
                       <td className="py-3.5 px-5 text-slate-800 font-bold text-xs border border-slate-200 whitespace-nowrap">
@@ -1773,6 +1887,13 @@ export const PaymentOutView: React.FC = () => {
                       field.onChange(val);
                       setValue('purchaseId', '');
                       setValue('amount', '');
+                      if (multiFirmEnabled && sup && firmSelectionSource === 'auto') {
+                        const supFirm = extractDocumentFirmFields(sup);
+                        if (supFirm.firmId) {
+                          setFormFirmId(supFirm.firmId);
+                          setFormFirmName(supFirm.firmName || '');
+                        }
+                      }
                       // supplierName not in PaymentOutFormData
                     }}
                     placeholder="Select supplier / vendor"
@@ -1813,7 +1934,7 @@ export const PaymentOutView: React.FC = () => {
                 type="text"
                 readOnly
                 value={editingPaymentId ? (watch('paymentNo') || '') : (watch('paymentNo') || computedPreviewNo)}
-                className="w-full h-11 px-4 bg-purple-50/70 border border-purple-200/90 rounded-xl text-xs sm:text-[13px] font-extrabold text-[#33077C] font-mono outline-none cursor-default"
+                className="w-full h-11 px-4 bg-purple-50/70 border border-purple-200/90 rounded-xl text-xs sm:text-[13px] font-extrabold text-primary-text font-mono outline-none cursor-default"
                 placeholder="Auto-generated on save"
               />
               <FormError message={errors.paymentNo?.message} />
@@ -1824,6 +1945,7 @@ export const PaymentOutView: React.FC = () => {
               <FormLabel>Payment Out No</FormLabel>
               <ManualDocNumberInput
                 moduleKey="payment_out"
+                firmId={multiFirmEnabled ? formFirmId : undefined}
                 value={watch('paymentOutManualNo') || ''}
                 onChange={(val) =>
                   setValue('paymentOutManualNo', val, {
@@ -1838,6 +1960,22 @@ export const PaymentOutView: React.FC = () => {
               />
               <FormError message={errors.paymentOutManualNo?.message} />
             </div>
+
+            {multiFirmEnabled && (
+              <div>
+                <FirmSelectField
+                  label="Firm"
+                  value={formFirmId}
+                  firmName={formFirmName}
+                  autoSelectDefault={!editingPaymentId}
+                  onChange={(firmId, firm, meta) => {
+                    setFormFirmId(firmId);
+                    setFormFirmName(firm?.name || '');
+                    setFirmSelectionSource(meta?.source || (firmId ? 'user' : 'clear'));
+                  }}
+                />
+              </div>
+            )}
           </div>
 
           {/* Row 2: 3 Fields (Payment Date, Payment Amount, Payment Mode) */}
@@ -2009,7 +2147,7 @@ export const PaymentOutView: React.FC = () => {
             <button
               type="submit"
               disabled={isSubmitting || isSubmittingForm}
-              className="h-10 px-5 rounded-xl bg-[#33077C] hover:bg-[#4309A2] text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center gap-2 disabled:opacity-50"
+              className="h-10 px-5 rounded-xl bg-primary hover:bg-primary text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center gap-2 disabled:opacity-50"
             >
               {isSubmitting || isSubmittingForm ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -2045,7 +2183,7 @@ export const PaymentOutView: React.FC = () => {
             {/* Header Payment Out Card */}
             <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl flex items-center justify-between">
               <div>
-                <span className="text-xs font-bold text-[#33077C] uppercase tracking-wider">Payment Out</span>
+                <span className="text-xs font-bold text-primary-text uppercase tracking-wider">Payment Out</span>
                 <div className="text-lg font-bold font-mono text-slate-900">{selectedPayment.paymentNo}</div>
                 <div className="text-xs text-slate-500 mt-0.5">Date: {formatDate(selectedPayment.paymentDate)}</div>
               </div>
@@ -2105,7 +2243,7 @@ export const PaymentOutView: React.FC = () => {
             {/* Notes */}
             {selectedPayment.notes && (
               <div className="bg-purple-50/50 border border-purple-100 p-3.5 rounded-lg text-xs">
-                <span className="font-semibold text-[#33077C] block mb-1">Remarks & Notes:</span>
+                <span className="font-semibold text-primary-text block mb-1">Remarks & Notes:</span>
                 <p className="text-slate-700 whitespace-pre-line">{selectedPayment.notes}</p>
               </div>
             )}
@@ -2122,7 +2260,7 @@ export const PaymentOutView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => handlePrintPaymentOut(selectedPayment)}
-                className="h-10 px-5 rounded-lg bg-[#33077C] hover:bg-[#26055d] text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap"
+                className="h-10 px-5 rounded-lg bg-primary hover:bg-ink text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap"
               >
                 <Printer className="w-4 h-4" />
                 <span>Print Payment Out</span>
@@ -2131,7 +2269,7 @@ export const PaymentOutView: React.FC = () => {
                 type="button"
                 disabled={isDownloadingPayment}
                 onClick={() => handleDownloadPaymentOut(selectedPayment)}
-                className="h-10 px-5 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50 whitespace-nowrap"
+                className="h-10 px-5 rounded-lg bg-status-orange hover:bg-status-orange text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50 whitespace-nowrap"
               >
                 {isDownloadingPayment ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
                 <span>{isDownloadingPayment ? 'Generating...' : 'Download Payment Out'}</span>
@@ -2233,7 +2371,7 @@ export const PaymentOutView: React.FC = () => {
         <div className="fixed inset-0 z-50 flex justify-end">
           {/* Backdrop */}
           <div
-            className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity animate-in fade-in"
+            className="fixed inset-0 bg-overlay backdrop-blur-xs transition-opacity animate-in fade-in"
             onClick={() => setIsSettingsDrawerOpen(false)}
           />
 
@@ -2269,7 +2407,7 @@ export const PaymentOutView: React.FC = () => {
                     type="checkbox"
                     checked={discountDuringPayments}
                     onChange={(e) => setDiscountDuringPayments(e.target.checked)}
-                    className="w-4 h-4 rounded border-slate-300 text-[#33077C] focus:ring-[#33077C] accent-[#33077C] cursor-pointer"
+                    className="w-4 h-4 rounded border-slate-300 text-primary-text focus:ring-primary accent-primary cursor-pointer"
                   />
                   <span className="text-xs sm:text-[13px] font-medium flex items-center gap-1.5 flex-1">
                     Discount during Payments
@@ -2287,7 +2425,7 @@ export const PaymentOutView: React.FC = () => {
                     type="checkbox"
                     checked={linkPaymentsToInvoices}
                     onChange={(e) => setLinkPaymentsToInvoices(e.target.checked)}
-                    className="w-4 h-4 rounded border-slate-300 text-[#33077C] focus:ring-[#33077C] accent-[#33077C] cursor-pointer"
+                    className="w-4 h-4 rounded border-slate-300 text-primary-text focus:ring-primary accent-primary cursor-pointer"
                   />
                   <span className="text-xs sm:text-[13px] font-medium flex items-center gap-1.5 flex-1">
                     Link Payments to Invoices
@@ -2310,7 +2448,7 @@ export const PaymentOutView: React.FC = () => {
                   setIsSettingsDrawerOpen(false);
                   navigate('/settings?tab=transaction');
                 }}
-                className="inline-flex items-center gap-2 text-xs sm:text-[13px] font-bold text-slate-700 hover:text-[#33077C] transition-colors cursor-pointer py-1 px-3"
+                className="inline-flex items-center gap-2 text-xs sm:text-[13px] font-bold text-slate-700 hover:text-primary-text transition-colors cursor-pointer py-1 px-3"
               >
                 <Settings className="w-4 h-4 stroke-[2]" />
                 <span>More Settings</span>

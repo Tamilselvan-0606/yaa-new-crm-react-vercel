@@ -73,7 +73,7 @@ export const systemModuleCatalog: SystemModuleDef[] = [
   },
   {
     id: "leads",
-    name: "CLIENTS & LEADS (CRM)",
+    name: "CLIENTS & LEADS (ERP)",
     subModules: [
       { id: "leads_pipeline", name: "Leads & Inquiries" },
       { id: "clients_customers", name: "Customers & Clients" },

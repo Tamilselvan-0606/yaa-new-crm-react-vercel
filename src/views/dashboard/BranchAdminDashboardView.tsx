@@ -21,6 +21,7 @@ import {
   pct,
 } from '../../components/dashboard/DashboardParts';
 import { leadFunnel, monthlyCounts, paymentStats, subscriptionStats, upcomingExpiries, upcomingFollowUps } from '../../utils/dashboardStats';
+import { useSplashUntilLoaded } from '../../utils/splash';
 
 const isStatus = (x: any, s: string) => String(x.status || '').toLowerCase().startsWith(s);
 
@@ -30,6 +31,7 @@ export const BranchAdminDashboardView: React.FC = () => {
   const navigate = useNavigate();
   const { currentUser } = useAuth();
   const d = useDashboardData();
+  useSplashUntilLoaded(d.loading);
 
   const branchName =
     d.scopeNames.branchName || (currentUser as any)?.branch?.name || (currentUser as any)?.memberships?.[0]?.branch?.name || currentUser?.name || 'Branch';
@@ -91,16 +93,16 @@ export const BranchAdminDashboardView: React.FC = () => {
             label="Branch Leads"
             value={d.totalLeads}
             note={`${converted} converted to clients`}
-            icon={<Target className="w-5 h-5 text-[#4309A2]" />}
-            iconCls="bg-[#EDE7F9]"
+            icon={<Target className="w-5 h-5 text-primary-text" />}
+            iconCls="bg-tint"
             onClick={() => navigate('/leads')}
           />
           <StatCard
             label="Follow-ups Due Today"
             value={dueToday}
             note="Calls & demos scheduled for today"
-            icon={<CalendarClock className="w-5 h-5 text-[#4309A2]" />}
-            iconCls="bg-[#E3DAF5]"
+            icon={<CalendarClock className="w-5 h-5 text-primary-text" />}
+            iconCls="bg-tint"
             onClick={() => navigate('/leads')}
           />
           <StatCard
@@ -115,8 +117,8 @@ export const BranchAdminDashboardView: React.FC = () => {
             label="Clients"
             value={d.totalClients}
             note={`${d.clients.filter((c) => isStatus(c, 'active')).length} active clients`}
-            icon={<Users className="w-5 h-5 text-[#33077C]" />}
-            iconCls="bg-[#E3DAF5]"
+            icon={<Users className="w-5 h-5 text-primary-text" />}
+            iconCls="bg-tint"
             onClick={() => navigate('/leads')}
           />
         </div>
@@ -153,8 +155,8 @@ export const BranchAdminDashboardView: React.FC = () => {
             label="Products"
             value={d.totalProducts}
             percent={pct(d.products.filter((p) => isStatus(p, 'active')).length, d.products.length)}
-            icon={<Package className="w-5 h-5 text-[#33077C]" />}
-            iconCls="bg-[#EDE7F9]"
+            icon={<Package className="w-5 h-5 text-primary-text" />}
+            iconCls="bg-tint"
             onClick={() => navigate('/products')}
           />
         </div>
@@ -163,9 +165,9 @@ export const BranchAdminDashboardView: React.FC = () => {
       <QuickActions
         onGo={navigate}
         actions={[
-          { title: 'Add Lead', desc: 'Capture a new sales lead', icon: UserPlus, cls: 'bg-[#EDE7F9] text-[#4309A2]', to: '/leads' },
-          { title: 'Payments', desc: 'View and manage payments', icon: Wallet, cls: 'bg-[#33077C] text-white', to: '/payments' },
-          { title: 'Subscriptions', desc: 'Track client subscriptions', icon: BadgeCheck, cls: 'bg-[#7C4DDB] text-white', to: '/subscriptions' },
+          { title: 'Add Lead', desc: 'Capture a new sales lead', icon: UserPlus, cls: 'bg-tint text-primary-text', to: '/leads' },
+          { title: 'Payments', desc: 'View and manage payments', icon: Wallet, cls: 'bg-primary text-white', to: '/payments' },
+          { title: 'Subscriptions', desc: 'Track client subscriptions', icon: BadgeCheck, cls: 'bg-primary text-white', to: '/subscriptions' },
         ]}
       />
 

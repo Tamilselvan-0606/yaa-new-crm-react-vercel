@@ -114,7 +114,7 @@ const CATEGORY_STYLE: Record<Category, { grad: string; shadow: string; soft: str
   General: { grad: 'from-slate-400 to-slate-600', shadow: 'shadow-slate-500/25', soft: 'bg-slate-100 text-slate-600', chip: 'bg-slate-50 text-slate-600 ring-slate-200' },
 };
 
-const THINKING_STEPS = ['Understanding your question…', 'Reading your CRM data…', 'Crunching the numbers…', 'Preparing your answer…'];
+const THINKING_STEPS = ['Understanding your question…', 'Reading your ERP data…', 'Crunching the numbers…', 'Preparing your answer…'];
 const SPRING = { type: 'spring', stiffness: 300, damping: 28 } as const;
 
 const dayBucket = (iso: string) => {
@@ -144,7 +144,7 @@ const fmtListWhen = (iso: string) => {
 const BotAvatar = ({ active = false }: { active?: boolean }) => (
   <div className="relative shrink-0 w-9 h-9 rounded-xl">
     {active && <span className="ai-orb-ring" />}
-    <div className={`relative w-full h-full rounded-[inherit] bg-gradient-to-br from-[#33077C] via-[#6D28D9] to-[#C026D3] text-white flex items-center justify-center shadow-md shadow-[#33077C]/25 ${active ? 'ring-2 ring-white' : ''}`}>
+    <div className={`relative w-full h-full rounded-[inherit] bg-gradient-to-br from-primary via-primary to-[#C026D3] text-white flex items-center justify-center shadow-md shadow-primary/25 ${active ? 'ring-2 ring-white' : ''}`}>
       <Sparkles className="w-4 h-4" />
     </div>
   </div>
@@ -162,7 +162,7 @@ function ThinkingIndicator() {
       <div className="rounded-[18px] rounded-tl-md bg-white border border-violet-100 px-4 py-3 shadow-sm flex items-center gap-3">
         <div className="flex items-end gap-1 h-4">
           {[0, 1, 2].map((d) => (
-            <motion.span key={d} className="w-1.5 rounded-full bg-gradient-to-t from-[#33077C] to-fuchsia-500"
+            <motion.span key={d} className="w-1.5 rounded-full bg-gradient-to-t from-primary to-fuchsia-500"
               animate={{ height: ['30%', '100%', '30%'] }} transition={{ duration: 0.9, repeat: Infinity, delay: d * 0.15, ease: 'easeInOut' }} />
           ))}
         </div>
@@ -647,9 +647,9 @@ export const AiCopilotView: React.FC = () => {
       <motion.div key={c.id} layout exit={{ opacity: 0, height: 0, transition: { duration: 0.18 } }}
         className={`group relative flex items-center gap-1 rounded-xl mb-1 transition-colors ${active ? 'bg-violet-100/70' : 'hover:bg-slate-50'}`}>
         <button type="button" onClick={() => openConversation(c.id)} className="flex-1 min-w-0 flex items-center gap-3 text-left pl-2.5 py-2.5">
-          <span className={`w-9 h-9 shrink-0 rounded-lg flex items-center justify-center ${active ? 'bg-white text-[#33077C]' : 'bg-violet-50 text-[#6D28D9]'}`}><MessageSquare className="w-4 h-4" /></span>
+          <span className={`w-9 h-9 shrink-0 rounded-lg flex items-center justify-center ${active ? 'bg-white text-primary-text' : 'bg-violet-50 text-primary-text'}`}><MessageSquare className="w-4 h-4" /></span>
           <span className="min-w-0">
-            <span className={`block text-[13px] font-semibold truncate ${active ? 'text-[#33077C]' : 'text-slate-800'}`}>{c.title}</span>
+            <span className={`block text-[13px] font-semibold truncate ${active ? 'text-primary-text' : 'text-slate-800'}`}>{c.title}</span>
             <span className="block text-[11px] text-slate-400 mt-0.5">{fmtListWhen(c.lastMessageAt ?? c.createdAt)}</span>
           </span>
         </button>
@@ -673,12 +673,12 @@ export const AiCopilotView: React.FC = () => {
         <div role="tablist" className="flex gap-4">
           {tabItems.map((t) => (
             <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}
-              className={`relative flex items-center gap-1.5 pb-2.5 text-[13px] font-semibold transition-colors ${tab === t.id ? 'text-[#33077C]' : 'text-slate-500 hover:text-slate-800'}`}>
+              className={`relative flex items-center gap-1.5 pb-2.5 text-[13px] font-semibold transition-colors ${tab === t.id ? 'text-primary-text' : 'text-slate-500 hover:text-slate-800'}`}>
               <t.icon className="w-4 h-4" /> {t.label}
               {t.id === 'tasks' && unfinishedTasks > 0 && (
                 <span className="min-w-[18px] rounded-full bg-amber-100 px-1 text-center text-[10px] font-bold leading-[18px] text-amber-800">{unfinishedTasks}</span>
               )}
-              {tab === t.id && <motion.span layoutId="ai-sidebar-tab" className="absolute inset-x-0 -bottom-px h-0.5 rounded-full bg-[#33077C]" transition={SPRING} />}
+              {tab === t.id && <motion.span layoutId="ai-sidebar-tab" className="absolute inset-x-0 -bottom-px h-0.5 rounded-full bg-primary" transition={SPRING} />}
             </button>
           ))}
         </div>
@@ -687,13 +687,13 @@ export const AiCopilotView: React.FC = () => {
 
       <div className="p-4 space-y-3">
         <button type="button" onClick={newConversation}
-          className="w-full flex items-center justify-center gap-2 rounded-xl bg-[#4C1D95] hover:bg-[#33077C] text-white text-sm font-semibold py-3 shadow-md shadow-[#33077C]/25 transition-colors active:scale-[0.98]">
+          className="w-full flex items-center justify-center gap-2 rounded-xl bg-primary hover:bg-primary text-white text-sm font-semibold py-3 shadow-md shadow-primary/25 transition-colors active:scale-[0.98]">
           <PlusCircle className="w-4 h-4" /> New Chat
         </button>
         <div className="relative">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search chats..."
-            className="w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 py-2.5 text-[13px] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#33077C]/15 focus:border-[#33077C]/40 transition" />
+            className="w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 py-2.5 text-[13px] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-primary/15 focus:border-primary/40 transition" />
         </div>
       </div>
 
@@ -714,7 +714,7 @@ export const AiCopilotView: React.FC = () => {
         )}
         {tab === 'tasks' && (
           <div className="pt-1">
-            {tasksLoading && tasks.length === 0 && <div className="flex justify-center py-8 text-[#33077C]"><Loader2 className="w-5 h-5 animate-spin" /></div>}
+            {tasksLoading && tasks.length === 0 && <div className="flex justify-center py-8 text-primary-text"><Loader2 className="w-5 h-5 animate-spin" /></div>}
             {!tasksLoading && visibleTasks.length === 0 && (
               <div className="flex flex-col items-center text-center px-4 py-10">
                 <div className="w-11 h-11 rounded-xl bg-violet-50 text-violet-400 flex items-center justify-center mb-2"><ListChecks className="w-5 h-5" /></div>
@@ -744,14 +744,14 @@ export const AiCopilotView: React.FC = () => {
         <div className="relative m-4 mt-1 rounded-2xl bg-violet-50 border border-violet-100 p-3.5">
           <button type="button" onClick={dismissTip} aria-label="Dismiss tip" className="absolute right-2 top-2 p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-white/70"><X className="w-3.5 h-3.5" /></button>
           <div className="flex items-start gap-2.5 pr-5">
-            <span className="w-8 h-8 shrink-0 rounded-lg bg-white text-[#6D28D9] flex items-center justify-center shadow-sm"><Sparkles className="w-4 h-4" /></span>
+            <span className="w-8 h-8 shrink-0 rounded-lg bg-white text-primary-text flex items-center justify-center shadow-sm"><Sparkles className="w-4 h-4" /></span>
             <div className="min-w-0">
               <div className="text-xs font-bold text-slate-900">Save your important chats</div>
               <div className="text-[11px] text-slate-500 mt-0.5 leading-snug">Mark as favorite for quick access</div>
             </div>
           </div>
           <button type="button" onClick={addCurrentToFavorites}
-            className="mt-3 mx-auto flex items-center gap-1.5 rounded-full border border-violet-300 bg-white px-4 py-1.5 text-xs font-semibold text-[#5B21B6] hover:bg-violet-100 transition-colors">
+            className="mt-3 mx-auto flex items-center gap-1.5 rounded-full border border-violet-300 bg-white px-4 py-1.5 text-xs font-semibold text-primary-text hover:bg-violet-100 transition-colors">
             <Star className="w-3 h-3" /> Add to Favorites
           </button>
         </div>
@@ -770,7 +770,7 @@ export const AiCopilotView: React.FC = () => {
           <AnimatePresence>
             {historyOpen && (
               <div className="fixed inset-0 z-50 lg:hidden flex">
-                <motion.div className="absolute inset-0 bg-slate-900/40 backdrop-blur-[2px]" onClick={() => setHistoryOpen(false)}
+                <motion.div className="absolute inset-0 bg-overlay backdrop-blur-[2px]" onClick={() => setHistoryOpen(false)}
                   initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} />
                 <motion.div className="relative w-80 max-w-[88%] h-full shadow-2xl bg-white"
                   initial={{ x: '-100%' }} animate={{ x: 0 }} exit={{ x: '-100%' }} transition={{ type: 'spring', stiffness: 320, damping: 32 }}>
@@ -792,11 +792,11 @@ export const AiCopilotView: React.FC = () => {
                   <div className="min-w-0">
                     <h1 className="text-sm sm:text-[15px] font-bold text-slate-900 tracking-tight flex items-center gap-2">
                       Copilot
-                      <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-violet-100 text-[#5B21B6]">Beta</span>
+                      <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-violet-100 text-primary-text">Beta</span>
                     </h1>
                     <p className="flex items-center gap-1.5 text-[11px] text-slate-500 truncate">
                       <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${disabled || capError ? 'bg-slate-300' : 'bg-emerald-500'}`} />
-                      {sending ? 'Thinking…' : disabled || capError ? 'Unavailable' : 'Online · ask me anything about your CRM'}
+                      {sending ? 'Thinking…' : disabled || capError ? 'Unavailable' : 'Online · ask me anything about your ERP'}
                     </p>
                   </div>
                 </div>
@@ -807,7 +807,7 @@ export const AiCopilotView: React.FC = () => {
                     </div>
                   )}
                   <button type="button" onClick={newConversation}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 hover:border-[#33077C]/40 hover:bg-violet-50 text-slate-700 hover:text-[#33077C] text-xs font-semibold px-3 py-2 transition-colors">
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 hover:border-primary/40 hover:bg-violet-50 text-slate-700 hover:text-primary-text text-xs font-semibold px-3 py-2 transition-colors">
                     <PlusCircle className="w-3.5 h-3.5" /> <span className="hidden sm:inline">New Chat</span>
                   </button>
                 </div>
@@ -829,26 +829,26 @@ export const AiCopilotView: React.FC = () => {
                   <>
                     {/* Hero */}
                     <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45 }}
-                      className="relative overflow-hidden rounded-[24px] bg-gradient-to-br from-[#2A0A6B] via-[#4C1D95] to-[#6D28D9] text-white px-5 sm:px-7 pt-4 pb-5 sm:pb-6 shadow-xl shadow-[#33077C]/20">
+                      className="relative overflow-hidden rounded-[24px] bg-gradient-to-br from-[#2A0A6B] via-primary to-primary text-white px-5 sm:px-7 pt-4 pb-5 sm:pb-6 shadow-xl shadow-primary/20">
                       <div className="pointer-events-none absolute -right-16 -top-20 w-80 h-80 rounded-full bg-white/[0.06]" />
                       <div className="pointer-events-none absolute right-40 -bottom-24 w-64 h-64 rounded-full bg-fuchsia-400/10" />
                       <div className="relative flex items-start justify-between gap-3">
                         <div className="flex items-center gap-3 min-w-0">
                           <button type="button" className="lg:hidden p-2 -ml-2 rounded-lg text-white/80 hover:bg-white/10" onClick={() => setHistoryOpen(true)} aria-label="Open chat history"><History className="w-4 h-4" /></button>
-                          <span className="w-12 h-12 shrink-0 rounded-2xl bg-gradient-to-br from-[#8B5CF6] to-[#6D28D9] flex items-center justify-center shadow-lg shadow-black/20 ring-1 ring-white/20"><Sparkles className="w-6 h-6" /></span>
+                          <span className="w-12 h-12 shrink-0 rounded-2xl bg-gradient-to-br from-primary to-primary flex items-center justify-center shadow-lg shadow-black/20 ring-1 ring-white/20"><Sparkles className="w-6 h-6" /></span>
                           <span className="text-2xl font-extrabold tracking-tight">Copilot</span>
                           <span className="rounded-lg bg-white/20 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide">Beta</span>
                         </div>
                         <span className="hidden md:inline-flex items-center gap-2 text-xs text-violet-100 shrink-0 pt-1">
                           <span className={`w-2.5 h-2.5 rounded-full ${disabled || capError ? 'bg-slate-300' : 'bg-emerald-400 shadow-[0_0_0_3px_rgba(52,211,153,0.25)]'}`} />
-                          {disabled || capError ? 'Unavailable' : 'Online • Ask me anything about your CRM'}
+                          {disabled || capError ? 'Unavailable' : 'Online • Ask me anything about your ERP'}
                         </span>
                       </div>
                       <div className="relative mt-4 sm:mt-5 sm:max-w-[68%]">
                         <h2 className="text-[26px] sm:text-[30px] 2xl:text-4xl font-extrabold tracking-tight leading-[1.15]">
                           Hello{firstName ? ` ${firstName}` : ''}! <span aria-hidden>👋</span>
                           <br />
-                          How can I help <span className="text-[#C4B5FD]">you today?</span>
+                          How can I help <span className="text-accent-on-dark">you today?</span>
                         </h2>
                         <p className="mt-2 text-sm text-violet-100/90">Get insights, find data, or perform actions — just ask!</p>
                         {capabilities?.scope.access && (
@@ -865,7 +865,7 @@ export const AiCopilotView: React.FC = () => {
                       <motion.section initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08, duration: 0.4 }}>
                         <div className="mb-2.5 px-1">
                           <h3 className="flex items-center gap-2 text-base font-bold text-slate-900">
-                            <Zap className="w-[18px] h-[18px] text-[#6D28D9] fill-[#6D28D9]/15" /> Quick Actions
+                            <Zap className="w-[18px] h-[18px] text-primary-text fill-primary-text/15" /> Quick Actions
                           </h3>
                           <p className="mt-0.5 text-xs text-slate-500">One tap runs it. Swipe for more.</p>
                         </div>
@@ -879,7 +879,7 @@ export const AiCopilotView: React.FC = () => {
                                 <span className={`w-12 h-12 rounded-[14px] bg-gradient-to-br ${cat.grad} text-white flex items-center justify-center shadow-lg ${cat.shadow} transition-transform group-hover:scale-110 group-hover:-rotate-3`}>
                                   <Icon className="w-6 h-6" />
                                 </span>
-                                <span className="line-clamp-2 min-h-[2.1em] text-[12.5px] font-semibold leading-tight text-slate-800 group-hover:text-[#33077C]">{q.label}</span>
+                                <span className="line-clamp-2 min-h-[2.1em] text-[12.5px] font-semibold leading-tight text-slate-800 group-hover:text-primary-text">{q.label}</span>
                               </button>
                             );
                           })}
@@ -893,7 +893,7 @@ export const AiCopilotView: React.FC = () => {
                         <div className="mb-3 flex flex-col gap-3 px-1 sm:flex-row sm:items-end sm:justify-between">
                           <div>
                             <h3 className="flex items-center gap-2 text-base font-bold text-slate-900">
-                              <Sparkles className="w-[18px] h-[18px] text-[#6D28D9]" /> Try Asking
+                              <Sparkles className="w-[18px] h-[18px] text-primary-text" /> Try Asking
                             </h3>
                             <p className="mt-0.5 text-xs text-slate-500">Pick a question and I will ask it for you.</p>
                           </div>
@@ -903,7 +903,7 @@ export const AiCopilotView: React.FC = () => {
                                 const count = c === 'All' ? tryActions.length : tryActions.filter((q) => categoryOf(q) === c).length;
                                 return (
                                   <button key={c} type="button" onClick={() => setCategory(c)} aria-pressed={category === c}
-                                    className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${category === c ? 'bg-gradient-to-r from-[#33077C] to-[#6D28D9] text-white shadow-sm' : 'text-slate-600 hover:bg-violet-50 hover:text-[#33077C]'}`}>
+                                    className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${category === c ? 'bg-gradient-to-r from-primary to-primary text-white shadow-sm' : 'text-slate-600 hover:bg-violet-50 hover:text-primary-text'}`}>
                                     {c}
                                     <span className={`rounded-full px-1.5 text-[10px] tabular-nums ${category === c ? 'bg-white/25' : 'bg-slate-100 text-slate-500'}`}>{count}</span>
                                   </button>
@@ -926,12 +926,12 @@ export const AiCopilotView: React.FC = () => {
                                 <span className={`flex w-11 h-11 shrink-0 items-center justify-center rounded-[14px] ${cat.soft}`}><Icon className="w-5 h-5" /></span>
                                 <span className="min-w-0 flex-1">
                                   <span className="flex items-center gap-2">
-                                    <span className="truncate text-sm font-semibold text-slate-900 group-hover:text-[#33077C]">{q.label}</span>
+                                    <span className="truncate text-sm font-semibold text-slate-900 group-hover:text-primary-text">{q.label}</span>
                                     <span className={`shrink-0 rounded-full px-2 py-px text-[10px] font-semibold ring-1 ${cat.chip}`}>{catName}</span>
                                   </span>
                                   <span className="mt-1 block line-clamp-2 text-xs italic leading-snug text-slate-500">“{q.prompt}”</span>
                                 </span>
-                                <span className="flex w-8 h-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-400 transition-colors group-hover:bg-[#4C1D95] group-hover:text-white">
+                                <span className="flex w-8 h-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-400 transition-colors group-hover:bg-primary group-hover:text-white">
                                   <ArrowUpRight className="w-4 h-4" />
                                 </span>
                               </motion.button>
@@ -959,7 +959,7 @@ export const AiCopilotView: React.FC = () => {
                               ))}
                             </div>
                           )}
-                          <div className="bg-gradient-to-br from-[#33077C] to-[#6D28D9] text-white rounded-[18px] rounded-br-md px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap break-words shadow-md shadow-[#33077C]/20">{m.content}</div>
+                          <div className="bg-gradient-to-br from-primary to-primary text-white rounded-[18px] rounded-br-md px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap break-words shadow-md shadow-primary/20">{m.content}</div>
                           {m.at && <span className="text-[10px] text-slate-400 pr-1">{fmtTime(m.at)}</span>}
                         </>
                       ) : (
@@ -969,7 +969,7 @@ export const AiCopilotView: React.FC = () => {
                             {m.at && <span className="text-slate-400">{fmtTime(m.at)}</span>}
                             {m.content && (
                               <button type="button" onClick={() => copyText(m.content)} aria-label="Copy answer" title="Copy answer"
-                                className="ml-auto p-1 rounded-md text-slate-400 hover:text-[#5B21B6] hover:bg-violet-50 opacity-0 group-hover/msg:opacity-100 focus:opacity-100 transition-opacity">
+                                className="ml-auto p-1 rounded-md text-slate-400 hover:text-primary-text hover:bg-violet-50 opacity-0 group-hover/msg:opacity-100 focus:opacity-100 transition-opacity">
                                 <Copy className="w-3.5 h-3.5" />
                               </button>
                             )}
@@ -1015,7 +1015,7 @@ export const AiCopilotView: React.FC = () => {
                   <motion.button type="button" onClick={scrollToBottom} aria-label="Scroll to latest"
                     initial={{ opacity: 0, y: 10, scale: 0.8 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 10, scale: 0.8 }}
                     whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.92 }}
-                    className="absolute bottom-4 left-1/2 -translate-x-1/2 z-10 w-9 h-9 rounded-full bg-white border border-violet-200 text-[#5B21B6] shadow-lg shadow-violet-500/20 flex items-center justify-center">
+                    className="absolute bottom-4 left-1/2 -translate-x-1/2 z-10 w-9 h-9 rounded-full bg-white border border-violet-200 text-primary-text shadow-lg shadow-violet-500/20 flex items-center justify-center">
                     <ArrowDown className="w-4 h-4" />
                   </motion.button>
                 )}
@@ -1029,7 +1029,7 @@ export const AiCopilotView: React.FC = () => {
                   <div className="ai-scroll flex gap-1.5 overflow-x-auto pb-2.5">
                     {quickActions.slice(0, 6).map((q) => (
                       <button key={q.label} type="button" disabled={disabled} onClick={() => send(q.prompt)} title={q.prompt}
-                        className="shrink-0 rounded-full border border-slate-200 bg-white px-3 py-1 text-[11px] font-semibold text-slate-600 hover:border-violet-300 hover:text-[#33077C] hover:bg-violet-50 disabled:opacity-50 transition-colors">
+                        className="shrink-0 rounded-full border border-slate-200 bg-white px-3 py-1 text-[11px] font-semibold text-slate-600 hover:border-violet-300 hover:text-primary-text hover:bg-violet-50 disabled:opacity-50 transition-colors">
                         {q.label}
                       </button>
                     ))}
@@ -1041,7 +1041,7 @@ export const AiCopilotView: React.FC = () => {
                       <div key={i} className="relative">
                         <img src={src} alt={`Attachment ${i + 1}`} className="w-16 h-16 rounded-xl object-cover border border-violet-200" />
                         <button type="button" onClick={() => setAttachments((cur) => cur.filter((_, idx) => idx !== i))} aria-label="Remove image"
-                          className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-slate-800 text-white flex items-center justify-center shadow">
+                          className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-ink text-white flex items-center justify-center shadow">
                           <X className="w-3 h-3" />
                         </button>
                       </div>
@@ -1050,10 +1050,10 @@ export const AiCopilotView: React.FC = () => {
                 )}
                 <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden
                   onChange={(e) => { const files = Array.from(e.target.files ?? []) as File[]; e.target.value = ''; void addImages(files); }} />
-                <div className={`flex items-end gap-2 rounded-[26px] border pl-2 pr-1.5 py-1.5 transition-[border-color,box-shadow] ${disabled ? 'border-slate-200 bg-slate-50' : 'bg-white border-violet-300/70 focus-within:border-[#7C3AED] focus-within:ring-4 focus-within:ring-violet-500/10'}`}>
+                <div className={`flex items-end gap-2 rounded-[26px] border pl-2 pr-1.5 py-1.5 transition-[border-color,box-shadow] ${disabled ? 'border-slate-200 bg-slate-50' : 'bg-white border-violet-300/70 focus-within:border-primary focus-within:ring-4 focus-within:ring-violet-500/10'}`}>
                   <button type="button" onClick={() => fileInputRef.current?.click()} disabled={disabled || sending || attachments.length >= MAX_IMAGES}
                     aria-label="Attach image" title="Attach image (JPG, PNG, WebP · up to 3 MB)"
-                    className="w-9 h-9 shrink-0 self-center rounded-full flex items-center justify-center text-[#6D28D9] hover:bg-violet-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
+                    className="w-9 h-9 shrink-0 self-center rounded-full flex items-center justify-center text-primary-text hover:bg-violet-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
                     <Paperclip className="w-[18px] h-[18px]" />
                   </button>
                   <textarea
@@ -1074,7 +1074,7 @@ export const AiCopilotView: React.FC = () => {
                   {input.length > maxChars * 0.8 && <span className="self-center text-[10px] tabular-nums text-slate-400">{input.length}/{maxChars}</span>}
                   <motion.button type="button" onClick={() => send(input)} disabled={!canSend} aria-label="Send message"
                     whileHover={canSend ? { scale: 1.06 } : undefined} whileTap={canSend ? { scale: 0.92 } : undefined}
-                    className={`w-11 h-11 shrink-0 rounded-full flex items-center justify-center transition-colors ${canSend ? 'bg-[#33077C] text-white shadow-md shadow-[#33077C]/30' : sending ? 'bg-violet-100 text-[#6D28D9]' : 'bg-slate-100 text-slate-400 cursor-not-allowed'}`}>
+                    className={`w-11 h-11 shrink-0 rounded-full flex items-center justify-center transition-colors ${canSend ? 'bg-primary text-white shadow-md shadow-primary/30' : sending ? 'bg-violet-100 text-primary-text' : 'bg-slate-100 text-slate-400 cursor-not-allowed'}`}>
                     {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowUp className="w-5 h-5" />}
                   </motion.button>
                 </div>

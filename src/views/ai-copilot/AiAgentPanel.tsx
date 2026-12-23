@@ -78,7 +78,7 @@ export const toolLabel = (tool: string) =>
 
 const PLAN_ICON: Record<AiPlanStepStatus, { icon: LucideIcon; cls: string; label: string }> = {
   pending: { icon: Circle, cls: 'text-slate-300', label: 'Pending' },
-  in_progress: { icon: Loader2, cls: 'text-[#6D28D9] animate-spin', label: 'In progress' },
+  in_progress: { icon: Loader2, cls: 'text-primary-text animate-spin', label: 'In progress' },
   done: { icon: CheckCircle2, cls: 'text-emerald-500', label: 'Done' },
   failed: { icon: XCircle, cls: 'text-rose-500', label: 'Failed' },
   skipped: { icon: MinusCircle, cls: 'text-slate-400', label: 'Skipped' },
@@ -124,8 +124,8 @@ export function AgentPanel({ agent, onContinue, canContinue }: { agent: AiAgentT
       )}
 
       {needsHuman && (
-        <div className="flex items-center gap-2 text-xs font-semibold rounded-xl px-3 py-2 border bg-violet-50 border-violet-200 text-[#5B21B6]">
-          <span className="relative flex w-2 h-2"><span className="absolute inline-flex w-full h-full rounded-full bg-violet-400 opacity-75 animate-ping" /><span className="relative inline-flex w-2 h-2 rounded-full bg-[#6D28D9]" /></span>
+        <div className="flex items-center gap-2 text-xs font-semibold rounded-xl px-3 py-2 border bg-violet-50 border-violet-200 text-primary-text">
+          <span className="relative flex w-2 h-2"><span className="absolute inline-flex w-full h-full rounded-full bg-violet-400 opacity-75 animate-ping" /><span className="relative inline-flex w-2 h-2 rounded-full bg-primary" /></span>
           {stop === 'awaiting_confirmation' ? 'Waiting for you — review the card below and press Confirm or Cancel.' : 'Waiting for your answer — reply in the box below.'}
         </div>
       )}
@@ -144,7 +144,7 @@ export function AgentPanel({ agent, onContinue, canContinue }: { agent: AiAgentT
 
       {plan && (
         <div className="rounded-xl border border-violet-100 bg-white/80 px-3.5 py-3">
-          <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wide text-[#5B21B6]">
+          <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wide text-primary-text">
             <CircleDashed className="w-3.5 h-3.5" /> Plan{plan.revision > 1 ? ` · revised ×${plan.revision - 1}` : ''}
           </div>
           <p className="text-xs font-semibold text-slate-800 mt-1">{plan.goal}</p>
@@ -168,7 +168,7 @@ export function AgentPanel({ agent, onContinue, canContinue }: { agent: AiAgentT
       {steps.length > 0 && (
         <div>
           <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open}
-            className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 hover:text-[#5B21B6] transition-colors">
+            className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 hover:text-primary-text transition-colors">
             <Wrench className="w-3 h-3" /> What I did ({steps.length} step{steps.length === 1 ? '' : 's'})
             <ChevronDown className={`w-3 h-3 transition-transform ${open ? 'rotate-180' : ''}`} />
           </button>
@@ -196,7 +196,7 @@ export function AgentPanel({ agent, onContinue, canContinue }: { agent: AiAgentT
   );
 }
 
-/** Out-of-app questions and "data this CRM does not hold": shown as a neutral notice, not an error. */
+/** Out-of-app questions and "data this ERP does not hold": shown as a neutral notice, not an error. */
 export const isNoticeAnalysis = (a?: AiChatAnalysis): boolean =>
   !!a && (!a.supported || a.reason === 'out_of_scope' || a.reason === 'unavailable_module' || a.reason === 'prompt_request');
 
@@ -207,7 +207,7 @@ export function AnalysisChips({ analysis }: { analysis?: AiChatAnalysis }) {
   return (
     <div className="flex flex-wrap gap-1.5">
       {periods.map((p) => (
-        <span key={`${p.from}-${p.to}`} className="inline-flex items-center gap-1 rounded-full bg-violet-50 text-[#5B21B6] ring-1 ring-violet-200/70 px-2.5 py-0.5 text-[11px] font-semibold">
+        <span key={`${p.from}-${p.to}`} className="inline-flex items-center gap-1 rounded-full bg-violet-50 text-primary-text ring-1 ring-violet-200/70 px-2.5 py-0.5 text-[11px] font-semibold">
           <CalendarDays className="w-3 h-3" />{p.label}
         </span>
       ))}
@@ -216,8 +216,8 @@ export function AnalysisChips({ analysis }: { analysis?: AiChatAnalysis }) {
 }
 
 const REASON_LABEL: Record<string, string> = {
-  out_of_scope: 'Judged unrelated to the CRM (out_of_scope)',
-  unavailable_module: 'Asks about data this CRM does not hold (unavailable_module)',
+  out_of_scope: 'Judged unrelated to the ERP (out_of_scope)',
+  unavailable_module: 'Asks about data this ERP does not hold (unavailable_module)',
   prompt_request: 'Looks like a request for the assistant\'s instructions (prompt_request)',
   needs_clarification: 'Needs clarification (needs_clarification)',
   unclassified: 'Not classified (unclassified)',
@@ -230,7 +230,7 @@ function EvidenceList({ evidence }: { evidence: AiEvidence[] }) {
   return (
     <div>
       <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open}
-        className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 hover:text-[#5B21B6] transition-colors">
+        className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 hover:text-primary-text transition-colors">
         <BadgeCheck className="w-3 h-3" /> Sources ({evidence.length})
         <ChevronDown className={`w-3 h-3 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
@@ -239,7 +239,7 @@ function EvidenceList({ evidence }: { evidence: AiEvidence[] }) {
           {evidence.map((e, i) => (
             <li key={`${e.claim}-${i}`} className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 px-3 py-1.5">
               <span className="font-bold text-slate-800 tabular-nums">{e.claim}</span>
-              {e.metric && <span className="rounded-full bg-violet-50 text-[#5B21B6] px-1.5 py-px font-semibold">{e.metric}</span>}
+              {e.metric && <span className="rounded-full bg-violet-50 text-primary-text px-1.5 py-px font-semibold">{e.metric}</span>}
               <span className="text-slate-500">{toolLabel(e.source)} · <span className="font-mono text-[10px]">{e.field}</span></span>
               {e.record && <span className="text-slate-500">· {e.record}</span>}
               {e.derived && <span className="rounded-full bg-amber-50 text-amber-700 px-1.5 py-px font-semibold">calculated</span>}
@@ -271,7 +271,7 @@ function RefusalDetails({ analysis }: { analysis: AiChatAnalysis }) {
   return (
     <div>
       <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open}
-        className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 hover:text-[#5B21B6] transition-colors">
+        className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 hover:text-primary-text transition-colors">
         <HelpCircle className="w-3 h-3" /> Why was this refused?
         <ChevronDown className={`w-3 h-3 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
@@ -288,7 +288,7 @@ function RefusalDetails({ analysis }: { analysis: AiChatAnalysis }) {
           <div className="mt-2.5 flex items-center justify-between gap-3">
             <span className="text-[10px] text-slate-400">If this request is valid, send these details to support.</span>
             <button type="button" onClick={copy}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 font-semibold text-slate-600 hover:border-violet-300 hover:text-[#5B21B6]">
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 font-semibold text-slate-600 hover:border-violet-300 hover:text-primary-text">
               <Copy className="w-3 h-3" /> Copy details
             </button>
           </div>
@@ -323,7 +323,7 @@ export function AnalysisFooter({ analysis, hasBlocks, onRetry, canRetry, quickAc
           <div className="flex flex-wrap gap-1.5">
             {quickActions.slice(0, 8).map((q) => (
               <button key={q.label} type="button" disabled={!canRetry} onClick={() => onQuickAction(q.prompt)} title={q.prompt}
-                className="rounded-full border border-violet-200 bg-white px-3 py-1 text-[11px] font-semibold text-[#5B21B6] hover:bg-violet-50 disabled:opacity-50 disabled:pointer-events-none transition-colors">
+                className="rounded-full border border-violet-200 bg-white px-3 py-1 text-[11px] font-semibold text-primary-text hover:bg-violet-50 disabled:opacity-50 disabled:pointer-events-none transition-colors">
                 {q.label}
               </button>
             ))}
@@ -358,7 +358,7 @@ export function AnalysisFooter({ analysis, hasBlocks, onRetry, canRetry, quickAc
 
       {verified && (
         <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-emerald-700"
-          title={validation.status === 'corrected' ? 'Some unsupported claims were removed from this answer.' : 'Numbers in this answer were checked against your CRM data.'}>
+          title={validation.status === 'corrected' ? 'Some unsupported claims were removed from this answer.' : 'Numbers in this answer were checked against your ERP data.'}>
           <BadgeCheck className="w-3.5 h-3.5" /> Verified against your data{validation.status === 'corrected' ? ' (corrected)' : ''}
         </span>
       )}

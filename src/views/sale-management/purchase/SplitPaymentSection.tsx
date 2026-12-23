@@ -31,7 +31,7 @@ interface Props {
 }
 
 const INPUT =
-  'h-8.5 px-2.5 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] focus:ring-2 focus:ring-[#4309A2]/10 rounded-[6px] text-xs font-semibold text-slate-700 outline-none transition-all';
+  'h-8.5 px-2.5 bg-white border border-slate-200 hover:border-slate-300 focus:border-primary focus:ring-2 focus:ring-primary/10 rounded-[6px] text-xs font-semibold text-slate-700 outline-none transition-all';
 
 let counter = 0;
 export const makeSplitRowId = () => `sp_${Date.now()}_${++counter}`;
@@ -145,7 +145,7 @@ export const SplitPaymentSection: React.FC<Props> = ({ rows, onChange, summary, 
         type="button"
         disabled={disabled}
         onClick={() => onChange([...rows, newSplitRow(makeSplitRowId(), 'Cash')])}
-        className="w-full h-8.5 rounded-[6px] border border-dashed border-[#33077C]/40 text-[#33077C] text-xs font-bold hover:bg-purple-50/60 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+        className="w-full h-8.5 rounded-[6px] border border-dashed border-primary/40 text-primary-text text-xs font-bold hover:bg-purple-50/60 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
       >
         <Plus className="w-3.5 h-3.5" />
         Add Payment Method

@@ -14,9 +14,6 @@ export const DEFAULT_GST_COMPLIANCE: TaxComplianceFlags = {
   enableTds: false,
 };
 
-/** Fallback GST percentages used only before GET /settings/taxes finishes loading. */
-export const DEFAULT_FALLBACK_GST_RATES = [0, 0.25, 3, 5, 12, 18, 28] as const;
-
 export interface NormalizedSaleTaxSettings {
   compliance: TaxComplianceFlags;
   taxRates: TaxRateItem[];
@@ -25,9 +22,11 @@ export interface NormalizedSaleTaxSettings {
 }
 
 export interface ProductTaxOption {
+  id?: string;
   value: string;
   label: string;
   subLabel?: string;
+  badge?: string;
   rate?: number;
 }
 
@@ -46,35 +45,29 @@ const pickBoolean = (
   return fallback;
 };
 
-/** Deduplicates active tax slabs by numeric rate (preferring `isDefault` / latest update) and sorts ascending. */
+/** Returns all active tax slabs from the API sorted ascending by rate (deduplicated by `id` only). */
 export const normalizeTaxRateSlabs = (
   rawRates?: TaxRateItem[] | null,
 ): TaxRateItem[] => {
   if (!Array.isArray(rawRates) || rawRates.length === 0) return [];
 
-  const byRate = new Map<number, TaxRateItem>();
+  const seenIds = new Set<string>();
+  const normalized: TaxRateItem[] = [];
+
   for (const item of rawRates) {
     if (!item || item.active === false) continue;
     const rateNum = Number(item.rate);
     if (!Number.isFinite(rateNum) || rateNum < 0) continue;
 
-    const existing = byRate.get(rateNum);
-    if (!existing) {
-      byRate.set(rateNum, { ...item, rate: rateNum });
-      continue;
+    if (item.id) {
+      if (seenIds.has(item.id)) continue;
+      seenIds.add(item.id);
     }
 
-    const preferIncoming =
-      (Boolean(item.isDefault) && !existing.isDefault) ||
-      (Boolean(item.isDefault) === Boolean(existing.isDefault) &&
-        String(item.updatedAt || '') > String(existing.updatedAt || ''));
-
-    if (preferIncoming) {
-      byRate.set(rateNum, { ...item, rate: rateNum });
-    }
+    normalized.push({ ...item, rate: rateNum });
   }
 
-  return Array.from(byRate.values()).sort((a, b) => a.rate - b.rate);
+  return normalized.sort((a, b) => a.rate - b.rate);
 };
 
 /**
@@ -114,17 +107,11 @@ export const normalizeTaxSettingsData = (
     enableTds: pickBoolean(c?.enableTds, data?.enableTds, DEFAULT_GST_COMPLIANCE.enableTds),
   };
 
-  const primaryRates = Array.isArray(overrideTaxRates) && overrideTaxRates.length > 0
+  const combinedRawRates = Array.isArray(overrideTaxRates)
     ? overrideTaxRates
-    : undefined;
-  const fallbackRates = Array.isArray(data?.taxRates) && data.taxRates.length > 0
-    ? data.taxRates
-    : undefined;
-
-  const combinedRawRates =
-    primaryRates && fallbackRates
-      ? [...primaryRates, ...fallbackRates]
-      : primaryRates ?? fallbackRates ?? [];
+    : Array.isArray(data?.taxRates)
+      ? data.taxRates
+      : [];
 
   const taxRates = normalizeTaxRateSlabs(combinedRawRates);
   const numericRates = taxRates.map((r) => r.rate);
@@ -139,23 +126,14 @@ export const normalizeTaxSettingsData = (
 };
 
 /**
- * Builds GST percentage options for transaction line items (Sales Hub, Purchase Bill, Expense).
- * Always includes `0%` alongside active slabs from GET /settings/taxes & GET /settings/tax-rates
- * and preserves any legacy rate on edit.
+ * Builds GST percentage options for transaction line items (Sales Hub, Purchase Bill, Expense)
+ * strictly from `GET /settings/taxes` (`taxRates`), preserving any legacy (> 0%) rate on edit.
  */
 export const buildTransactionGstRateOptions = (
   taxRates: TaxRateItem[],
   currentRate?: number | string | null,
-  allowFallback = true,
 ): TransactionGstOption[] => {
-  const configuredRates =
-    taxRates.length > 0
-      ? taxRates.map((r) => r.rate)
-      : allowFallback
-        ? [...DEFAULT_FALLBACK_GST_RATES]
-        : [];
-
-  const rateSet = new Set<number>([0, ...configuredRates]);
+  const rateSet = new Set<number>(taxRates.map((r) => r.rate));
   const sortedRates = Array.from(rateSet).sort((a, b) => a - b);
 
   const options: TransactionGstOption[] = sortedRates.map((rate) => ({
@@ -165,7 +143,7 @@ export const buildTransactionGstRateOptions = (
 
   if (currentRate !== undefined && currentRate !== null && currentRate !== '') {
     const numCurrent = Number(currentRate);
-    if (Number.isFinite(numCurrent) && !rateSet.has(numCurrent)) {
+    if (Number.isFinite(numCurrent) && numCurrent > 0 && !rateSet.has(numCurrent)) {
       options.push({
         value: String(numCurrent),
         label: `${numCurrent}% (old slab)`,
@@ -179,34 +157,31 @@ export const buildTransactionGstRateOptions = (
 /** Formats a numeric slab rate to the product API's canonical `GST @ X%` value. */
 export const formatProductTaxRateValue = (rate: number): string => `GST @ ${rate}%`;
 
+const resolveTaxSlabSubLabel = (slab: TaxRateItem): string | undefined => {
+  if (slab.label && slab.label.trim()) return slab.label.trim();
+  const hasSplit =
+    typeof slab.igst === 'number' ||
+    typeof slab.cgst === 'number' ||
+    typeof slab.sgst === 'number';
+  if (!hasSplit) return undefined;
+  const igst = slab.igst ?? slab.rate;
+  const cgst = slab.cgst ?? slab.rate / 2;
+  const sgst = slab.sgst ?? slab.rate / 2;
+  return `IGST@${igst}%, CGST@${cgst}%, SGST@${sgst}%`;
+};
+
 /**
- * Builds tax dropdown options for product forms (`AddItemModal`, `InventoryProductsView`, `PurchaseOrderView` quick-add).
- * Displays the configured slab name from General Settings -> Tax Rates (e.g., `GST 18%`)
- * while using the backend's canonical `GST @ X%` value, and preserves saved legacy slabs when editing.
+ * Builds tax dropdown options for product forms (`AddItemModal`, `InventoryProductsView`, `PurchaseOrderView` quick-add)
+ * strictly from API tax slabs (`name`, `rate`, split `label`, `isDefault`), with zero hardcoded options
+ * and preserving saved legacy slabs only when editing an older item.
  */
 export const buildProductTaxSelectOptions = (
   taxRates: TaxRateItem[],
   currentValue?: string | null,
-  allowFallback = true,
 ): ProductTaxOption[] => {
-  const options: ProductTaxOption[] = [
-    { value: 'None', label: 'None' },
-    { value: 'Exempted', label: 'Exempted' },
-  ];
+  const options: ProductTaxOption[] = [];
 
-  const sourceRates: Array<{ rate: number; name?: string; subLabel?: string }> =
-    taxRates.length > 0
-      ? taxRates.map((r) => ({ rate: r.rate, name: r.name, subLabel: r.label }))
-      : allowFallback
-        ? DEFAULT_FALLBACK_GST_RATES.map((rate) => ({ rate }))
-        : [];
-
-  const hasZeroSlab = sourceRates.some((r) => r.rate === 0);
-  if (!hasZeroSlab) {
-    options.push({ value: 'GST @ 0%', label: 'GST @ 0%', rate: 0 });
-  }
-
-  for (const slab of sourceRates) {
+  for (const slab of taxRates) {
     const val = formatProductTaxRateValue(slab.rate);
     const trimmedName = slab.name?.trim();
     const displayLabel = trimmedName
@@ -214,17 +189,21 @@ export const buildProductTaxSelectOptions = (
         ? trimmedName
         : `${trimmedName} (${slab.rate}%)`
       : val;
+    const subLabel = resolveTaxSlabSubLabel(slab);
     options.push({
+      id: slab.id,
       value: val,
       label: displayLabel,
-      ...(slab.subLabel ? { subLabel: slab.subLabel } : {}),
+      ...(subLabel ? { subLabel } : {}),
+      ...(slab.isDefault ? { badge: 'Default' } : {}),
       rate: slab.rate,
     });
   }
 
   if (
     currentValue &&
-    !options.some((opt) => opt.value === currentValue || opt.label === currentValue)
+    currentValue !== 'None' &&
+    !options.some((opt) => opt.value === currentValue)
   ) {
     options.push({
       value: currentValue,

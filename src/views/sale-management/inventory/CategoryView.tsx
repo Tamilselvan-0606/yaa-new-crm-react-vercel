@@ -489,7 +489,7 @@ export const CategoryView: React.FC = () => {
     exportTableToExcel({
       filename: `Categories_Report_${new Date().toISOString().split('T')[0]}`,
       sheetName: 'Categories',
-      title: 'YAA CREATIONS CRM - PRODUCT CATEGORIES DIRECTORY',
+      title: 'YAA CREATIONS ERP - PRODUCT CATEGORIES DIRECTORY',
       subtitle: `Total Categories: ${dataToExport.length} | Generated: ${new Date().toLocaleDateString('en-GB')}`,
       columns: [
         { header: '#', key: 'sNo', align: 'center', width: 8 },
@@ -513,16 +513,13 @@ export const CategoryView: React.FC = () => {
       <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-[220px] flex-1">
           <div className="flex items-center gap-2.5 flex-wrap">
-            <div className="w-8 h-8 rounded-lg bg-[#33077C]/10 text-[#33077C] flex items-center justify-center font-bold shrink-0">
+            <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary-text flex items-center justify-center font-bold shrink-0">
               <Tag className="w-4.5 h-4.5" />
             </div>
             <div className="flex items-center gap-2 flex-wrap">
               <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
                 Category List
               </h1>
-              <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-purple-50 text-[#33077C] border border-purple-200">
-                {totalCount} total
-              </span>
             </div>
           </div>
           <p className="text-xs sm:text-sm text-slate-500 font-medium mt-1">
@@ -594,14 +591,14 @@ export const CategoryView: React.FC = () => {
         rightSlot={
           <div className="flex items-center gap-3 pr-1">
             {isLoading && (
-              <span className="flex items-center gap-1.5 text-xs text-[#33077C] font-medium">
+              <span className="flex items-center gap-1.5 text-xs text-primary-text font-medium">
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
                 <span>Loading...</span>
               </span>
             )}
             <span className="text-xs font-semibold text-slate-500">
               Total Categories :{' '}
-              <span className="text-[#33077C] font-bold">{totalCount}</span>
+              <span className="text-primary-text font-bold">{totalCount}</span>
             </span>
           </div>
         }
@@ -625,7 +622,7 @@ export const CategoryView: React.FC = () => {
                 <tr>
                   <td colSpan={4} className="py-16 text-center text-slate-500 border border-slate-200">
                     <div className="flex flex-col items-center justify-center gap-2">
-                      <Loader2 className="w-6 h-6 animate-spin text-[#33077C]" />
+                      <Loader2 className="w-6 h-6 animate-spin text-primary-text" />
                       <span className="text-xs font-medium">Fetching categories from Commerce API...</span>
                     </div>
                   </td>
@@ -711,7 +708,7 @@ export const CategoryView: React.FC = () => {
         <div className="block sm:hidden divide-y divide-slate-100 font-sans">
           {isLoading ? (
             <div className="py-12 text-center text-slate-500 font-medium text-xs flex flex-col items-center justify-center gap-2">
-              <Loader2 className="w-5 h-5 animate-spin text-[#33077C]" />
+              <Loader2 className="w-5 h-5 animate-spin text-primary-text" />
               <span>Loading categories...</span>
             </div>
           ) : pagedCategories.length === 0 ? (
@@ -726,7 +723,7 @@ export const CategoryView: React.FC = () => {
                 <div key={item.id} className="p-4 space-y-3">
                   <div className="flex items-center justify-between gap-2.5">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="w-6 h-6 rounded-full bg-purple-50 text-[#33077C] font-bold text-xs flex items-center justify-center shrink-0 border border-purple-100">
+                      <span className="w-6 h-6 rounded-full bg-purple-50 text-primary-text font-bold text-xs flex items-center justify-center shrink-0 border border-purple-100">
                         {sNo}
                       </span>
                       <div className="min-w-0">
@@ -762,7 +759,7 @@ export const CategoryView: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => handleOpenDetailModal(item)}
-                      className="px-2.5 py-1 rounded-lg bg-purple-50 hover:bg-purple-100 text-[#33077C] text-xs font-semibold flex items-center gap-1 transition-colors"
+                      className="px-2.5 py-1 rounded-lg bg-purple-50 hover:bg-purple-100 text-primary-text text-xs font-semibold flex items-center gap-1 transition-colors"
                       title="View Details"
                     >
                       <Eye className="w-3.5 h-3.5" />
@@ -902,7 +899,7 @@ export const CategoryView: React.FC = () => {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="h-10 px-5 rounded-xl bg-[#33077C] hover:bg-[#4309A2] text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center gap-2 disabled:opacity-60"
+                className="h-10 px-5 rounded-xl bg-primary hover:bg-primary text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center gap-2 disabled:opacity-60"
               >
                 {isSubmitting ? (
                   <Loader2 className="w-4 h-4 animate-spin text-white" />
@@ -932,7 +929,7 @@ export const CategoryView: React.FC = () => {
           <div className="p-4 sm:p-5 space-y-5 text-xs animate-in fade-in duration-150">
             {isLoadingDetail ? (
               <div className="py-16 text-center text-slate-500 flex flex-col items-center justify-center gap-2">
-                <Loader2 className="w-6 h-6 animate-spin text-[#4309A2]" />
+                <Loader2 className="w-6 h-6 animate-spin text-primary-text" />
                 <span className="text-xs font-medium">Fetching details from Commerce service...</span>
               </div>
             ) : selectedCategoryDetail ? (
@@ -940,7 +937,7 @@ export const CategoryView: React.FC = () => {
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200/80">
                   <div>
                     <span className="text-[11px] font-medium text-slate-400 block mb-0.5">Code</span>
-                    <span className="font-bold text-[#33077C] text-xs">
+                    <span className="font-bold text-primary-text text-xs">
                       {selectedCategoryDetail.code || 'N/A'}
                     </span>
                   </div>

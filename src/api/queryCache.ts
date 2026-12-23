@@ -85,7 +85,7 @@ const POLICIES: PolicyRule[] = [
   { prefix: '/settings/staff', ttl: 300, tags: ['Staff'] },
   { prefix: '/settings', ttl: 300, tags: ['Setting'] },
 
-  // ---- Client Management (platform / CRM) --------------------------------------------------------
+  // ---- Client Management (platform / ERP) --------------------------------------------------------
   //   master data 300 s (organizations, sub-orgs, branches, plans) | client products 120 s
   //   clients / leads / subscriptions / dashboard 60 s | quotes, proformas, invoices, payments 30 s
   //   Same as Sale Management: the timer bounds staleness, and a create/update/delete/status/convert
@@ -118,6 +118,7 @@ const POLICIES: PolicyRule[] = [
 
 /** Never cached: must always be live (stock availability, money owed, files, notifications, auth). */
 const BYPASS_PREFIXES = [
+  '/subscriptions/current', // the organization's own plan and trial, not its client subscriptions
   '/auth',
   '/uploads',
   '/ai',
@@ -209,7 +210,7 @@ const MUTATION_RULES: MutationRule[] = [
   { prefix: '/settings/staff', primary: ['Staff'], related: ['ActivityLog'] },
   { prefix: '/settings', primary: ['Setting'], related: [] },
 
-  // ---- Client Management (platform / CRM). `primary` = the touched record + its list; `related` = by type. ----
+  // ---- Client Management (platform / ERP). `primary` = the touched record + its list; `related` = by type. ----
   { prefix: '/platform/organizations', primary: ['Organization'], related: ['PlatformClient', 'OrgSubscription', 'Branch', 'PlatformDashboard'] },
   { prefix: '/platform/sub-organizations', primary: ['Organization'], related: ['Branch', 'PlatformDashboard'] },
   { prefix: '/sub-organizations', primary: ['Organization'], related: ['Branch', 'PlatformDashboard'] },

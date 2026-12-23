@@ -20,14 +20,14 @@ export const CustomerCell: React.FC<CustomerCellProps> = ({ name, code, phone, c
   return (
     <div className="flex items-center gap-2.5">
       <div className="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
-        <User className="w-4 h-4 text-[#33077C]" />
+        <User className="w-4 h-4 text-primary-text" />
       </div>
       <div className="flex flex-col items-start min-w-0">
         {onNameClick ? (
           <button
             type="button"
             onClick={onNameClick}
-            className="font-bold text-slate-900 text-xs sm:text-[13px] text-left hover:text-[#33077C] hover:underline cursor-pointer"
+            className="font-bold text-slate-900 text-xs sm:text-[13px] text-left hover:text-primary-text hover:underline cursor-pointer"
           >
             {name || '—'}
           </button>
@@ -36,13 +36,13 @@ export const CustomerCell: React.FC<CustomerCellProps> = ({ name, code, phone, c
         )}
         {company && <span className="text-[10px] text-slate-400 font-medium">{company}</span>}
         {code && (
-          <span className="inline-flex items-center mt-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-purple-50 text-[#33077C] border border-purple-200/80">
+          <span className="inline-flex items-center mt-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-purple-50 text-primary-text border border-purple-200/80">
             {code}
           </span>
         )}
         {showPhone && (
           <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-800 text-[11px] font-semibold tracking-tight">
-            <Phone className="w-3 h-3 text-[#33077C] shrink-0" />
+            <Phone className="w-3 h-3 text-primary-text shrink-0" />
             {phone}
           </span>
         )}

@@ -58,7 +58,7 @@ export const exportSalesInvoicesToExcel = (
   exportTableToExcel({
     filename: `Sales_Invoices_Report_${new Date().toISOString().split("T")[0]}`,
     sheetName: "Sales Invoices",
-    title: "YAA CREATIONS CRM - SALES INVOICES & ORDERS REPORT",
+    title: "YAA CREATIONS ERP - SALES INVOICES & ORDERS REPORT",
     subtitle: `Filter: ${appliedSaleStatus} | Total Invoices: ${filteredSales.length} | Generated: ${new Date().toLocaleDateString("en-GB")}`,
     columns: [
       { header: "#", key: "srNo", align: "center", width: 8 },

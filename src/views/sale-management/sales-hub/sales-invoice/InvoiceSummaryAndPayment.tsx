@@ -120,7 +120,7 @@ export const InvoiceSummaryAndPayment: React.FC<
               }))
             }
             placeholder="Carrier instructions, delivery address, customer notes..."
-            className="w-full p-3.5 bg-slate-50/50 hover:bg-white focus:bg-white border border-slate-200 rounded-xl text-xs sm:text-sm font-medium text-slate-700 placeholder:text-slate-400 outline-none focus:border-[#33077C] focus:ring-4 focus:ring-[#33077C]/10 transition-all resize-none"
+            className="w-full p-3.5 bg-slate-50/50 hover:bg-white focus:bg-white border border-slate-200 rounded-xl text-xs sm:text-sm font-medium text-slate-700 placeholder:text-slate-400 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all resize-none"
           />
         </div>
 
@@ -138,7 +138,7 @@ export const InvoiceSummaryAndPayment: React.FC<
           </div>
           <div className="flex items-center justify-between text-slate-600">
             <span className="font-semibold">Payment Terms:</span>
-            <span className="font-bold text-[#33077C]">
+            <span className="font-bold text-primary-text">
               {formData.paymentTerms || "Net 15 Days"}
             </span>
           </div>
@@ -280,7 +280,7 @@ export const InvoiceSummaryAndPayment: React.FC<
                 Freight / Shipping:
               </span>
               <div className="relative">
-                <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#33077C] font-bold text-xs sm:text-sm">
+                <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-primary-text font-bold text-xs sm:text-sm">
                   ₹
                 </span>
                 <input
@@ -321,7 +321,7 @@ export const InvoiceSummaryAndPayment: React.FC<
                     const num = Math.max(0, parseFloat(shippingText) || 0);
                     setShippingText(num > 0 ? String(num) : "");
                   }}
-                  className="w-28 h-9 text-right pl-6 pr-2.5 bg-white border-2 border-[#33077C] rounded-[6px] text-xs sm:text-sm font-bold text-slate-800 outline-none focus:ring-2 focus:ring-[#33077C]/20 shadow-2xs transition-all"
+                  className="w-28 h-9 text-right pl-6 pr-2.5 bg-white border-2 border-primary rounded-[6px] text-xs sm:text-sm font-bold text-slate-800 outline-none focus:ring-2 focus:ring-primary/20 shadow-2xs transition-all"
                 />
               </div>
             </div>
@@ -363,7 +363,7 @@ export const InvoiceSummaryAndPayment: React.FC<
                       roundOff: Number.isFinite(num) ? num : 0,
                     }));
                   }}
-                  className="w-28 h-9 text-right pl-6 pr-2.5 bg-white border-2 border-[#33077C] rounded-[6px] text-xs sm:text-sm font-bold text-slate-800 outline-none focus:ring-2 focus:ring-[#33077C]/20 shadow-2xs transition-all"
+                  className="w-28 h-9 text-right pl-6 pr-2.5 bg-white border-2 border-primary rounded-[6px] text-xs sm:text-sm font-bold text-slate-800 outline-none focus:ring-2 focus:ring-primary/20 shadow-2xs transition-all"
                 />
               </div>
             </div>
@@ -406,14 +406,14 @@ export const InvoiceSummaryAndPayment: React.FC<
                     <button
                       type="button"
                       onClick={() => switchPaymentMode(false)}
-                      className={`px-2.5 py-1 text-[11px] font-bold cursor-pointer transition-colors ${!isSplitMode ? "bg-[#33077C] text-white" : "bg-white text-slate-600 hover:bg-slate-50"}`}
+                      className={`px-2.5 py-1 text-[11px] font-bold cursor-pointer transition-colors ${!isSplitMode ? "bg-primary text-white" : "bg-white text-slate-600 hover:bg-slate-50"}`}
                     >
                       Single Payment
                     </button>
                     <button
                       type="button"
                       onClick={() => switchPaymentMode(true)}
-                      className={`px-2.5 py-1 text-[11px] font-bold cursor-pointer transition-colors border-l border-slate-200 ${isSplitMode ? "bg-[#33077C] text-white" : "bg-white text-slate-600 hover:bg-slate-50"}`}
+                      className={`px-2.5 py-1 text-[11px] font-bold cursor-pointer transition-colors border-l border-slate-200 ${isSplitMode ? "bg-primary text-white" : "bg-white text-slate-600 hover:bg-slate-50"}`}
                     >
                       Split Payment
                     </button>

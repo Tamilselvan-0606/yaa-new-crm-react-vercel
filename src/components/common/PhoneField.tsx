@@ -155,7 +155,7 @@ export const PhoneField: React.FC<PhoneFieldProps> = ({ label, required, value, 
         className={`flex items-center h-11 bg-white rounded-xl border transition-all ${
           error
             ? 'border-red-500 focus-within:ring-4 focus-within:ring-red-500/10'
-            : 'border-slate-200 hover:border-slate-300 focus-within:border-[#4309A2] focus-within:ring-4 focus-within:ring-[#4309A2]/10'
+            : 'border-slate-200 hover:border-slate-300 focus-within:border-primary focus-within:ring-4 focus-within:ring-primary/10'
         }`}
       >
         <button
@@ -201,7 +201,7 @@ export const PhoneField: React.FC<PhoneFieldProps> = ({ label, required, value, 
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search country or code..."
-                className="w-full h-8 px-2.5 text-[11.5px] border border-slate-200 rounded-md outline-none focus:border-[#4309A2]"
+                className="w-full h-8 px-2.5 text-[11.5px] border border-slate-200 rounded-md outline-none focus:border-primary"
               />
             </div>
             <div className="max-h-56 overflow-y-auto p-1">
@@ -227,7 +227,7 @@ export const PhoneField: React.FC<PhoneFieldProps> = ({ label, required, value, 
                       emit(cCode, toIndia && keep && !/^[6-9]/.test(keep) ? '' : keep);
                     }}
                     className={`px-2.5 py-1.5 text-[11.5px] flex items-center gap-2 cursor-pointer rounded ${
-                      selected ? 'bg-[#33077C]/10 text-[#33077C] font-bold' : 'text-slate-700 font-medium hover:bg-purple-50/60'
+                      selected ? 'bg-primary/10 text-primary-text font-bold' : 'text-slate-700 font-medium hover:bg-purple-50/60'
                     }`}
                   >
                     <Flag country={c} />

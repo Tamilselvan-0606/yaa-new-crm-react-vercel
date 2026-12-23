@@ -155,7 +155,7 @@ export const AddBankAccountModal: React.FC<AddBankAccountModalProps> = ({
                 setForm({ ...form, accountDisplayName: e.target.value })
               }
               placeholder="e.g. SBI Current, HDFC"
-              className="w-full h-10 px-3 rounded-xl border border-slate-200 focus:outline-none focus:border-[#33077C]"
+              className="w-full h-10 px-3 rounded-xl border border-slate-200 focus:outline-none focus:border-primary"
             />
           </div>
 
@@ -171,7 +171,7 @@ export const AddBankAccountModal: React.FC<AddBankAccountModalProps> = ({
                 setForm({ ...form, openingBalance: e.target.value })
               }
               placeholder="Enter Opening Balance"
-              className="w-full h-10 px-3 rounded-xl border border-slate-200 tabular-nums focus:outline-none focus:border-[#33077C]"
+              className="w-full h-10 px-3 rounded-xl border border-slate-200 tabular-nums focus:outline-none focus:border-primary"
             />
           </div>
 
@@ -198,7 +198,7 @@ export const AddBankAccountModal: React.FC<AddBankAccountModalProps> = ({
                   printBankDetailsOnInvoices: e.target.checked,
                 })
               }
-              className="w-4 h-4 accent-[#33077C] rounded"
+              className="w-4 h-4 accent-primary rounded"
             />
             <span>Print Bank Details on Invoices</span>
             <span
@@ -224,7 +224,7 @@ export const AddBankAccountModal: React.FC<AddBankAccountModalProps> = ({
                   setForm({ ...form, accountNumber: e.target.value })
                 }
                 placeholder="Enter Account Number"
-                className="w-full h-10 px-3 rounded-xl border border-slate-200 tabular-nums focus:outline-none focus:border-[#33077C]"
+                className="w-full h-10 px-3 rounded-xl border border-slate-200 tabular-nums focus:outline-none focus:border-primary"
               />
             </div>
 
@@ -243,14 +243,14 @@ export const AddBankAccountModal: React.FC<AddBankAccountModalProps> = ({
                     })
                   }
                   placeholder="Enter IFSC"
-                  className="w-full h-10 pl-3 pr-9 rounded-xl border border-slate-200 uppercase focus:outline-none focus:border-[#33077C]"
+                  className="w-full h-10 pl-3 pr-9 rounded-xl border border-slate-200 uppercase focus:outline-none focus:border-primary"
                 />
                 <button
                   type="button"
                   onClick={handleIfscLookup}
                   disabled={isLookingUpIfsc}
                   title="Lookup Bank & Branch by IFSC Code"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-lg text-[#33077C] hover:bg-purple-50 cursor-pointer disabled:opacity-50"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-lg text-primary-text hover:bg-purple-50 cursor-pointer disabled:opacity-50"
                 >
                   {isLookingUpIfsc ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
@@ -271,7 +271,7 @@ export const AddBankAccountModal: React.FC<AddBankAccountModalProps> = ({
                 value={form.bankName}
                 onChange={(e) => setForm({ ...form, bankName: e.target.value })}
                 placeholder="Enter Bank Name"
-                className="w-full h-10 px-3 rounded-xl border border-slate-200 focus:outline-none focus:border-[#33077C]"
+                className="w-full h-10 px-3 rounded-xl border border-slate-200 focus:outline-none focus:border-primary"
               />
             </div>
 
@@ -286,7 +286,7 @@ export const AddBankAccountModal: React.FC<AddBankAccountModalProps> = ({
                   setForm({ ...form, accountHolderName: e.target.value })
                 }
                 placeholder="Enter Account Holder Name"
-                className="w-full h-10 px-3 rounded-xl border border-slate-200 focus:outline-none focus:border-[#33077C]"
+                className="w-full h-10 px-3 rounded-xl border border-slate-200 focus:outline-none focus:border-primary"
               />
             </div>
 
@@ -301,7 +301,7 @@ export const AddBankAccountModal: React.FC<AddBankAccountModalProps> = ({
                   setForm({ ...form, branchName: e.target.value })
                 }
                 placeholder="Branch"
-                className="w-full h-10 px-3 rounded-xl border border-slate-200 focus:outline-none focus:border-[#33077C]"
+                className="w-full h-10 px-3 rounded-xl border border-slate-200 focus:outline-none focus:border-primary"
               />
             </div>
 
@@ -314,7 +314,7 @@ export const AddBankAccountModal: React.FC<AddBankAccountModalProps> = ({
                 onChange={(e) =>
                   setForm({ ...form, accountType: e.target.value })
                 }
-                className="w-full h-10 px-2.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-[#33077C]"
+                className="w-full h-10 px-2.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-primary"
               >
                 <option value="">Select Account Type</option>
                 <option value="Current">Current</option>
@@ -333,7 +333,7 @@ export const AddBankAccountModal: React.FC<AddBankAccountModalProps> = ({
               onChange={(e) =>
                 setForm({ ...form, isDefault: e.target.checked })
               }
-              className="w-4 h-4 accent-[#33077C] rounded"
+              className="w-4 h-4 accent-primary rounded"
             />
             <span>Set as Default Settlement Bank Account</span>
           </label>

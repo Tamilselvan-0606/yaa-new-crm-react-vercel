@@ -49,7 +49,7 @@ export const SETTINGS_INFO: Record<string, SettingInfoContent> = {
     whatIsThis:
       'Enables the feature for generating price Estimates and Quotations for prospective or existing customers.',
     howItIsUsed:
-      'The CRM displays the Estimate/Quotation module in Sales Hub and lets you create and share quotes directly.',
+      'The ERP displays the Estimate/Quotation module in Sales Hub and lets you create and share quotes directly.',
     whyToUse:
       'You can prepare formal quotes for your parties and convert an approved estimate/quotation into a sale invoice anytime.',
   },
@@ -145,7 +145,7 @@ export const SETTINGS_INFO: Record<string, SettingInfoContent> = {
   enableItem: {
     title: 'Enable Item',
     whatIsThis:
-      'Master switch for product and service catalog management across the entire CRM.',
+      'Master switch for product and service catalog management across the entire ERP.',
     howItIsUsed:
       'Shows item selectors, catalog pricing, and product master screens in inventory and billing.',
     whyToUse:

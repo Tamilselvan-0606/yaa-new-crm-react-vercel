@@ -1,5 +1,5 @@
 import React from 'react';
-import { Document, Page, Text, View, StyleSheet } from '@react-pdf/renderer';
+import { Document, Page, Text, View, Image, StyleSheet } from '@react-pdf/renderer';
 import { numberToWordsIndian, pdfToday } from '../../../utils/printUtils';
 import { formatPhoneNumber } from '../../../utils/fieldValidators';
 
@@ -22,9 +22,10 @@ export interface PaymentReceiptOptions {
   companyGstin?: string;
   companyPhone?: string;
   companyEmail?: string;
+  companyLogo?: string;
 }
 
-const PURPLE = '#33077C';
+const PURPLE = '#153A4C';
 
 const styles = StyleSheet.create({
   page: {
@@ -33,7 +34,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 40,
     fontSize: 9,
     fontFamily: 'Helvetica',
-    color: '#334155',
+    color: '#494949',
     backgroundColor: '#FFFFFF',
   },
   headerRow: {
@@ -45,17 +46,28 @@ const styles = StyleSheet.create({
     paddingBottom: 14,
     marginBottom: 18,
   },
-  companyCol: { width: '58%' },
+  companyCol: { width: '58%', flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  companyLogo: {
+    width: 44,
+    height: 44,
+    objectFit: 'contain',
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    padding: 2,
+    backgroundColor: '#FFFFFF',
+  },
+  companyTextWrap: { flex: 1 },
   companyName: { fontSize: 17, fontFamily: 'Helvetica-Bold', color: PURPLE, marginBottom: 3 },
-  companyText: { fontSize: 8, color: '#64748B', lineHeight: 1.45 },
+  companyText: { fontSize: 8, color: '#666666', lineHeight: 1.45 },
   titleCol: { width: '40%', alignItems: 'flex-end' },
-  title: { fontSize: 15, fontFamily: 'Helvetica-Bold', color: '#0F172A', letterSpacing: 0.5 },
+  title: { fontSize: 15, fontFamily: 'Helvetica-Bold', color: '#14242D', letterSpacing: 0.5 },
   number: { fontSize: 10, fontFamily: 'Helvetica-Bold', color: PURPLE, marginTop: 4 },
   badge: {
     marginTop: 7,
     paddingVertical: 3,
     paddingHorizontal: 10,
-    borderRadius: 10,
+    borderRadius: 6,
     fontSize: 8,
     fontFamily: 'Helvetica-Bold',
     textTransform: 'uppercase',
@@ -66,8 +78,8 @@ const styles = StyleSheet.create({
   card: {
     flex: 1,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    backgroundColor: '#F8FAFC',
+    borderColor: '#DDDDDD',
+    backgroundColor: '#FAFAFA',
     borderRadius: 6,
     padding: 12,
   },
@@ -80,13 +92,13 @@ const styles = StyleSheet.create({
     paddingBottom: 6,
     marginBottom: 8,
     borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
+    borderBottomColor: '#DDDDDD',
   },
-  partyName: { fontSize: 13, fontFamily: 'Helvetica-Bold', color: '#0F172A' },
-  partySub: { fontSize: 8, color: '#64748B', marginTop: 4 },
+  partyName: { fontSize: 13, fontFamily: 'Helvetica-Bold', color: '#14242D' },
+  partySub: { fontSize: 8, color: '#666666', marginTop: 4 },
   detailRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 3 },
-  detailLabel: { fontSize: 8.5, color: '#64748B' },
-  detailValue: { fontSize: 8.5, fontFamily: 'Helvetica-Bold', color: '#0F172A', maxWidth: '60%', textAlign: 'right' },
+  detailLabel: { fontSize: 8.5, color: '#666666' },
+  detailValue: { fontSize: 8.5, fontFamily: 'Helvetica-Bold', color: '#14242D', maxWidth: '60%', textAlign: 'right' },
 
   // Amount highlight
   amountBox: {
@@ -99,47 +111,47 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     marginBottom: 16,
   },
-  amountLabel: { fontSize: 8, color: '#DDD6FE', fontFamily: 'Helvetica-Bold', textTransform: 'uppercase', letterSpacing: 0.6 },
+  amountLabel: { fontSize: 8, color: '#DCE6EA', fontFamily: 'Helvetica-Bold', textTransform: 'uppercase', letterSpacing: 0.6 },
   amountWords: { fontSize: 8.5, color: '#FFFFFF', marginTop: 4, maxWidth: 300 },
   amountValue: { fontSize: 20, fontFamily: 'Helvetica-Bold', color: '#FFFFFF' },
 
   // Table
-  table: { borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 6, marginBottom: 16, overflow: 'hidden' },
-  tHead: { flexDirection: 'row', backgroundColor: '#EDE9FE', paddingVertical: 7, paddingHorizontal: 12 },
+  table: { borderWidth: 1, borderColor: '#DDDDDD', borderRadius: 6, marginBottom: 16, overflow: 'hidden' },
+  tHead: { flexDirection: 'row', backgroundColor: '#E9EFF2', paddingVertical: 7, paddingHorizontal: 12 },
   tHeadText: { fontSize: 8, fontFamily: 'Helvetica-Bold', color: PURPLE, textTransform: 'uppercase', letterSpacing: 0.5 },
-  tRow: { flexDirection: 'row', paddingVertical: 8, paddingHorizontal: 12, borderTopWidth: 1, borderTopColor: '#E2E8F0' },
+  tRow: { flexDirection: 'row', paddingVertical: 8, paddingHorizontal: 12, borderTopWidth: 1, borderTopColor: '#DDDDDD' },
   tTotal: {
     flexDirection: 'row',
     paddingVertical: 8,
     paddingHorizontal: 12,
     borderTopWidth: 1,
-    borderTopColor: '#E2E8F0',
-    backgroundColor: '#F8FAFC',
+    borderTopColor: '#DDDDDD',
+    backgroundColor: '#FAFAFA',
   },
-  cellDesc: { width: '70%', fontSize: 9, color: '#0F172A' },
-  cellAmt: { width: '30%', textAlign: 'right', fontSize: 9, color: '#0F172A' },
+  cellDesc: { width: '70%', fontSize: 9, color: '#14242D' },
+  cellAmt: { width: '30%', textAlign: 'right', fontSize: 9, color: '#14242D' },
   boldText: { fontFamily: 'Helvetica-Bold' },
 
   notesBox: {
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    backgroundColor: '#F8FAFC',
+    borderColor: '#DDDDDD',
+    backgroundColor: '#FAFAFA',
     borderRadius: 6,
     padding: 10,
     marginBottom: 16,
   },
-  notesTitle: { fontSize: 8, fontFamily: 'Helvetica-Bold', color: '#64748B', textTransform: 'uppercase', marginBottom: 4 },
-  notesText: { fontSize: 8.5, color: '#475569', lineHeight: 1.4 },
+  notesTitle: { fontSize: 8, fontFamily: 'Helvetica-Bold', color: '#666666', textTransform: 'uppercase', marginBottom: 4 },
+  notesText: { fontSize: 8.5, color: '#494949', lineHeight: 1.4 },
 
   signRow: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: 34 },
   signBox: {
     width: 150,
     borderTopWidth: 1,
-    borderTopColor: '#94A3B8',
+    borderTopColor: '#666666',
     paddingTop: 5,
     textAlign: 'center',
     fontSize: 8,
-    color: '#475569',
+    color: '#494949',
   },
 
   footer: {
@@ -150,18 +162,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     borderTopWidth: 0.5,
-    borderTopColor: '#E2E8F0',
+    borderTopColor: '#DDDDDD',
     paddingTop: 5,
     fontSize: 7,
-    color: '#94A3B8',
+    color: '#666666',
   },
 });
 
 const BADGE: Record<string, { backgroundColor: string; color: string }> = {
-  emerald: { backgroundColor: '#D1FAE5', color: '#047857' },
-  amber: { backgroundColor: '#FEF3C7', color: '#B45309' },
-  purple: { backgroundColor: '#EDE9FE', color: '#6D28D9' },
-  slate: { backgroundColor: '#F1F5F9', color: '#475569' },
+  emerald: { backgroundColor: '#E1F0E5', color: '#116A33' },
+  amber: { backgroundColor: '#F7EDD8', color: '#8A5100' },
+  purple: { backgroundColor: '#E9EFF2', color: '#153A4C' },
+  slate: { backgroundColor: '#E9EFF2', color: '#494949' },
 };
 
 const pdfSafe = (v?: string | number | null): string =>
@@ -189,6 +201,7 @@ export const PaymentReceiptPDF: React.FC<{ options: PaymentReceiptOptions }> = (
     companyGstin = '',
     companyPhone = '',
     companyEmail = '',
+    companyLogo = '',
   } = options;
 
   const formattedPhone = formatPhoneNumber(companyPhone);
@@ -209,11 +222,14 @@ export const PaymentReceiptPDF: React.FC<{ options: PaymentReceiptOptions }> = (
         {/* Header */}
         <View style={styles.headerRow}>
           <View style={styles.companyCol}>
-            <Text style={styles.companyName}>{companyName}</Text>
-            {companySubtitle ? <Text style={styles.companyText}>{companySubtitle}</Text> : null}
-            {companyAddress ? <Text style={styles.companyText}>{companyAddress}</Text> : null}
-            {contact ? <Text style={styles.companyText}>{contact}</Text> : null}
-            {companyEmail ? <Text style={styles.companyText}>Email: {companyEmail}</Text> : null}
+            {companyLogo ? <Image src={companyLogo} style={styles.companyLogo} /> : null}
+            <View style={styles.companyTextWrap}>
+              <Text style={styles.companyName}>{companyName}</Text>
+              {companySubtitle ? <Text style={styles.companyText}>{companySubtitle}</Text> : null}
+              {companyAddress ? <Text style={styles.companyText}>{companyAddress}</Text> : null}
+              {contact ? <Text style={styles.companyText}>{contact}</Text> : null}
+              {companyEmail ? <Text style={styles.companyText}>Email: {companyEmail}</Text> : null}
+            </View>
           </View>
           <View style={styles.titleCol}>
             <Text style={styles.title}>PAYMENT RECEIPT</Text>
@@ -261,7 +277,7 @@ export const PaymentReceiptPDF: React.FC<{ options: PaymentReceiptOptions }> = (
           </View>
           <View style={styles.tTotal}>
             <Text style={[styles.cellDesc, styles.boldText]}>Amount Paid</Text>
-            <Text style={[styles.cellAmt, styles.boldText, { color: '#047857' }]}>{money(paidAmount)}</Text>
+            <Text style={[styles.cellAmt, styles.boldText, { color: '#116A33' }]}>{money(paidAmount)}</Text>
           </View>
         </View>
 
@@ -279,7 +295,7 @@ export const PaymentReceiptPDF: React.FC<{ options: PaymentReceiptOptions }> = (
         </View>
 
         <View style={styles.footer} fixed>
-          <Text>Computer-generated receipt via YAA CRM. Issued on {pdfToday()}.</Text>
+          <Text>Computer-generated receipt via YAA ERP. Issued on {pdfToday()}.</Text>
           <Text render={({ pageNumber, totalPages }) => `Page ${pageNumber} of ${totalPages}`} />
         </View>
       </Page>

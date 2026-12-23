@@ -1,0 +1,110 @@
+/* styles/shell.css — the app's own sidebar and header (WEB_DESIGN_SYSTEM.md §12).
+   Imported into @layer components so Tailwind utilities on the same elements still win.
+   Motion here is short and only answers a click; ui.css turns it all off for reduced motion. */
+
+/* Sidebar rows: an icon tile, then the label. The active row gets the amber tile. */
+.sidebar-link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 46px;
+  padding: 5px;
+  border-radius: var(--r-sm);
+  color: var(--text-on-dark);
+  font-size: 14.5px;
+  line-height: 20px;
+  font-weight: 500;
+  /* Slow, even cross-fade: the old row fades out while the new one fades in, so switching never flashes. */
+  transition: background-color 350ms ease, color 350ms ease;
+}
+.sidebar-link:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
+.sidebar-link.active { color: #fff; font-weight: 700; }
+.sidebar-link svg { transition: color 350ms ease; }
+
+.sidebar-link__tile {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-sm);
+  background: var(--ink-raised);
+  color: var(--text-on-dark);
+  transition: background-color 350ms ease, color 350ms ease;
+}
+.sidebar-link:hover .sidebar-link__tile { color: #fff; }
+.sidebar-link.active .sidebar-link__tile {
+  background: var(--highlight);
+  color: var(--on-highlight);
+}
+
+/* The page you are on: the whole row turns amber. Group headers keep just the amber tile,
+   so only one row is solid amber at a time. */
+.sidebar-link.active:not(.sidebar-group-toggle),
+.sidebar-link.active:not(.sidebar-group-toggle):hover {
+  background: var(--highlight);
+  color: var(--on-highlight);
+}
+/* Labels inherit the row colour, so they fade with it instead of switching instantly. */
+.sidebar-link.active:not(.sidebar-group-toggle) span:not(.sidebar-link__tile):not(.bg-highlight) { color: inherit !important; }
+/* On an amber row the tile flips to ink with an amber icon. */
+.sidebar-link.active:not(.sidebar-group-toggle) .sidebar-link__tile { background: var(--ink); color: var(--highlight) !important; }
+
+/* Nested items hang from a 1.5px amber line, which grows down as the group opens. */
+.sidebar-branch {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  margin: 2px 0 6px 22px;
+  padding-left: 10px;
+}
+.sidebar-branch::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 1.5px;
+  background: var(--highlight);
+  transform-origin: top;
+}
+.sidebar-group.is-open > div > .sidebar-branch::before { animation: sidebar-line-grow 400ms ease; }
+
+/* Opened groups cascade their items in. */
+.sidebar-group.is-open > div > .sidebar-branch > * { animation: sidebar-item-in 350ms ease backwards; }
+.sidebar-group.is-open > div > .sidebar-branch > :nth-child(2) { animation-delay: 30ms; }
+.sidebar-group.is-open > div > .sidebar-branch > :nth-child(3) { animation-delay: 60ms; }
+.sidebar-group.is-open > div > .sidebar-branch > :nth-child(4) { animation-delay: 90ms; }
+.sidebar-group.is-open > div > .sidebar-branch > :nth-child(5) { animation-delay: 120ms; }
+.sidebar-group.is-open > div > .sidebar-branch > :nth-child(6) { animation-delay: 150ms; }
+.sidebar-group.is-open > div > .sidebar-branch > :nth-child(7) { animation-delay: 180ms; }
+.sidebar-group.is-open > div > .sidebar-branch > :nth-child(n + 8) { animation-delay: 210ms; }
+
+.sidebar-sublink {
+  min-height: 38px;
+  padding: 6px 10px;
+  font-size: 13.5px;
+}
+.sidebar-sublink.active { background: rgba(255, 255, 255, 0.1); }
+/* The active sub-item gets an amber marker on the branch line. */
+.sidebar-sublink.active::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: -11.75px;
+  width: 3.5px;
+  height: 20px;
+  border-radius: 2px;
+  background: var(--highlight);
+  transform: translateY(-50%);
+  animation: sidebar-marker-in 400ms ease;
+}
+
+@keyframes sidebar-line-grow { from { transform: scaleY(0); } }
+@keyframes sidebar-item-in { from { opacity: 0; transform: translateX(-6px); } }
+@keyframes sidebar-marker-in { from { transform: translateY(-50%) scaleY(0); } }
+
+/* A count badge on an amber row flips to ink so it stays visible. */
+.sidebar-link.active:not(.sidebar-group-toggle) span.bg-highlight {
+  background: var(--ink) !important;
+  color: var(--highlight) !important;
+}

@@ -46,6 +46,11 @@ export interface ApiPurchaseRequest {
   organizationId?: string;
   subOrganizationId?: string | null;
   branchId?: string | null;
+  firmId?: string | null;
+  firm_id?: string | null;
+  firmName?: string | null;
+  firm_name?: string | null;
+  firm?: Record<string, any> | null;
   totalEstimatedAmount?: number;
   rejectionReason?: string | null;
   approvedBy?: string | null;
@@ -81,6 +86,8 @@ export interface PurchaseRequestFilterParams {
   organization_id?: string;
   sub_organization_id?: string;
   branch_id?: string;
+  firmId?: string;
+  firm_id?: string;
 }
 
 export interface PurchaseRequestListResponse {
@@ -134,6 +141,7 @@ export interface CreatePurchaseRequestPayload {
     remarks?: string;
   }>;
   notes?: string;
+  firmId?: string | null;
   organization_id?: string;
   sub_organization_id?: string;
   branch_id?: string;
@@ -156,6 +164,7 @@ export interface UpdatePurchaseRequestPayload {
     remarks?: string;
   }>;
   notes?: string;
+  firmId?: string | null;
 }
 
 export interface UpdatePurchaseRequestStatusPayload {

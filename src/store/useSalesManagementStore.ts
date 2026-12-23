@@ -496,6 +496,9 @@ export interface Supplier {
   payable: number;
   status: SupplierStatus;
   notes?: string;
+  firmId?: string | null;
+  firmName?: string | null;
+  firmDetails?: import("../api/commerce/firmTypes").DocumentFirmDetails;
   createdAt: string;
   updatedAt: string;
 }
@@ -541,6 +544,9 @@ export interface PurchaseRequest {
   supplierAddress?: string;
   notes?: string;
   organizationId?: string;
+  firmId?: string | null;
+  firmName?: string | null;
+  firmDetails?: import("../api/commerce/firmTypes").DocumentFirmDetails;
   totalEstimatedAmount?: number;
   rejectionReason?: string;
   approvedBy?: string;
@@ -667,6 +673,9 @@ export interface PurchaseOrder {
   bankAccountName?: string | null;
   createdBy?: string;
   organizationId?: string;
+  firmId?: string | null;
+  firmName?: string | null;
+  firmDetails?: import("../api/commerce/firmTypes").DocumentFirmDetails;
   supplier?: { id: string; name: string };
   createdAt: string;
   updatedAt: string;
@@ -716,6 +725,9 @@ export interface PurchaseReturn {
   returnStatus: PurchaseReturnStatus;
   notes?: string;
   organizationId?: string;
+  firmId?: string | null;
+  firmName?: string | null;
+  firmDetails?: import("../api/commerce/firmTypes").DocumentFirmDetails;
   stockDeducted?: boolean;
   createdAt: string;
   updatedAt: string;
@@ -750,6 +762,9 @@ export interface PaymentOut {
   notes?: string;
   status: "Completed" | "Pending" | "Failed" | "Cancelled" | string;
   organizationId?: string;
+  firmId?: string | null;
+  firmName?: string | null;
+  firmDetails?: import("../api/commerce/firmTypes").DocumentFirmDetails;
   paymentType?: string;
   createdBy?: string;
   supplier?: { id: string; name: string };
@@ -1035,7 +1050,7 @@ export const useSalesManagementStore = () => {
           {
             id: `act_${Date.now()}`,
             action: "Customer Created",
-            details: `Customer registered in CRM with opening balance ₹${(customer.openingBalance || 0).toLocaleString()}`,
+            details: `Customer registered in ERP with opening balance ₹${(customer.openingBalance || 0).toLocaleString()}`,
             date: new Date().toISOString(),
             user: "Current User",
           },

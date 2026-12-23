@@ -7,6 +7,7 @@ import {
   PrefixItem,
   TransactionPrefixesMap,
 } from '../../api/platform/numberingApi';
+import type { SettingsSuite } from '../../api/platform/settingsSuite';
 import { useAuth } from '../../context/AuthContext';
 import { toast } from '../../utils/toast';
 import { getApiErrorMessage } from '../../utils/formValidation';
@@ -22,7 +23,11 @@ export type ManualDocNumberModuleKey =
   | 'purchase_request'
   | 'purchase_bill'
   | 'purchase_return'
-  | 'payment_out';
+  | 'payment_out'
+  // Client Management / Platform prefixes
+  | 'quotation'
+  | 'proforma'
+  | 'invoice';
 
 const MODULE_DEFAULT_PREFIXES: Record<ManualDocNumberModuleKey, string> = {
   estimation: 'EST-',
@@ -36,6 +41,10 @@ const MODULE_DEFAULT_PREFIXES: Record<ManualDocNumberModuleKey, string> = {
   purchase_bill: 'PB-',
   purchase_return: 'PRT-',
   payment_out: 'POUT-',
+  // No guessed prefix: only what Settings returns is used
+  quotation: '',
+  proforma: '',
+  invoice: '',
 };
 
 const FIELD_KEY_ALIASES: Partial<Record<ManualDocNumberModuleKey, string[]>> = {
@@ -57,6 +66,10 @@ const resolveModulePrefixItem = (
 export interface ManualDocNumberInputProps {
   moduleKey: ManualDocNumberModuleKey;
   firmId?: string | null;
+  /** Settings suite to read the prefixes from; leave out for the Retail forms. */
+  suite?: SettingsSuite;
+  /** Platform administrator: prefixes belong to the platform, not to an organization. */
+  stripOrganizationHeader?: boolean;
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
@@ -76,6 +89,8 @@ export interface ManualDocNumberInputProps {
 export const ManualDocNumberInput: React.FC<ManualDocNumberInputProps> = ({
   moduleKey,
   firmId,
+  suite,
+  stripOrganizationHeader,
   value,
   onChange,
   placeholder = 'Enter No',
@@ -91,7 +106,11 @@ export const ManualDocNumberInput: React.FC<ManualDocNumberInputProps> = ({
 
   const normalizedFirmId = firmId && firmId.trim() ? firmId.trim() : undefined;
   const { data: numberingRes } = useGetNumberingSettingsQuery(
-    normalizedFirmId ? { firmId: normalizedFirmId } : undefined,
+    suite
+      ? { suite, stripOrganizationHeader: Boolean(stripOrganizationHeader) }
+      : normalizedFirmId
+        ? { firmId: normalizedFirmId }
+        : undefined,
   );
   const [addPrefixOption, { isLoading: isAddingPrefix }] =
     useAddPrefixOptionMutation();
@@ -114,14 +133,17 @@ export const ManualDocNumberInput: React.FC<ManualDocNumberInputProps> = ({
     setPreferredPrefix(null);
   }, [normalizedFirmId, moduleKey]);
 
+  // A saved prefix with characters the document number refuses would make every save fail
+  const isUsablePrefix = (prefix: string) => !suite || !sanitizeSuffix || sanitizeSuffix(prefix) === prefix;
+
   const configuredModulePrefix = useMemo(() => {
     const item = resolveModulePrefixItem(
-      numberingRes?.data?.transactionPrefixes,
+      { ...numberingRes?.data?.corePrefixes, ...numberingRes?.data?.transactionPrefixes },
       moduleKey,
     );
     if (item && typeof item.prefix === 'string') {
       const trimmed = item.prefix.trim();
-      return trimmed || 'None';
+      return trimmed && isUsablePrefix(trimmed) ? trimmed : 'None';
     }
     return MODULE_DEFAULT_PREFIXES[moduleKey] || 'None';
   }, [numberingRes, moduleKey]);
@@ -132,12 +154,12 @@ export const ManualDocNumberInput: React.FC<ManualDocNumberInputProps> = ({
     if (Array.isArray(rawOptions)) {
       for (const opt of rawOptions) {
         const t = typeof opt === 'string' ? opt.trim() : '';
-        if (t && t !== 'None') set.add(t);
+        if (t && t !== 'None' && isUsablePrefix(t)) set.add(t);
       }
     }
     if (configuredModulePrefix && configuredModulePrefix !== 'None') {
       set.add(configuredModulePrefix);
-    } else if (set.size === 0) {
+    } else if (set.size === 0 && MODULE_DEFAULT_PREFIXES[moduleKey]) {
       set.add(MODULE_DEFAULT_PREFIXES[moduleKey]);
     }
     return Array.from(set);
@@ -239,7 +261,7 @@ export const ManualDocNumberInput: React.FC<ManualDocNumberInputProps> = ({
     const trimmed = newPrefixText.trim();
     if (!trimmed) return;
     try {
-      await addPrefixOption({ prefix: trimmed }).unwrap();
+      await addPrefixOption({ prefix: trimmed, suite, stripOrganizationHeader }).unwrap();
       setNewPrefixText('');
       applyPrefix(trimmed);
       toast.success(`Prefix "${trimmed}" added.`);
@@ -259,7 +281,7 @@ export const ManualDocNumberInput: React.FC<ManualDocNumberInputProps> = ({
         ? 'bg-slate-100/70 border-slate-200 text-slate-400 cursor-not-allowed'
         : hasError
           ? 'border-rose-400 focus-within:border-rose-500 focus-within:ring-4 focus-within:ring-rose-500/10'
-          : 'border-slate-200 hover:border-slate-300 focus-within:border-[#4309A2] focus-within:ring-4 focus-within:ring-[#4309A2]/10'
+          : 'border-slate-200 hover:border-slate-300 focus-within:border-primary focus-within:ring-4 focus-within:ring-primary/10'
     } ${className}`}>
       {/* Left Prefix Dropdown Trigger from Settings -> Numbering & Prefix */}
       <button
@@ -276,16 +298,16 @@ export const ManualDocNumberInput: React.FC<ManualDocNumberInputProps> = ({
           disabled
             ? 'cursor-not-allowed bg-slate-100 text-slate-400'
             : hasActivePrefix
-              ? 'bg-purple-50/70 hover:bg-purple-100/70 text-[#33077C] cursor-pointer'
+              ? 'bg-purple-50/70 hover:bg-purple-100/70 text-primary-text cursor-pointer'
               : 'bg-slate-50 hover:bg-slate-100 text-slate-500 cursor-pointer'
         }`}
       >
-        <span className="text-xs font-bold font-mono tracking-tight max-w-[68px] truncate">
+        <span className="text-xs font-semibold max-w-[68px] truncate">
           {hasActivePrefix ? parsed.prefix : 'None'}
         </span>
         <ChevronDown
           className={`w-3.5 h-3.5 shrink-0 transition-transform duration-150 ${
-            isOpen ? 'rotate-180 text-[#33077C]' : 'text-slate-400'
+            isOpen ? 'rotate-180 text-primary-text' : 'text-slate-400'
           }`}
         />
       </button>
@@ -327,13 +349,13 @@ export const ManualDocNumberInput: React.FC<ManualDocNumberInputProps> = ({
                 onClick={() => applyPrefix('None')}
                 className={`w-full px-2.5 py-1.5 rounded-lg flex items-center justify-between text-xs cursor-pointer ${
                   !hasActivePrefix
-                    ? 'bg-[#33077C]/10 text-[#33077C] font-bold'
+                    ? 'bg-primary/10 text-primary-text font-bold'
                     : 'text-slate-600 font-medium hover:bg-slate-50'
                 }`}
               >
                 <span>None</span>
                 {!hasActivePrefix && (
-                  <Check className="w-3.5 h-3.5 text-[#33077C]" />
+                  <Check className="w-3.5 h-3.5 text-primary-text" />
                 )}
               </button>
 
@@ -347,19 +369,19 @@ export const ManualDocNumberInput: React.FC<ManualDocNumberInputProps> = ({
                     onClick={() => applyPrefix(opt)}
                     className={`w-full px-2.5 py-1.5 rounded-lg flex items-center justify-between gap-2 text-xs cursor-pointer ${
                       isSelected
-                        ? 'bg-[#33077C]/10 text-[#33077C] font-bold'
+                        ? 'bg-primary/10 text-primary-text font-bold'
                         : 'text-slate-700 font-medium hover:bg-slate-50'
                     }`}
                   >
-                    <span className="font-mono truncate">{opt}</span>
+                    <span className="truncate">{opt}</span>
                     <span className="flex items-center gap-1 shrink-0">
                       {isModuleDefault && (
-                        <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-purple-100 text-[#33077C]">
+                        <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-purple-100 text-primary-text">
                           Default
                         </span>
                       )}
                       {isSelected && (
-                        <Check className="w-3.5 h-3.5 text-[#33077C]" />
+                        <Check className="w-3.5 h-3.5 text-primary-text" />
                       )}
                     </span>
                   </button>
@@ -373,7 +395,9 @@ export const ManualDocNumberInput: React.FC<ManualDocNumberInputProps> = ({
                   type="text"
                   maxLength={24}
                   value={newPrefixText}
-                  onChange={(e) => setNewPrefixText(e.target.value)}
+                  onChange={(e) =>
+                    setNewPrefixText(suite && sanitizeSuffix ? sanitizeSuffix(e.target.value) : e.target.value)
+                  }
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') {
                       e.preventDefault();
@@ -382,13 +406,13 @@ export const ManualDocNumberInput: React.FC<ManualDocNumberInputProps> = ({
                     }
                   }}
                   placeholder="Add prefix..."
-                  className="flex-1 min-w-0 h-8 px-2.5 text-xs border border-slate-200 rounded-lg outline-none focus:border-[#33077C]"
+                  className="flex-1 min-w-0 h-8 px-2.5 text-xs border border-slate-200 rounded-lg outline-none focus:border-primary"
                 />
                 <button
                   type="button"
                   disabled={isAddingPrefix || !newPrefixText.trim()}
                   onClick={() => void handleAddCustomPrefix()}
-                  className="h-8 px-2.5 bg-[#33077C] hover:bg-[#4309A2] disabled:opacity-50 text-white text-[11px] font-bold rounded-lg cursor-pointer flex items-center gap-1 uppercase shrink-0"
+                  className="h-8 px-2.5 bg-primary hover:bg-primary disabled:opacity-50 text-white text-[11px] font-bold rounded-lg cursor-pointer flex items-center gap-1 uppercase shrink-0"
                 >
                   <Plus className="w-3 h-3" />
                   <span>Add</span>

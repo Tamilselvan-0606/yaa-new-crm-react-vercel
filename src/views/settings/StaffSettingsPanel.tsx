@@ -3,6 +3,7 @@ import { Edit2, Loader2, Plus, RotateCcw, Trash2, Users } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { SearchBar } from "../../components/common/SearchBar";
 import { FilterDropdown } from "../../components/common/FilterDropdown";
+import { Pagination } from "../../components/common/Pagination";
 import {
   StaffMember,
   useAddStaffMemberMutation,
@@ -30,6 +31,8 @@ export const StaffSettingsPanel: React.FC<StaffSettingsPanelProps> = ({
   const [appliedSearch, setAppliedSearch] = useState("");
   const [pendingStatus, setPendingStatus] = useState<string>("ALL");
   const [appliedStatus, setAppliedStatus] = useState<string>("ALL");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(5);
   const {
     data: staffRes,
     isLoading: isStaffLoading,
@@ -65,6 +68,10 @@ export const StaffSettingsPanel: React.FC<StaffSettingsPanelProps> = ({
     () => (Array.isArray(staffRes?.data) ? staffRes.data : []),
     [staffRes],
   );
+  const paginatedStaff = useMemo(() => {
+    const start = (currentPage - 1) * pageSize;
+    return staffMembers.slice(start, start + pageSize);
+  }, [staffMembers, currentPage, pageSize]);
 
   // Roles from GET /settings/roles + fallback discovered from live staff list / current user
   const availableStaffRoles = useMemo(() => {
@@ -281,7 +288,7 @@ export const StaffSettingsPanel: React.FC<StaffSettingsPanelProps> = ({
         <button
           type="button"
           onClick={openAddStaffModal}
-          className="h-10 px-4 bg-[#33077C] hover:bg-[#432eb5] text-white text-xs sm:text-[13px] font-bold rounded-xl shadow-md transition-all active:scale-[0.98] flex items-center gap-2 cursor-pointer self-start sm:self-auto"
+          className="h-10 px-4 bg-primary hover:bg-primary text-white text-xs sm:text-[13px] font-bold rounded-xl shadow-md transition-all active:scale-[0.98] flex items-center gap-2 cursor-pointer self-start sm:self-auto"
         >
           <Plus className="w-4 h-4 stroke-[2.5]" />
           <span>Add Staff Member</span>
@@ -296,12 +303,14 @@ export const StaffSettingsPanel: React.FC<StaffSettingsPanelProps> = ({
         onSubmit={() => {
           setAppliedSearch(pendingSearch);
           setAppliedStatus(pendingStatus);
+          setCurrentPage(1);
         }}
         onReset={() => {
           setPendingSearch("");
           setAppliedSearch("");
           setPendingStatus("ALL");
           setAppliedStatus("ALL");
+          setCurrentPage(1);
         }}
         filterSlot={
           <div className="flex items-center gap-2.5 flex-wrap">
@@ -322,7 +331,7 @@ export const StaffSettingsPanel: React.FC<StaffSettingsPanelProps> = ({
           <div className="flex items-center gap-3 pr-1">
             <span className="text-xs font-semibold text-slate-500">
               Total Staff :{" "}
-              <span className="text-[#33077C] font-bold">
+              <span className="text-primary-text font-bold">
                 {staffMembers.length}
               </span>
             </span>
@@ -330,12 +339,7 @@ export const StaffSettingsPanel: React.FC<StaffSettingsPanelProps> = ({
         }
       />
 
-      {isStaffLoading ? (
-        <div className="rounded-xl border border-slate-200 bg-white py-12 flex flex-col items-center justify-center gap-2 text-xs text-slate-500">
-          <Loader2 className="w-5 h-5 animate-spin text-[#33077C]" />
-          <span>Loading staff members...</span>
-        </div>
-      ) : isStaffError ? (
+      {isStaffError ? (
         <div className="rounded-xl border border-rose-200 bg-rose-50/50 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="text-xs text-rose-700 font-medium">
             {getApiErrorMessage(
@@ -352,121 +356,169 @@ export const StaffSettingsPanel: React.FC<StaffSettingsPanelProps> = ({
             <span>Retry</span>
           </button>
         </div>
-      ) : staffMembers.length === 0 ? (
-        <div className="rounded-xl border border-slate-200 bg-slate-50/40 py-10 text-center space-y-1">
-          <Users className="w-7 h-7 text-slate-300 mx-auto" />
-          <p className="text-xs font-semibold text-slate-600">
-            No staff members found
-          </p>
-          <p className="text-[11px] text-slate-400">
-            Add a staff member or adjust your search filters.
-          </p>
-        </div>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-slate-200 relative">
-          {isStaffFetching && (
-            <div className="h-0.5 w-full bg-[#33077C]/20 overflow-hidden">
-              <div className="h-full w-1/3 bg-[#33077C] animate-pulse" />
+        <>
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden relative">
+            {isStaffFetching && (
+              <div className="h-0.5 w-full bg-primary/20 overflow-hidden">
+                <div className="h-full w-1/3 bg-primary animate-pulse" />
+              </div>
+            )}
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse border border-slate-200 min-w-[780px]">
+                <thead>
+                  <tr className="bg-primary text-[11px] sm:text-[12px] font-bold text-white tracking-wider uppercase">
+                    <th className="py-4 px-5 border border-primary/30 bg-primary text-white">
+                      MEMBER NAME
+                    </th>
+                    <th className="py-4 px-5 border border-primary/30 bg-primary text-white">
+                      EMAIL &amp; PHONE
+                    </th>
+                    <th className="py-4 px-5 border border-primary/30 bg-primary text-white">
+                      ROLE / DEPARTMENT
+                    </th>
+                    <th className="py-4 px-5 border border-primary/30 bg-primary text-white text-center">
+                      STATUS
+                    </th>
+                    <th className="py-4 px-5 border border-primary/30 bg-primary text-white text-center w-28">
+                      ACTION
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="text-sm">
+                  {isStaffLoading ? (
+                    <tr>
+                      <td
+                        colSpan={5}
+                        className="py-16 text-center text-slate-500 border border-slate-200"
+                      >
+                        <div className="flex flex-col items-center justify-center gap-2">
+                          <Loader2 className="w-5 h-5 animate-spin text-primary-text" />
+                          <span className="text-xs font-semibold text-slate-500">
+                            Loading staff members...
+                          </span>
+                        </div>
+                      </td>
+                    </tr>
+                  ) : staffMembers.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={5}
+                        className="py-14 text-center text-slate-400 border border-slate-200"
+                      >
+                        <div className="space-y-1">
+                          <Users className="w-7 h-7 text-slate-300 mx-auto" />
+                          <p className="text-xs font-semibold text-slate-600">
+                            No staff members found
+                          </p>
+                          <p className="text-[11px] text-slate-400">
+                            Add a staff member or adjust your search filters.
+                          </p>
+                        </div>
+                      </td>
+                    </tr>
+                  ) : (
+                    paginatedStaff.map((m) => (
+                      <tr
+                        key={m.id}
+                        className="hover:bg-slate-50/80 transition-colors"
+                      >
+                        <td className="py-4 px-5 border border-slate-200">
+                          <div className="flex items-center gap-2.5">
+                            <div className="w-8 h-8 rounded-full bg-primary text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-2xs">
+                              {(m.name || "?").substring(0, 2).toUpperCase()}
+                            </div>
+                            <span className="font-bold text-slate-900 text-xs sm:text-[13px]">
+                              {m.name}
+                            </span>
+                          </div>
+                        </td>
+
+                        <td className="py-4 px-5 border border-slate-200 text-slate-600 font-medium text-xs">
+                          <div>{m.email}</div>
+                          {m.phone && (
+                            <div className="text-[11px] text-slate-400 mt-0.5">
+                              {m.phone}
+                            </div>
+                          )}
+                        </td>
+
+                        <td className="py-4 px-5 border border-slate-200 text-xs">
+                          <div className="font-bold text-slate-800">
+                            {m.role?.name || "—"}
+                          </div>
+                          <div className="text-[11px] text-slate-400 font-normal mt-0.5">
+                            {m.department || "—"}
+                          </div>
+                        </td>
+
+                        <td className="py-4 px-5 border border-slate-200 text-center">
+                          <span
+                            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-bold text-xs border ${
+                              m.status === "Active"
+                                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                : m.status === "Invited"
+                                  ? "bg-amber-50 text-amber-700 border-amber-200"
+                                  : "bg-slate-100 text-slate-600 border-slate-200"
+                            }`}
+                          >
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full ${
+                                m.status === "Active"
+                                  ? "bg-emerald-500 animate-pulse"
+                                  : m.status === "Invited"
+                                    ? "bg-amber-500"
+                                    : "bg-slate-400"
+                              }`}
+                            />
+                            {m.status}
+                          </span>
+                        </td>
+
+                        <td className="py-4 px-5 border border-slate-200 text-center">
+                          <div className="inline-flex items-center justify-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => void openEditStaffModal(m)}
+                              className="w-8 h-8 rounded-lg hover:bg-purple-50 text-slate-400 hover:text-primary-text transition-colors inline-flex items-center justify-center cursor-pointer"
+                              title="Edit staff"
+                            >
+                              <Edit2 className="w-4 h-4" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={deletingStaffId === m.id}
+                              onClick={() => void handleDeleteStaff(m.id, m.name)}
+                              className="w-8 h-8 rounded-lg hover:bg-rose-50 text-slate-400 hover:text-rose-600 transition-colors inline-flex items-center justify-center cursor-pointer disabled:opacity-50"
+                              title="Remove staff"
+                            >
+                              {deletingStaffId === m.id ? (
+                                <Loader2 className="w-4 h-4 animate-spin text-rose-500" />
+                              ) : (
+                                <Trash2 className="w-4 h-4" />
+                              )}
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
             </div>
-          )}
-          <table className="w-full text-left text-xs border-collapse">
-            <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 text-slate-700 font-bold text-[11px] uppercase tracking-wider">
-                <th className="py-3 px-4">Member Name</th>
-                <th className="py-3 px-4">Email &amp; Phone</th>
-                <th className="py-3 px-4">Role / Department</th>
-                <th className="py-3 px-4 text-center">Status</th>
-                <th className="py-3 px-4 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200 text-slate-700 font-medium">
-              {staffMembers.map((m) => (
-                <tr
-                  key={m.id}
-                  className="hover:bg-slate-50/70 transition-colors"
-                >
-                  <td className="py-3.5 px-4">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-full bg-[#33077C] text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-2xs">
-                        {(m.name || "?").substring(0, 2).toUpperCase()}
-                      </div>
-                      <span className="font-bold text-slate-900 text-xs sm:text-[13px]">
-                        {m.name}
-                      </span>
-                    </div>
-                  </td>
+          </div>
 
-                  <td className="py-3.5 px-4 text-slate-600 font-medium">
-                    <div>{m.email}</div>
-                    {m.phone && (
-                      <div className="text-[11px] text-slate-400">
-                        {m.phone}
-                      </div>
-                    )}
-                  </td>
-
-                  <td className="py-3.5 px-4">
-                    <div className="font-bold text-slate-800">
-                      {m.role?.name || "—"}
-                    </div>
-                    <div className="text-[11px] text-slate-400 font-normal">
-                      {m.department || "—"}
-                    </div>
-                  </td>
-
-                  <td className="py-3.5 px-4 text-center">
-                    <span
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-bold text-[11px] border ${
-                        m.status === "Active"
-                          ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                          : m.status === "Invited"
-                            ? "bg-amber-50 text-amber-700 border-amber-200"
-                            : "bg-slate-100 text-slate-600 border-slate-200"
-                      }`}
-                    >
-                      <span
-                        className={`w-1.5 h-1.5 rounded-full ${
-                          m.status === "Active"
-                            ? "bg-emerald-500 animate-pulse"
-                            : m.status === "Invited"
-                              ? "bg-amber-500"
-                              : "bg-slate-400"
-                        }`}
-                      />
-                      {m.status}
-                    </span>
-                  </td>
-
-                  <td className="py-3.5 px-4 text-right">
-                    <div className="inline-flex items-center justify-end gap-1">
-                      <button
-                        type="button"
-                        onClick={() => void openEditStaffModal(m)}
-                        className="w-8 h-8 rounded-lg hover:bg-purple-50 text-slate-400 hover:text-[#33077C] transition-colors inline-flex items-center justify-center cursor-pointer"
-                        title="Edit staff"
-                      >
-                        <Edit2 className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        disabled={deletingStaffId === m.id}
-                        onClick={() => void handleDeleteStaff(m.id, m.name)}
-                        className="w-8 h-8 rounded-lg hover:bg-rose-50 text-slate-400 hover:text-rose-600 transition-colors inline-flex items-center justify-center cursor-pointer disabled:opacity-50"
-                        title="Remove staff"
-                      >
-                        {deletingStaffId === m.id ? (
-                          <Loader2 className="w-4 h-4 animate-spin text-rose-500" />
-                        ) : (
-                          <Trash2 className="w-4 h-4" />
-                        )}
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+          <Pagination
+            total={staffMembers.length}
+            currentPage={currentPage}
+            pageSize={pageSize}
+            onPageChange={(page) => setCurrentPage(page)}
+            onPageSizeChange={(size) => {
+              setPageSize(size);
+              setCurrentPage(1);
+            }}
+          />
+        </>
       )}
 
       {/* Add Staff Modal */}
@@ -509,7 +561,7 @@ export const StaffSettingsPanel: React.FC<StaffSettingsPanelProps> = ({
                   required
                   value={newStaffName}
                   onChange={(e) => setNewStaffName(e.target.value)}
-                  className="w-full h-10 px-3 border border-slate-200 rounded-xl text-xs sm:text-[13px] outline-none focus:border-[#33077C]"
+                  className="w-full h-10 px-3 border border-slate-200 rounded-xl text-xs sm:text-[13px] outline-none focus:border-primary"
                   placeholder="e.g. Priya Raman"
                 />
               </div>
@@ -525,7 +577,7 @@ export const StaffSettingsPanel: React.FC<StaffSettingsPanelProps> = ({
                     disabled={Boolean(editingStaff)}
                     value={newStaffEmail}
                     onChange={(e) => setNewStaffEmail(e.target.value)}
-                    className="w-full h-10 px-3 border border-slate-200 rounded-xl text-xs sm:text-[13px] outline-none focus:border-[#33077C] disabled:bg-slate-50 disabled:text-slate-500"
+                    className="w-full h-10 px-3 border border-slate-200 rounded-xl text-xs sm:text-[13px] outline-none focus:border-primary disabled:bg-slate-50 disabled:text-slate-500"
                     placeholder="e.g. priya@apexglobal.in"
                   />
                 </div>
@@ -538,7 +590,7 @@ export const StaffSettingsPanel: React.FC<StaffSettingsPanelProps> = ({
                     type="text"
                     value={newStaffPhone}
                     onChange={(e) => setNewStaffPhone(e.target.value)}
-                    className="w-full h-10 px-3 border border-slate-200 rounded-xl text-xs sm:text-[13px] outline-none focus:border-[#33077C]"
+                    className="w-full h-10 px-3 border border-slate-200 rounded-xl text-xs sm:text-[13px] outline-none focus:border-primary"
                     placeholder="e.g. +919876543210"
                   />
                 </div>
@@ -553,7 +605,7 @@ export const StaffSettingsPanel: React.FC<StaffSettingsPanelProps> = ({
                     type="text"
                     value={newStaffDept}
                     onChange={(e) => setNewStaffDept(e.target.value)}
-                    className="w-full h-10 px-3 border border-slate-200 rounded-xl text-xs sm:text-[13px] outline-none focus:border-[#33077C]"
+                    className="w-full h-10 px-3 border border-slate-200 rounded-xl text-xs sm:text-[13px] outline-none focus:border-primary"
                     placeholder="e.g. Accounts"
                   />
                 </div>
@@ -569,7 +621,7 @@ export const StaffSettingsPanel: React.FC<StaffSettingsPanelProps> = ({
                         e.target.value as "Active" | "Inactive" | "Invited",
                       )
                     }
-                    className="w-full h-10 px-3 border border-slate-200 rounded-xl text-xs sm:text-[13px] bg-white outline-none focus:border-[#33077C]"
+                    className="w-full h-10 px-3 border border-slate-200 rounded-xl text-xs sm:text-[13px] bg-white outline-none focus:border-primary"
                   >
                     <option value="Active">Active</option>
                     <option value="Invited">Invited</option>
@@ -586,7 +638,7 @@ export const StaffSettingsPanel: React.FC<StaffSettingsPanelProps> = ({
                   <select
                     value={newStaffRoleId}
                     onChange={(e) => setNewStaffRoleId(e.target.value)}
-                    className="w-full h-10 px-3 border border-slate-200 rounded-xl text-xs sm:text-[13px] bg-white outline-none focus:border-[#33077C]"
+                    className="w-full h-10 px-3 border border-slate-200 rounded-xl text-xs sm:text-[13px] bg-white outline-none focus:border-primary"
                   >
                     <option value="">Default / Unassigned</option>
                     {availableStaffRoles.map((r) => (
@@ -613,7 +665,7 @@ export const StaffSettingsPanel: React.FC<StaffSettingsPanelProps> = ({
                 <button
                   type="submit"
                   disabled={isAddingStaff || isUpdatingStaff}
-                  className="px-5 py-2 rounded-xl bg-[#33077C] hover:bg-[#432eb5] text-white text-xs font-bold shadow-md cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-50"
+                  className="px-5 py-2 rounded-xl bg-primary hover:bg-primary text-white text-xs font-bold shadow-md cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-50"
                 >
                   {(isAddingStaff || isUpdatingStaff) && (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />

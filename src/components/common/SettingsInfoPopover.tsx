@@ -77,7 +77,7 @@ export const SettingsInfoPopover: React.FC<SettingsInfoPopoverProps> = ({
             handleOpen();
           }
         }}
-        className="inline-flex items-center text-slate-400 hover:text-[#33077C] transition-colors cursor-help shrink-0"
+        className="inline-flex items-center text-slate-400 hover:text-primary-text transition-colors cursor-help shrink-0"
       >
         <Info className={iconClassName} />
       </span>
@@ -95,14 +95,14 @@ export const SettingsInfoPopover: React.FC<SettingsInfoPopoverProps> = ({
             }}
             className="z-[9999] pointer-events-none animate-in fade-in duration-150"
           >
-            <div className="relative bg-[#4A4A4A] text-white rounded-md shadow-2xl p-4 text-left border border-white/10">
+            <div className="relative bg-ink-raised text-white rounded-md shadow-2xl p-4 text-left border border-white/10">
               {/* Caret Arrow */}
               <div
                 style={{ left: coords.arrowLeft, transform: 'translateX(-50%)' }}
                 className={
                   coords.placeBelow
-                    ? 'absolute -top-2 w-0 h-0 border-l-[7px] border-l-transparent border-r-[7px] border-r-transparent border-b-[8px] border-b-[#4A4A4A]'
-                    : 'absolute -bottom-2 w-0 h-0 border-l-[7px] border-l-transparent border-r-[7px] border-r-transparent border-t-[8px] border-t-[#4A4A4A]'
+                    ? 'absolute -top-2 w-0 h-0 border-l-[7px] border-l-transparent border-r-[7px] border-r-transparent border-b-[8px] border-b-fg-secondary'
+                    : 'absolute -bottom-2 w-0 h-0 border-l-[7px] border-l-transparent border-r-[7px] border-r-transparent border-t-[8px] border-t-fg-secondary'
                 }
               />
 

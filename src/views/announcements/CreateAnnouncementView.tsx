@@ -14,13 +14,14 @@ import { useAnnouncementTemplates } from '../../hooks/useAnnouncementTemplates';
 import { announcementApi, notifyAnnouncementsChanged } from '../../api/platform/announcementApi';
 import type { AnnouncementLength, AnnouncementTone, CreateAnnouncementRequest } from '../../api/platform/announcementTypes';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
+import { Dialog } from '../../ui/dialog';
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const ALLOWED_EXTENSIONS = ['pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png'];
 
 const ORG_TYPES = ['Client Management', 'Sales Management'];
 
-const sectionIcon = 'w-8 h-8 rounded-lg bg-indigo-50 text-[#33077C] flex items-center justify-center shrink-0';
+const sectionIcon = 'w-8 h-8 rounded-lg bg-indigo-50 text-primary-text flex items-center justify-center shrink-0';
 
 export const CreateAnnouncementView: React.FC = () => {
   const navigate = useNavigate();
@@ -148,7 +149,7 @@ export const CreateAnnouncementView: React.FC = () => {
       });
       const draft = res?.data;
       if (!draft?.contentHtml) throw new Error('The AI returned no draft. Please try again.');
-      if (htmlToText(contentHtml) && !window.confirm('Replace the message in the editor with the AI draft?')) return;
+      if (htmlToText(contentHtml) && !(await Dialog.confirm('Replace your message?', 'The message in the editor will be replaced with the AI draft.', { confirmText: 'Replace' }))) return;
       setContentHtml(draft.contentHtml);
       if (draft.subject) setSubject(draft.subject);
       clearError('content');
@@ -217,7 +218,7 @@ export const CreateAnnouncementView: React.FC = () => {
       {/* Header */}
       <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-indigo-50 text-[#33077C] flex items-center justify-center">
+          <div className="w-10 h-10 rounded-xl bg-indigo-50 text-primary-text flex items-center justify-center">
             <Users className="w-5 h-5" />
           </div>
           <div>
@@ -308,7 +309,7 @@ export const CreateAnnouncementView: React.FC = () => {
           <div className="border border-dashed border-slate-300 rounded-xl p-4 flex flex-wrap items-center gap-3 max-w-xl">
             {attachment ? (
               <div className="flex items-center gap-2.5 text-xs font-semibold text-slate-700">
-                <Paperclip className="w-4 h-4 text-[#33077C]" />
+                <Paperclip className="w-4 h-4 text-primary-text" />
                 <span className="truncate max-w-[260px]">{attachment.name}</span>
                 <span className="text-slate-400 font-medium">{(attachment.size / 1024).toFixed(0)} KB</span>
                 <button
@@ -327,7 +328,7 @@ export const CreateAnnouncementView: React.FC = () => {
                   variant="secondary"
                   size="md"
                   onClick={() => fileInputRef.current?.click()}
-                  icon={<UploadCloud className="w-4 h-4 text-[#33077C]" />}
+                  icon={<UploadCloud className="w-4 h-4 text-primary-text" />}
                 >
                   Upload File
                 </Button>
@@ -364,7 +365,7 @@ export const CreateAnnouncementView: React.FC = () => {
                   }}
                   className={`h-10 px-6 inline-flex items-center gap-2 rounded-lg text-xs sm:text-[13px] font-bold cursor-pointer transition-all active:scale-[0.98] ${
                     active
-                      ? 'bg-[#33077C] text-white shadow-md'
+                      ? 'bg-primary text-white shadow-md'
                       : 'bg-white text-slate-700 border border-slate-200 shadow-xs hover:bg-slate-50'
                   }`}
                 >
@@ -373,7 +374,7 @@ export const CreateAnnouncementView: React.FC = () => {
                   {opt.badge && (
                     <span
                       className={`text-[11px] font-bold rounded-full px-2.5 py-0.5 ${
-                        active ? 'bg-white/20 text-white' : 'bg-indigo-50 text-[#33077C] border border-indigo-100'
+                        active ? 'bg-white/20 text-white' : 'bg-indigo-50 text-primary-text border border-indigo-100'
                       }`}
                     >
                       {opt.badge}
@@ -399,7 +400,7 @@ export const CreateAnnouncementView: React.FC = () => {
                       }}
                       className={`h-10 px-6 inline-flex items-center gap-2 rounded-lg text-xs sm:text-[13px] font-bold cursor-pointer transition-all active:scale-[0.98] ${
                         checked
-                          ? 'bg-[#33077C] text-white shadow-md'
+                          ? 'bg-primary text-white shadow-md'
                           : 'bg-white text-slate-700 border border-slate-200 shadow-xs hover:bg-slate-50'
                       }`}
                     >
@@ -421,7 +422,7 @@ export const CreateAnnouncementView: React.FC = () => {
                   value={orgSearch}
                   onChange={(e) => setOrgSearch(e.target.value)}
                   placeholder="Search organizations by name or code..."
-                  className="w-full h-10 pl-9 pr-3 border border-slate-200 rounded-lg text-xs font-medium outline-none focus:border-[#4309A2]"
+                  className="w-full h-10 pl-9 pr-3 border border-slate-200 rounded-lg text-xs font-medium outline-none focus:border-primary"
                 />
               </div>
               <div className="max-h-56 overflow-y-auto space-y-0.5">
@@ -436,12 +437,12 @@ export const CreateAnnouncementView: React.FC = () => {
                         type="button"
                         onClick={() => toggleOrg(o.id)}
                         className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left text-xs cursor-pointer transition-colors ${
-                          checked ? 'bg-[#33077C]/10' : 'hover:bg-slate-50'
+                          checked ? 'bg-primary/10' : 'hover:bg-slate-50'
                         }`}
                       >
                         <span
                           className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${
-                            checked ? 'bg-[#33077C] border-[#33077C]' : 'border-slate-300 bg-white'
+                            checked ? 'bg-primary border-primary' : 'border-slate-300 bg-white'
                           }`}
                         >
                           {checked && <Check className="w-3 h-3 text-white stroke-[3]" />}
@@ -459,7 +460,7 @@ export const CreateAnnouncementView: React.FC = () => {
             </div>
           )}
           {serverCount !== null && (
-            <p className="text-xs font-semibold text-[#33077C] mt-3">
+            <p className="text-xs font-semibold text-primary-text mt-3">
               {serverCount} active organization{serverCount === 1 ? '' : 's'} will receive this announcement
             </p>
           )}
@@ -518,7 +519,7 @@ export const CreateAnnouncementView: React.FC = () => {
             <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold rounded-xl">{aiError}</div>
           )}
           <p className="text-xs font-semibold text-slate-600">
-            Theme: <span className="text-[#33077C]">{theme.trim()}</span>
+            Theme: <span className="text-primary-text">{theme.trim()}</span>
             {subject.trim() && <span className="text-slate-400 font-medium"> · your subject is kept as written</span>}
           </p>
           <TextAreaField

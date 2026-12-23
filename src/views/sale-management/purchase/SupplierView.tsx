@@ -72,6 +72,7 @@ import {
   mapApiPaymentOutToUi,
 } from "../../../api";
 import { SupplierSchema, SupplierFormData } from "../../../validations";
+import { nameFromGstin, streetAddressFromGstin } from "../../../api/commerce/gstinApi";
 import { FormError } from "../../../components/common/FormError";
 import {
   checkRequiredText,
@@ -103,6 +104,17 @@ import { DeleteConfirmationModal } from "../../../components/common/DeleteConfir
 import { Pagination } from "../../../components/common/Pagination";
 import { SearchBar } from "../../../components/common/SearchBar";
 import { FilterDropdown } from "../../../components/common/FilterDropdown";
+import { useMultiFirmEnabled } from "../../../hooks/useMultiFirmEnabled";
+import {
+  FirmSelectField,
+  FirmFilterDropdown,
+} from "../sales-hub/FirmSelectField";
+import {
+  FirmSelectionSource,
+  applyFirmIdToPayload,
+  resolveFilterFirmId,
+  resolveFirmIdForPayload,
+} from "../../../utils/purchaseFirm";
 import { exportTableToExcel } from "../../../utils/excelExport";
 import { printTableReport } from "../../../utils/printUtils";
 import {
@@ -113,6 +125,8 @@ import {
   FORM_TEXTAREA_CLS,
   getFormInputCls,
   handleNonNegativeKeyDown,
+  GstinField,
+  useGstinCheck,
 } from "../utils/formUtils";
 import { SaleActionDropdown } from "../utils/SaleActionDropdown";
 import { toast } from "../../../utils/toast";
@@ -180,13 +194,25 @@ export const SupplierView: React.FC = () => {
   > | null>(null);
   const [totalPages, setTotalPages] = useState<number>(1);
 
+  const multiFirmEnabled = useMultiFirmEnabled();
+
   // Search & Filter State
   const [pendingSearch, setPendingSearch] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
   const [pendingStatus, setPendingStatus] = useState("All");
   const [appliedStatus, setAppliedStatus] = useState("All");
+  const [pendingFirmId, setPendingFirmId] = useState("All");
+  const [appliedFirmId, setAppliedFirmId] = useState("All");
+  const [pendingIncludeShared, setPendingIncludeShared] = useState(false);
+  const [appliedIncludeShared, setAppliedIncludeShared] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(5);
+
+  // Firm state inside Add/Edit Supplier modal
+  const [formFirmId, setFormFirmId] = useState("");
+  const [formFirmName, setFormFirmName] = useState("");
+  const [firmSelectionSource, setFirmSelectionSource] =
+    useState<FirmSelectionSource>("auto");
 
   // Fetch tracking refs to prevent duplicate concurrent calls
   const lastFetchKeyRef = useRef<string>("");
@@ -302,18 +328,8 @@ export const SupplierView: React.FC = () => {
           "whatsappNumber",
           checkIntlPhone(values.whatsappNumber, true, "WhatsApp number"),
         ],
-        [
-          "gstNumber",
-          String(values.gstNumber ?? "").trim()
-            ? checkGstin(values.gstNumber)
-            : "Please enter the GST number.",
-        ],
-        [
-          "panNumber",
-          String(values.panNumber ?? "").trim()
-            ? checkPan(values.panNumber)
-            : "Please enter the PAN number.",
-        ],
+        ["gstNumber", checkGstin(values.gstNumber)],
+        ["panNumber", checkPan(values.panNumber)],
         ["email", checkEmail(values.email, true)],
         ["address", checkRequiredText(values.address, "address")],
         ["country", values.country?.trim() ? null : "Please select a country"],
@@ -387,6 +403,38 @@ export const SupplierView: React.FC = () => {
     },
   });
 
+  // GSTIN verification: fills the form from the GST records, as the Firm form does.
+  const gst = useGstinCheck(`${isFormModalOpen}:${editingSupplier?.id ?? "new"}`, (details, location) => {
+    const fill = (field: keyof SupplierFormData, value?: string | null) => {
+      if (value) setValue(field, value, { shouldDirty: true, shouldValidate: true });
+    };
+    fill("gstNumber", details.gstin);
+    fill("panNumber", details.pan);
+    if (!watch("name")?.trim()) fill("name", nameFromGstin(details));
+    fill("address", streetAddressFromGstin(details));
+    fill("pincode", details.pincode);
+
+    // Same place as before: keep it, together with the city already chosen.
+    if (
+      location &&
+      (location.state !== watch("state") ||
+        location.district !== locationDistrict)
+    ) {
+      setLocationIds({
+        countryId: location.countryId,
+        stateId: location.stateId,
+        districtId: location.districtId,
+        cityId: "",
+      });
+      fill("country", location.country);
+      // Set even when empty: a state that is not in the list must not leave the old one behind.
+      setValue("state", location.state, { shouldDirty: true, shouldValidate: !!location.state });
+      setLocationDistrict(location.district);
+      setDistrictError(undefined);
+      setValue("city", "", { shouldDirty: true });
+    }
+  });
+
   // Start every open/close of the form modal with no errors.
   useEffect(() => {
     clearErrors();
@@ -412,6 +460,8 @@ export const SupplierView: React.FC = () => {
       overrides?: {
         search?: string;
         status?: string;
+        firmId?: string;
+        includeShared?: boolean;
         page?: number;
       },
     ) => {
@@ -420,7 +470,18 @@ export const SupplierView: React.FC = () => {
         overrides?.search !== undefined ? overrides.search : appliedSearch;
       const targetStatus =
         overrides?.status !== undefined ? overrides.status : appliedStatus;
-      const fetchKey = `${targetPage}_${pageSize}_${targetSearch.trim()}_${targetStatus}`;
+      const targetFirmId =
+        overrides?.firmId !== undefined ? overrides.firmId : appliedFirmId;
+      const targetIncludeShared =
+        overrides?.includeShared !== undefined
+          ? overrides.includeShared
+          : appliedIncludeShared;
+      const effectiveFirmId = multiFirmEnabled
+        ? resolveFilterFirmId(targetFirmId)
+        : undefined;
+      const effectiveIncludeShared =
+        multiFirmEnabled && targetIncludeShared ? true : undefined;
+      const fetchKey = `${targetPage}_${pageSize}_${targetSearch.trim()}_${targetStatus}_${effectiveFirmId || "All"}_${Boolean(effectiveIncludeShared)}`;
 
       // Prevent concurrent calls or redundant re-fetching of identical parameters
       if (isFetchingRef.current) return;
@@ -441,6 +502,8 @@ export const SupplierView: React.FC = () => {
           limit: pageSize,
           search: targetSearch.trim() || undefined,
           status: targetStatus !== "All" ? targetStatus : undefined,
+          firmId: effectiveFirmId,
+          includeShared: effectiveFirmId ? effectiveIncludeShared : undefined,
           pagination_required: true,
         });
 
@@ -489,6 +552,9 @@ export const SupplierView: React.FC = () => {
       pageSize,
       appliedSearch,
       appliedStatus,
+      appliedFirmId,
+      appliedIncludeShared,
+      multiFirmEnabled,
     ],
   );
 
@@ -561,6 +627,9 @@ export const SupplierView: React.FC = () => {
       status: "Active",
       notes: "",
     });
+    setFormFirmId("");
+    setFormFirmName("");
+    setFirmSelectionSource("auto");
     setEditingSupplier(null);
     setIsFormModalOpen(true);
   };
@@ -593,6 +662,9 @@ export const SupplierView: React.FC = () => {
     // The location pickers work by name; restore the saved district and ids too (older rows may lack them).
     setLocationDistrict(sup.district || "");
     setLocationIds({ countryId: sup.countryId, stateId: sup.stateId, districtId: sup.districtId, cityId: sup.cityId });
+    setFormFirmId(multiFirmEnabled ? sup.firmId || "" : "");
+    setFormFirmName(multiFirmEnabled ? sup.firmName || "" : "");
+    setFirmSelectionSource("auto");
     setEditingSupplier(sup);
     setIsFormModalOpen(true);
   };
@@ -661,6 +733,7 @@ export const SupplierView: React.FC = () => {
   const isDistrictMissing = () =>
     locationMeta.districtRequired && !locationDistrict.trim();
   const onSaveSupplier = (data: SupplierFormData) => {
+    if (gst.blocksSave(data.gstNumber)) return;
     if (isDistrictMissing()) {
       setDistrictError("Please select a district");
       return;
@@ -699,6 +772,14 @@ export const SupplierView: React.FC = () => {
         if (data.paymentTerms?.trim())
           payload.paymentTerms = data.paymentTerms.trim();
         Object.assign(payload, bankFieldsForPayload(data));
+        applyFirmIdToPayload(
+          payload,
+          resolveFirmIdForPayload({
+            multiFirmEnabled,
+            firmId: formFirmId,
+            selectionSource: firmSelectionSource,
+          }),
+        );
 
         const res = await supplierApi.updateSupplier(
           editingSupplier.id,
@@ -739,6 +820,14 @@ export const SupplierView: React.FC = () => {
         if (data.paymentTerms?.trim())
           payload.paymentTerms = data.paymentTerms.trim();
         Object.assign(payload, bankFieldsForPayload(data));
+        applyFirmIdToPayload(
+          payload,
+          resolveFirmIdForPayload({
+            multiFirmEnabled,
+            firmId: formFirmId,
+            selectionSource: firmSelectionSource,
+          }),
+        );
 
         const res = await supplierApi.createSupplier(payload);
         if (!res || !res.data) {
@@ -846,11 +935,16 @@ export const SupplierView: React.FC = () => {
 
   // Export Suppliers to Excel
   const fetchSupplierReportPage = async (page: number, size: number) => {
+    const effectiveFirmId = multiFirmEnabled
+      ? resolveFilterFirmId(appliedFirmId)
+      : undefined;
     const res = await supplierApi.getSuppliers({
       page,
       limit: size,
       search: appliedSearch.trim() || undefined,
       status: appliedStatus !== "All" ? appliedStatus : undefined,
+      firmId: effectiveFirmId,
+      includeShared: effectiveFirmId && appliedIncludeShared ? true : undefined,
       pagination_required: true,
     });
     return {
@@ -872,6 +966,7 @@ export const SupplierView: React.FC = () => {
       sNo: idx + 1,
       supplierCode: s.supplierCode,
       name: s.name,
+      firmName: s.firmName || "Shared",
       contactPerson: s.contactPerson || "-",
       phone: s.phone,
       email: s.email || "-",
@@ -886,7 +981,7 @@ export const SupplierView: React.FC = () => {
     exportTableToExcel({
       filename: `Suppliers_Report_${new Date().toISOString().split("T")[0]}`,
       sheetName: "Suppliers Master",
-      title: "YAA CREATIONS CRM - SUPPLIERS & VENDORS DIRECTORY",
+      title: "YAA CREATIONS ERP - SUPPLIERS & VENDORS DIRECTORY",
       subtitle: `Total Suppliers: ${displaySuppliers.length} | Generated: ${new Date().toLocaleDateString('en-GB')}`,
       columns: [
         { header: "#", key: "sNo", align: "center", width: 8 },
@@ -897,6 +992,9 @@ export const SupplierView: React.FC = () => {
           width: 14,
         },
         { header: "Supplier Name", key: "name", align: "left", width: 26 },
+        ...(multiFirmEnabled
+          ? [{ header: "Firm", key: "firmName", align: "left" as const, width: 20 }]
+          : []),
         {
           header: "Contact Person",
           key: "contactPerson",
@@ -958,6 +1056,7 @@ export const SupplierView: React.FC = () => {
     const printRows = displaySuppliers.map((sup) => ({
       supplierCode: sup.supplierCode,
       name: sup.name,
+      firmName: sup.firmName || "Shared",
       contactPerson: sup.contactPerson || "—",
       phone: sup.phone || (sup as any).mobile || "—",
       city: sup.city || "—",
@@ -972,6 +1071,9 @@ export const SupplierView: React.FC = () => {
       columns: [
         { header: "Code", key: "supplierCode", width: "12%" },
         { header: "Supplier Name", key: "name", width: "25%" },
+        ...(multiFirmEnabled
+          ? [{ header: "Firm", key: "firmName", width: "14%" }]
+          : []),
         { header: "Contact Person", key: "contactPerson", width: "16%" },
         { header: "Phone", key: "phone", width: "14%" },
         { header: "Status", key: "status", align: "center", width: "11%" },
@@ -1010,7 +1112,7 @@ export const SupplierView: React.FC = () => {
       <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-[220px] flex-1">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-[#33077C]/10 text-[#33077C] flex items-center justify-center font-bold shrink-0">
+            <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary-text flex items-center justify-center font-bold shrink-0">
               <UsersRound className="w-4.5 h-4.5" />
             </div>
             <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
@@ -1029,7 +1131,7 @@ export const SupplierView: React.FC = () => {
             size="md"
             className="flex-1 sm:flex-initial justify-center"
             onClick={handlePrintTableReport}
-            icon={<Printer className="w-4 h-4 text-[#33077C]" />}
+            icon={<Printer className="w-4 h-4 text-primary-text" />}
           >
             Print Report
           </Button>
@@ -1063,7 +1165,7 @@ export const SupplierView: React.FC = () => {
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
               Total Suppliers
             </span>
-            <div className="w-8 h-8 rounded-lg bg-purple-50 text-[#33077C] flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-purple-50 text-primary-text flex items-center justify-center">
               <UsersRound className="w-4 h-4" />
             </div>
           </div>
@@ -1167,10 +1269,14 @@ export const SupplierView: React.FC = () => {
           const isSame =
             appliedSearch === trimmed &&
             appliedStatus === pendingStatus &&
+            appliedFirmId === pendingFirmId &&
+            appliedIncludeShared === pendingIncludeShared &&
             currentPage === 1;
 
           setAppliedSearch(trimmed);
           setAppliedStatus(pendingStatus);
+          setAppliedFirmId(pendingFirmId);
+          setAppliedIncludeShared(pendingIncludeShared);
           setCurrentPage(1);
 
           if (isSame) {
@@ -1184,10 +1290,16 @@ export const SupplierView: React.FC = () => {
           setAppliedSearch("");
           setPendingStatus("All");
           setAppliedStatus("All");
+          setPendingFirmId("All");
+          setAppliedFirmId("All");
+          setPendingIncludeShared(false);
+          setAppliedIncludeShared(false);
           setCurrentPage(1);
           loadSuppliers(true, {
             search: "",
             status: "All",
+            firmId: "All",
+            includeShared: false,
             page: 1,
           });
         }}
@@ -1206,19 +1318,45 @@ export const SupplierView: React.FC = () => {
                 { label: "Blocked", value: "Blocked", dotColor: "#ef4444" },
               ]}
             />
+            <FirmFilterDropdown
+              value={pendingFirmId}
+              onChange={(val) => {
+                setPendingFirmId(val);
+              }}
+            />
+            {multiFirmEnabled && (
+              <label
+                className={`inline-flex items-center gap-2 h-9 px-3 rounded-xl border text-xs font-semibold cursor-pointer select-none transition-colors ${
+                  pendingFirmId === "All"
+                    ? "bg-slate-50 border-slate-200 text-slate-400"
+                    : pendingIncludeShared
+                      ? "bg-purple-50 border-[#33077C]/40 text-[#33077C]"
+                      : "bg-white border-slate-200 text-slate-600 hover:border-slate-300"
+                }`}
+                title="When a Firm filter is active, also include suppliers shared across all firms (no firm assigned)"
+              >
+                <input
+                  type="checkbox"
+                  checked={pendingIncludeShared}
+                  onChange={(e) => setPendingIncludeShared(e.target.checked)}
+                  className="w-3.5 h-3.5 rounded accent-[#33077C] cursor-pointer"
+                />
+                <span>Include Shared</span>
+              </label>
+            )}
           </div>
         }
         rightSlot={
           <div className="flex items-center gap-3 pr-1">
             {isFetching && (
               <div className="flex items-center gap-1.5 text-xs text-slate-500">
-                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#33077C]" />
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-primary-text" />
                 <span>Updating...</span>
               </div>
             )}
             <span className="text-xs font-semibold text-slate-500">
               Total Suppliers :{" "}
-              <span className="text-[#33077C] font-bold">
+              <span className="text-primary-text font-bold">
                 {totalRecords || displaySuppliers.length}
               </span>
             </span>
@@ -1233,6 +1371,9 @@ export const SupplierView: React.FC = () => {
             <CommonTableHead
               columns={[
                 { label: "SUPPLIER & CODE", align: "left", minWidth: "180px" },
+                ...(multiFirmEnabled
+                  ? [{ label: "FIRM", align: "left" as const, minWidth: "140px" }]
+                  : []),
                 { label: "CONTACT PERSON", align: "left", minWidth: "160px" },
                 { label: "CONTACT INFO", align: "left", minWidth: "160px" },
                 { label: "LOCATION", align: "left", minWidth: "150px" },
@@ -1246,10 +1387,10 @@ export const SupplierView: React.FC = () => {
               {isLoading ? (
                 <tr>
                   <td
-                    colSpan={8}
+                    colSpan={multiFirmEnabled ? 9 : 8}
                     className="py-16 text-center text-slate-400 border border-slate-200 font-medium"
                   >
-                    <Loader2 className="w-8 h-8 mx-auto mb-2 text-[#33077C] animate-spin stroke-[2]" />
+                    <Loader2 className="w-8 h-8 mx-auto mb-2 text-primary-text animate-spin stroke-[2]" />
                     <p className="font-semibold text-slate-700 text-sm">
                       Loading suppliers...
                     </p>
@@ -1261,7 +1402,7 @@ export const SupplierView: React.FC = () => {
               ) : displaySuppliers.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={8}
+                    colSpan={multiFirmEnabled ? 9 : 8}
                     className="py-16 text-center text-slate-400 border border-slate-200 font-medium"
                   >
                     <UsersRound className="w-10 h-10 mx-auto mb-2 text-slate-300 stroke-[1.5]" />
@@ -1285,28 +1426,43 @@ export const SupplierView: React.FC = () => {
                       {/* 1. Supplier & Code */}
                       <td className="py-4 px-5 border border-slate-200 whitespace-nowrap">
                         <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-full bg-[#33077C] text-white flex items-center justify-center font-bold text-xs tracking-wider shadow-xs shrink-0 select-none">
+                          <div className="w-10 h-10 rounded-full bg-primary text-white flex items-center justify-center font-bold text-xs tracking-wider shadow-xs shrink-0 select-none">
                             {initials}
                           </div>
                           <div className="flex flex-col">
                             <span
-                              className="font-bold text-slate-900 text-xs sm:text-[14px] cursor-pointer hover:text-[#33077C] hover:underline"
+                              className="font-bold text-slate-900 text-xs sm:text-[14px] cursor-pointer hover:text-primary-text hover:underline"
                               onClick={() => handleOpenDetailModal(sup)}
                             >
                               {sup.name}
                             </span>
-                            <span className="text-[11px] font-bold text-[#33077C] tracking-wide mt-0.5">
+                            <span className="text-[11px] font-bold text-primary-text tracking-wide mt-0.5">
                               {sup.supplierCode}
                             </span>
                           </div>
                         </div>
                       </td>
 
+                      {/* 1b. Firm */}
+                      {multiFirmEnabled && (
+                        <td className="py-4 px-4 border border-slate-200 whitespace-nowrap">
+                          {sup.firmName ? (
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-purple-50 text-[#33077C] border border-purple-200 text-[11px] font-semibold">
+                              {sup.firmName}
+                            </span>
+                          ) : (
+                            <span className="text-xs text-slate-400 font-medium">
+                              Shared
+                            </span>
+                          )}
+                        </td>
+                      )}
+
                       {/* 2. Contact Person */}
                       <td className="py-4 px-5 border border-slate-200 whitespace-nowrap">
                         <div className="flex items-center gap-2.5">
                           <div className="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
-                            <User className="w-4 h-4 text-[#33077C]" />
+                            <User className="w-4 h-4 text-primary-text" />
                           </div>
                           <div>
                             <span className="font-bold text-slate-900 text-xs sm:text-[13px] block">
@@ -1329,10 +1485,10 @@ export const SupplierView: React.FC = () => {
                                   toast.success(`Copied phone: ${sup.phone}`);
                                 }
                               }}
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 hover:bg-purple-50 text-slate-800 hover:text-[#33077C] text-[11px] font-semibold font-mono tracking-tight transition-colors cursor-pointer text-left"
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 hover:bg-purple-50 text-slate-800 hover:text-primary-text text-[11px] font-semibold font-mono tracking-tight transition-colors cursor-pointer text-left"
                               title={`Click to copy phone: ${sup.phone}`}
                             >
-                              <Phone className="w-3 h-3 text-[#33077C] shrink-0" />
+                              <Phone className="w-3 h-3 text-primary-text shrink-0" />
                               <span>{sup.phone}</span>
                             </button>
                           ) : null}
@@ -1346,10 +1502,10 @@ export const SupplierView: React.FC = () => {
                                   toast.success(`Copied email: ${sup.email}`);
                                 }
                               }}
-                              className="flex items-center gap-1.5 text-slate-500 hover:text-[#33077C] transition-colors truncate max-w-[170px] cursor-pointer group text-left"
+                              className="flex items-center gap-1.5 text-slate-500 hover:text-primary-text transition-colors truncate max-w-[170px] cursor-pointer group text-left"
                               title={`Click to copy email: ${sup.email}`}
                             >
-                              <Mail className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#33077C] shrink-0" />
+                              <Mail className="w-3.5 h-3.5 text-slate-400 group-hover:text-primary-text shrink-0" />
                               <span className="truncate">{sup.email}</span>
                             </button>
                           ) : null}
@@ -1362,7 +1518,7 @@ export const SupplierView: React.FC = () => {
                       {/* 4. Location */}
                       <td className="py-4 px-5 border border-slate-200 whitespace-nowrap">
                         <div className="flex items-center gap-1.5 text-xs text-slate-700 font-medium">
-                          <MapPin className="w-3.5 h-3.5 text-[#33077C] shrink-0" />
+                          <MapPin className="w-3.5 h-3.5 text-primary-text shrink-0" />
                           <span>
                             {sup.city || sup.address || "N/A"}
                             {sup.state ? `, ${sup.state}` : ""}
@@ -1504,8 +1660,25 @@ export const SupplierView: React.FC = () => {
           }}
           className="space-y-4 p-2 sm:p-4 max-h-[75vh] overflow-y-auto animate-in fade-in duration-150 text-xs"
         >
-          {/* Row 1: Supplier Name | Contact Person */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+          {/* Row 0: Firm Selector (visible only when Multi Firm is enabled) */}
+          {multiFirmEnabled && (
+            <div className="pt-1">
+              <FirmSelectField
+                label="Firm"
+                value={formFirmId}
+                firmName={formFirmName}
+                autoSelectDefault={!editingSupplier}
+                onChange={(firmId, firm, meta) => {
+                  setFormFirmId(firmId);
+                  setFormFirmName(firm?.name || "");
+                  setFirmSelectionSource(meta?.source || (firmId ? "user" : "clear"));
+                }}
+              />
+            </div>
+          )}
+
+          {/* Rows 1-2: Supplier Name | Contact Person | Phone / WhatsApp | Email | GST Number */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
             <div>
               <FormLabel required>Supplier / Company Name</FormLabel>
               <input
@@ -1526,10 +1699,6 @@ export const SupplierView: React.FC = () => {
               />
               <FormError message={errors.contactPerson?.message} />
             </div>
-          </div>
-
-          {/* Row 2: Phone Number | WhatsApp Number | Email Address */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
             <Controller
               name="phone"
               control={control}
@@ -1570,12 +1739,26 @@ export const SupplierView: React.FC = () => {
               />
               <FormError message={errors.email?.message} />
             </div>
+            <Controller
+              name="gstNumber"
+              control={control}
+              render={({ field }) => (
+                <GstinField
+                  label="GST Number"
+                  name="gstNumber"
+                  value={field.value || ""}
+                  error={errors.gstNumber?.message as string | undefined}
+                  onChange={field.onChange}
+                  gst={gst}
+                />
+              )}
+            />
           </div>
 
           {/* Section: Address & Location */}
           <div className="flex items-center gap-2 pt-2 pb-2 border-b border-purple-100">
-            <span className="px-2.5 py-1 rounded-lg bg-purple-50 text-[#33077C] font-bold text-xs flex items-center gap-1.5 border border-purple-200">
-              <MapPin className="w-3.5 h-3.5 text-[#4309A2]" />
+            <span className="px-2.5 py-1 rounded-lg bg-purple-50 text-primary-text font-bold text-xs flex items-center gap-1.5 border border-purple-200">
+              <MapPin className="w-3.5 h-3.5 text-primary-text" />
               Address & Location
             </span>
           </div>
@@ -1591,15 +1774,15 @@ export const SupplierView: React.FC = () => {
                   ? FORM_TEXTAREA_CLS.replace(
                       "border-slate-200 hover:border-slate-300",
                       "border-rose-400 hover:border-rose-400",
-                    ).replace("focus:border-[#4309A2]", "focus:border-rose-500")
+                    ).replace("focus:border-primary", "focus:border-rose-500")
                   : FORM_TEXTAREA_CLS
               }
             />
             <FormError message={errors.address?.message} />
           </div>
 
-          {/* Row 3: Country | State | District | City (master data) */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 pt-1">
+          {/* Rows 3-4: Country | State | District (master data) / City | Pincode | PAN Number */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
             <LocationFields
               country={watch("country") || ""}
               state={watch("state") || ""}
@@ -1640,10 +1823,6 @@ export const SupplierView: React.FC = () => {
                   });
               }}
             />
-          </div>
-
-          {/* Row 4: Pincode | GST/VAT Number | PAN Number */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
             <div>
               <FormLabel required>Pincode</FormLabel>
               <input
@@ -1662,27 +1841,7 @@ export const SupplierView: React.FC = () => {
               <FormError message={errors.pincode?.message} />
             </div>
             <div>
-              <FormLabel required>GST Number</FormLabel>
-              <input
-                type="text"
-                maxLength={15}
-                {...register("gstNumber", {
-                  onChange: (e) => {
-                    setValue("gstNumber", e.target.value.toUpperCase(), {
-                      shouldValidate: true,
-                    });
-                  },
-                })}
-                onInput={(e) => {
-                  e.currentTarget.value = e.currentTarget.value.toUpperCase();
-                }}
-                placeholder="e.g. 07AAACA1234A1ZV"
-                className={`${getFormInputCls(!!errors.gstNumber)} font-mono uppercase`}
-              />
-              <FormError message={errors.gstNumber?.message} />
-            </div>
-            <div>
-              <FormLabel required>PAN Number</FormLabel>
+              <FormLabel>PAN Number</FormLabel>
               <input
                 type="text"
                 maxLength={10}
@@ -1822,7 +1981,7 @@ export const SupplierView: React.FC = () => {
             <button
               type="submit"
               disabled={isSubmittingForm}
-              className="h-10 px-5 rounded-xl bg-[#33077C] hover:bg-[#4309A2] text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
+              className="h-10 px-5 rounded-xl bg-primary hover:bg-primary text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
             >
               {isSubmittingForm ? (
                 <>
@@ -1859,7 +2018,7 @@ export const SupplierView: React.FC = () => {
             {/* Top Profile / Header Card */}
             <div className="bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-5 flex items-center justify-between gap-4 shadow-2xs">
               <div className="flex items-center gap-4 min-w-0">
-                <div className="w-13 h-13 sm:w-14 sm:h-14 rounded-full bg-[#33077C] text-white flex items-center justify-center font-bold text-base sm:text-lg shrink-0 select-none">
+                <div className="w-13 h-13 sm:w-14 sm:h-14 rounded-full bg-primary text-white flex items-center justify-center font-bold text-base sm:text-lg shrink-0 select-none">
                   {getSupplierInitials(selectedSupplier.name)}
                 </div>
                 <div className="min-w-0">
@@ -1885,7 +2044,7 @@ export const SupplierView: React.FC = () => {
               {/* Status Pill & Spinner */}
               <div className="flex items-center gap-2.5 shrink-0">
                 {isDetailLoading && (
-                  <Loader2 className="w-4 h-4 animate-spin text-[#33077C]" />
+                  <Loader2 className="w-4 h-4 animate-spin text-primary-text" />
                 )}
                 {selectedSupplier.status === "Active" && (
                   <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-700 font-bold text-xs border border-emerald-200/90 shadow-2xs">
@@ -1924,7 +2083,7 @@ export const SupplierView: React.FC = () => {
                     onClick={() => setActiveTab(tab.id as any)}
                     className={`px-4 py-2.5 rounded-xl text-xs sm:text-[13px] font-bold transition-all cursor-pointer flex items-center gap-2 ${
                       isActive
-                        ? "bg-[#33077C] text-white shadow-sm"
+                        ? "bg-primary text-white shadow-sm"
                         : "bg-white text-slate-700 border border-slate-200 hover:border-slate-300 hover:bg-slate-50/70 shadow-2xs"
                     }`}
                   >
@@ -1990,7 +2149,7 @@ export const SupplierView: React.FC = () => {
                   {/* Left Column: Bank & Tax Details */}
                   <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs space-y-3.5">
                     <div className="flex items-center gap-2 pb-3 border-b border-slate-100 text-slate-900 font-bold text-sm">
-                      <div className="w-6 h-6 rounded-lg bg-indigo-50 text-[#33077C] flex items-center justify-center font-bold">
+                      <div className="w-6 h-6 rounded-lg bg-indigo-50 text-primary-text flex items-center justify-center font-bold">
                         <Building2 className="w-3.5 h-3.5" />
                       </div>
                       <span>Bank & Tax Details</span>
@@ -2051,7 +2210,7 @@ export const SupplierView: React.FC = () => {
                   {/* Right Column: Contact & Address Details */}
                   <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs space-y-3.5">
                     <div className="flex items-center gap-2 pb-3 border-b border-slate-100 text-slate-900 font-bold text-sm">
-                      <div className="w-6 h-6 rounded-lg bg-indigo-50 text-[#33077C] flex items-center justify-center font-bold">
+                      <div className="w-6 h-6 rounded-lg bg-indigo-50 text-primary-text flex items-center justify-center font-bold">
                         <Users className="w-3.5 h-3.5" />
                       </div>
                       <span>Company Contact & Address</span>
@@ -2109,6 +2268,16 @@ export const SupplierView: React.FC = () => {
                           {selectedSupplier.paymentTerms || "-"}
                         </span>
                       </div>
+                      {multiFirmEnabled && (
+                        <div className="flex items-center justify-between gap-4 pt-2.5 border-t border-slate-100">
+                          <span className="text-slate-400 font-medium shrink-0">
+                            Firm
+                          </span>
+                          <span className="font-bold text-slate-800 text-right">
+                            {selectedSupplier.firmName || "Shared"}
+                          </span>
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -2121,23 +2290,23 @@ export const SupplierView: React.FC = () => {
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse border border-slate-200 min-w-[720px]">
                     <thead>
-                      <tr className="bg-[#33077C] text-[11px] sm:text-[12px] font-bold text-white uppercase tracking-wider">
-                        <th className="py-3.5 px-4 border border-[#33077C]/30 bg-[#33077C] text-white">
+                      <tr className="bg-primary text-[11px] sm:text-[12px] font-bold text-white uppercase tracking-wider">
+                        <th className="py-3.5 px-4 border border-primary/30 bg-primary text-white">
                           PURCHASE NO
                         </th>
-                        <th className="py-3.5 px-4 border border-[#33077C]/30 bg-[#33077C] text-white">
+                        <th className="py-3.5 px-4 border border-primary/30 bg-primary text-white">
                           DATE
                         </th>
-                        <th className="py-3.5 px-4 border border-[#33077C]/30 bg-[#33077C] text-white text-right">
+                        <th className="py-3.5 px-4 border border-primary/30 bg-primary text-white text-right">
                           GRAND TOTAL
                         </th>
-                        <th className="py-3.5 px-4 border border-[#33077C]/30 bg-[#33077C] text-white text-right">
+                        <th className="py-3.5 px-4 border border-primary/30 bg-primary text-white text-right">
                           PAID AMOUNT
                         </th>
-                        <th className="py-3.5 px-4 border border-[#33077C]/30 bg-[#33077C] text-white text-right">
+                        <th className="py-3.5 px-4 border border-primary/30 bg-primary text-white text-right">
                           BALANCE
                         </th>
-                        <th className="py-3.5 px-4 border border-[#33077C]/30 bg-[#33077C] text-white text-center">
+                        <th className="py-3.5 px-4 border border-primary/30 bg-primary text-white text-center">
                           STATUS
                         </th>
                       </tr>
@@ -2161,7 +2330,7 @@ export const SupplierView: React.FC = () => {
                               key={p.id}
                               className="hover:bg-slate-50/70 transition-colors border-b border-slate-200"
                             >
-                              <td className="py-3.5 px-4 font-bold text-[#33077C] border border-slate-200 whitespace-nowrap">
+                              <td className="py-3.5 px-4 font-bold text-primary-text border border-slate-200 whitespace-nowrap">
                                 {p.purchaseNo}
                               </td>
                               <td className="py-3.5 px-4 text-slate-600 font-medium border border-slate-200 whitespace-nowrap">
@@ -2181,7 +2350,7 @@ export const SupplierView: React.FC = () => {
                                   className={`inline-flex items-center justify-center px-3 py-1 rounded-full text-xs font-bold border shadow-2xs ${
                                     p.purchaseStatus === "Completed" ||
                                     p.purchaseStatus === "Received"
-                                      ? "bg-purple-50/80 text-[#33077C] border-purple-200"
+                                      ? "bg-purple-50/80 text-primary-text border-purple-200"
                                       : "bg-indigo-50 text-indigo-700 border-indigo-200"
                                   }`}
                                 >
@@ -2204,20 +2373,20 @@ export const SupplierView: React.FC = () => {
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse border border-slate-200 min-w-[650px]">
                     <thead>
-                      <tr className="bg-[#33077C] text-[11px] sm:text-[12px] font-bold text-white uppercase tracking-wider">
-                        <th className="py-3.5 px-4 border border-[#33077C]/30 bg-[#33077C] text-white">
+                      <tr className="bg-primary text-[11px] sm:text-[12px] font-bold text-white uppercase tracking-wider">
+                        <th className="py-3.5 px-4 border border-primary/30 bg-primary text-white">
                           RETURN NO
                         </th>
-                        <th className="py-3.5 px-4 border border-[#33077C]/30 bg-[#33077C] text-white">
+                        <th className="py-3.5 px-4 border border-primary/30 bg-primary text-white">
                           PURCHASE NO
                         </th>
-                        <th className="py-3.5 px-4 border border-[#33077C]/30 bg-[#33077C] text-white">
+                        <th className="py-3.5 px-4 border border-primary/30 bg-primary text-white">
                           DATE
                         </th>
-                        <th className="py-3.5 px-4 border border-[#33077C]/30 bg-[#33077C] text-white text-right">
+                        <th className="py-3.5 px-4 border border-primary/30 bg-primary text-white text-right">
                           RETURN AMOUNT
                         </th>
-                        <th className="py-3.5 px-4 border border-[#33077C]/30 bg-[#33077C] text-white text-center">
+                        <th className="py-3.5 px-4 border border-primary/30 bg-primary text-white text-center">
                           STATUS
                         </th>
                       </tr>
@@ -2238,7 +2407,7 @@ export const SupplierView: React.FC = () => {
                             key={r.id}
                             className="hover:bg-slate-50/70 transition-colors border-b border-slate-200"
                           >
-                            <td className="py-3.5 px-4 font-bold text-[#33077C] border border-slate-200 whitespace-nowrap">
+                            <td className="py-3.5 px-4 font-bold text-primary-text border border-slate-200 whitespace-nowrap">
                               {r.returnNo}
                             </td>
                             <td className="py-3.5 px-4 text-slate-700 font-medium border border-slate-200 whitespace-nowrap">
@@ -2251,7 +2420,7 @@ export const SupplierView: React.FC = () => {
                               ₹{r.returnAmount.toLocaleString("en-IN")}
                             </td>
                             <td className="py-3.5 px-4 text-center border border-slate-200 whitespace-nowrap">
-                              <span className="inline-flex items-center justify-center px-3 py-1 rounded-full text-xs font-bold bg-purple-50/80 text-[#33077C] border border-purple-200 shadow-2xs">
+                              <span className="inline-flex items-center justify-center px-3 py-1 rounded-full text-xs font-bold bg-purple-50/80 text-primary-text border border-purple-200 shadow-2xs">
                                 {r.returnStatus}
                               </span>
                             </td>
@@ -2270,11 +2439,11 @@ export const SupplierView: React.FC = () => {
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse border border-slate-200 min-w-[650px]">
                     <thead>
-                      <tr className="bg-[#33077C] text-[11px] sm:text-[12px] font-bold text-white uppercase tracking-wider">
-                        <th className="py-3.5 px-5 border border-[#33077C]/30 bg-[#33077C] text-white">
+                      <tr className="bg-primary text-[11px] sm:text-[12px] font-bold text-white uppercase tracking-wider">
+                        <th className="py-3.5 px-5 border border-primary/30 bg-primary text-white">
                           METRIC / FIELD
                         </th>
-                        <th className="py-3.5 px-5 border border-[#33077C]/30 bg-[#33077C] text-white text-right">
+                        <th className="py-3.5 px-5 border border-primary/30 bg-primary text-white text-right">
                           VALUE / DETAILS
                         </th>
                       </tr>
@@ -2308,7 +2477,7 @@ export const SupplierView: React.FC = () => {
                         <td className="py-3.5 px-5 font-bold text-slate-800 border border-slate-200">
                           Standard Payment Terms
                         </td>
-                        <td className="py-3.5 px-5 text-right font-bold text-[#33077C] border border-slate-200">
+                        <td className="py-3.5 px-5 text-right font-bold text-primary-text border border-slate-200">
                           {selectedSupplier.paymentTerms || "Net 30 Days"}
                         </td>
                       </tr>
@@ -2327,15 +2496,15 @@ export const SupplierView: React.FC = () => {
                   setIsDetailModalOpen(false);
                   handleOpenEditModal(supToEdit);
                 }}
-                className="h-10 px-4 rounded-lg border border-purple-200 hover:border-purple-300 text-xs sm:text-[13px] font-bold text-[#33077C] hover:bg-purple-50 transition-all cursor-pointer flex items-center gap-2"
+                className="h-10 px-4 rounded-lg border border-purple-200 hover:border-purple-300 text-xs sm:text-[13px] font-bold text-primary-text hover:bg-purple-50 transition-all cursor-pointer flex items-center gap-2"
               >
-                <Pencil className="w-4 h-4 text-[#33077C]" />
+                <Pencil className="w-4 h-4 text-primary-text" />
                 <span>Edit Supplier</span>
               </button>
               <button
                 type="button"
                 onClick={() => setIsDetailModalOpen(false)}
-                className="h-10 px-5 rounded-lg bg-[#33077C] hover:bg-[#26055d] text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center shadow-2xs"
+                className="h-10 px-5 rounded-lg bg-primary hover:bg-ink text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center shadow-2xs"
               >
                 Close
               </button>

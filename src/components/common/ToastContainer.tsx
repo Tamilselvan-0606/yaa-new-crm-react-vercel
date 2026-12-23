@@ -14,7 +14,7 @@ export const ToastContainer: React.FC = () => {
           success: <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />,
           error: <AlertCircle className="w-5 h-5 text-rose-500 shrink-0" />,
           warning: <AlertTriangle className="w-5 h-5 text-amber-500 shrink-0" />,
-          info: <Info className="w-5 h-5 text-[#4309A2] shrink-0" />,
+          info: <Info className="w-5 h-5 text-primary-text shrink-0" />,
         }[toast.type];
 
         const border = {
@@ -32,7 +32,7 @@ export const ToastContainer: React.FC = () => {
           >
             {icon}
             <div className="flex-1 pr-1">
-              <h5 className="text-xs font-bold text-[#33077C]">{toast.title}</h5>
+              <h5 className="text-xs font-bold text-primary-text">{toast.title}</h5>
               {toast.message && <p className="text-xs text-slate-600 mt-0.5 leading-snug">{toast.message}</p>}
             </div>
             <button

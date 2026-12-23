@@ -59,7 +59,7 @@ export const StatCard: React.FC<StatCardProps> = ({ label, value, percent, note,
     {percent !== undefined ? (
       <div className="mt-3 flex items-center gap-3">
         <div className={`flex-1 h-1.5 rounded-full ${trackCls || 'bg-slate-100'}`}>
-          <div className={`h-1.5 rounded-full ${barCls || 'bg-[#4309A2]'}`} style={{ width: `${percent}%` }} />
+          <div className={`h-1.5 rounded-full ${barCls || 'bg-primary'}`} style={{ width: `${percent}%` }} />
         </div>
         <span className="text-[11px] text-slate-400 font-medium">{percent}%</span>
       </div>
@@ -141,7 +141,7 @@ export const DashboardBanner: React.FC<BannerProps> = ({ title, subtitle, scopeL
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
   const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0);
   return (
-    <div className="selection:!bg-white selection:!text-[#33077C] rounded-2xl p-6 sm:p-8 text-white shadow-md bg-gradient-to-r from-[#33077C] via-[#4309A2] to-[#6B3FD4] flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+    <div className="selection:!bg-white selection:!text-primary-text rounded-2xl p-6 sm:p-8 text-white shadow-md bg-gradient-to-r from-primary via-primary to-primary flex flex-col lg:flex-row lg:items-center justify-between gap-5">
       <div>
         <div className="flex items-center gap-3 flex-wrap">
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">{title}</h1>
@@ -270,7 +270,7 @@ export function SimpleTable<T extends { id?: string }>({
       <div className="flex items-center justify-between mb-4">
         <h3 className="text-[13px] font-bold text-slate-900">{title}</h3>
         {onViewAll && (
-          <button onClick={onViewAll} className="text-xs font-semibold text-[#4309A2] hover:underline cursor-pointer">
+          <button onClick={onViewAll} className="text-xs font-semibold text-primary-text hover:underline cursor-pointer">
             View All →
           </button>
         )}

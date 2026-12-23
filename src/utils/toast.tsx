@@ -72,7 +72,7 @@ const show = (type: ToastType, message: ToastMessage, opts: ToastOptions = {}): 
     type,
     message,
     description: opts.description,
-    duration: type === 'loading' ? (opts.duration ?? null) : (opts.duration ?? DEFAULT_DURATION),
+    duration: type === 'loading' ? (opts.duration ?? null) : (opts.duration ?? TYPE_DURATION[type]),
     open: true,
   };
   const idx = items.findIndex((t) => t.id === id);
@@ -129,12 +129,29 @@ export const toast = {
   dismiss,
 };
 
-// Same colours, sizes and shadow MUI's filled <Alert> used, so toasts look unchanged.
-const SEVERITY_BG: Record<Exclude<ToastType, 'loading'>, string> = {
-  success: 'bg-[#2e7d32]',
-  error: 'bg-[#d32f2f]',
-  info: 'bg-[#0288d1]',
-  warning: 'bg-[#ed6c02]',
+// YaaERP toast: a light card (so it stands out against the dark teal header / app background) with a
+// coloured accent edge and a tinted icon tile that show the status.
+const SEVERITY_TILE: Record<Exclude<ToastType, 'loading'>, string> = {
+  success: 'bg-emerald-100 text-emerald-600',
+  error: 'bg-rose-100 text-rose-600',
+  info: 'bg-sky-100 text-sky-600',
+  warning: 'bg-amber-100 text-amber-600',
+};
+
+const SEVERITY_ACCENT: Record<ToastType, string> = {
+  success: 'border-l-emerald-500',
+  error: 'border-l-rose-500',
+  info: 'border-l-sky-500',
+  warning: 'border-l-amber-500',
+  loading: 'border-l-slate-400',
+};
+
+// Small confirmations leave sooner than errors (WEB_DESIGN_SYSTEM.md §11).
+const TYPE_DURATION: Record<Exclude<ToastType, 'loading'>, number> = {
+  success: 2500,
+  info: 3000,
+  warning: DEFAULT_DURATION,
+  error: DEFAULT_DURATION,
 };
 
 const ICON_PATHS: Record<Exclude<ToastType, 'loading'>, string> = {
@@ -150,11 +167,15 @@ const CLOSE_PATH = 'M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.4
 
 const ToastIcon: React.FC<{ type: ToastType }> = ({ type }) =>
   type === 'loading' ? (
-    <span className="block w-[18px] h-[18px] rounded-full border-2 border-current border-t-transparent animate-spin" />
+    <span className="grid place-items-center w-9 h-9 rounded-sm bg-slate-100 text-slate-600" aria-hidden="true">
+      <span className="block w-[18px] h-[18px] rounded-full border-2 border-current border-r-transparent animate-spin" />
+    </span>
   ) : (
-    <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">
-      <path d={ICON_PATHS[type]} />
-    </svg>
+    <span className={`grid place-items-center w-9 h-9 rounded-sm ${SEVERITY_TILE[type]}`} aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
+        <path d={ICON_PATHS[type]} />
+      </svg>
+    </span>
   );
 
 const EXIT_MS = 200;
@@ -170,35 +191,33 @@ const ToastCard: React.FC<{ item: ToastItem }> = ({ item }) => {
     return () => clearTimeout(timer);
   }, [item.open, item.id]);
 
-  const severity = item.type === 'loading' ? 'info' : item.type;
-
   return (
     <div
-      role="alert"
-      className={`pointer-events-auto flex items-center w-full min-w-[280px] max-w-[420px] rounded px-4 py-1.5 text-sm leading-[1.43] text-white shadow-[0_3px_3px_-2px_rgba(0,0,0,0.2),0_3px_4px_0_rgba(0,0,0,0.14),0_1px_8px_0_rgba(0,0,0,0.12)] transition-all duration-200 ${SEVERITY_BG[severity]} ${
-        item.open ? 'opacity-100 scale-100 animate-in fade-in zoom-in-75' : 'opacity-0 scale-75'
+      role={item.type === 'error' ? 'alert' : 'status'}
+      className={`pointer-events-auto flex items-center gap-3 w-full min-w-[280px] max-w-[400px] rounded-lg border border-slate-200 border-l-4 ${SEVERITY_ACCENT[item.type]} bg-white p-3 text-[13.5px] leading-5 text-slate-900 shadow-xl shadow-black/25 transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.33,1,0.68,1)] ${
+        item.open ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-2'
       }`}
     >
-      <div className="flex py-[7px] mr-3 shrink-0 opacity-90">
+      <div className="shrink-0">
         <ToastIcon type={item.type} />
       </div>
-      <div className="py-2 min-w-0 flex-1 overflow-auto">
+      <div className="min-w-0 flex-1">
         {item.description ? (
           <>
-            <div className="font-medium -mt-0.5 mb-0.5">{item.message}</div>
-            {item.description}
+            <div className="font-bold">{item.message}</div>
+            <div className="text-[12.5px] leading-[18px] text-slate-600">{item.description}</div>
           </>
         ) : (
-          item.message
+          <div className="font-semibold">{item.message}</div>
         )}
       </div>
       {item.type !== 'loading' && (
-        <div className="pt-1 pl-4 ml-auto -mr-2 shrink-0">
+        <div className="shrink-0 self-start">
           <button
             type="button"
             aria-label="Close"
             onClick={() => dismiss(item.id)}
-            className="p-[5px] rounded-full text-inherit opacity-90 hover:opacity-100 hover:bg-white/10 transition-colors cursor-pointer"
+            className="grid place-items-center w-7 h-7 rounded-sm text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
           >
             <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
               <path d={CLOSE_PATH} />

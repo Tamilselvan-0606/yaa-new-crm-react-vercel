@@ -1434,7 +1434,7 @@ export const SalesRepresentativeView: React.FC = () => {
     exportTableToExcel({
       filename: `Sales_Reps_Report_${new Date().toISOString().split("T")[0]}`,
       sheetName: "Sales Representatives",
-      title: "YAA CREATIONS CRM - SALES REPRESENTATIVES DIRECTORY",
+      title: "YAA CREATIONS ERP - SALES REPRESENTATIVES DIRECTORY",
       subtitle: `Total Reps: ${reportReps.length} | Generated: ${new Date().toLocaleDateString('en-GB')}`,
       columns: [
         { header: "#", key: "sNo", align: "center", width: 8 },
@@ -1563,16 +1563,13 @@ export const SalesRepresentativeView: React.FC = () => {
       <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-[220px] flex-1">
           <div className="flex items-center gap-2.5 flex-wrap">
-            <div className="w-8 h-8 rounded-lg bg-[#33077C]/10 text-[#33077C] flex items-center justify-center font-bold shrink-0">
+            <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary-text flex items-center justify-center font-bold shrink-0">
               <UserCheck className="w-4.5 h-4.5" />
             </div>
             <div className="flex items-center gap-2 flex-wrap">
               <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
                 Sales Representatives
               </h1>
-              <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-purple-50 text-[#33077C] border border-purple-200">
-                {totalRecords} total
-              </span>
             </div>
           </div>
           <p className="text-xs sm:text-sm text-slate-500 font-medium mt-1">
@@ -1629,7 +1626,7 @@ export const SalesRepresentativeView: React.FC = () => {
               Field &amp; portfolio managers
             </div>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-purple-50 text-[#33077C] flex items-center justify-center font-bold shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-purple-50 text-primary-text flex items-center justify-center font-bold shrink-0">
             <UserCheck className="w-5 h-5" />
           </div>
         </div>
@@ -1743,7 +1740,7 @@ export const SalesRepresentativeView: React.FC = () => {
           <div className="flex items-center gap-3 pr-1">
             <span className="text-xs font-semibold text-slate-500">
               Total Reps :{" "}
-              <span className="text-[#33077C] font-bold">
+              <span className="text-primary-text font-bold">
                 {totalRecords || reps.length}
               </span>
             </span>
@@ -1771,7 +1768,7 @@ export const SalesRepresentativeView: React.FC = () => {
               {isListLoading ? (
                 <tr>
                   <td colSpan={8} className="text-center py-16">
-                    <Loader2 className="w-8 h-8 mx-auto text-[#33077C] animate-spin mb-2" />
+                    <Loader2 className="w-8 h-8 mx-auto text-primary-text animate-spin mb-2" />
                     <p className="text-slate-500 text-sm font-medium">
                       Loading representatives…
                     </p>
@@ -1786,7 +1783,7 @@ export const SalesRepresentativeView: React.FC = () => {
                     </p>
                     <button
                       onClick={() => loadReps()}
-                      className="mt-3 text-xs text-[#33077C] underline font-semibold cursor-pointer"
+                      className="mt-3 text-xs text-primary-text underline font-semibold cursor-pointer"
                     >
                       Retry
                     </button>
@@ -1821,7 +1818,7 @@ export const SalesRepresentativeView: React.FC = () => {
                       className="hover:bg-purple-50/30 transition-colors cursor-pointer group border-b border-slate-100"
                     >
                       {/* 1. Representative Name */}
-                      <td className="py-3.5 px-3 font-semibold text-slate-900 group-hover:text-[#33077C] transition-colors align-middle border border-slate-200">
+                      <td className="py-3.5 px-3 font-semibold text-slate-900 group-hover:text-primary-text transition-colors align-middle border border-slate-200">
                         <span className="font-semibold text-slate-900 text-sm">
                           {rep.name}
                         </span>
@@ -1832,7 +1829,7 @@ export const SalesRepresentativeView: React.FC = () => {
                         <div className="space-y-1 text-xs">
                           {rep.mobile && (
                             <div className="flex items-center gap-1.5 text-slate-700 font-semibold whitespace-nowrap">
-                              <Phone className="w-3 h-3 text-[#33077C] shrink-0" />
+                              <Phone className="w-3 h-3 text-primary-text shrink-0" />
                               <span>{rep.mobile}</span>
                             </div>
                           )}
@@ -1851,7 +1848,7 @@ export const SalesRepresentativeView: React.FC = () => {
                       {/* 4. Assigned Customers */}
                       <td className="py-3.5 px-3 text-center align-middle border border-slate-200">
                         <span className={`inline-flex items-center justify-center min-w-[28px] h-6 px-2.5 rounded-full text-xs sm:text-[13px] font-bold ${
-                          custCount > 0 ? "bg-purple-100 text-[#33077C] border border-purple-200" : "bg-slate-100 text-slate-700"
+                          custCount > 0 ? "bg-purple-100 text-primary-text border border-purple-200" : "bg-slate-100 text-slate-700"
                         }`}>
                           {custCount}
                         </span>
@@ -1860,7 +1857,7 @@ export const SalesRepresentativeView: React.FC = () => {
                       {/* 6. Total Invoices */}
                       <td className="py-3.5 px-3 text-center align-middle border border-slate-200">
                         <span className={`inline-flex items-center justify-center min-w-[28px] h-6 px-2.5 rounded-full text-xs sm:text-[13px] font-bold ${
-                          invCount > 0 ? "bg-purple-50 text-[#33077C] border border-purple-200" : "bg-slate-100 text-slate-700"
+                          invCount > 0 ? "bg-purple-50 text-primary-text border border-purple-200" : "bg-slate-100 text-slate-700"
                         }`}>
                           {invCount}
                         </span>
@@ -2096,7 +2093,7 @@ export const SalesRepresentativeView: React.FC = () => {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="h-10 px-5 rounded-xl bg-[#33077C] hover:bg-[#4309A2] text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center gap-2 disabled:opacity-60"
+              className="h-10 px-5 rounded-xl bg-primary hover:bg-primary text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center gap-2 disabled:opacity-60"
             >
               {isSubmitting ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -2119,7 +2116,7 @@ export const SalesRepresentativeView: React.FC = () => {
           {/* Header Banner */}
           <div
             className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 px-4 sm:px-6 py-4 text-white"
-            style={{ background: "#33077C" }}
+            style={{ background: "var(--primary)" }}
           >
             <div className="flex items-center gap-3 min-w-0 flex-1">
               <button
@@ -2154,7 +2151,7 @@ export const SalesRepresentativeView: React.FC = () => {
             {/* Top Bar */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 sm:p-5 rounded-xl bg-slate-50 border border-slate-200">
               <div className="flex items-center gap-3.5">
-                <div className="w-12 h-12 rounded-xl bg-[#33077C] text-white font-bold text-base flex items-center justify-center shrink-0">
+                <div className="w-12 h-12 rounded-xl bg-primary text-white font-bold text-base flex items-center justify-center shrink-0">
                   {selectedRep.name.charAt(0).toUpperCase()}
                 </div>
                 <div>
@@ -2189,7 +2186,7 @@ export const SalesRepresentativeView: React.FC = () => {
                       </span>
                     )}
                     {selectedRep.hasLogin && (
-                      <span className="px-2.5 py-0.5 rounded bg-purple-50 text-[#33077C] text-xs font-bold border border-purple-200">
+                      <span className="px-2.5 py-0.5 rounded bg-purple-50 text-primary-text text-xs font-bold border border-purple-200">
                         Has Login
                       </span>
                     )}
@@ -2201,7 +2198,7 @@ export const SalesRepresentativeView: React.FC = () => {
             {/* ── Portfolio loading ── */}
             {isPortfolioLoading ? (
               <div className="py-12 text-center">
-                <Loader2 className="w-8 h-8 animate-spin mx-auto text-[#33077C] mb-2" />
+                <Loader2 className="w-8 h-8 animate-spin mx-auto text-primary-text mb-2" />
                 <p className="text-slate-500 text-sm">Loading portfolio…</p>
               </div>
             ) : (
@@ -2214,14 +2211,14 @@ export const SalesRepresentativeView: React.FC = () => {
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                     <div className="p-4 sm:p-5 rounded-2xl bg-purple-50/60 border border-purple-200/80 flex items-center justify-between gap-3 shadow-2xs">
                       <div>
-                        <span className="text-xs font-bold text-[#33077C] uppercase tracking-wider block">
+                        <span className="text-xs font-bold text-primary-text uppercase tracking-wider block">
                           Assigned Customers
                         </span>
                         <p className="text-2xl font-extrabold text-slate-900 mt-1">
                           {portfolioCustomers.length || (summary?.totalAssignedCustomers ?? selectedRepMetrics?.customersCount ?? selectedRep.assignedCustomersCount ?? 0)}
                         </p>
                       </div>
-                      <div className="w-10 h-10 rounded-xl bg-white text-[#33077C] border border-purple-200/70 flex items-center justify-center shrink-0 shadow-2xs">
+                      <div className="w-10 h-10 rounded-xl bg-white text-primary-text border border-purple-200/70 flex items-center justify-center shrink-0 shadow-2xs">
                         <Users className="w-5 h-5" />
                       </div>
                     </div>
@@ -2297,10 +2294,10 @@ export const SalesRepresentativeView: React.FC = () => {
 
                     <div className="p-4 sm:p-5 rounded-2xl bg-purple-50/60 border border-purple-200/80 flex items-center justify-between gap-3 shadow-2xs">
                       <div className="flex-1 min-w-0">
-                        <span className="text-xs font-bold text-[#33077C] uppercase tracking-wider block">
+                        <span className="text-xs font-bold text-primary-text uppercase tracking-wider block">
                           Collection Rate
                         </span>
-                        <p className="text-2xl font-extrabold text-[#33077C] mt-1">
+                        <p className="text-2xl font-extrabold text-primary-text mt-1">
                           {(
                             selectedRepMetrics?.collectionRatePercent ??
                             summary?.collectionRatePercent ??
@@ -2310,7 +2307,7 @@ export const SalesRepresentativeView: React.FC = () => {
                         </p>
                         <div className="mt-2 h-1.5 w-full rounded-full bg-purple-200/70 overflow-hidden">
                           <div
-                            className="h-full rounded-full bg-[#33077C] transition-all duration-300"
+                            className="h-full rounded-full bg-primary transition-all duration-300"
                             style={{
                               width: `${Math.min(
                                 100,
@@ -2326,7 +2323,7 @@ export const SalesRepresentativeView: React.FC = () => {
                           />
                         </div>
                       </div>
-                      <div className="w-10 h-10 rounded-xl bg-white text-[#33077C] border border-purple-200/70 flex items-center justify-center shrink-0 shadow-2xs">
+                      <div className="w-10 h-10 rounded-xl bg-white text-primary-text border border-purple-200/70 flex items-center justify-center shrink-0 shadow-2xs">
                         <TrendingUp className="w-5 h-5" />
                       </div>
                     </div>
@@ -2358,7 +2355,7 @@ export const SalesRepresentativeView: React.FC = () => {
                           onClick={() => setActiveRepTab(key)}
                           className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap ${
                             isActive
-                              ? "bg-[#33077C] text-white shadow-sm"
+                              ? "bg-primary text-white shadow-sm"
                               : "bg-white text-slate-700 border border-slate-200 hover:border-slate-300 shadow-2xs"
                           }`}
                         >
@@ -2386,7 +2383,7 @@ export const SalesRepresentativeView: React.FC = () => {
                             setIsDetailModalOpen(false);
                             navigate("/sale-management/sales/customer");
                           }}
-                          className="text-xs sm:text-sm font-semibold text-[#33077C] hover:underline flex items-center gap-1 cursor-pointer"
+                          className="text-xs sm:text-sm font-semibold text-primary-text hover:underline flex items-center gap-1 cursor-pointer"
                         >
                           <span>View Customer Directory</span>
                           <ArrowRight className="w-3.5 h-3.5" />
@@ -2426,7 +2423,7 @@ export const SalesRepresentativeView: React.FC = () => {
                                     <button
                                       type="button"
                                       onClick={() => setSelectedCustomerDetail(cust)}
-                                      className="inline-block font-bold text-[#33077C] hover:text-[#4309A2] underline decoration-[#33077C]/45 underline-offset-2 hover:decoration-[#33077C] transition-colors cursor-pointer text-left"
+                                      className="inline-block font-bold text-primary-text hover:text-primary-text underline decoration-primary-text/45 underline-offset-2 hover:decoration-primary-text transition-colors cursor-pointer text-left"
                                       title="View customer invoices summary"
                                     >
                                       {cust.name}
@@ -2444,7 +2441,7 @@ export const SalesRepresentativeView: React.FC = () => {
                                     {cust.email || "—"}
                                   </td>
                                   <td className="py-3.5 px-4 border border-slate-200 text-center">
-                                    <span className="inline-flex items-center justify-center min-w-[28px] h-6 px-2.5 rounded-full text-xs sm:text-[13px] font-bold bg-purple-50 text-[#33077C] border border-purple-200">
+                                    <span className="inline-flex items-center justify-center min-w-[28px] h-6 px-2.5 rounded-full text-xs sm:text-[13px] font-bold bg-purple-50 text-primary-text border border-purple-200">
                                       {cust.totalInvoicesCount ?? 0}
                                     </span>
                                   </td>
@@ -2481,7 +2478,7 @@ export const SalesRepresentativeView: React.FC = () => {
                             setIsDetailModalOpen(false);
                             navigate("/sale-management/sales/collections");
                           }}
-                          className="text-xs sm:text-sm font-semibold text-[#33077C] hover:underline flex items-center gap-1 cursor-pointer"
+                          className="text-xs sm:text-sm font-semibold text-primary-text hover:underline flex items-center gap-1 cursor-pointer"
                         >
                           <span>Open Collections</span>
                           <ArrowRight className="w-3.5 h-3.5" />
@@ -2527,7 +2524,7 @@ export const SalesRepresentativeView: React.FC = () => {
                                     className="hover:bg-purple-50/35 transition-colors"
                                   >
                                     <td
-                                      className="py-3.5 px-4 border border-slate-200 font-bold text-[#33077C]"
+                                      className="py-3.5 px-4 border border-slate-200 font-bold text-primary-text"
                                       title={rawReceipt || undefined}
                                     >
                                       <span className="inline-block max-w-[170px] truncate align-middle">
@@ -2610,14 +2607,14 @@ export const SalesRepresentativeView: React.FC = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
               <div className="p-4 rounded-2xl bg-purple-50/60 border border-purple-200/80 flex items-center justify-between gap-3 shadow-2xs">
                 <div>
-                  <span className="text-[11px] font-bold text-[#33077C] uppercase tracking-wider block">
+                  <span className="text-[11px] font-bold text-primary-text uppercase tracking-wider block">
                     Invoices Generated
                   </span>
                   <p className="text-2xl font-extrabold text-slate-900 mt-1">
                     {selectedCustomerSummary.totalInvoices}
                   </p>
                 </div>
-                <div className="w-10 h-10 rounded-xl bg-white text-[#33077C] border border-purple-200/70 flex items-center justify-center shrink-0 shadow-2xs">
+                <div className="w-10 h-10 rounded-xl bg-white text-primary-text border border-purple-200/70 flex items-center justify-center shrink-0 shadow-2xs">
                   <ShoppingCart className="w-5 h-5" />
                 </div>
               </div>
@@ -2678,7 +2675,7 @@ export const SalesRepresentativeView: React.FC = () => {
                     setIsDetailModalOpen(false);
                     navigate("/sale-management/sales/collections");
                   }}
-                  className="text-xs font-semibold text-[#33077C] hover:underline flex items-center gap-1 cursor-pointer"
+                  className="text-xs font-semibold text-primary-text hover:underline flex items-center gap-1 cursor-pointer"
                 >
                   <span>Open Collections</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -2724,7 +2721,7 @@ export const SalesRepresentativeView: React.FC = () => {
                             key={inv.id || inv.invoiceNo}
                             className="hover:bg-purple-50/35 transition-colors"
                           >
-                            <td className="py-3.5 px-4 border border-slate-200 font-bold text-[#33077C] whitespace-nowrap">
+                            <td className="py-3.5 px-4 border border-slate-200 font-bold text-primary-text whitespace-nowrap">
                               {inv.invoiceNo}
                             </td>
                             <td className="py-3.5 px-4 border border-slate-200 text-slate-600 whitespace-nowrap">
@@ -2783,7 +2780,7 @@ export const SalesRepresentativeView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setSelectedCustomerDetail(null)}
-                className="h-10 px-5 rounded-xl bg-[#33077C] hover:bg-[#4309A2] text-white text-xs sm:text-[13px] font-bold shadow-sm transition-all cursor-pointer"
+                className="h-10 px-5 rounded-xl bg-primary hover:bg-primary text-white text-xs sm:text-[13px] font-bold shadow-sm transition-all cursor-pointer"
               >
                 Close
               </button>

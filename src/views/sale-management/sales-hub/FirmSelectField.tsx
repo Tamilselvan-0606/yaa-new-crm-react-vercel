@@ -7,57 +7,11 @@ import {
 } from "../../../api/commerce/firmApi";
 import type { CompanyDocumentProfile } from "../../../hooks/useCompanyDocumentProfile";
 import { SearchableSelect, SearchableOption } from "../../../components/common/SearchableSelect";
+import { FilterDropdown } from "../../../components/common/FilterDropdown";
 import { usePaginatedDropdown } from "../../../hooks/usePaginatedDropdown";
 import { useMultiFirmEnabled } from "../../../hooks/useMultiFirmEnabled";
 import { useGetGeneralSettingsQuery } from "../../../api/platform/generalSettingsApi";
 import { readStoredGeneralSettings } from "../../../utils/multiFirm";
-
-const FIRM_META_STORAGE_KEY = "yaa_crm_firm_profile_meta_v1";
-
-interface StoredFirmMeta {
-  gstin?: string;
-  email?: string;
-  logoUrl?: string;
-  signatureUrl?: string;
-  businessAddress?: string;
-  pincode?: string;
-  state?: string;
-  businessDescription?: string;
-  businessType?: string;
-  businessCategory?: string;
-}
-
-const loadFirmMetaMap = (): Record<string, StoredFirmMeta> => {
-  try {
-    const raw = window.localStorage.getItem(FIRM_META_STORAGE_KEY);
-    const parsed = raw ? JSON.parse(raw) : {};
-    return parsed && typeof parsed === "object" ? parsed : {};
-  } catch {
-    return {};
-  }
-};
-
-const mergeFirmWithMeta = (
-  firm: FirmItem,
-  metaMap: Record<string, StoredFirmMeta>,
-): FirmItem => {
-  const meta = metaMap[firm.id];
-  if (!meta) return firm;
-  return {
-    ...firm,
-    gstin: firm.gstin || meta.gstin || undefined,
-    email: firm.email || meta.email || undefined,
-    logoUrl: firm.logoUrl || meta.logoUrl || undefined,
-    signatureUrl: firm.signatureUrl || meta.signatureUrl || undefined,
-    businessAddress: firm.businessAddress || meta.businessAddress || undefined,
-    pincode: firm.pincode || meta.pincode || undefined,
-    state: firm.state || meta.state || undefined,
-    businessDescription:
-      firm.businessDescription || meta.businessDescription || undefined,
-    businessType: firm.businessType || meta.businessType || undefined,
-    businessCategory: firm.businessCategory || meta.businessCategory || undefined,
-  };
-};
 
 // Module-level cache so Sales Hub forms share loaded firms without duplicate requests.
 let cachedActiveFirms: FirmItem[] | null = null;
@@ -78,9 +32,8 @@ const fetchActiveFirmsOnce = async (force = false): Promise<FirmItem[]> => {
       pagination_required: "false",
       status: "Active",
     });
-    const metaMap = loadFirmMetaMap();
     const list = Array.isArray(res?.data)
-      ? res.data.map((f) => mergeFirmWithMeta(mapApiFirmToFirmItem(f), metaMap))
+      ? res.data.map((f) => mapApiFirmToFirmItem(f))
       : [];
     cachedActiveFirms = list;
     return list;
@@ -171,6 +124,7 @@ export const resolveFirmDocumentProfile = (
     companyPhone: firm.mobileNumber || firm.phone || "",
     companyEmail: firm.email || "",
     logo: firm.logoUrl || undefined,
+    signature: firm.signatureUrl || undefined,
     isLoading: false,
   };
 };
@@ -213,9 +167,7 @@ export const resolveRecordFirmDocument = (
     return { profile: fallbackProfile };
   }
 
-  const metaMap = loadFirmMetaMap();
   const lookupId = matchedFromList?.id || fId;
-  const storedMeta = lookupId ? metaMap[lookupId] : undefined;
 
   const syntheticFirm: FirmItem = {
     id: lookupId || "",
@@ -231,24 +183,16 @@ export const resolveRecordFirmDocument = (
       details?.mobileNumber ||
       matchedFromList?.phone ||
       "",
-    gstin: details?.gstin || matchedFromList?.gstin || storedMeta?.gstin,
-    email: details?.email || matchedFromList?.email || storedMeta?.email,
-    logoUrl: details?.logoUrl || matchedFromList?.logoUrl || storedMeta?.logoUrl,
-    signatureUrl:
-      details?.signatureUrl ||
-      matchedFromList?.signatureUrl ||
-      storedMeta?.signatureUrl,
+    gstin: details?.gstin || matchedFromList?.gstin,
+    email: details?.email || matchedFromList?.email,
+    logoUrl: details?.logoUrl || matchedFromList?.logoUrl,
+    signatureUrl: details?.signatureUrl || matchedFromList?.signatureUrl,
     businessAddress:
-      details?.businessAddress ||
-      matchedFromList?.businessAddress ||
-      storedMeta?.businessAddress,
-    pincode:
-      details?.pincode || matchedFromList?.pincode || storedMeta?.pincode,
-    state: details?.state || matchedFromList?.state || storedMeta?.state,
+      details?.businessAddress || matchedFromList?.businessAddress,
+    pincode: details?.pincode || matchedFromList?.pincode,
+    state: details?.state || matchedFromList?.state,
     businessDescription:
-      details?.businessDescription ||
-      matchedFromList?.businessDescription ||
-      storedMeta?.businessDescription,
+      details?.businessDescription || matchedFromList?.businessDescription,
     status: matchedFromList?.status || "Active",
     createdAt: matchedFromList?.createdAt || "",
   };
@@ -305,10 +249,7 @@ export const hydrateRecordFirmDetails = async <T extends DocumentFirmRef>(
   try {
     const res = await firmApi.getFirmById(record.firmId);
     if (res?.data) {
-      const mapped = mergeFirmWithMeta(
-        mapApiFirmToFirmItem(res.data),
-        loadFirmMetaMap(),
-      );
+      const mapped = mapApiFirmToFirmItem(res.data);
       firmByIdCache.set(record.firmId, mapped);
       return {
         ...record,
@@ -341,10 +282,18 @@ const toFirmOption = (firm: FirmItem): SearchableOption => {
   };
 };
 
+export type FirmSelectionMeta = {
+  source: "user" | "auto" | "clear";
+};
+
 export interface FirmSelectFieldProps {
   value?: string;
   firmName?: string;
-  onChange: (firmId: string, firm: FirmItem | null) => void;
+  onChange: (
+    firmId: string,
+    firm: FirmItem | null,
+    meta?: FirmSelectionMeta,
+  ) => void;
   label?: string;
   required?: boolean;
   disabled?: boolean;
@@ -416,12 +365,11 @@ export const FirmSelectField: React.FC<FirmSelectFieldProps> = ({
           status: "Active",
         });
 
-        const metaMap = loadFirmMetaMap();
         const data = (res?.data || [])
           .filter(
             (f) => !f.status || String(f.status).toLowerCase() === "active",
           )
-          .map((f) => mergeFirmWithMeta(mapApiFirmToFirmItem(f), metaMap));
+          .map((f) => mapApiFirmToFirmItem(f));
         const pagination = res?.pagination;
 
         return {
@@ -482,7 +430,7 @@ export const FirmSelectField: React.FC<FirmSelectFieldProps> = ({
     if (!multiFirmEnabled) {
       hasAutoSelectedRef.current = false;
       if (value || (firmName && firmName.trim())) {
-        onChangeRef.current("", null);
+        onChangeRef.current("", null, { source: "auto" });
       }
       return;
     }
@@ -491,7 +439,7 @@ export const FirmSelectField: React.FC<FirmSelectFieldProps> = ({
 
     if (selectedFirm && selectedFirm.id !== value) {
       hasAutoSelectedRef.current = true;
-      onChangeRef.current(selectedFirm.id, selectedFirm);
+      onChangeRef.current(selectedFirm.id, selectedFirm, { source: "auto" });
       return;
     }
 
@@ -506,7 +454,7 @@ export const FirmSelectField: React.FC<FirmSelectFieldProps> = ({
         (configuredDefaultFirmId
           ? activeFirms.find((f) => f.id === configuredDefaultFirmId)
           : undefined) || activeFirms[0];
-      onChangeRef.current(defaultFirm.id, defaultFirm);
+      onChangeRef.current(defaultFirm.id, defaultFirm, { source: "auto" });
     }
   }, [
     multiFirmEnabled,
@@ -539,7 +487,11 @@ export const FirmSelectField: React.FC<FirmSelectFieldProps> = ({
       value={effectiveValue}
       onChange={(val, opt) => {
         hasAutoSelectedRef.current = true;
-        onChange(val, (opt?.data as FirmItem | undefined) || null);
+        onChange(
+          val,
+          (opt?.data as FirmItem | undefined) || null,
+          { source: val ? "user" : "clear" },
+        );
       }}
       options={options}
       selectedItem={selectedItemOption}
@@ -572,5 +524,47 @@ export const FirmSelectField: React.FC<FirmSelectFieldProps> = ({
       </div>
       {selectEl}
     </div>
+  );
+};
+
+export interface FirmFilterDropdownProps {
+  value: string;
+  onChange: (firmId: string) => void;
+  className?: string;
+}
+
+/**
+ * Reusable Firm filter dropdown for list toolbars, visible only when Multi Firm is enabled.
+ */
+export const FirmFilterDropdown: React.FC<FirmFilterDropdownProps> = ({
+  value,
+  onChange,
+  className = "",
+}) => {
+  const multiFirmEnabled = useMultiFirmEnabled();
+  const { firms } = useActiveFirms();
+
+  const options = useMemo(
+    () => [
+      { label: "Firm : All", value: "All" },
+      ...firms.map((f) => ({
+        label: f.code && f.code !== "-" ? `${f.name} (${f.code})` : f.name,
+        value: f.id,
+        dotColor: "#7c3aed",
+      })),
+    ],
+    [firms],
+  );
+
+  if (!multiFirmEnabled) return null;
+
+  return (
+    <FilterDropdown
+      placeholder="Firm : All"
+      value={value}
+      onChange={onChange}
+      options={options}
+      className={className}
+    />
   );
 };

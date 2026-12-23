@@ -11,6 +11,11 @@ export interface ApiPaymentOutSupplier {
 export interface ApiPaymentOut {
   id: string;
   organizationId: string;
+  firmId?: string | null;
+  firm_id?: string | null;
+  firmName?: string | null;
+  firm_name?: string | null;
+  firm?: Record<string, any> | null;
   paymentNo: string;
   paymentOutManualNo?: string | null;
   supplierId: string;
@@ -50,6 +55,8 @@ export interface PaymentOutFilterParams {
   organization_id?: string;
   sub_organization_id?: string;
   branch_id?: string;
+  firmId?: string;
+  firm_id?: string;
   pagination_required?: boolean | string;
 }
 
@@ -62,6 +69,7 @@ export interface CreatePaymentOutPayload {
   bankAccountId?: string | null;
   amount: number;
   referenceNo?: string;
+  firmId?: string | null;
   notes?: string;
 }
 
@@ -71,6 +79,7 @@ export interface UpdatePaymentOutPayload {
   referenceNo?: string;
   paymentType?: string;
   bankAccountId?: string | null;
+  firmId?: string | null;
   notes?: string;
 }
 
@@ -80,6 +89,7 @@ export interface PatchPaymentOutPayload {
   amount?: number;
   paymentType?: string;
   bankAccountId?: string | null;
+  firmId?: string | null;
 }
 
 export interface PaymentOutListResponse {

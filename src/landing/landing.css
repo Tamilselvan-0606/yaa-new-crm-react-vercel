@@ -1,0 +1,48 @@
+/* landing/landing.css — WEB_LANDING_PRINTER.md §7 */
+
+/* index.html fixes the body height and hides its overflow, so the landing page scrolls itself. */
+.landing { --gutter: 20px; display: flex; flex-direction: column; height: 100dvh; overflow-y: auto; overflow-x: clip; background: var(--bg); color: var(--text); }
+.landing__bar {
+  display: flex; flex: none; align-items: center; min-height: 56px; margin: 0 var(--gutter);
+  border-bottom: 1.5px solid var(--border); color: var(--primary-text); font-size: 24px;
+}
+.landing__main {
+  flex: 1 0 auto; display: grid; padding: 0 var(--gutter);
+  grid-template: 'pitch' auto 'printer' minmax(290px, 1fr) 'cta' auto / minmax(0, 1fr);
+}
+.landing__main > * { position: relative; }
+
+/* Teal fills the lower 61% of the space under the headline, so the bill crosses the edge. */
+.landing__floor { grid-area: printer-start / 1 / cta-end / -1; align-self: end; height: 61%; margin: 0 calc(-1 * var(--gutter)); background: var(--ink); }
+.landing__pitch { grid-area: pitch; padding: 16px 0; }
+/* Uses the full screen width, so the printer is as large as it can be. */
+.landing__printer { grid-area: printer; margin: 0 calc(-1 * var(--gutter)); }
+.landing__cta { grid-area: cta; display: grid; gap: 12px; padding: 16px 0 calc(24px + env(safe-area-inset-bottom)); }
+
+.landing__features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.landing__features li {
+  display: flex; align-items: center; justify-content: center; gap: clamp(4px, 1.8vw, 7px); height: 42px;
+  border-radius: var(--r-sm); background: rgba(255, 255, 255, 0.1);
+  color: #fff; font-size: clamp(11.5px, 3.5vw, 13px); font-weight: 600; white-space: nowrap;
+}
+.landing__features svg { flex: none; color: var(--highlight); }
+
+/* [Web] Tablets: keep the actions at a comfortable width. */
+@media (min-width: 640px) {
+  .landing__cta { width: 100%; max-width: 480px; justify-self: center; }
+  .landing__pitch { justify-self: center; }
+}
+
+/* [Web] Desktop: words on the left, printer on the right. */
+@media (min-width: 1024px) {
+  .landing { --gutter: max(48px, (100vw - 1200px) / 2); }
+  .landing__main {
+    grid-template: 'pitch printer' minmax(260px, 45fr) 'cta printer' minmax(260px, 55fr) / minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 48px;
+  }
+  .landing__floor { grid-area: cta-start / 1 / cta-end / -1; align-self: stretch; height: auto; }
+  .landing__pitch { align-self: end; justify-self: start; padding: 0 0 32px; }
+  .landing__pitch .headline { font-size: clamp(52px, 5.6vw, 76px); }
+  .landing__cta { align-self: start; justify-self: start; padding: 32px 0; gap: 16px; }
+  .landing__printer { --printer-max: 1.7px; margin: 0; padding: 40px 0; }
+}

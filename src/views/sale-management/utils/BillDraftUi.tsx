@@ -67,9 +67,9 @@ export const ResumeDraftBanner: React.FC<{
       : '';
   const count = Number(draft.item_count) || 0;
   return (
-    <div className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-2xl border border-[#33077C]/15 bg-[#33077C]/[0.04] px-4 py-3 text-xs font-sans">
+    <div className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-2xl border border-primary/15 bg-primary/[0.04] px-4 py-3 text-xs font-sans">
       <div className="flex items-start gap-3 min-w-0 flex-1">
-        <div className="w-9 h-9 rounded-xl bg-[#33077C] text-white flex items-center justify-center shrink-0 shadow-2xs">
+        <div className="w-9 h-9 rounded-xl bg-primary text-white flex items-center justify-center shrink-0 shadow-2xs">
           <FileClock className="w-4.5 h-4.5" />
         </div>
         <div className="min-w-0">
@@ -92,7 +92,7 @@ export const ResumeDraftBanner: React.FC<{
           type="button"
           disabled={busy}
           onClick={onResume}
-          className="h-9 px-4 rounded-xl bg-[#33077C] hover:bg-[#432fb3] text-white text-[12px] font-bold shadow-xs disabled:opacity-50 cursor-pointer inline-flex items-center gap-1.5"
+          className="h-9 px-4 rounded-xl bg-primary hover:bg-primary text-white text-[12px] font-bold shadow-xs disabled:opacity-50 cursor-pointer inline-flex items-center gap-1.5"
         >
           {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CloudUpload className="w-3.5 h-3.5" />}
           Resume draft

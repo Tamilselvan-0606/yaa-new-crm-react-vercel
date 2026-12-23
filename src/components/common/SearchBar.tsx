@@ -54,7 +54,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={handleKeyDown}
-          className="w-full h-10 sm:h-11 pl-10 pr-4 bg-slate-50/80 hover:bg-white focus:bg-white border border-slate-200/80 focus:border-[#4309A2] rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none transition-all placeholder:text-slate-400"
+          className="w-full h-10 sm:h-11 pl-10 pr-4 bg-slate-50/80 hover:bg-white focus:bg-white border border-slate-200/80 focus:border-primary rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none transition-all placeholder:text-slate-400"
         />
       </div>
 

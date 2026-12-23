@@ -103,7 +103,7 @@ export const Modal: React.FC<ModalProps> = ({
       style={computedZIndexStyle}
       className={`fixed inset-0 ${zIndex} flex items-center justify-center ${
         isFullScreen ? 'p-0' : 'p-2.5 sm:p-4'
-      } bg-slate-950/60 backdrop-blur-xs animate-fade-in`}
+      } bg-overlay backdrop-blur-xs animate-fade-in`}
       onClick={(e) => {
         if (closeOnOutsideClick && e.target === e.currentTarget) {
           onClose();
@@ -127,7 +127,7 @@ export const Modal: React.FC<ModalProps> = ({
           }`}
           style={
             headerGradient
-              ? { background: '#33077C' }
+              ? { background: 'var(--primary)' }
               : undefined
           }
         >
@@ -149,7 +149,7 @@ export const Modal: React.FC<ModalProps> = ({
             <div className="min-w-0 flex-1">
               <h3
                 className={`text-lg sm:text-xl font-bold tracking-tight truncate ${
-                  headerGradient ? 'text-white' : 'text-[#33077C]'
+                  headerGradient ? 'text-white' : 'text-primary-text'
                 }`}
               >
                 {title}

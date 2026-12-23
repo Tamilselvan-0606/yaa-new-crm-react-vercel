@@ -27,19 +27,19 @@ export const MediaViewerModal: React.FC<MediaViewerModalProps> = ({
   return (
     <div
       id="media-viewer-backdrop"
-      className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-slate-950/80 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-overlay backdrop-blur-sm"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
       <div
         id="media-viewer-container"
-        className="relative w-full max-w-4xl bg-slate-900 rounded-xl sm:rounded-2xl overflow-hidden shadow-2xl border border-slate-800 flex flex-col max-h-[93dvh]"
+        className="relative w-full max-w-4xl bg-ink rounded-xl sm:rounded-2xl overflow-hidden shadow-2xl border border-slate-800 flex flex-col max-h-[93dvh]"
       >
         {/* Header */}
-        <div className="flex items-center justify-between gap-2 px-4 sm:px-6 py-3 sm:py-4 border-b border-slate-800 bg-slate-950/60 text-white shrink-0">
+        <div className="flex items-center justify-between gap-2 px-4 sm:px-6 py-3 sm:py-4 border-b border-slate-800 bg-overlay text-white shrink-0">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
-            <div className="p-2 rounded-lg bg-[#4309A2]/20 text-[#4309A2] shrink-0">
+            <div className="p-2 rounded-lg bg-primary/20 text-primary-text shrink-0">
               {mediaType === 'video' ? <Play className="w-5 h-5" /> : <ImageIcon className="w-5 h-5" />}
             </div>
             <div className="min-w-0 flex-1">
@@ -52,14 +52,14 @@ export const MediaViewerModal: React.FC<MediaViewerModalProps> = ({
               href={mediaUrl}
               target="_blank"
               rel="noreferrer"
-              className="p-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition-colors"
+              className="p-2 text-slate-400 hover:text-white hover:bg-ink rounded-lg transition-colors"
               title="Open full resolution in new tab"
             >
               <ExternalLink className="w-4 h-4" />
             </a>
             <button
               onClick={onClose}
-              className="p-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition-colors"
+              className="p-2 text-slate-400 hover:text-white hover:bg-ink rounded-lg transition-colors"
             >
               <X className="w-5 h-5" />
             </button>
@@ -91,14 +91,14 @@ export const MediaViewerModal: React.FC<MediaViewerModalProps> = ({
 
         {/* Caption & Metadata Footer */}
         {(caption || tags.length > 0) && (
-          <div className="px-4 sm:px-6 py-3 sm:py-4 bg-slate-950/80 border-t border-slate-800 text-slate-300 text-sm overflow-y-auto max-h-36 sm:max-h-44 shrink-0">
+          <div className="px-4 sm:px-6 py-3 sm:py-4 bg-overlay border-t border-slate-800 text-slate-300 text-sm overflow-y-auto max-h-36 sm:max-h-44 shrink-0">
             {caption && <p className="whitespace-pre-line leading-relaxed text-xs sm:text-sm text-slate-200">{caption}</p>}
             {tags.length > 0 && (
               <div className="flex flex-wrap gap-1.5 mt-2.5">
                 {tags.map((tag, idx) => (
                   <span
                     key={idx}
-                    className="text-[11px] font-mono px-2 py-0.5 bg-slate-800 text-[#4309A2] rounded-md"
+                    className="text-[11px] font-mono px-2 py-0.5 bg-ink text-primary-text rounded-md"
                   >
                     {tag}
                   </span>

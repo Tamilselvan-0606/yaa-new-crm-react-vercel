@@ -170,7 +170,7 @@ export const ProductsView: React.FC = () => {
     applicationUrl: '',
     supportPhone: '',
     badge: 'Active Suite',
-    color: '#33077C',
+    color: 'var(--primary)',
   });
 
   const lastRequestKeyRef = useRef<string>('');
@@ -503,7 +503,7 @@ export const ProductsView: React.FC = () => {
       applicationUrl: '',
       supportPhone: '',
       badge: 'Active Suite',
-      color: '#33077C',
+      color: 'var(--primary)',
     });
     setIsModalOpen(true);
   };
@@ -544,7 +544,7 @@ export const ProductsView: React.FC = () => {
       applicationUrl: prod.applicationUrl || '',
       supportPhone: prod.supportPhone || '',
       badge: prod.badge || 'Active Suite',
-      color: prod.color || '#33077C',
+      color: prod.color || 'var(--primary)',
     });
     setIsModalOpen(true);
   };
@@ -591,7 +591,7 @@ export const ProductsView: React.FC = () => {
         websiteUrl: formData.websiteUrl.trim() || undefined,
         applicationUrl: formData.applicationUrl.trim() || undefined,
         badge: formData.badge.trim() || 'Active Suite',
-        color: formData.color || '#33077C',
+        color: formData.color || 'var(--primary)',
       };
 
       if (editingProduct) {
@@ -705,7 +705,7 @@ export const ProductsView: React.FC = () => {
           <div className="flex items-center gap-3 pr-1">
             <span className="text-xs font-semibold text-slate-500">
               Total Products :{' '}
-              <span className="text-[#33077C] font-bold">{totalProducts}</span>
+              <span className="text-primary-text font-bold">{totalProducts}</span>
             </span>
           </div>
         }
@@ -716,13 +716,13 @@ export const ProductsView: React.FC = () => {
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse border border-slate-200 min-w-[950px]">
             <thead>
-              <tr className="bg-[#33077C] text-[11px] sm:text-[12px] font-bold text-white tracking-wider uppercase">
-                <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white">PRODUCT AND CODE</th>
-                <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white">TOTAL PLANS</th>
-                <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white">STATUS</th>
-                <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white">CREATED DATE</th>
-                <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white">TOTAL CLIENTS AND LEADS</th>
-                <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white text-center">ACTIONS</th>
+              <tr className="bg-primary text-[11px] sm:text-[12px] font-bold text-white tracking-wider uppercase">
+                <th className="py-4 px-5 border border-primary/30 bg-primary text-white">PRODUCT AND CODE</th>
+                <th className="py-4 px-5 border border-primary/30 bg-primary text-white">TOTAL PLANS</th>
+                <th className="py-4 px-5 border border-primary/30 bg-primary text-white">STATUS</th>
+                <th className="py-4 px-5 border border-primary/30 bg-primary text-white">CREATED DATE</th>
+                <th className="py-4 px-5 border border-primary/30 bg-primary text-white">TOTAL CLIENTS AND LEADS</th>
+                <th className="py-4 px-5 border border-primary/30 bg-primary text-white text-center">ACTIONS</th>
               </tr>
             </thead>
             <tbody className="text-sm">
@@ -730,7 +730,7 @@ export const ProductsView: React.FC = () => {
                 <tr>
                   <td colSpan={6} className="py-16 text-center text-slate-400 border border-slate-200 font-medium">
                     <div className="flex flex-col items-center justify-center gap-2">
-                      <div className="w-7 h-7 border-2 border-purple-200 border-t-[#33077C] rounded-full animate-spin" />
+                      <div className="w-7 h-7 border-2 border-purple-200 border-t-primary rounded-full animate-spin" />
                       <span className="text-xs text-slate-500">Loading products...</span>
                     </div>
                   </td>
@@ -775,13 +775,13 @@ export const ProductsView: React.FC = () => {
                       {/* 1. PRODUCT AND CODE (Avatar with #33077C, bold name, product code in purple, contact person underneath) */}
                       <td className="py-4 px-5 border border-slate-200">
                         <div className="flex items-center gap-3.5">
-                          <div className="w-10 h-10 rounded-full bg-[#33077C] text-white flex items-center justify-center font-bold text-xs tracking-wider shadow-xs shrink-0 select-none">
+                          <div className="w-10 h-10 rounded-full bg-primary text-white flex items-center justify-center font-bold text-xs tracking-wider shadow-xs shrink-0 select-none">
                             {initials}
                           </div>
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5 flex-wrap">
                               <span className="font-bold text-slate-900 text-sm tracking-tight">{prod.name}</span>
-                              <span className="text-xs font-semibold text-[#4309A2]">({displayCode})</span>
+                              <span className="text-xs font-semibold text-primary-text">({displayCode})</span>
                             </div>
                             {contactPerson && (
                               <p className="text-xs text-slate-500 font-medium mt-0.5 truncate">
@@ -795,8 +795,8 @@ export const ProductsView: React.FC = () => {
                       {/* 2. TOTAL PLANS */}
                       <td className="py-4 px-5 border border-slate-200 whitespace-nowrap">
                         <div className="flex items-center gap-2">
-                          <div className="w-7 h-7 rounded-lg bg-[#33077C]/10 flex items-center justify-center text-[#33077C] shrink-0">
-                            <Layers className="w-3.5 h-3.5 text-[#33077C]" />
+                          <div className="w-7 h-7 rounded-lg bg-primary/10 flex items-center justify-center text-primary-text shrink-0">
+                            <Layers className="w-3.5 h-3.5 text-primary-text" />
                           </div>
                           <div>
                             <span className="font-bold text-slate-900 text-sm">
@@ -829,8 +829,8 @@ export const ProductsView: React.FC = () => {
                       {/* 6. TOTAL CLIENTS AND LEADS */}
                       <td className="py-4 px-5 border border-slate-200 whitespace-nowrap">
                         <div className="flex items-center gap-2">
-                          <div className="w-7 h-7 rounded-lg bg-[#33077C]/10 flex items-center justify-center text-[#33077C] shrink-0">
-                            <Users className="w-3.5 h-3.5 text-[#33077C]" />
+                          <div className="w-7 h-7 rounded-lg bg-primary/10 flex items-center justify-center text-primary-text shrink-0">
+                            <Users className="w-3.5 h-3.5 text-primary-text" />
                           </div>
                           <div>
                             <div className="flex items-center gap-1.5">
@@ -838,7 +838,7 @@ export const ProductsView: React.FC = () => {
                                 {clientsCount} Clients
                               </span>
                               <span className="text-slate-300">•</span>
-                              <span className="font-bold text-[#33077C] text-xs sm:text-[13px]">
+                              <span className="font-bold text-primary-text text-xs sm:text-[13px]">
                                 {leadsCount} Leads
                               </span>
                             </div>
@@ -856,7 +856,7 @@ export const ProductsView: React.FC = () => {
                             type="button"
                             title="Product Actions"
                             onClick={(e) => rowMenu.toggle(e, prod.id)}
-                            className="w-8 h-8 rounded-lg bg-[#33077C] hover:bg-[#432fb3] flex items-center justify-center text-white shadow-xs transition-all hover:scale-105 active:scale-95 mx-auto cursor-pointer"
+                            className="w-8 h-8 rounded-lg bg-primary hover:bg-primary flex items-center justify-center text-white shadow-xs transition-all hover:scale-105 active:scale-95 mx-auto cursor-pointer"
                           >
                             <MoreVertical className="w-4 h-4 fill-white" />
                           </button>
@@ -882,7 +882,7 @@ export const ProductsView: React.FC = () => {
                               >
                                 <span
                                   style={{ width: '26px', height: '26px' }}
-                                  className="rounded-full bg-[#3B82F6] flex items-center justify-center shrink-0 shadow-2xs"
+                                  className="rounded-full bg-info flex items-center justify-center shrink-0 shadow-2xs"
                                 >
                                   <Pencil style={{ width: '13px', height: '13px' }} className="text-white stroke-[2.2]" />
                                 </span>
@@ -900,7 +900,7 @@ export const ProductsView: React.FC = () => {
                               >
                                 <span
                                   style={{ width: '26px', height: '26px' }}
-                                  className="rounded-full bg-[#33077C] flex items-center justify-center shrink-0 shadow-2xs"
+                                  className="rounded-full bg-primary flex items-center justify-center shrink-0 shadow-2xs"
                                 >
                                   <Eye style={{ width: '13px', height: '13px' }} className="text-white stroke-[2.2]" />
                                 </span>
@@ -969,11 +969,11 @@ export const ProductsView: React.FC = () => {
                                     product: prod,
                                   });
                                 }}
-                                className="w-full px-3 py-2 text-left text-[13px] font-bold text-[#E11D48] hover:bg-rose-50/70 rounded-xl flex items-center gap-3 cursor-pointer transition-colors"
+                                className="w-full px-3 py-2 text-left text-[13px] font-bold text-danger hover:bg-rose-50/70 rounded-xl flex items-center gap-3 cursor-pointer transition-colors"
                               >
                                 <span
                                   style={{ width: '26px', height: '26px' }}
-                                  className="rounded-full bg-[#E11D48] flex items-center justify-center shrink-0 shadow-2xs"
+                                  className="rounded-full bg-danger flex items-center justify-center shrink-0 shadow-2xs"
                                 >
                                   <Trash2 style={{ width: '13px', height: '13px' }} className="text-white stroke-[2.2]" />
                                 </span>
@@ -1211,7 +1211,7 @@ export const ProductsView: React.FC = () => {
             <button
               type="submit"
               disabled={submitting}
-              className="h-10 px-5 rounded-xl bg-[#33077C] hover:bg-[#4309A2] text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center gap-2 disabled:opacity-50"
+              className="h-10 px-5 rounded-xl bg-primary hover:bg-primary text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center gap-2 disabled:opacity-50"
             >
               {submitting ? (
                 <span>Saving...</span>
@@ -1243,7 +1243,7 @@ export const ProductsView: React.FC = () => {
             {/* Top Overview / Profile Header Card (Matching Reference Design) */}
             <div className="bg-white rounded-2xl border border-slate-200/90 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-2xs">
               <div className="flex items-center gap-4">
-                <div className="w-14 h-14 rounded-full bg-[#33077C] flex items-center justify-center text-white font-bold text-base shrink-0 shadow-xs">
+                <div className="w-14 h-14 rounded-full bg-primary flex items-center justify-center text-white font-bold text-base shrink-0 shadow-xs">
                   {getProductInitials(viewingProduct)}
                 </div>
                 <div>
@@ -1299,7 +1299,7 @@ export const ProductsView: React.FC = () => {
               {/* Left Column: Corporate & Registration Details */}
               <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs space-y-3.5">
                 <div className="flex items-center gap-2 pb-3 border-b border-slate-100 text-slate-900 font-bold text-sm">
-                  <div className="w-6 h-6 rounded-lg bg-indigo-50 text-[#33077C] flex items-center justify-center font-bold">
+                  <div className="w-6 h-6 rounded-lg bg-indigo-50 text-primary-text flex items-center justify-center font-bold">
                     <Building2 className="w-3.5 h-3.5" />
                   </div>
                   <span>Corporate & Registration Details</span>
@@ -1348,7 +1348,7 @@ export const ProductsView: React.FC = () => {
               {/* Right Column: Contact & Address Details */}
               <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs space-y-3.5">
                 <div className="flex items-center gap-2 pb-3 border-b border-slate-100 text-slate-900 font-bold text-sm">
-                  <div className="w-6 h-6 rounded-lg bg-indigo-50 text-[#33077C] flex items-center justify-center font-bold">
+                  <div className="w-6 h-6 rounded-lg bg-indigo-50 text-primary-text flex items-center justify-center font-bold">
                     <Users className="w-3.5 h-3.5" />
                   </div>
                   <span>Contact & Address Details</span>
@@ -1387,7 +1387,7 @@ export const ProductsView: React.FC = () => {
                   setIsViewModalOpen(false);
                   handleOpenEditModal(viewingProduct);
                 }}
-                className="h-10 px-5 rounded-xl bg-[#33077C] hover:bg-[#4309A2] text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center gap-2"
+                className="h-10 px-5 rounded-xl bg-primary hover:bg-primary text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center gap-2"
               >
                 <Pencil className="w-4 h-4" />
                 <span>Edit Product</span>

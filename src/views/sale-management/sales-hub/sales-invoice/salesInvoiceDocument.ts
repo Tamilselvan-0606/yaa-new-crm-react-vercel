@@ -30,6 +30,8 @@ export const mapSaleToDocumentPrintOptions = (
     companyGstin: companyProfile.companyGstin,
     companyPhone: companyProfile.companyPhone,
     companyEmail: companyProfile.companyEmail,
+    companyLogo: companyProfile.logo || undefined,
+    companySignature: companyProfile.signature || undefined,
     partyTitle: "Billed To",
     partyName: sale.customerName,
     partyCompany: sale.customerCompany,

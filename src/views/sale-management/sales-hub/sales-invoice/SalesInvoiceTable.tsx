@@ -1,13 +1,12 @@
 import React from "react";
-import { ShoppingCart, User, Phone, Clock } from "lucide-react";
+import { ShoppingCart, User, Phone } from "lucide-react";
 import { toast } from "../../../../utils/toast";
 import type { SaleTransaction } from "../../../../store/useSalesManagementStore";
 import { CommonTableHead } from "../../../../components/common/CommonTableHead";
 import { DocumentLineageBadges } from "../../../../components/common/DocumentLineageBadges";
 import { UniversalShareDropdown, formatInvoiceShare } from "../../../../utils/shareUtils";
-import { resolveDocumentConvertedAt, findDocumentLineage } from "../../../../utils/salesDocumentWorkflow";
+import { findDocumentLineage } from "../../../../utils/salesDocumentWorkflow";
 import { SaleActionDropdown } from "../../utils";
-import { formatDateTime } from "./salesInvoiceFormat";
 
 /** Minimal customer shape used to resolve a customer code for an invoice row. */
 export interface CustomerLookupRecord {
@@ -83,16 +82,6 @@ export const SalesInvoiceTable: React.FC<SalesInvoiceTableProps> = ({
               },
               { label: "INVOICE NO.", align: "center", minWidth: "120px" },
               { label: "CUSTOMER", align: "left", minWidth: "180px" },
-              {
-                label: "CREATED DATE & TIME",
-                align: "left",
-                minWidth: "150px",
-              },
-              {
-                label: "CONVERTED DATE & TIME",
-                align: "left",
-                minWidth: "150px",
-              },
               { label: "ITEMS", align: "left", minWidth: "150px" },
               {
                 label: "TOTAL AMOUNT",
@@ -113,7 +102,7 @@ export const SalesInvoiceTable: React.FC<SalesInvoiceTableProps> = ({
             {paginatedSales.length === 0 ? (
               <tr>
                 <td
-                  colSpan={11}
+                  colSpan={9}
                   className="py-16 text-center text-slate-400 border border-slate-200 font-medium"
                 >
                   <ShoppingCart className="w-10 h-10 mx-auto mb-2 text-slate-300 stroke-[1.5]" />
@@ -128,12 +117,6 @@ export const SalesInvoiceTable: React.FC<SalesInvoiceTableProps> = ({
               </tr>
             ) : (
               paginatedSales.map((sale) => {
-                const createdDt = formatDateTime(sale.createdAt);
-                const convertedAt = resolveDocumentConvertedAt(
-                  "Invoice",
-                  sale,
-                );
-                const convertedDt = formatDateTime(convertedAt);
                 const resolvedCustomerCode =
                   sale.customerCode ||
                   customers.find(
@@ -196,7 +179,7 @@ export const SalesInvoiceTable: React.FC<SalesInvoiceTableProps> = ({
                     <td className="py-4 px-5 border border-slate-200 whitespace-nowrap align-middle">
                       <div className="flex items-center gap-2.5">
                         <div className="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
-                          <User className="w-4 h-4 text-[#33077C]" />
+                          <User className="w-4 h-4 text-primary-text" />
                         </div>
                         <div>
                           <div className="flex items-center gap-2 flex-wrap">
@@ -204,7 +187,7 @@ export const SalesInvoiceTable: React.FC<SalesInvoiceTableProps> = ({
                               {sale.customerName}
                             </span>
                             {resolvedCustomerCode && (
-                              <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-purple-50 text-[#33077C] border border-purple-200/80">
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-purple-50 text-primary-text border border-purple-200/80">
                                 {resolvedCustomerCode}
                               </span>
                             )}
@@ -217,7 +200,7 @@ export const SalesInvoiceTable: React.FC<SalesInvoiceTableProps> = ({
                           {sale.customerPhone && (
                             <div>
                               <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-800 text-[11px] font-semibold font-mono tracking-tight">
-                                <Phone className="w-3 h-3 text-[#33077C] shrink-0" />
+                                <Phone className="w-3 h-3 text-primary-text shrink-0" />
                                 {sale.customerPhone}
                               </span>
                             </div>
@@ -226,47 +209,13 @@ export const SalesInvoiceTable: React.FC<SalesInvoiceTableProps> = ({
                       </div>
                     </td>
 
-                    {/* CREATED DATE & TIME */}
-                    <td className="py-4 px-4 border border-slate-200 whitespace-nowrap align-middle">
-                      {createdDt ? (
-                        <div className="flex flex-col">
-                          <span className="font-semibold text-slate-800 text-xs sm:text-[13px]">
-                            {createdDt.date}
-                          </span>
-                          <span className="text-[11px] text-slate-500 font-mono flex items-center gap-1 mt-0.5">
-                            <Clock className="w-3 h-3 text-slate-400 shrink-0" />
-                            <span>{createdDt.time}</span>
-                          </span>
-                        </div>
-                      ) : (
-                        <span className="text-slate-400 text-xs">—</span>
-                      )}
-                    </td>
-
-                    {/* CONVERTED DATE & TIME */}
-                    <td className="py-4 px-4 border border-slate-200 whitespace-nowrap align-middle">
-                      {convertedDt ? (
-                        <div className="flex flex-col">
-                          <span className="font-semibold text-emerald-800 text-xs sm:text-[13px]">
-                            {convertedDt.date}
-                          </span>
-                          <span className="text-[11px] text-emerald-600 font-mono flex items-center gap-1 mt-0.5">
-                            <Clock className="w-3 h-3 text-emerald-500 shrink-0" />
-                            <span>{convertedDt.time}</span>
-                          </span>
-                        </div>
-                      ) : (
-                        <span className="text-slate-400 text-xs">—</span>
-                      )}
-                    </td>
-
                     {/* 3. Items */}
                     <td className="py-4 px-5 border border-slate-200 whitespace-nowrap align-middle">
                       <div className="font-medium text-slate-800 text-xs">
                         {sale.items[0]?.productName || "Custom Line Item"}
                       </div>
                       {sale.items.length > 1 && (
-                        <span className="text-[11px] text-[#33077C] font-bold block mt-0.5">
+                        <span className="text-[11px] text-primary-text font-bold block mt-0.5">
                           +{sale.items.length - 1} more item(s)
                         </span>
                       )}
@@ -330,8 +279,8 @@ export const SalesInvoiceTable: React.FC<SalesInvoiceTableProps> = ({
                           <span>Completed</span>
                         </span>
                       ) : sale.saleStatus === "Confirmed" ? (
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-purple-50 text-[#33077C] border border-purple-300 text-xs font-bold shadow-2xs">
-                          <span className="w-1.5 h-1.5 rounded-full bg-[#33077C] shrink-0" />
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-purple-50 text-primary-text border border-purple-300 text-xs font-bold shadow-2xs">
+                          <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0" />
                           <span>Confirmed</span>
                         </span>
                       ) : sale.saleStatus === "Cancelled" ? (

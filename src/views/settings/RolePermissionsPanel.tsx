@@ -15,6 +15,7 @@ import { useAuth } from "../../context/AuthContext";
 import { SearchBar } from "../../components/common/SearchBar";
 import { FilterDropdown } from "../../components/common/FilterDropdown";
 import { CustomSelect } from "../../components/common/CustomSelect";
+import { Pagination } from "../../components/common/Pagination";
 import { DeleteConfirmationModal } from "../../components/common/DeleteConfirmationModal";
 import {
   ApiRoleRecord,
@@ -146,6 +147,8 @@ export const RolePermissionsPanel: React.FC<RolePermissionsPanelProps> = ({
   const [appliedSearch, setAppliedSearch] = useState("");
   const [pendingStatus, setPendingStatus] = useState("ALL");
   const [appliedStatus, setAppliedStatus] = useState("ALL");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(5);
 
   const {
     data: rolesRes,
@@ -178,6 +181,10 @@ export const RolePermissionsPanel: React.FC<RolePermissionsPanelProps> = ({
     () => (Array.isArray(rolesRes?.data) ? rolesRes.data : []),
     [rolesRes],
   );
+  const paginatedRoles = useMemo(() => {
+    const start = (currentPage - 1) * pageSize;
+    return roleList.slice(start, start + pageSize);
+  }, [roleList, currentPage, pageSize]);
 
   const [activeRoleDropdownId, setActiveRoleDropdownId] = useState<
     string | null
@@ -420,7 +427,7 @@ export const RolePermissionsPanel: React.FC<RolePermissionsPanelProps> = ({
         <button
           type="button"
           onClick={handleOpenAddRole}
-          className="h-10 px-4 bg-[#33077C] hover:bg-[#432eb5] text-white text-xs sm:text-[13px] font-bold rounded-xl shadow-md transition-all active:scale-[0.98] flex items-center gap-2 cursor-pointer self-start sm:self-auto"
+          className="h-10 px-4 bg-primary hover:bg-primary text-white text-xs sm:text-[13px] font-bold rounded-xl shadow-md transition-all active:scale-[0.98] flex items-center gap-2 cursor-pointer self-start sm:self-auto"
         >
           <Plus className="w-4 h-4 stroke-[2.5]" />
           <span>Add Role</span>
@@ -435,12 +442,14 @@ export const RolePermissionsPanel: React.FC<RolePermissionsPanelProps> = ({
         onSubmit={() => {
           setAppliedSearch(pendingSearch);
           setAppliedStatus(pendingStatus);
+          setCurrentPage(1);
         }}
         onReset={() => {
           setPendingSearch("");
           setAppliedSearch("");
           setPendingStatus("ALL");
           setAppliedStatus("ALL");
+          setCurrentPage(1);
         }}
         filterSlot={
           <FilterDropdown
@@ -457,18 +466,13 @@ export const RolePermissionsPanel: React.FC<RolePermissionsPanelProps> = ({
         rightSlot={
           <span className="text-xs sm:text-[13px] font-semibold text-slate-500 pr-2">
             Total Roles :{" "}
-            <span className="text-[#33077C] font-bold">{roleList.length}</span>
+            <span className="text-primary-text font-bold">{roleList.length}</span>
           </span>
         }
       />
 
       {/* Roles Table */}
-      {isRolesLoading ? (
-        <div className="rounded-2xl border border-slate-200 bg-white py-12 flex flex-col items-center justify-center gap-2 text-xs text-slate-500">
-          <Loader2 className="w-5 h-5 animate-spin text-[#33077C]" />
-          <span>Loading roles...</span>
-        </div>
-      ) : isRolesError ? (
+      {isRolesError ? (
         <div className="rounded-xl border border-rose-200 bg-rose-50/50 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="text-xs text-rose-700 font-medium">
             {getApiErrorMessage(rolesErrorObj, "Failed to load roles.")}
@@ -483,172 +487,202 @@ export const RolePermissionsPanel: React.FC<RolePermissionsPanelProps> = ({
           </button>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-slate-200 shadow-xs relative">
-          {isRolesFetching && (
-            <div className="h-0.5 w-full bg-[#33077C]/20 overflow-hidden">
-              <div className="h-full w-1/3 bg-[#33077C] animate-pulse" />
-            </div>
-          )}
-          <table className="w-full text-left border-collapse border border-slate-200 min-w-[750px]">
-            <thead>
-              <tr className="bg-[#33077C] text-[11px] sm:text-[12px] font-bold text-white tracking-wider uppercase">
-                <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white">
-                  SERIAL NO
-                </th>
-                <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white">
-                  ROLE NAME
-                </th>
-                <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white">
-                  TYPE
-                </th>
-                <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white">
-                  CREATED DATE
-                </th>
-                <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white text-center">
-                  STATUS
-                </th>
-                <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white text-center">
-                  ADMIN ACCESS
-                </th>
-                <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white text-center">
-                  ACTION
-                </th>
-              </tr>
-            </thead>
-            <tbody className="text-sm">
-              {roleList.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={7}
-                    className="py-16 text-center text-slate-400 border border-slate-200 font-medium"
-                  >
-                    {appliedSearch
-                      ? `No roles found matching "${appliedSearch}".`
-                      : "No roles configured yet."}
-                  </td>
-                </tr>
-              ) : (
-                roleList.map((role, idx) => {
-                  const displayName = role.roleName || role.name || "Role";
-                  const displayType =
-                    role.type || (role.isSystem ? "System" : "Custom");
-                  const isActive = role.status === "Active";
-                  const serialLabel =
-                    role.serialNo !== undefined && role.serialNo !== null
-                      ? String(role.serialNo)
-                      : String(idx + 1);
-
-                  return (
-                    <tr
-                      key={role.id}
-                      className="hover:bg-slate-50/80 transition-colors"
-                    >
-                      <td className="py-4 px-5 border border-slate-200 font-bold text-slate-800 text-xs sm:text-sm">
-                        {serialLabel}
-                      </td>
-                      <td className="py-4 px-5 border border-slate-200">
-                        <span className="font-bold text-slate-900 text-xs sm:text-sm block">
-                          {displayName}
-                        </span>
-                        {role.description && (
-                          <span className="text-[11px] text-slate-400 font-normal block mt-0.5 line-clamp-1">
-                            {role.description}
+        <>
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden relative">
+            {isRolesFetching && (
+              <div className="h-0.5 w-full bg-primary/20 overflow-hidden">
+                <div className="h-full w-1/3 bg-primary animate-pulse" />
+              </div>
+            )}
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse border border-slate-200 min-w-[750px]">
+                <thead>
+                  <tr className="bg-primary text-[11px] sm:text-[12px] font-bold text-white tracking-wider uppercase">
+                    <th className="py-4 px-5 border border-primary/30 bg-primary text-white">
+                      SERIAL NO
+                    </th>
+                    <th className="py-4 px-5 border border-primary/30 bg-primary text-white">
+                      ROLE NAME
+                    </th>
+                    <th className="py-4 px-5 border border-primary/30 bg-primary text-white">
+                      TYPE
+                    </th>
+                    <th className="py-4 px-5 border border-primary/30 bg-primary text-white">
+                      CREATED DATE
+                    </th>
+                    <th className="py-4 px-5 border border-primary/30 bg-primary text-white text-center">
+                      STATUS
+                    </th>
+                    <th className="py-4 px-5 border border-primary/30 bg-primary text-white text-center">
+                      ADMIN ACCESS
+                    </th>
+                    <th className="py-4 px-5 border border-primary/30 bg-primary text-white text-center">
+                      ACTION
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="text-sm">
+                  {isRolesLoading ? (
+                    <tr>
+                      <td
+                        colSpan={7}
+                        className="py-16 text-center text-slate-500 border border-slate-200"
+                      >
+                        <div className="flex flex-col items-center justify-center gap-2">
+                          <Loader2 className="w-5 h-5 animate-spin text-primary-text" />
+                          <span className="text-xs font-semibold text-slate-500">
+                            Loading roles...
                           </span>
-                        )}
-                      </td>
-                      <td className="py-4 px-5 border border-slate-200">
-                        <span className="font-semibold text-slate-800 text-xs sm:text-sm">
-                          {displayType}
-                        </span>
-                      </td>
-                      <td className="py-4 px-5 border border-slate-200">
-                        <div className="font-bold text-slate-900 text-xs">
-                          {formatRoleDate(role.createdOn || role.createdAt)}
-                        </div>
-                        {typeof role.staffCount === "number" && (
-                          <span className="text-[11px] text-slate-400 block mt-0.5 font-normal">
-                            {role.staffCount} staff assigned
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-4 px-5 border border-slate-200 text-center">
-                        <span
-                          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-bold text-xs border ${
-                            isActive
-                              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                              : "bg-slate-100 text-slate-600 border-slate-200"
-                          }`}
-                        >
-                          <span
-                            className={`w-1.5 h-1.5 rounded-full ${
-                              isActive
-                                ? "bg-emerald-500 animate-pulse"
-                                : "bg-slate-400"
-                            }`}
-                          />
-                          {role.status}
-                        </span>
-                      </td>
-                      <td className="py-4 px-5 border border-slate-200 text-center">
-                        <span
-                          className={`text-xs sm:text-sm font-bold ${role.adminAccess ? "text-emerald-600" : "text-slate-500"}`}
-                        >
-                          {role.adminAccess ? "True" : "False"}
-                        </span>
-                      </td>
-                      {/* Action: Three Dots Dropdown */}
-                      <td className="py-4 px-5 border border-slate-200 text-center relative">
-                        <div className="inline-block text-left">
-                          <button
-                            type="button"
-                            disabled={deletingRoleId === role.id}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              if (activeRoleDropdownId === role.id) {
-                                setActiveRoleDropdownId(null);
-                                setRoleDropdownPos(null);
-                              } else {
-                                const rect =
-                                  e.currentTarget.getBoundingClientRect();
-                                const spaceBelow =
-                                  window.innerHeight - rect.bottom;
-                                const dropdownHeight = 180;
-
-                                if (
-                                  spaceBelow < dropdownHeight &&
-                                  rect.top > dropdownHeight
-                                ) {
-                                  setRoleDropdownPos({
-                                    bottom: window.innerHeight - rect.top + 6,
-                                    right: window.innerWidth - rect.right,
-                                  });
-                                } else {
-                                  setRoleDropdownPos({
-                                    top: rect.bottom + 6,
-                                    right: window.innerWidth - rect.right,
-                                  });
-                                }
-                                setActiveRoleDropdownId(role.id);
-                              }
-                            }}
-                            className="w-8 h-8 rounded-xl flex items-center justify-center transition-all cursor-pointer bg-[#33077C] hover:bg-[#432eb5] text-white shadow-xs active:scale-95 disabled:opacity-50"
-                            title="More Actions"
-                          >
-                            {deletingRoleId === role.id ? (
-                              <Loader2 className="w-4 h-4 animate-spin text-white" />
-                            ) : (
-                              <MoreVertical className="w-4 h-4 text-white" />
-                            )}
-                          </button>
                         </div>
                       </td>
                     </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
+                  ) : roleList.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={7}
+                        className="py-16 text-center text-slate-400 border border-slate-200 font-medium"
+                      >
+                        {appliedSearch
+                          ? `No roles found matching "${appliedSearch}".`
+                          : "No roles configured yet."}
+                      </td>
+                    </tr>
+                  ) : (
+                    paginatedRoles.map((role, idx) => {
+                      const displayName = role.roleName || role.name || "Role";
+                      const displayType =
+                        role.type || (role.isSystem ? "System" : "Custom");
+                      const isActive = role.status === "Active";
+                      const serialLabel =
+                        role.serialNo !== undefined && role.serialNo !== null
+                          ? String(role.serialNo)
+                          : String((currentPage - 1) * pageSize + idx + 1);
+
+                      return (
+                        <tr
+                          key={role.id}
+                          className="hover:bg-slate-50/80 transition-colors"
+                        >
+                          <td className="py-4 px-5 border border-slate-200 font-bold text-slate-800 text-xs sm:text-sm">
+                            {serialLabel}
+                          </td>
+                          <td className="py-4 px-5 border border-slate-200">
+                            <span className="font-bold text-slate-900 text-xs sm:text-sm block">
+                              {displayName}
+                            </span>
+                            {role.description && (
+                              <span className="text-[11px] text-slate-400 font-normal block mt-0.5 line-clamp-1">
+                                {role.description}
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-4 px-5 border border-slate-200">
+                            <span className="font-semibold text-slate-800 text-xs sm:text-sm">
+                              {displayType}
+                            </span>
+                          </td>
+                          <td className="py-4 px-5 border border-slate-200">
+                            <div className="font-bold text-slate-900 text-xs">
+                              {formatRoleDate(role.createdOn || role.createdAt)}
+                            </div>
+                            {typeof role.staffCount === "number" && (
+                              <span className="text-[11px] text-slate-400 block mt-0.5 font-normal">
+                                {role.staffCount} staff assigned
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-4 px-5 border border-slate-200 text-center">
+                            <span
+                              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-bold text-xs border ${
+                                isActive
+                                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                  : "bg-slate-100 text-slate-600 border-slate-200"
+                              }`}
+                            >
+                              <span
+                                className={`w-1.5 h-1.5 rounded-full ${
+                                  isActive
+                                    ? "bg-emerald-500 animate-pulse"
+                                    : "bg-slate-400"
+                                }`}
+                              />
+                              {role.status}
+                            </span>
+                          </td>
+                          <td className="py-4 px-5 border border-slate-200 text-center">
+                            <span
+                              className={`text-xs sm:text-sm font-bold ${role.adminAccess ? "text-emerald-600" : "text-slate-500"}`}
+                            >
+                              {role.adminAccess ? "True" : "False"}
+                            </span>
+                          </td>
+                          {/* Action: Three Dots Dropdown */}
+                          <td className="py-4 px-5 border border-slate-200 text-center relative">
+                            <div className="inline-block text-left">
+                              <button
+                                type="button"
+                                disabled={deletingRoleId === role.id}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  if (activeRoleDropdownId === role.id) {
+                                    setActiveRoleDropdownId(null);
+                                    setRoleDropdownPos(null);
+                                  } else {
+                                    const rect =
+                                      e.currentTarget.getBoundingClientRect();
+                                    const spaceBelow =
+                                      window.innerHeight - rect.bottom;
+                                    const dropdownHeight = 180;
+
+                                    if (
+                                      spaceBelow < dropdownHeight &&
+                                      rect.top > dropdownHeight
+                                    ) {
+                                      setRoleDropdownPos({
+                                        bottom:
+                                          window.innerHeight - rect.top + 6,
+                                        right: window.innerWidth - rect.right,
+                                      });
+                                    } else {
+                                      setRoleDropdownPos({
+                                        top: rect.bottom + 6,
+                                        right: window.innerWidth - rect.right,
+                                      });
+                                    }
+                                    setActiveRoleDropdownId(role.id);
+                                  }
+                                }}
+                                className="w-8 h-8 rounded-xl flex items-center justify-center transition-all cursor-pointer bg-primary hover:bg-primary text-white shadow-xs active:scale-95 disabled:opacity-50"
+                                title="More Actions"
+                              >
+                                {deletingRoleId === role.id ? (
+                                  <Loader2 className="w-4 h-4 animate-spin text-white" />
+                                ) : (
+                                  <MoreVertical className="w-4 h-4 text-white" />
+                                )}
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <Pagination
+            total={roleList.length}
+            currentPage={currentPage}
+            pageSize={pageSize}
+            onPageChange={(page) => setCurrentPage(page)}
+            onPageSizeChange={(size) => {
+              setPageSize(size);
+              setCurrentPage(1);
+            }}
+          />
+        </>
       )}
 
       {/* Role Action Dropdown Menu Portal */}
@@ -776,7 +810,7 @@ export const RolePermissionsPanel: React.FC<RolePermissionsPanelProps> = ({
             <div className="p-4 sm:p-6 overflow-y-auto space-y-6 flex-1 bg-white">
               {isLoadingRoleDetail && (
                 <div className="flex items-center gap-2 text-xs text-slate-500">
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#33077C]" />
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-primary-text" />
                   <span>Loading role details...</span>
                 </div>
               )}
@@ -793,7 +827,7 @@ export const RolePermissionsPanel: React.FC<RolePermissionsPanelProps> = ({
                     value={formRoleName}
                     onChange={(e) => setFormRoleName(e.target.value)}
                     placeholder="Enter role name"
-                    className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10 disabled:bg-slate-50 disabled:text-slate-600 transition-all placeholder:text-slate-400"
+                    className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:border-primary focus:ring-4 focus:ring-[#4309A2]/10 disabled:bg-slate-50 disabled:text-slate-600 transition-all placeholder:text-slate-400"
                   />
                   <p className="text-[11px] text-slate-400 mt-1">
                     Enter role name
@@ -854,7 +888,7 @@ export const RolePermissionsPanel: React.FC<RolePermissionsPanelProps> = ({
                     value={formRoleDescription}
                     onChange={(e) => setFormRoleDescription(e.target.value)}
                     placeholder="e.g. Creates invoices and records payments"
-                    className="w-full h-10 px-4 bg-white border border-slate-200 hover:border-slate-300 rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10 disabled:bg-slate-50 disabled:text-slate-600 transition-all placeholder:text-slate-400"
+                    className="w-full h-10 px-4 bg-white border border-slate-200 hover:border-slate-300 rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:border-primary focus:ring-4 focus:ring-[#4309A2]/10 disabled:bg-slate-50 disabled:text-slate-600 transition-all placeholder:text-slate-400"
                   />
                 </div>
               </div>
@@ -928,7 +962,7 @@ export const RolePermissionsPanel: React.FC<RolePermissionsPanelProps> = ({
                                     ↳
                                   </span>
                                 ) : (
-                                  <span className="w-2 h-2 rounded-full bg-[#33077C]" />
+                                  <span className="w-2 h-2 rounded-full bg-primary" />
                                 )}
                                 <span
                                   className={`text-xs ${
@@ -955,7 +989,7 @@ export const RolePermissionsPanel: React.FC<RolePermissionsPanelProps> = ({
                                       "add",
                                     )
                                   }
-                                  className="w-4 h-4 rounded border-slate-300 text-[#33077C] focus:ring-[#33077C]/20 accent-[#33077C] cursor-pointer disabled:cursor-not-allowed"
+                                  className="w-4 h-4 rounded border-slate-300 text-primary-text focus:ring-primary/20 accent-[#33077C] cursor-pointer disabled:cursor-not-allowed"
                                 />
                               </label>
                             </td>
@@ -973,7 +1007,7 @@ export const RolePermissionsPanel: React.FC<RolePermissionsPanelProps> = ({
                                       "view",
                                     )
                                   }
-                                  className="w-4 h-4 rounded border-slate-300 text-[#33077C] focus:ring-[#33077C]/20 accent-[#33077C] cursor-pointer disabled:cursor-not-allowed"
+                                  className="w-4 h-4 rounded border-slate-300 text-primary-text focus:ring-primary/20 accent-[#33077C] cursor-pointer disabled:cursor-not-allowed"
                                 />
                               </label>
                             </td>
@@ -991,7 +1025,7 @@ export const RolePermissionsPanel: React.FC<RolePermissionsPanelProps> = ({
                                       "edit",
                                     )
                                   }
-                                  className="w-4 h-4 rounded border-slate-300 text-[#33077C] focus:ring-[#33077C]/20 accent-[#33077C] cursor-pointer disabled:cursor-not-allowed"
+                                  className="w-4 h-4 rounded border-slate-300 text-primary-text focus:ring-primary/20 accent-[#33077C] cursor-pointer disabled:cursor-not-allowed"
                                 />
                               </label>
                             </td>
@@ -1009,7 +1043,7 @@ export const RolePermissionsPanel: React.FC<RolePermissionsPanelProps> = ({
                                       "delete",
                                     )
                                   }
-                                  className="w-4 h-4 rounded border-slate-300 text-[#33077C] focus:ring-[#33077C]/20 accent-[#33077C] cursor-pointer disabled:cursor-not-allowed"
+                                  className="w-4 h-4 rounded border-slate-300 text-primary-text focus:ring-primary/20 accent-[#33077C] cursor-pointer disabled:cursor-not-allowed"
                                 />
                               </label>
                             </td>
@@ -1027,7 +1061,7 @@ export const RolePermissionsPanel: React.FC<RolePermissionsPanelProps> = ({
                                       "approval",
                                     )
                                   }
-                                  className="w-4 h-4 rounded border-slate-300 text-[#33077C] focus:ring-[#33077C]/20 accent-[#33077C] cursor-pointer disabled:cursor-not-allowed"
+                                  className="w-4 h-4 rounded border-slate-300 text-primary-text focus:ring-primary/20 accent-[#33077C] cursor-pointer disabled:cursor-not-allowed"
                                 />
                               </label>
                             </td>
@@ -1090,7 +1124,7 @@ export const RolePermissionsPanel: React.FC<RolePermissionsPanelProps> = ({
                   type="button"
                   disabled={isSavingRole}
                   onClick={() => void handleSaveRoleModal()}
-                  className="h-10 px-5 rounded-xl bg-[#33077C] hover:bg-[#4309A2] text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center gap-2 disabled:opacity-50"
+                  className="h-10 px-5 rounded-xl bg-primary hover:bg-primary text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center gap-2 disabled:opacity-50"
                 >
                   {isSavingRole ? (
                     <Loader2 className="w-4 h-4 animate-spin" />

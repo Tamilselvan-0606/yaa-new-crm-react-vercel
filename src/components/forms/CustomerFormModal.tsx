@@ -61,7 +61,7 @@ interface CustomerFormModalProps {
 }
 
 const inputClass =
-  'w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10 transition-all';
+  'w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all';
 const labelClass = 'text-xs sm:text-[13px] font-medium text-slate-500 block mb-1.5';
 
 export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
@@ -1113,7 +1113,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
                   className={`w-full h-11 px-4 bg-white rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none transition-all uppercase ${
                     errors.gstNumber
                       ? 'border border-red-500 focus:border-red-500 focus:ring-4 focus:ring-red-500/10'
-                      : 'border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10'
+                      : 'border border-slate-200 hover:border-slate-300 focus:border-primary focus:ring-4 focus:ring-primary/10'
                   }`}
                 />
               )}
@@ -1144,7 +1144,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
                   className={`w-full h-11 px-4 bg-white rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none transition-all uppercase ${
                     errors.panNumber
                       ? 'border border-red-500 focus:border-red-500 focus:ring-4 focus:ring-red-500/10'
-                      : 'border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10'
+                      : 'border border-slate-200 hover:border-slate-300 focus:border-primary focus:ring-4 focus:ring-primary/10'
                   }`}
                 />
               )}
@@ -1212,7 +1212,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
               className={`w-full min-h-[88px] px-4 py-3 bg-white rounded-[4px] text-xs sm:text-[13px] font-medium text-slate-700 outline-none transition-all resize-y ${
                 errors.address
                   ? 'border border-red-500 focus:border-red-500 focus:ring-4 focus:ring-red-500/10'
-                  : 'border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10'
+                  : 'border border-slate-200 hover:border-slate-300 focus:border-primary focus:ring-4 focus:ring-primary/10'
               }`}
             />
             {errors.address && (
@@ -1226,7 +1226,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
           <div className="flex items-center justify-between mb-3.5">
             <div>
               <label className="text-xs sm:text-[13px] font-bold text-slate-800 flex items-center gap-2">
-                <Paperclip className="w-4 h-4 text-[#4309A2]" />
+                <Paperclip className="w-4 h-4 text-primary-text" />
                 Document Uploads
               </label>
               <p className="text-[11px] text-slate-400 mt-0.5">Attach contractual agreements and verification documents</p>
@@ -1243,13 +1243,13 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
             <div className="group/card bg-gradient-to-b from-purple-50/40 via-white to-white rounded-2xl border border-purple-100/80 hover:border-purple-200 p-4 transition-all shadow-xs space-y-3">
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-start gap-2.5">
-                  <div className="w-8 h-8 rounded-xl bg-purple-100/70 text-[#4309A2] flex items-center justify-center shrink-0 shadow-2xs">
+                  <div className="w-8 h-8 rounded-xl bg-purple-100/70 text-primary-text flex items-center justify-center shrink-0 shadow-2xs">
                     <FileText className="w-4 h-4" />
                   </div>
                   <div>
                     <div className="flex items-center gap-1.5">
                       <h4 className="text-xs sm:text-sm font-bold text-slate-800">Our Documents</h4>
-                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-purple-100/80 text-[#4309A2]">
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-purple-100/80 text-primary-text">
                         {ourDocuments.length}
                       </span>
                     </div>
@@ -1258,7 +1258,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
                     </p>
                   </div>
                 </div>
-                <label className="inline-flex items-center gap-1.5 h-8 px-3.5 bg-gradient-to-r from-[#4309A2] to-[#5A0EC8] hover:from-[#370685] hover:to-[#4309A2] text-white font-semibold text-xs rounded-xl transition-all cursor-pointer shadow-xs active:scale-95 shrink-0">
+                <label className="inline-flex items-center gap-1.5 h-8 px-3.5 bg-gradient-to-r from-primary to-[#5A0EC8] hover:from-primary hover:to-primary text-white font-semibold text-xs rounded-xl transition-all cursor-pointer shadow-xs active:scale-95 shrink-0">
                   <Upload className="w-3.5 h-3.5" />
                   <span>Upload</span>
                   <input
@@ -1274,8 +1274,8 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
               {/* Uploaded Our Documents List */}
               <div className="space-y-2 max-h-[160px] overflow-y-auto pr-1 custom-scrollbar">
                 {ourDocuments.length === 0 ? (
-                  <label className="flex flex-col items-center justify-center py-6 border-2 border-dashed border-purple-200/70 hover:border-[#4309A2]/40 rounded-xl bg-white/70 hover:bg-purple-50/20 text-slate-400 cursor-pointer transition-all">
-                    <div className="w-8 h-8 rounded-full bg-purple-50 flex items-center justify-center text-[#4309A2] mb-1.5">
+                  <label className="flex flex-col items-center justify-center py-6 border-2 border-dashed border-purple-200/70 hover:border-primary/40 rounded-xl bg-white/70 hover:bg-purple-50/20 text-slate-400 cursor-pointer transition-all">
+                    <div className="w-8 h-8 rounded-full bg-purple-50 flex items-center justify-center text-primary-text mb-1.5">
                       <Upload className="w-4 h-4" />
                     </div>
                     <p className="text-xs font-semibold text-slate-600">No company documents attached</p>
@@ -1295,7 +1295,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
                       className="group/item p-2.5 bg-white hover:bg-purple-50/30 rounded-xl border border-slate-200/80 hover:border-purple-200 flex items-center justify-between gap-2.5 transition-all shadow-2xs"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="w-8 h-8 rounded-lg bg-purple-50 text-[#4309A2] flex items-center justify-center shrink-0 font-bold border border-purple-100">
+                        <div className="w-8 h-8 rounded-lg bg-purple-50 text-primary-text flex items-center justify-center shrink-0 font-bold border border-purple-100">
                           <FileText className="w-4 h-4" />
                         </div>
                         <div className="min-w-0">
@@ -1316,7 +1316,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
                         <button
                           type="button"
                           onClick={() => handlePreviewDoc(doc)}
-                          className="text-slate-400 hover:text-[#4309A2] hover:bg-purple-50 p-1.5 rounded-lg transition-colors cursor-pointer"
+                          className="text-slate-400 hover:text-primary-text hover:bg-purple-50 p-1.5 rounded-lg transition-colors cursor-pointer"
                           title="View Document"
                         >
                           <Eye className="w-3.5 h-3.5" />

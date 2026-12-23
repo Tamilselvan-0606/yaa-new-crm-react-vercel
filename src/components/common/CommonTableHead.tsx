@@ -328,7 +328,7 @@ export const CommonTableTh: React.FC<{
       colSpan={colSpan}
       rowSpan={rowSpan}
       style={{ width, minWidth }}
-      className={`py-3 px-2.5 sm:px-3 border-r border-[#4309A2]/70 ${
+      className={`py-3 px-2.5 sm:px-3 border-r border-primary/70 ${
         wrap || className.includes("whitespace-normal")
           ? "whitespace-normal leading-tight"
           : "whitespace-nowrap"
@@ -372,9 +372,9 @@ export const CommonTableHead: React.FC<CommonTableHeadProps> = ({
   rowClassName = "",
 }) => {
   return (
-    <thead className={`bg-[#33077C] text-white ${className}`}>
+    <thead className={`bg-primary text-white ${className}`}>
       <tr
-        className={`bg-[#33077C] text-white font-bold uppercase text-[11px] sm:text-[12px] border-b border-[#4309A2] tracking-wider select-none ${rowClassName}`}
+        className={`bg-primary text-white font-bold uppercase text-[11px] sm:text-[12px] border-b border-primary tracking-wider select-none ${rowClassName}`}
       >
         {columns.map((col, index) => {
           const colObj: CommonTableColumn =

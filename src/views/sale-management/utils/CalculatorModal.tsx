@@ -109,7 +109,7 @@ export const CalculatorModal: React.FC<CalculatorModalProps> = ({
         </div>
 
         <div className="flex items-center justify-between gap-2 bg-purple-50/70 border border-purple-200/70 rounded-xl px-3 py-2">
-          <span className="font-bold text-[#33077C]">Quick GST %:</span>
+          <span className="font-bold text-primary-text">Quick GST %:</span>
           <div className="flex items-center gap-1">
             {[5, 12, 18, 28].map((r) => (
               <button
@@ -118,7 +118,7 @@ export const CalculatorModal: React.FC<CalculatorModalProps> = ({
                 onClick={() => setGstRate(r)}
                 className={`px-2.5 py-1 rounded-lg font-bold transition-colors cursor-pointer ${
                   gstRate === r
-                    ? "bg-[#33077C] text-white"
+                    ? "bg-primary text-white"
                     : "bg-white text-slate-600 border border-slate-200 hover:bg-purple-50"
                 }`}
               >
@@ -140,9 +140,9 @@ export const CalculatorModal: React.FC<CalculatorModalProps> = ({
                 onClick={() => handlePress(key)}
                 className={`h-11 rounded-xl font-extrabold text-sm transition-all active:scale-95 cursor-pointer flex items-center justify-center ${
                   isEq
-                    ? "bg-[#33077C] hover:bg-[#4309A2] text-white shadow-md"
+                    ? "bg-primary hover:bg-primary text-white shadow-md"
                     : isOp
-                      ? "bg-purple-100 hover:bg-purple-200 text-[#33077C]"
+                      ? "bg-purple-100 hover:bg-purple-200 text-primary-text"
                       : isClear
                         ? "bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200/60"
                         : "bg-slate-50 hover:bg-slate-100 text-slate-800 border border-slate-200/80"

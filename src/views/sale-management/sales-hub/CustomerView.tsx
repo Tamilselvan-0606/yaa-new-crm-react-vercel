@@ -1,6 +1,7 @@
 import { AddTransactionModal } from "../utils/AddTransactionModal";
 import { fetchAllReportRows, runReport } from "../../../utils/reportData";
 import { alphabetsOnly, lettersOnly } from "../../../utils/fieldValidators";
+import { nameFromGstin, streetAddressFromGstin } from "../../../api/commerce/gstinApi";
 import { PhoneField } from "../../../components/common/PhoneField";
 import {
   LocationFields,
@@ -156,6 +157,8 @@ import {
   FORM_INPUT_ERROR_CLS,
   FORM_SELECT_CLS,
   FORM_TEXTAREA_CLS,
+  GstinField,
+  useGstinCheck,
 } from "../utils/formUtils";
 
 import { formatDate } from "../utils/dateUtils";
@@ -607,11 +610,48 @@ export const CustomerView: React.FC = () => {
     clearErrors,
   ]);
 
+  // GSTIN verification: fills the form from the GST records, as the Firm form does.
+  const gst = useGstinCheck(`${isFormModalOpen}:${editingCustomer?.id ?? "new"}`, (details, location) => {
+    const fill = (field: keyof CustomerFormValues, value?: string | null) => {
+      if (value) setValue(field, value, { shouldDirty: true, shouldValidate: true });
+    };
+    fill("gstNumber", details.gstin);
+    fill("panNumber", details.pan);
+    if (!watch("company")?.trim()) fill("company", nameFromGstin(details));
+    const street = streetAddressFromGstin(details);
+    fill("address", street);
+    fill("billingAddress", street);
+    if (watch("sameAsBilling")) fill("shippingAddress", street);
+    fill("pincode", details.pincode);
+
+    // Same place as before: keep it, together with the city already chosen.
+    if (
+      location &&
+      (location.state !== watch("state") ||
+        location.district !== locationDistrict)
+    ) {
+      setLocationIds({
+        countryId: location.countryId,
+        stateId: location.stateId,
+        districtId: location.districtId,
+        cityId: "",
+      });
+      fill("country", location.country);
+      // Set even when empty: a state that is not in the list must not leave the old one behind.
+      setValue("state", location.state, { shouldDirty: true, shouldValidate: !!location.state });
+      setLocationDistrict(location.district);
+      setDistrictError(undefined);
+      setValue("city", "", { shouldDirty: true });
+    }
+  });
+
   // The customer form always opens and closes without leftover errors.
   useEffect(() => {
     if (!isFormModalOpen) {
       clearErrors();
       setDistrictError(undefined);
+      setLocationDistrict("");
+      setLocationIds({});
     }
   }, [isFormModalOpen, clearErrors]);
 
@@ -1392,6 +1432,7 @@ export const CustomerView: React.FC = () => {
 
   // Handle form submission via react-hook-form
   const onFormSubmit = (data: CustomerFormValues) => {
+    if (gst.blocksSave(data.gstNumber)) return;
     // Re-check every rule here (not only through field rules / disabled buttons).
     const submitChecks: Array<[keyof CustomerFormValues, string | null]> = [
       [
@@ -1406,18 +1447,8 @@ export const CustomerView: React.FC = () => {
       ],
       ["email", checkEmail(data.email, true)],
       ["pincode", checkPincode(data.pincode, true)],
-      [
-        "gstNumber",
-        String(data.gstNumber ?? "").trim()
-          ? checkGstin(data.gstNumber)
-          : "Please enter the GST number.",
-      ],
-      [
-        "panNumber",
-        String(data.panNumber ?? "").trim()
-          ? checkPan(data.panNumber)
-          : "Please enter the PAN number.",
-      ],
+      ["gstNumber", checkGstin(data.gstNumber)],
+      ["panNumber", checkPan(data.panNumber)],
       [
         "creditLimit",
         checkMoney(data.creditLimit, "credit limit", {
@@ -2217,7 +2248,7 @@ export const CustomerView: React.FC = () => {
     exportTableToExcel({
       filename: `Customers_Report_${new Date().toISOString().split("T")[0]}`,
       sheetName: "Customers ",
-      title: "YAA CREATIONS CRM - CUSTOMER  DIRECTORY",
+      title: "YAA CREATIONS ERP - CUSTOMER  DIRECTORY",
       subtitle: `Total Customers: ${reportCustomers.length} | Generated: ${new Date().toLocaleDateString('en-GB')}`,
       columns: [
         { header: "#", key: "sNo", align: "center", width: 8 },
@@ -2378,16 +2409,13 @@ export const CustomerView: React.FC = () => {
       <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-[220px] flex-1">
           <div className="flex items-center gap-2.5 flex-wrap">
-            <div className="w-8 h-8 rounded-lg bg-[#33077C]/10 text-[#33077C] flex items-center justify-center font-bold shrink-0">
+            <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary-text flex items-center justify-center font-bold shrink-0">
               <UsersRound className="w-4.5 h-4.5" />
             </div>
             <div className="flex items-center gap-2 flex-wrap">
               <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
                 Customer
               </h1>
-              <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-purple-50 text-[#33077C] border border-purple-200">
-                {displayedTotalRecords} total
-              </span>
             </div>
           </div>
           <p className="text-xs sm:text-sm text-slate-500 font-medium mt-1">
@@ -2423,7 +2451,7 @@ export const CustomerView: React.FC = () => {
             size="md"
             onClick={() => setIsBulkUploadModalOpen(true)}
             className="flex-1 sm:flex-initial justify-center hover:border-purple-300"
-            icon={<Upload className="w-4 h-4 text-[#33077C]" />}
+            icon={<Upload className="w-4 h-4 text-primary-text" />}
           >
             Bulk Upload
           </Button>
@@ -2455,7 +2483,7 @@ export const CustomerView: React.FC = () => {
               All registered client accounts
             </div>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-purple-50 text-[#33077C] flex items-center justify-center font-bold shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-purple-50 text-primary-text flex items-center justify-center font-bold shrink-0">
             <UsersRound className="w-5 h-5" />
           </div>
         </div>
@@ -2607,7 +2635,7 @@ export const CustomerView: React.FC = () => {
           <div className="flex items-center gap-3 pr-1">
             <span className="text-xs font-semibold text-slate-500">
               Total Customers :{" "}
-              <span className="text-[#33077C] font-bold">
+              <span className="text-primary-text font-bold">
                 {displayedTotalRecords}
               </span>
             </span>
@@ -2642,7 +2670,7 @@ export const CustomerView: React.FC = () => {
                 <tr>
                   <td colSpan={10} className="py-16 text-center text-slate-400">
                     <div className="flex flex-col items-center justify-center gap-3">
-                      <Loader2 className="w-8 h-8 text-[#4309A2] animate-spin" />
+                      <Loader2 className="w-8 h-8 text-primary-text animate-spin" />
                       <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
                         Loading customers from Commerce API...
                       </p>
@@ -2727,8 +2755,8 @@ export const CustomerView: React.FC = () => {
                           {cust.salesRepresentativeName &&
                           cust.salesRepresentativeName !== "Unassigned" ? (
                             <div className="mt-1 flex items-center gap-1">
-                              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#33077C] bg-purple-50 px-1.5 py-0.5 rounded border border-purple-200">
-                                <UserCheck className="w-3 h-3 text-[#33077C]" />
+                              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-primary-text bg-purple-50 px-1.5 py-0.5 rounded border border-purple-200">
+                                <UserCheck className="w-3 h-3 text-primary-text" />
                                 <span>{cust.salesRepresentativeName}</span>
                               </span>
                               {cust.salesRepresentativeType ===
@@ -2747,7 +2775,7 @@ export const CustomerView: React.FC = () => {
                         <div className="space-y-0.5 text-xs">
                           {cust.phone && (
                             <div>
-                              <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-800 text-[11px] font-semibold tracking-tight"><Phone className="w-3 h-3 text-[#33077C] shrink-0" />{cust.phone}</span>
+                              <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-800 text-[11px] font-semibold tracking-tight"><Phone className="w-3 h-3 text-primary-text shrink-0" />{cust.phone}</span>
                             </div>
                           )}
                           <p className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400 truncate max-w-[170px]">
@@ -2829,7 +2857,7 @@ export const CustomerView: React.FC = () => {
                           <div className="flex justify-between text-[11px] text-slate-500 dark:text-slate-400">
                             <span>Limit:</span>
                             <span className="font-medium text-slate-700 dark:text-slate-200">
-                              ₹{(cust.creditLimit || 0).toLocaleString()}
+                              ₹{(cust.creditLimit || 0).toLocaleString("en-IN")}
                             </span>
                           </div>
                           {cust.creditLimit > 0 && (
@@ -2967,13 +2995,13 @@ export const CustomerView: React.FC = () => {
         hideCloseButton={true}
         onBack={handleCloseFormModal}
       >
-        <form onSubmit={handleSubmit(onFormSubmit, onFormInvalid)} noValidate>
-          <div className="space-y-6 p-1 sm:p-2 pb-4 text-xs animate-in fade-in duration-150">
+        <form onSubmit={handleSubmit(onFormSubmit, onFormInvalid)} noValidate autoComplete="off">
+          <div className="space-y-6 p-1 sm:p-2 pb-5 sm:pb-6 text-xs animate-in fade-in duration-150 [&_input]:scroll-mb-36 [&_select]:scroll-mb-36 [&_textarea]:scroll-mb-36">
             {/* Section 1: Basic Details */}
             <div>
               <div className="flex items-center gap-2 mb-3 pb-2 border-b border-purple-100">
-                <span className="px-2.5 py-1 rounded-lg bg-purple-50 text-[#33077C] font-bold text-xs flex items-center gap-1.5 border border-purple-200">
-                  <User className="w-3.5 h-3.5 text-[#4309A2]" />
+                <span className="px-2.5 py-1 rounded-lg bg-purple-50 text-primary-text font-bold text-xs flex items-center gap-1.5 border border-purple-200">
+                  <User className="w-3.5 h-3.5 text-primary-text" />
                   1. Basic Information
                 </span>
               </div>
@@ -3123,24 +3151,133 @@ export const CustomerView: React.FC = () => {
               </div>
             </div>
 
-            {/* Section 2: Address & Location */}
+            {/* Section 2: Billing & Tax Info */}
             <div>
               <div className="flex items-center gap-2 mb-3 pb-2 border-b border-purple-100">
-                <span className="px-2.5 py-1 rounded-lg bg-purple-50 text-[#33077C] font-bold text-xs flex items-center gap-1.5 border border-purple-200">
-                  <MapPin className="w-3.5 h-3.5 text-[#4309A2]" />
-                  2. Address & Location
+                <span className="px-2.5 py-1 rounded-lg bg-purple-50 text-primary-text font-bold text-xs flex items-center gap-1.5 border border-purple-200">
+                  <FileText className="w-3.5 h-3.5 text-primary-text" />
+                  2. Tax & Invoicing Addresses
                 </span>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-1">
-                <div className="sm:col-span-2 lg:col-span-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pt-1">
+                <Controller
+                  name="gstNumber"
+                  control={control}
+                  rules={{ validate: (val) => checkGstin(val) || true }}
+                  render={({ field }) => (
+                    <GstinField
+                      label="GSTIN (GST Number)"
+                      name="gstNumber"
+                      value={field.value || ""}
+                      error={errors.gstNumber?.message as string | undefined}
+                      onChange={field.onChange}
+                      gst={gst}
+                    />
+                  )}
+                />
+
+                <div>
+                  <FormLabel>PAN Number</FormLabel>
+                  <input
+                    type="text"
+                    maxLength={10}
+                    {...register("panNumber", {
+                      validate: (val) => checkPan(val) || true,
+                    })}
+                    onInput={(e) => {
+                      e.currentTarget.value =
+                        e.currentTarget.value.toUpperCase();
+                    }}
+                    placeholder="e.g. ABCDE1234F"
+                    className={`${errors.panNumber ? FORM_INPUT_ERROR_CLS : FORM_INPUT_CLS} font-mono uppercase`}
+                  />
+                  {errors.panNumber && (
+                    <p className="flex items-center gap-1 text-[11px] font-medium text-rose-500 mt-1">
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                      <span>{errors.panNumber.message}</span>
+                    </p>
+                  )}
+                </div>
+
+                <div className="sm:col-span-2 lg:col-span-1">
+                  <FormLabel>Billing Address</FormLabel>
+                  <textarea
+                    rows={1}
+                    {...register("billingAddress")}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setValue("billingAddress", val);
+                      if (watchSameAsBilling) {
+                        setValue("shippingAddress", val);
+                      }
+                    }}
+                    autoComplete="off"
+                    placeholder="Complete billing address for GST invoices..."
+                    className={`${FORM_TEXTAREA_CLS} h-11 !py-2.5`}
+                  />
+                </div>
+
+                <div className="sm:col-span-2 lg:col-span-3 flex items-center gap-2 py-1">
+                  <input
+                    type="checkbox"
+                    id="sameAsBilling"
+                    {...register("sameAsBilling")}
+                    onChange={(e) => {
+                      const isChecked = e.target.checked;
+                      setValue("sameAsBilling", isChecked);
+                      if (isChecked) {
+                        setValue(
+                          "shippingAddress",
+                          watch("billingAddress") || watch("address") || "",
+                        );
+                      }
+                    }}
+                    className="w-4 h-4 rounded text-primary-text focus:ring-primary border-slate-300 cursor-pointer"
+                  />
+                  <label
+                    htmlFor="sameAsBilling"
+                    className="text-xs sm:text-[13px] font-semibold text-slate-700 cursor-pointer"
+                  >
+                    Shipping address is identical to Billing address
+                  </label>
+                </div>
+
+                {!watchSameAsBilling && (
+                  <div className="sm:col-span-2 lg:col-span-3">
+                    <FormLabel>Shipping / Delivery Address</FormLabel>
+                    <textarea
+                      rows={2}
+                      {...register("shippingAddress")}
+                      autoComplete="off"
+                      placeholder="Delivery warehouse or location address..."
+                      className={FORM_TEXTAREA_CLS}
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Section 3: Address & Location */}
+            <div>
+              <div className="flex items-center gap-2 mb-3 pb-2 border-b border-purple-100">
+                <span className="px-2.5 py-1 rounded-lg bg-purple-50 text-primary-text font-bold text-xs flex items-center gap-1.5 border border-purple-200">
+                  <MapPin className="w-3.5 h-3.5 text-primary-text" />
+                  3. Address & Location
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pt-1">
+                <div className="sm:col-span-2 lg:col-span-3">
                   <FormLabel>Address</FormLabel>
                   <textarea
                     rows={3}
                     {...register("address")}
                     onChange={(e) => {
                       const val = e.target.value;
+                      // Billing comes first in the form: keep one the user typed there.
+                      const billing = watch("billingAddress") || "";
+                      const followsAddress = !billing || billing === (watch("address") || "");
                       setValue("address", val);
-                      if (watchSameAsBilling) {
+                      if (watchSameAsBilling && followsAddress) {
                         setValue("billingAddress", val);
                         setValue("shippingAddress", val);
                       }
@@ -3227,128 +3364,15 @@ export const CustomerView: React.FC = () => {
               </div>
             </div>
 
-            {/* Section 3: Billing & Tax Info */}
-            <div>
-              <div className="flex items-center gap-2 mb-3 pb-2 border-b border-purple-100">
-                <span className="px-2.5 py-1 rounded-lg bg-purple-50 text-[#33077C] font-bold text-xs flex items-center gap-1.5 border border-purple-200">
-                  <FileText className="w-3.5 h-3.5 text-[#4309A2]" />
-                  3. Tax & Invoicing Addresses
-                </span>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
-                <div>
-                  <FormLabel required>GSTIN (GST Number)</FormLabel>
-                  <input
-                    type="text"
-                    maxLength={15}
-                    {...register("gstNumber", {
-                      validate: (val) => checkGstin(val) || true,
-                    })}
-                    onInput={(e) => {
-                      e.currentTarget.value =
-                        e.currentTarget.value.toUpperCase();
-                    }}
-                    placeholder="e.g. 33AABCZ9876K1Z2"
-                    className={`${errors.gstNumber ? FORM_INPUT_ERROR_CLS : FORM_INPUT_CLS} font-mono uppercase`}
-                  />
-                  {errors.gstNumber && (
-                    <p className="flex items-center gap-1 text-[11px] font-medium text-rose-500 mt-1">
-                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                      <span>{errors.gstNumber.message}</span>
-                    </p>
-                  )}
-                </div>
-
-                <div>
-                  <FormLabel required>PAN Number</FormLabel>
-                  <input
-                    type="text"
-                    maxLength={10}
-                    {...register("panNumber", {
-                      validate: (val) => checkPan(val) || true,
-                    })}
-                    onInput={(e) => {
-                      e.currentTarget.value =
-                        e.currentTarget.value.toUpperCase();
-                    }}
-                    placeholder="e.g. ABCDE1234F"
-                    className={`${errors.panNumber ? FORM_INPUT_ERROR_CLS : FORM_INPUT_CLS} font-mono uppercase`}
-                  />
-                  {errors.panNumber && (
-                    <p className="flex items-center gap-1 text-[11px] font-medium text-rose-500 mt-1">
-                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                      <span>{errors.panNumber.message}</span>
-                    </p>
-                  )}
-                </div>
-
-                <div className="sm:col-span-2">
-                  <FormLabel>Billing Address</FormLabel>
-                  <textarea
-                    rows={2}
-                    {...register("billingAddress")}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setValue("billingAddress", val);
-                      if (watchSameAsBilling) {
-                        setValue("shippingAddress", val);
-                      }
-                    }}
-                    autoComplete="off"
-                    placeholder="Complete billing address for GST invoices..."
-                    className={FORM_TEXTAREA_CLS}
-                  />
-                </div>
-
-                <div className="sm:col-span-2 flex items-center gap-2 py-1">
-                  <input
-                    type="checkbox"
-                    id="sameAsBilling"
-                    {...register("sameAsBilling")}
-                    onChange={(e) => {
-                      const isChecked = e.target.checked;
-                      setValue("sameAsBilling", isChecked);
-                      if (isChecked) {
-                        setValue(
-                          "shippingAddress",
-                          watch("billingAddress") || watch("address") || "",
-                        );
-                      }
-                    }}
-                    className="w-4 h-4 rounded text-[#33077C] focus:ring-[#4309A2] border-slate-300 cursor-pointer"
-                  />
-                  <label
-                    htmlFor="sameAsBilling"
-                    className="text-xs sm:text-[13px] font-semibold text-slate-700 cursor-pointer"
-                  >
-                    Shipping address is identical to Billing address
-                  </label>
-                </div>
-
-                {!watchSameAsBilling && (
-                  <div className="sm:col-span-2">
-                    <FormLabel>Shipping / Delivery Address</FormLabel>
-                    <textarea
-                      rows={2}
-                      {...register("shippingAddress")}
-                      autoComplete="off"
-                      placeholder="Delivery warehouse or location address..."
-                      className={FORM_TEXTAREA_CLS}
-                    />
-                  </div>
-                )}
-              </div>
-            </div>
-
             {/* Section 4: Credit & Payment Due Period */}
             <div>
               <div className="flex items-center gap-2 mb-3 pb-2 border-b border-purple-100">
-                <span className="px-2.5 py-1 rounded-lg bg-purple-50 text-[#33077C] font-bold text-xs flex items-center gap-1.5 border border-purple-200">
-                  <CreditCard className="w-3.5 h-3.5 text-[#4309A2]" />
+                <span className="px-2.5 py-1 rounded-lg bg-purple-50 text-primary-text font-bold text-xs flex items-center gap-1.5 border border-purple-200">
+                  <CreditCard className="w-3.5 h-3.5 text-primary-text" />
                   4. Credit Limit & Payment Due Period
                 </span>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pt-1">
                 <div>
                   <FormLabel>Credit Limit (₹)</FormLabel>
                   <input
@@ -3461,7 +3485,7 @@ export const CustomerView: React.FC = () => {
           </div>
 
           {/* Modal Footer */}
-          <div className="sticky bottom-0 z-10 bg-white pt-3.5 pb-4 sm:pb-5 -mb-3.5 sm:-mb-6 flex flex-col-reverse sm:flex-row justify-end items-stretch sm:items-center gap-2.5 sm:gap-3 border-t border-slate-200/80">
+          <div className="sticky -bottom-3.5 sm:-bottom-6 z-10 bg-white pt-3.5 pb-4 sm:pb-5 -mb-3.5 sm:-mb-6 flex flex-col-reverse sm:flex-row justify-end items-stretch sm:items-center gap-2.5 sm:gap-3 border-t border-slate-200/80">
             <button
               type="button"
               onClick={handleCloseFormModal}
@@ -3473,7 +3497,7 @@ export const CustomerView: React.FC = () => {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="h-10 px-5 rounded-xl bg-[#33077C] hover:bg-[#4309A2] disabled:opacity-60 text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2"
+              className="h-10 px-5 rounded-xl bg-primary hover:bg-primary disabled:opacity-60 text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2"
             >
               {isSubmitting ? (
                 <Loader2 className="w-4 h-4 animate-spin text-white" />
@@ -3548,7 +3572,7 @@ export const CustomerView: React.FC = () => {
                     setActiveDetailTab("overview");
                     setIsDetailModalOpen(true);
                   }}
-                  className="px-3 py-1.5 rounded-lg bg-purple-50 text-[#33077C] font-semibold text-xs border border-purple-200 hover:bg-purple-100 transition-colors"
+                  className="px-3 py-1.5 rounded-lg bg-purple-50 text-primary-text font-semibold text-xs border border-purple-200 hover:bg-purple-100 transition-colors"
                 >
                   View Existing
                 </button>
@@ -3623,7 +3647,7 @@ export const CustomerView: React.FC = () => {
           {/* Detail Top Gradient Bar (keeps Sidebar & Top Header visible) */}
           <div
             className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 px-4 sm:px-6 py-4 text-white"
-            style={{ background: "#33077C" }}
+            style={{ background: "var(--primary)" }}
           >
             <div className="flex items-center gap-3 min-w-0 flex-1">
               <button
@@ -3658,7 +3682,7 @@ export const CustomerView: React.FC = () => {
             {/* Modal Header Profile Banner */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 sm:p-5 bg-slate-50 dark:bg-slate-800/80 rounded-2xl border border-slate-200/80 dark:border-slate-700">
               <div className="flex items-center gap-3.5">
-                <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-[#4309A2] to-[#7B2CBF] text-white font-bold flex items-center justify-center text-base shadow-md shadow-[#4309A2]/20 shrink-0">
+                <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-primary to-[#7B2CBF] text-white font-bold flex items-center justify-center text-base shadow-md shadow-primary/20 shrink-0">
                   {getCustomerInitials(selectedCustomer.name)}
                 </div>
                 <div>
@@ -3685,8 +3709,8 @@ export const CustomerView: React.FC = () => {
                       <span>• {selectedCustomer.email}</span>
                     )}
                     {selectedCustomerCollectionData?.rep && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-purple-100 dark:bg-purple-900/40 text-[#4309A2] dark:text-purple-300 text-xs font-semibold border border-purple-200 dark:border-purple-800">
-                        <UserCheck className="w-3.5 h-3.5 text-[#4309A2]" />
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-purple-100 dark:bg-purple-900/40 text-primary-text dark:text-purple-300 text-xs font-semibold border border-purple-200 dark:border-purple-800">
+                        <UserCheck className="w-3.5 h-3.5 text-primary-text" />
                         Rep: {selectedCustomerCollectionData.rep.name}
                       </span>
                     )}
@@ -3738,7 +3762,7 @@ export const CustomerView: React.FC = () => {
                     }
                     toast.success("Ask Party Details prompt ready.");
                   }}
-                  className="h-9 sm:h-10 px-3.5 rounded-xl border border-purple-200 bg-purple-50/70 hover:bg-purple-100 text-xs sm:text-[13px] font-bold text-[#33077C] flex items-center gap-1.5 transition-all cursor-pointer"
+                  className="h-9 sm:h-10 px-3.5 rounded-xl border border-purple-200 bg-purple-50/70 hover:bg-purple-100 text-xs sm:text-[13px] font-bold text-primary-text flex items-center gap-1.5 transition-all cursor-pointer"
                 >
                   <Mail className="w-3.5 h-3.5" />
                   <span>Ask Details</span>
@@ -3770,7 +3794,7 @@ export const CustomerView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setIsPartyAddTxnOpen(true)}
-                  className="h-9 sm:h-10 px-3.5 rounded-xl border border-purple-300 bg-white hover:bg-purple-50 text-xs sm:text-[13px] font-bold text-[#33077C] flex items-center gap-1.5 transition-all cursor-pointer"
+                  className="h-9 sm:h-10 px-3.5 rounded-xl border border-purple-300 bg-white hover:bg-purple-50 text-xs sm:text-[13px] font-bold text-primary-text flex items-center gap-1.5 transition-all cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>New Txn</span>
@@ -3784,7 +3808,7 @@ export const CustomerView: React.FC = () => {
                       { state: { preselectedCustomer: selectedCustomer } },
                     );
                   }}
-                  className="h-9 sm:h-10 px-4 rounded-xl bg-[#33077C] hover:bg-[#4309A2] text-white text-xs sm:text-[13px] font-bold flex items-center gap-1.5 transition-all shadow-md shadow-[#33077C]/20 cursor-pointer"
+                  className="h-9 sm:h-10 px-4 rounded-xl bg-primary hover:bg-primary text-white text-xs sm:text-[13px] font-bold flex items-center gap-1.5 transition-all shadow-md shadow-primary/20 cursor-pointer"
                 >
                   <ShoppingCart className="w-3.5 h-3.5" />
                   <span>+ Create Sale</span>
@@ -3851,7 +3875,7 @@ export const CustomerView: React.FC = () => {
                     onClick={() => setActiveDetailTab(tab.id as any)}
                     className={`flex items-center gap-2 py-3 px-3.5 text-xs sm:text-sm font-semibold border-b-2 whitespace-nowrap transition-colors cursor-pointer ${
                       isActive
-                        ? "border-[#33077C] text-[#33077C] font-bold"
+                        ? "border-primary text-primary-text font-bold"
                         : "border-transparent text-slate-500 hover:text-slate-800"
                     }`}
                   >
@@ -3864,7 +3888,7 @@ export const CustomerView: React.FC = () => {
 
             {isLoadingDetailDocs && (
               <div className="p-3 rounded-xl bg-purple-50 text-purple-700 border border-purple-200 flex items-center gap-2 text-xs font-medium">
-                <Loader2 className="w-4 h-4 animate-spin text-[#4309A2]" />
+                <Loader2 className="w-4 h-4 animate-spin text-primary-text" />
                 <span>Loading customer documents from Commerce service...</span>
               </div>
             )}
@@ -3920,7 +3944,7 @@ export const CustomerView: React.FC = () => {
                     </p>
                     <p className="text-xs sm:text-[13px] text-rose-600 dark:text-rose-400 mt-1">
                       Credit Limit: ₹
-                      {(selectedCustomer.creditLimit || 0).toLocaleString()}
+                      {(selectedCustomer.creditLimit || 0).toLocaleString("en-IN")}
                     </p>
                   </div>
                 </div>
@@ -3929,7 +3953,7 @@ export const CustomerView: React.FC = () => {
                 <div className="p-5 sm:p-6 rounded-2xl border border-purple-200 dark:border-purple-800 bg-gradient-to-r from-purple-50/70 via-indigo-50/40 to-white dark:from-purple-950/20 dark:to-slate-800 space-y-5">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b border-purple-100 dark:border-purple-800/60">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-[#33077C] text-white flex items-center justify-center font-bold text-sm shadow-xs">
+                      <div className="w-10 h-10 rounded-xl bg-primary text-white flex items-center justify-center font-bold text-sm shadow-xs">
                         <UserCheck className="w-5 h-5" />
                       </div>
                       <div>
@@ -3948,7 +3972,7 @@ export const CustomerView: React.FC = () => {
                         onClick={() =>
                           handleOpenChangeRepModal(selectedCustomer)
                         }
-                        className="h-9 px-3.5 rounded-xl border border-purple-300 dark:border-purple-700 bg-white dark:bg-purple-950/40 text-[#33077C] dark:text-purple-300 hover:bg-purple-50 text-xs sm:text-[13px] font-bold transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer"
+                        className="h-9 px-3.5 rounded-xl border border-purple-300 dark:border-purple-700 bg-white dark:bg-purple-950/40 text-primary-text dark:text-purple-300 hover:bg-purple-50 text-xs sm:text-[13px] font-bold transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer"
                       >
                         <UserCheck className="w-4 h-4" />
                         <span>
@@ -3963,7 +3987,7 @@ export const CustomerView: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => setActiveDetailTab("collections")}
-                            className="h-9 px-3.5 rounded-xl bg-[#33077C] hover:bg-[#4309A2] text-white text-xs sm:text-[13px] font-bold flex items-center gap-1.5 transition-all shadow-xs cursor-pointer"
+                            className="h-9 px-3.5 rounded-xl bg-primary hover:bg-primary text-white text-xs sm:text-[13px] font-bold flex items-center gap-1.5 transition-all shadow-xs cursor-pointer"
                           >
                             <IndianRupee className="w-4 h-4" />
                             <span>
@@ -3987,7 +4011,7 @@ export const CustomerView: React.FC = () => {
                         Sales Representative
                       </span>
                       <div className="flex items-center gap-2.5 mt-2.5">
-                        <div className="w-9 h-9 rounded-full bg-purple-100 text-[#33077C] flex items-center justify-center font-bold text-sm shrink-0">
+                        <div className="w-9 h-9 rounded-full bg-purple-100 text-primary-text flex items-center justify-center font-bold text-sm shrink-0">
                           {selectedCustomerCollectionData?.rep?.name?.charAt(
                             0,
                           ) || "U"}
@@ -4035,11 +4059,11 @@ export const CustomerView: React.FC = () => {
                         Credit Limit
                       </span>
                       <p className="text-xl font-bold text-slate-900 dark:text-white mt-1.5">
-                        ₹{(selectedCustomer.creditLimit || 0).toLocaleString()}
+                        ₹{(selectedCustomer.creditLimit || 0).toLocaleString("en-IN")}
                       </p>
                       <p className="text-xs text-emerald-600 font-semibold mt-1">
                         Available: ₹
-                        {selectedCustomerMetrics.availableCredit.toLocaleString()}
+                        {selectedCustomerMetrics.availableCredit.toLocaleString("en-IN")}
                       </p>
                     </div>
 
@@ -4069,7 +4093,7 @@ export const CustomerView: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setActiveDetailTab("sales")}
-                        className="text-xs sm:text-[13px] font-bold text-[#33077C] dark:text-purple-300 hover:underline flex items-center gap-1 cursor-pointer"
+                        className="text-xs sm:text-[13px] font-bold text-primary-text dark:text-purple-300 hover:underline flex items-center gap-1 cursor-pointer"
                       >
                         <span>View All Invoices</span>
                         <ArrowRight className="w-3.5 h-3.5" />
@@ -4106,7 +4130,7 @@ export const CustomerView: React.FC = () => {
                                 key={inv.id}
                                 className="hover:bg-slate-50 dark:hover:bg-slate-700/40"
                               >
-                                <td className="py-3 px-4 font-bold text-[#33077C] dark:text-purple-300">
+                                <td className="py-3 px-4 font-bold text-primary-text dark:text-purple-300">
                                   {inv.invoiceNo}
                                 </td>
                                 <td className="py-3 px-4 text-slate-600 dark:text-slate-300">
@@ -4174,7 +4198,7 @@ export const CustomerView: React.FC = () => {
                   {/* Card: Profile & Contact */}
                   <div className="p-5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 space-y-3">
                     <h4 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-2">
-                      <Building2 className="w-4 h-4 text-[#33077C]" />
+                      <Building2 className="w-4 h-4 text-primary-text" />
                       Company & Contact Information
                     </h4>
                     <div className="space-y-1 text-sm divide-y divide-slate-100 dark:divide-slate-700">
@@ -4234,7 +4258,7 @@ export const CustomerView: React.FC = () => {
                   {/* Card: Credit & Addresses */}
                   <div className="p-5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 space-y-3">
                     <h4 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-2">
-                      <CreditCard className="w-4 h-4 text-[#33077C]" />
+                      <CreditCard className="w-4 h-4 text-primary-text" />
                       Credit Policy & Addresses
                     </h4>
                     <div className="space-y-1 text-sm divide-y divide-slate-100 dark:divide-slate-700">
@@ -4250,7 +4274,7 @@ export const CustomerView: React.FC = () => {
                         <span className="text-slate-500">Credit Limit:</span>
                         <span className="font-semibold text-slate-800 dark:text-slate-200">
                           ₹
-                          {(selectedCustomer.creditLimit || 0).toLocaleString()}
+                          {(selectedCustomer.creditLimit || 0).toLocaleString("en-IN")}
                         </span>
                       </div>
                       <div className="flex justify-between py-2">
@@ -4259,14 +4283,14 @@ export const CustomerView: React.FC = () => {
                         </span>
                         <span className="font-semibold text-emerald-600 dark:text-emerald-400">
                           ₹
-                          {selectedCustomerMetrics.availableCredit.toLocaleString()}
+                          {selectedCustomerMetrics.availableCredit.toLocaleString("en-IN")}
                         </span>
                       </div>
                       <div className="py-2">
                         <span className="text-slate-500 block mb-1">
                           Billing Address:
                         </span>
-                        <p className="font-medium text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-900/50 p-2 rounded border border-slate-100 dark:border-slate-800">
+                        <p className="font-medium text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-overlay p-2 rounded border border-slate-100 dark:border-slate-800">
                           {selectedCustomer.billingAddress ||
                             selectedCustomer.address}
                         </p>
@@ -4376,7 +4400,7 @@ export const CustomerView: React.FC = () => {
                           `/sale-management/sales/collections?search=${encodeURIComponent(selectedCustomer.name)}`,
                         );
                       }}
-                      className="h-9 px-3.5 rounded-lg bg-[#33077C] hover:bg-[#4309A2] text-white text-xs sm:text-[13px] font-bold flex items-center gap-1.5 transition-all shadow-xs cursor-pointer"
+                      className="h-9 px-3.5 rounded-lg bg-primary hover:bg-primary text-white text-xs sm:text-[13px] font-bold flex items-center gap-1.5 transition-all shadow-xs cursor-pointer"
                     >
                       <IndianRupee className="w-3.5 h-3.5" />
                       <span>Open Collections Hub</span>
@@ -4390,7 +4414,7 @@ export const CustomerView: React.FC = () => {
                   ) : (
                     <div className="overflow-x-auto">
                       <table className="w-full min-w-[620px] text-left text-sm">
-                        <thead className="bg-[#33077C] text-white font-bold uppercase text-xs tracking-wider">
+                        <thead className="bg-primary text-white font-bold uppercase text-xs tracking-wider">
                           <tr>
                             <th className="py-3 px-4">Invoice No</th>
                             <th className="py-3 px-4">Date</th>
@@ -4440,7 +4464,7 @@ export const CustomerView: React.FC = () => {
                                 key={s.id}
                                 className="hover:bg-slate-50 dark:hover:bg-slate-800/60"
                               >
-                                <td className="py-2.5 px-3 font-mono font-bold text-[#33077C] dark:text-purple-300">
+                                <td className="py-2.5 px-3 font-mono font-bold text-primary-text dark:text-purple-300">
                                   {s.invoiceNo}
                                 </td>
                                 <td className="py-2.5 px-3 text-slate-600 dark:text-slate-300">
@@ -4483,7 +4507,7 @@ export const CustomerView: React.FC = () => {
                                         `/sale-management/sales/collections?search=${encodeURIComponent(s.invoiceNo)}`,
                                       );
                                     }}
-                                    className="px-2 py-1 rounded bg-purple-50 hover:bg-purple-100 text-[#33077C] font-semibold text-[11px] border border-purple-200 transition-colors cursor-pointer"
+                                    className="px-2 py-1 rounded bg-purple-50 hover:bg-purple-100 text-primary-text font-semibold text-[11px] border border-purple-200 transition-colors cursor-pointer"
                                   >
                                     {outstanding > 0 ? "Collect" : "View"}
                                   </button>
@@ -4502,7 +4526,7 @@ export const CustomerView: React.FC = () => {
                   {/* Follow-up History */}
                   <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 space-y-3">
                     <h4 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-2">
-                      <Clock className="w-4 h-4 text-[#33077C]" />
+                      <Clock className="w-4 h-4 text-primary-text" />
                       Collection Follow-ups (
                       {selectedCustomerCollectionData?.followUps.length || 0})
                     </h4>
@@ -4515,13 +4539,13 @@ export const CustomerView: React.FC = () => {
                         {selectedCustomerCollectionData?.followUps.map((f) => (
                           <div
                             key={f.id}
-                            className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-900/50 border border-slate-100 dark:border-slate-700 text-xs"
+                            className="p-2.5 rounded-lg bg-slate-50 dark:bg-overlay border border-slate-100 dark:border-slate-700 text-xs"
                           >
                             <div className="flex items-center justify-between gap-1 flex-wrap">
                               <span className="font-semibold text-slate-800 dark:text-slate-200">
                                 {f.date ? String(f.date).split("T")[0] : "-"}
                               </span>
-                              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-purple-100 text-[#33077C]">
+                              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-purple-100 text-primary-text">
                                 {f.title}
                               </span>
                             </div>
@@ -4539,7 +4563,7 @@ export const CustomerView: React.FC = () => {
                   {/* Promises to Pay */}
                   <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 space-y-3">
                     <h4 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-2">
-                      <IndianRupee className="w-4 h-4 text-[#33077C]" />
+                      <IndianRupee className="w-4 h-4 text-primary-text" />
                       Promises to Pay (
                       {selectedCustomerCollectionData?.promises.length || 0})
                     </h4>
@@ -4552,14 +4576,14 @@ export const CustomerView: React.FC = () => {
                         {selectedCustomerCollectionData?.promises.map((p) => (
                           <div
                             key={p.id}
-                            className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-900/50 border border-slate-100 dark:border-slate-700 text-xs"
+                            className="p-2.5 rounded-lg bg-slate-50 dark:bg-overlay border border-slate-100 dark:border-slate-700 text-xs"
                           >
                             <div className="flex items-center justify-between gap-1 flex-wrap">
                               <span className="font-bold text-slate-800 dark:text-slate-200">
                                 {p.title}
                               </span>
                               {p.subtitle && (
-                                <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-purple-100 text-[#33077C]">
+                                <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-purple-100 text-primary-text">
                                   {p.subtitle}
                                 </span>
                               )}
@@ -4599,14 +4623,14 @@ export const CustomerView: React.FC = () => {
                         setIsDetailModalOpen(false);
                         navigate("/sale-management/sales/quotation");
                       }}
-                      className="mt-3 px-4 py-2 rounded-xl bg-[#33077C] hover:bg-[#4309A2] text-white text-xs sm:text-[13px] font-bold shadow-sm"
+                      className="mt-3 px-4 py-2 rounded-xl bg-primary hover:bg-primary text-white text-xs sm:text-[13px] font-bold shadow-sm"
                     >
                       + Create Quotation
                     </button>
                   </div>
                 ) : (
                   <table className="w-full text-left text-sm">
-                    <thead className="bg-[#33077C] text-white font-bold uppercase text-xs tracking-wider">
+                    <thead className="bg-primary text-white font-bold uppercase text-xs tracking-wider">
                       <tr>
                         <th className="py-3 px-4 text-white">Quotation No</th>
                         <th className="py-3 px-4 text-white">Date</th>
@@ -4622,7 +4646,7 @@ export const CustomerView: React.FC = () => {
                     <tbody className="divide-y divide-slate-100">
                       {selectedCustomerQuotations.map((q) => (
                         <tr key={q.id} className="hover:bg-slate-50">
-                          <td className="py-2.5 px-3 font-mono font-bold text-[#33077C]">
+                          <td className="py-2.5 px-3 font-mono font-bold text-primary-text">
                             {q.quotationNo}
                           </td>
                           <td className="py-2.5 px-3 text-slate-600">
@@ -4638,7 +4662,7 @@ export const CustomerView: React.FC = () => {
                             })}
                           </td>
                           <td className="py-2.5 px-3 text-center">
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 text-[#33077C] border border-purple-200">
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 text-primary-text border border-purple-200">
                               {q.status}
                             </span>
                           </td>
@@ -4665,14 +4689,14 @@ export const CustomerView: React.FC = () => {
                         setIsDetailModalOpen(false);
                         navigate("/sale-management/sales/proforma");
                       }}
-                      className="mt-3 px-4 py-2 rounded-xl bg-[#33077C] hover:bg-[#4309A2] text-white text-xs sm:text-[13px] font-bold shadow-sm"
+                      className="mt-3 px-4 py-2 rounded-xl bg-primary hover:bg-primary text-white text-xs sm:text-[13px] font-bold shadow-sm"
                     >
                       + Create Proforma Invoice
                     </button>
                   </div>
                 ) : (
                   <table className="w-full text-left text-sm">
-                    <thead className="bg-[#33077C] text-white font-bold uppercase text-xs tracking-wider">
+                    <thead className="bg-primary text-white font-bold uppercase text-xs tracking-wider">
                       <tr>
                         <th className="py-3 px-4 text-white">Proforma No</th>
                         <th className="py-3 px-4 text-white">Date</th>
@@ -4688,7 +4712,7 @@ export const CustomerView: React.FC = () => {
                     <tbody className="divide-y divide-slate-100">
                       {selectedCustomerProformas.map((p: any) => (
                         <tr key={p.id} className="hover:bg-slate-50">
-                          <td className="py-2.5 px-3 font-mono font-bold text-[#33077C]">
+                          <td className="py-2.5 px-3 font-mono font-bold text-primary-text">
                             {p.proformaNo}
                           </td>
                           <td className="py-2.5 px-3 text-slate-600">
@@ -4731,14 +4755,14 @@ export const CustomerView: React.FC = () => {
                         setIsDetailModalOpen(false);
                         navigate("/sale-management/sales/sale-order");
                       }}
-                      className="mt-3 px-4 py-2 rounded-xl bg-[#33077C] hover:bg-[#4309A2] text-white text-xs sm:text-[13px] font-bold shadow-sm"
+                      className="mt-3 px-4 py-2 rounded-xl bg-primary hover:bg-primary text-white text-xs sm:text-[13px] font-bold shadow-sm"
                     >
                       + Create Sales Order
                     </button>
                   </div>
                 ) : (
                   <table className="w-full text-left text-sm">
-                    <thead className="bg-[#33077C] text-white font-bold uppercase text-xs tracking-wider">
+                    <thead className="bg-primary text-white font-bold uppercase text-xs tracking-wider">
                       <tr>
                         <th className="py-3 px-4 text-white">Order No</th>
                         <th className="py-3 px-4 text-white">Order Date</th>
@@ -4757,7 +4781,7 @@ export const CustomerView: React.FC = () => {
                     <tbody className="divide-y divide-slate-100">
                       {selectedCustomerOrders.map((o: any) => (
                         <tr key={o.id} className="hover:bg-slate-50">
-                          <td className="py-2.5 px-3 font-mono font-bold text-[#33077C]">
+                          <td className="py-2.5 px-3 font-mono font-bold text-primary-text">
                             {o.orderNo}
                           </td>
                           <td className="py-2.5 px-3 text-slate-600">
@@ -4806,14 +4830,14 @@ export const CustomerView: React.FC = () => {
                         setIsDetailModalOpen(false);
                         navigate("/sale-management/sales/delivery-challan");
                       }}
-                      className="mt-3 px-4 py-2 rounded-xl bg-[#33077C] hover:bg-[#4309A2] text-white text-xs sm:text-[13px] font-bold shadow-sm"
+                      className="mt-3 px-4 py-2 rounded-xl bg-primary hover:bg-primary text-white text-xs sm:text-[13px] font-bold shadow-sm"
                     >
                       + Create Delivery Challan
                     </button>
                   </div>
                 ) : (
                   <table className="w-full text-left text-sm">
-                    <thead className="bg-[#33077C] text-white font-bold uppercase text-xs tracking-wider">
+                    <thead className="bg-primary text-white font-bold uppercase text-xs tracking-wider">
                       <tr>
                         <th className="py-3 px-4 text-white">Challan No</th>
                         <th className="py-3 px-4 text-white">Date</th>
@@ -4829,7 +4853,7 @@ export const CustomerView: React.FC = () => {
                     <tbody className="divide-y divide-slate-100">
                       {selectedCustomerChallans.map((c: any) => (
                         <tr key={c.id} className="hover:bg-slate-50">
-                          <td className="py-2.5 px-3 font-mono font-bold text-[#33077C]">
+                          <td className="py-2.5 px-3 font-mono font-bold text-primary-text">
                             {c.challanNo}
                           </td>
                           <td className="py-2.5 px-3 text-slate-600">
@@ -4875,14 +4899,14 @@ export const CustomerView: React.FC = () => {
                           { state: { preselectedCustomer: selectedCustomer } },
                         );
                       }}
-                      className="mt-3 px-4 py-2 rounded-xl bg-[#33077C] hover:bg-[#4309A2] text-white text-xs sm:text-[13px] font-bold shadow-sm"
+                      className="mt-3 px-4 py-2 rounded-xl bg-primary hover:bg-primary text-white text-xs sm:text-[13px] font-bold shadow-sm"
                     >
                       + Create First Sale
                     </button>
                   </div>
                 ) : (
                   <table className="w-full text-left text-sm">
-                    <thead className="bg-[#33077C] text-white font-bold uppercase text-xs tracking-wider">
+                    <thead className="bg-primary text-white font-bold uppercase text-xs tracking-wider">
                       <tr>
                         <th className="py-3 px-4 text-white">Invoice No</th>
                         <th className="py-3 px-4 text-white">Date</th>
@@ -4910,7 +4934,7 @@ export const CustomerView: React.FC = () => {
                           key={sale.id}
                           className="hover:bg-slate-50 dark:hover:bg-slate-800/60"
                         >
-                          <td className="py-2.5 px-3 font-mono font-bold text-[#4309A2] dark:text-purple-300">
+                          <td className="py-2.5 px-3 font-mono font-bold text-primary-text dark:text-purple-300">
                             {sale.invoiceNo}
                           </td>
                           <td className="py-2.5 px-3 text-slate-600">
@@ -4976,7 +5000,7 @@ export const CustomerView: React.FC = () => {
                   </div>
                 ) : (
                   <table className="w-full text-left text-sm">
-                    <thead className="bg-[#33077C] text-white font-bold uppercase text-xs tracking-wider">
+                    <thead className="bg-primary text-white font-bold uppercase text-xs tracking-wider">
                       <tr>
                         <th className="py-3 px-4 text-white">Invoice No</th>
                         <th className="py-3 px-4 text-white">Payment Date</th>
@@ -5002,7 +5026,7 @@ export const CustomerView: React.FC = () => {
                             key={sale.id}
                             className="hover:bg-slate-50 dark:hover:bg-slate-800/60"
                           >
-                            <td className="py-2.5 px-3 font-mono font-bold text-[#4309A2] dark:text-purple-300">
+                            <td className="py-2.5 px-3 font-mono font-bold text-primary-text dark:text-purple-300">
                               {sale.invoiceNo}
                             </td>
                             <td className="py-2.5 px-3 text-slate-600">
@@ -5048,7 +5072,7 @@ export const CustomerView: React.FC = () => {
                   </div>
                 ) : (
                   <table className="w-full text-left text-sm">
-                    <thead className="bg-[#33077C] text-white font-bold uppercase text-xs tracking-wider">
+                    <thead className="bg-primary text-white font-bold uppercase text-xs tracking-wider">
                       <tr>
                         <th className="py-3 px-4 text-white">Return No</th>
                         <th className="py-3 px-4 text-white">Invoice No</th>
@@ -5141,7 +5165,7 @@ export const CustomerView: React.FC = () => {
                   <div className="space-y-4">
                     {isLoadingLedger && !liveLedger && (
                       <div className="p-3 rounded-xl bg-purple-50 text-purple-700 border border-purple-200 flex items-center gap-2 text-xs sm:text-sm font-medium">
-                        <Loader2 className="w-4 h-4 animate-spin text-[#4309A2]" />
+                        <Loader2 className="w-4 h-4 animate-spin text-primary-text" />
                         <span>
                           Loading live ledger from Commerce service...
                         </span>
@@ -5214,7 +5238,7 @@ export const CustomerView: React.FC = () => {
                             </span>
                           </div>
                         )}
-                        <div className="flex justify-between py-2 font-bold text-sm bg-slate-50 dark:bg-slate-900/40 px-2 rounded">
+                        <div className="flex justify-between py-2 font-bold text-sm bg-slate-50 dark:bg-overlay px-2 rounded">
                           <span className="text-slate-900 dark:text-white">
                             Current Balance Receivable:
                           </span>
@@ -5234,7 +5258,7 @@ export const CustomerView: React.FC = () => {
                         <span>Credit Limit Utilization</span>
                         <span>
                           {utilPercentVal.toFixed(1)}% of ₹
-                          {creditLimitVal.toLocaleString()}
+                          {creditLimitVal.toLocaleString("en-IN")}
                         </span>
                       </div>
                       <div className="w-full bg-slate-200 dark:bg-slate-700 h-2.5 rounded-full overflow-hidden">
@@ -5252,7 +5276,7 @@ export const CustomerView: React.FC = () => {
                       <div className="flex justify-between text-[11px] text-slate-500">
                         <span>
                           Available Credit: ₹
-                          {availableCreditVal.toLocaleString()}
+                          {availableCreditVal.toLocaleString("en-IN")}
                         </span>
                         <span>
                           Risk Level:{" "}
@@ -5302,7 +5326,7 @@ export const CustomerView: React.FC = () => {
                   <div className="space-y-4">
                     {isLoadingLedger && !liveActivities && (
                       <div className="p-3 rounded-xl bg-purple-50 text-purple-700 border border-purple-200 flex items-center gap-2 text-xs sm:text-sm font-medium">
-                        <Loader2 className="w-4 h-4 animate-spin text-[#4309A2]" />
+                        <Loader2 className="w-4 h-4 animate-spin text-primary-text" />
                         <span>
                           Loading activity timeline from Commerce service...
                         </span>
@@ -5323,7 +5347,7 @@ export const CustomerView: React.FC = () => {
                             key={act.id}
                             className="relative flex items-start gap-3 text-sm"
                           >
-                            <div className="absolute -left-6 top-1 w-3.5 h-3.5 rounded-full bg-[#4309A2] border-2 border-white dark:border-slate-800" />
+                            <div className="absolute -left-6 top-1 w-3.5 h-3.5 rounded-full bg-primary border-2 border-white dark:border-slate-800" />
                             <div className="flex-1 bg-slate-50 dark:bg-slate-800/80 p-3 rounded-xl border border-slate-200/70 dark:border-slate-700">
                               <div className="flex items-center justify-between gap-2 flex-wrap">
                                 <div className="flex items-center gap-2">
@@ -5495,7 +5519,7 @@ export const CustomerView: React.FC = () => {
                     name="customerAssignType"
                     checked={repAssignmentType === "Primary"}
                     onChange={() => setRepAssignmentType("Primary")}
-                    className="accent-[#33077C] focus:ring-[#33077C]"
+                    className="accent-primary focus:ring-primary"
                   />
                   <span>Primary Rep</span>
                 </label>
@@ -5505,7 +5529,7 @@ export const CustomerView: React.FC = () => {
                     name="customerAssignType"
                     checked={repAssignmentType === "Temporary"}
                     onChange={() => setRepAssignmentType("Temporary")}
-                    className="accent-[#33077C] focus:ring-[#33077C]"
+                    className="accent-primary focus:ring-primary"
                   />
                   <span>Temporary Rep</span>
                 </label>
@@ -5552,7 +5576,7 @@ export const CustomerView: React.FC = () => {
               <button
                 type="submit"
                 disabled={isAssignSubmitting}
-                className="h-9 px-5 rounded-xl bg-[#33077C] hover:bg-[#4309A2] disabled:opacity-50 text-white text-xs font-bold shadow-md shadow-[#33077C]/20 cursor-pointer flex items-center gap-1.5"
+                className="h-9 px-5 rounded-xl bg-primary hover:bg-primary disabled:opacity-50 text-white text-xs font-bold shadow-md shadow-primary/20 cursor-pointer flex items-center gap-1.5"
               >
                 {isAssignSubmitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
                 <span>{isAssignSubmitting ? "Assigning..." : "Assign"}</span>
@@ -5593,13 +5617,13 @@ export const CustomerView: React.FC = () => {
           {/* Top Actions: Template Download & Instructions */}
           <div className="p-4 bg-purple-50/70 dark:bg-purple-950/40 rounded-2xl border border-purple-200/80 dark:border-purple-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h4 className="font-bold text-[#33077C] dark:text-purple-300 text-sm flex items-center gap-1.5">
-                <FileSpreadsheet className="w-4 h-4 text-[#33077C] dark:text-purple-300" />
+              <h4 className="font-bold text-primary-text dark:text-purple-300 text-sm flex items-center gap-1.5">
+                <FileSpreadsheet className="w-4 h-4 text-primary-text dark:text-purple-300" />
                 <span>CSV Template & Format Instructions</span>
               </h4>
               <p className="text-slate-600 dark:text-slate-300 text-xs mt-1">
                 Expected CSV headers:{" "}
-                <code className="px-1.5 py-0.5 rounded bg-purple-100 dark:bg-purple-900/50 text-[#33077C] dark:text-purple-300 font-mono text-[11px] break-all sm:break-normal">
+                <code className="px-1.5 py-0.5 rounded bg-purple-100 dark:bg-purple-900/50 text-primary-text dark:text-purple-300 font-mono text-[11px] break-all sm:break-normal">
                   customer_code, full_name*, mobile_number*, alternate_mobile,
                   email, date_of_birth, gender, occupation, status
                 </code>
@@ -5619,9 +5643,9 @@ export const CustomerView: React.FC = () => {
             <button
               type="button"
               onClick={handleDownloadSampleCsv}
-              className="px-3.5 py-2 rounded-xl bg-white dark:bg-slate-800 border border-purple-300 dark:border-purple-700 hover:border-[#33077C] text-[#33077C] dark:text-purple-300 font-bold text-xs flex items-center justify-center gap-2 shadow-2xs hover:shadow-xs transition-all shrink-0 cursor-pointer"
+              className="px-3.5 py-2 rounded-xl bg-white dark:bg-slate-800 border border-purple-300 dark:border-purple-700 hover:border-primary text-primary-text dark:text-purple-300 font-bold text-xs flex items-center justify-center gap-2 shadow-2xs hover:shadow-xs transition-all shrink-0 cursor-pointer"
             >
-              <Download className="w-4 h-4 text-[#33077C] dark:text-purple-300" />
+              <Download className="w-4 h-4 text-primary-text dark:text-purple-300" />
               <span>Download Sample CSV</span>
             </button>
           </div>
@@ -5741,7 +5765,7 @@ export const CustomerView: React.FC = () => {
                     setBulkFile(null);
                     setBulkParsedCustomers([]);
                   }}
-                  className="h-10 px-4 rounded-xl border border-purple-200 hover:border-purple-300 text-xs font-bold text-[#33077C] hover:bg-purple-50 transition-all cursor-pointer flex items-center gap-1.5"
+                  className="h-10 px-4 rounded-xl border border-purple-200 hover:border-purple-300 text-xs font-bold text-primary-text hover:bg-purple-50 transition-all cursor-pointer flex items-center gap-1.5"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
                   <span>Upload Another CSV</span>
@@ -5754,7 +5778,7 @@ export const CustomerView: React.FC = () => {
                     setBulkParsedCustomers([]);
                     setBulkUploadResult(null);
                   }}
-                  className="h-10 px-5 rounded-xl bg-[#33077C] hover:bg-[#4309A2] text-white text-xs font-bold shadow-md hover:shadow-lg transition-all cursor-pointer flex items-center gap-1.5"
+                  className="h-10 px-5 rounded-xl bg-primary hover:bg-primary text-white text-xs font-bold shadow-md hover:shadow-lg transition-all cursor-pointer flex items-center gap-1.5"
                 >
                   <Check className="w-4 h-4 stroke-[2.5]" />
                   <span>Done & View Customers</span>
@@ -5781,7 +5805,7 @@ export const CustomerView: React.FC = () => {
                 className={`border-2 border-dashed rounded-2xl p-6 text-center transition-all cursor-pointer ${
                   bulkFile
                     ? "border-purple-300 bg-purple-50/30 dark:bg-purple-950/20"
-                    : "border-slate-300 dark:border-slate-700 hover:border-[#33077C] hover:bg-slate-50 dark:hover:bg-slate-800/40"
+                    : "border-slate-300 dark:border-slate-700 hover:border-primary hover:bg-slate-50 dark:hover:bg-slate-800/40"
                 }`}
               >
                 <input
@@ -5796,7 +5820,7 @@ export const CustomerView: React.FC = () => {
                   }}
                 />
                 <div className="flex flex-col items-center justify-center gap-2">
-                  <div className="w-12 h-12 rounded-2xl bg-purple-100 dark:bg-purple-900/40 text-[#33077C] dark:text-purple-300 flex items-center justify-center">
+                  <div className="w-12 h-12 rounded-2xl bg-purple-100 dark:bg-purple-900/40 text-primary-text dark:text-purple-300 flex items-center justify-center">
                     <FileUp className="w-6 h-6 stroke-[2]" />
                   </div>
                   {bulkFile ? (
@@ -6011,16 +6035,16 @@ export const CustomerView: React.FC = () => {
               {/* Upload in Progress Banner */}
               {isProcessingBulkUpload && (
                 <div className="p-4 bg-purple-50 dark:bg-purple-950/40 rounded-xl border border-purple-200 dark:border-purple-800 space-y-2">
-                  <div className="flex items-center justify-between text-xs font-bold text-[#33077C] dark:text-purple-300">
+                  <div className="flex items-center justify-between text-xs font-bold text-primary-text dark:text-purple-300">
                     <div className="flex items-center gap-2">
-                      <Loader2 className="w-4 h-4 animate-spin text-[#33077C] dark:text-purple-300" />
+                      <Loader2 className="w-4 h-4 animate-spin text-primary-text dark:text-purple-300" />
                       <span>
                         Uploading & Processing CSV via Commerce API...
                       </span>
                     </div>
                   </div>
                   <div className="w-full bg-purple-200 dark:bg-purple-900/60 h-2 rounded-full overflow-hidden">
-                    <div className="bg-[#33077C] dark:bg-purple-400 h-full w-2/3 animate-pulse" />
+                    <div className="bg-primary dark:bg-purple-400 h-full w-2/3 animate-pulse" />
                   </div>
                   <div className="text-[11px] text-slate-500 dark:text-slate-400">
                     Validating headers, organization isolation, and phone
@@ -6048,7 +6072,7 @@ export const CustomerView: React.FC = () => {
                   type="button"
                   disabled={isProcessingBulkUpload || !bulkFile}
                   onClick={handleExecuteBulkUpload}
-                  className="h-10 px-5 rounded-xl bg-[#33077C] hover:bg-[#4309A2] text-white text-xs font-bold shadow-md hover:shadow-lg transition-all cursor-pointer flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="h-10 px-5 rounded-xl bg-primary hover:bg-primary text-white text-xs font-bold shadow-md hover:shadow-lg transition-all cursor-pointer flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {isProcessingBulkUpload ? (
                     <>

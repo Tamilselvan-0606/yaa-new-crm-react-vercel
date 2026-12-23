@@ -609,7 +609,7 @@ export function BulkAttachToSaleModal<T extends BulkConvertibleDoc>({
               <select
                 value={period}
                 onChange={(e) => handlePeriodChange(e.target.value)}
-                className="appearance-none border border-purple-200 bg-purple-50/60 hover:bg-purple-50 pr-8 pl-3 py-1.5 text-xs sm:text-[13px] font-bold text-[#33077C] rounded-xl focus:outline-none focus:border-[#33077C] focus:ring-2 focus:ring-[#33077C]/15 cursor-pointer transition-colors"
+                className="appearance-none border border-purple-200 bg-purple-50/60 hover:bg-purple-50 pr-8 pl-3 py-1.5 text-xs sm:text-[13px] font-bold text-primary-text rounded-xl focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 cursor-pointer transition-colors"
               >
                 {PERIOD_OPTIONS.map((opt) => (
                   <option key={opt} value={opt}>
@@ -617,12 +617,12 @@ export function BulkAttachToSaleModal<T extends BulkConvertibleDoc>({
                   </option>
                 ))}
               </select>
-              <ChevronDown className="w-4 h-4 text-[#33077C] pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
+              <ChevronDown className="w-4 h-4 text-primary-text pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
             </div>
           </div>
 
           <div className="flex items-center flex-wrap border border-purple-200 bg-white rounded-xl overflow-hidden shadow-2xs">
-            <span className="px-3 py-2 bg-[#33077C] text-white text-xs font-bold select-none">
+            <span className="px-3 py-2 bg-primary text-white text-xs font-bold select-none">
               Between
             </span>
             <div className="w-[145px]">
@@ -635,7 +635,7 @@ export function BulkAttachToSaleModal<T extends BulkConvertibleDoc>({
                 }}
               />
             </div>
-            <span className="px-2.5 text-xs font-bold text-[#33077C]/70 bg-purple-50/50 self-stretch flex items-center border-x border-purple-100 select-none">
+            <span className="px-2.5 text-xs font-bold text-primary-text/70 bg-purple-50/50 self-stretch flex items-center border-x border-purple-100 select-none">
               To
             </span>
             <div className="w-[145px]">
@@ -662,11 +662,11 @@ export function BulkAttachToSaleModal<T extends BulkConvertibleDoc>({
               placeholder={
                 isOrder ? "Search By order No." : "Search by challan No."
               }
-              className="w-full h-9 pl-9 pr-3.5 rounded-xl border border-slate-200 hover:border-purple-200 bg-white text-xs text-slate-700 placeholder:text-slate-400 focus:outline-none focus:border-[#33077C] focus:ring-2 focus:ring-[#33077C]/15 transition-all"
+              className="w-full h-9 pl-9 pr-3.5 rounded-xl border border-slate-200 hover:border-purple-200 bg-white text-xs text-slate-700 placeholder:text-slate-400 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 transition-all"
             />
           </div>
 
-          <span className="px-3 py-1 rounded-full bg-purple-50 border border-purple-200/80 text-[11px] font-bold text-[#33077C] ml-auto">
+          <span className="px-3 py-1 rounded-full bg-purple-50 border border-purple-200/80 text-[11px] font-bold text-primary-text ml-auto">
             {isLoadingDocs
               ? `Loading ${nounLower}s...`
               : `${visibleDocs.length} ${isOrder ? "Orders" : "challans"} found`}
@@ -678,9 +678,9 @@ export function BulkAttachToSaleModal<T extends BulkConvertibleDoc>({
           <div className="border border-slate-200/90 rounded-xl overflow-hidden bg-white shadow-2xs">
             <div className="max-h-64 overflow-y-auto">
               <table className="w-full text-left border-collapse">
-                <thead className="sticky top-0 z-10 bg-[#33077C] text-white text-[11px] font-bold uppercase tracking-wider select-none">
+                <thead className="sticky top-0 z-10 bg-primary text-white text-[11px] font-bold uppercase tracking-wider select-none">
                   <tr>
-                    <th className="w-24 px-3 py-3 text-center border-r border-[#4309A2]/70">
+                    <th className="w-24 px-3 py-3 text-center border-r border-primary/70">
                       <label className="inline-flex flex-col items-center gap-1 cursor-pointer select-none">
                         <input
                           ref={selectAllRef}
@@ -695,19 +695,19 @@ export function BulkAttachToSaleModal<T extends BulkConvertibleDoc>({
                         </span>
                       </label>
                     </th>
-                    <th className="px-3.5 py-3 border-r border-[#4309A2]/70">
+                    <th className="px-3.5 py-3 border-r border-primary/70">
                       <div className="flex items-center gap-1.5">
                         <span>DATE</span>
                         <Calendar className="w-3.5 h-3.5 text-purple-200 opacity-85 shrink-0" />
                       </div>
                     </th>
-                    <th className="px-3.5 py-3 border-r border-[#4309A2]/70">
+                    <th className="px-3.5 py-3 border-r border-primary/70">
                       <div className="flex items-center gap-1.5">
                         <span>{isOrder ? "ORDER NO." : "CHALLAN NO."}</span>
                         <FileText className="w-3.5 h-3.5 text-purple-200 opacity-85 shrink-0" />
                       </div>
                     </th>
-                    <th className="px-3.5 py-3 border-r border-[#4309A2]/70">
+                    <th className="px-3.5 py-3 border-r border-primary/70">
                       <div className="flex items-center gap-1.5">
                         <span>DUE DATE</span>
                         <Clock className="w-3.5 h-3.5 text-purple-200 opacity-85 shrink-0" />
@@ -736,10 +736,10 @@ export function BulkAttachToSaleModal<T extends BulkConvertibleDoc>({
                     <tr>
                       <td
                         colSpan={5}
-                        className="px-4 py-12 text-center text-[#33077C] font-semibold"
+                        className="px-4 py-12 text-center text-primary-text font-semibold"
                       >
                         <span className="inline-flex items-center gap-2">
-                          <Loader2 className="w-4 h-4 animate-spin text-[#33077C]" />
+                          <Loader2 className="w-4 h-4 animate-spin text-primary-text" />
                           Loading customer {nounLower}s...
                         </span>
                       </td>
@@ -784,13 +784,13 @@ export function BulkAttachToSaleModal<T extends BulkConvertibleDoc>({
                               type="checkbox"
                               checked={isChecked}
                               onChange={() => handleToggleRow(doc.id)}
-                              className="w-4 h-4 rounded accent-[#33077C] focus:ring-[#33077C] cursor-pointer"
+                              className="w-4 h-4 rounded accent-primary focus:ring-primary cursor-pointer"
                             />
                           </td>
                           <td className="px-3.5 py-2.5 border-r border-slate-100 font-medium text-slate-700 whitespace-nowrap">
                             {docDateIso ? formatDMY(docDateIso) : "—"}
                           </td>
-                          <td className="px-3.5 py-2.5 border-r border-slate-100 font-bold text-[#33077C] font-mono whitespace-nowrap">
+                          <td className="px-3.5 py-2.5 border-r border-slate-100 font-bold text-primary-text font-mono whitespace-nowrap">
                             {docNo || "—"}
                           </td>
                           <td className="px-3.5 py-2.5 border-r border-slate-100 font-medium text-slate-600 whitespace-nowrap">
@@ -798,7 +798,7 @@ export function BulkAttachToSaleModal<T extends BulkConvertibleDoc>({
                           </td>
                           <td
                             className={`px-3.5 py-2.5 text-right font-extrabold whitespace-nowrap ${
-                              isChecked ? "text-[#33077C]" : "text-slate-900"
+                              isChecked ? "text-primary-text" : "text-slate-900"
                             }`}
                           >
                             ₹{" "}
@@ -822,7 +822,7 @@ export function BulkAttachToSaleModal<T extends BulkConvertibleDoc>({
             {effectiveSelectedIds.length > 0 ? (
               <span>
                 Selected Total:{" "}
-                <span className="text-[#33077C] font-extrabold">
+                <span className="text-primary-text font-extrabold">
                   ₹{" "}
                   {selectedTotal.toLocaleString("en-IN", {
                     minimumFractionDigits: 2,

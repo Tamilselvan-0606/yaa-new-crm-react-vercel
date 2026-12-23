@@ -47,7 +47,7 @@ const getPaymentIcon = (value: string, isBankAccount: boolean) => {
     return <ReceiptText className="w-3.5 h-3.5 text-amber-600 shrink-0" />;
   }
   if (lower.includes('upi')) {
-    return <Smartphone className="w-3.5 h-3.5 text-[#33077C] shrink-0" />;
+    return <Smartphone className="w-3.5 h-3.5 text-primary-text shrink-0" />;
   }
   if (lower.includes('card')) {
     return <CreditCard className="w-3.5 h-3.5 text-indigo-600 shrink-0" />;
@@ -221,8 +221,8 @@ export const PaymentModeSelect: React.FC<PaymentModeSelectProps> = ({
             : error
               ? 'border-red-500 text-slate-700 focus:border-red-500 focus:ring-2 focus:ring-red-500/15'
               : isOpen
-                ? 'border-[#4309A2] ring-2 ring-[#4309A2]/10 text-slate-800 cursor-pointer'
-                : 'border-slate-200 hover:border-slate-300 text-slate-700 cursor-pointer focus:border-[#4309A2] focus:ring-2 focus:ring-[#4309A2]/10'
+                ? 'border-primary ring-2 ring-primary/10 text-slate-800 cursor-pointer'
+                : 'border-slate-200 hover:border-slate-300 text-slate-700 cursor-pointer focus:border-primary focus:ring-2 focus:ring-primary/10'
         } ${triggerClassName}`}
       >
         <span className="flex items-center gap-2 min-w-0 truncate">
@@ -234,7 +234,7 @@ export const PaymentModeSelect: React.FC<PaymentModeSelectProps> = ({
         </span>
         <ChevronDown
           className={`w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform duration-150 ${
-            isOpen ? 'rotate-180 text-[#33077C]' : ''
+            isOpen ? 'rotate-180 text-primary-text' : ''
           }`}
         />
       </button>
@@ -274,8 +274,8 @@ export const PaymentModeSelect: React.FC<PaymentModeSelectProps> = ({
                     }}
                     className={`w-full px-2.5 py-2 rounded-lg flex items-center justify-between gap-2 text-left transition-colors cursor-pointer ${
                       isSelected
-                        ? 'bg-[#33077C]/10 text-[#33077C] font-bold'
-                        : 'text-slate-700 font-medium hover:bg-purple-50/70 hover:text-[#33077C]'
+                        ? 'bg-primary/10 text-primary-text font-bold'
+                        : 'text-slate-700 font-medium hover:bg-purple-50/70 hover:text-primary-text'
                     }`}
                   >
                     <span className="flex items-center gap-2 min-w-0 flex-1">
@@ -288,7 +288,7 @@ export const PaymentModeSelect: React.FC<PaymentModeSelectProps> = ({
                       )}
                     </span>
                     {isSelected && (
-                      <Check className="w-3.5 h-3.5 text-[#33077C] shrink-0" />
+                      <Check className="w-3.5 h-3.5 text-primary-text shrink-0" />
                     )}
                   </button>
                 );
@@ -303,7 +303,7 @@ export const PaymentModeSelect: React.FC<PaymentModeSelectProps> = ({
                     setIsOpen(false);
                     onAddBank();
                   }}
-                  className="w-full px-2.5 py-2 rounded-lg flex items-center gap-2 text-left text-xs font-bold text-[#33077C] hover:bg-purple-50 transition-colors cursor-pointer"
+                  className="w-full px-2.5 py-2 rounded-lg flex items-center gap-2 text-left text-xs font-bold text-primary-text hover:bg-purple-50 transition-colors cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5 stroke-[2.5] shrink-0" />
                   <span>Add Bank A/c</span>

@@ -57,7 +57,7 @@ const LEAD_SOURCE_OPTIONS = [
 const LEAD_STATUS_OPTIONS = ['Open', 'Contacted', 'Qualified', 'Inactive', 'Lost'];
 
 const inputClass =
-  'w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10 transition-all';
+  'w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all';
 const labelClass = 'text-xs sm:text-[13px] font-medium text-slate-500 block mb-1.5';
 
 export const LeadFormModal: React.FC<LeadFormModalProps> = ({
@@ -503,19 +503,20 @@ export const LeadFormModal: React.FC<LeadFormModalProps> = ({
     try {
       setApiModalError(null);
       const chosenPlan = data.interestedProductOrService || '';
-      const effectivePhone = data.phone || data.whatsapp || '';
+      const effectivePhone = data.phone?.trim() || data.whatsapp?.trim() || undefined;
+      const effectiveEmail = data.email?.trim() || undefined;
 
       const platformPayload: CreatePlatformLeadRequest = {
         name: data.name,
         company: data.company,
-        email: data.email || `${data.company.toLowerCase().replace(/[^a-z0-9]/g, '') || 'lead'}@example.com`,
+        email: effectiveEmail,
         phone: effectivePhone,
         whatsapp: data.whatsapp || undefined,
         source: data.leadSource || 'Website',
         status: data.status || 'Open',
         priority: data.priority || 'Medium',
         value: 0,
-        planInterest: chosenPlan,
+        planInterest: chosenPlan || undefined,
         industry: data.company ? `${data.company} Industry` : 'General Business',
         city: data.city || undefined,
         address: data.address || undefined,

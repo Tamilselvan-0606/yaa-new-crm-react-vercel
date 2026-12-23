@@ -92,7 +92,7 @@ export const ItemSettingsTabPanel: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-3">
         <div>
           <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-            <Package className="w-5 h-5 text-[#33077C]" />
+            <Package className="w-5 h-5 text-primary-text" />
             Item Settings
           </h3>
           <p className="text-xs text-slate-500 mt-0.5">
@@ -118,7 +118,7 @@ export const ItemSettingsTabPanel: React.FC = () => {
             type="button"
             disabled={isSavingItemSettings || isResettingItemSettings}
             onClick={() => void handleSaveItemSettings()}
-            className="h-9 sm:h-10 px-4 sm:px-5 bg-[#33077C] hover:bg-[#432eb5] text-white text-xs sm:text-[13px] font-bold rounded-xl shadow-md hover:shadow-lg transition-all active:scale-[0.98] inline-flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50"
+            className="h-9 sm:h-10 px-4 sm:px-5 bg-primary hover:bg-primary text-white text-xs sm:text-[13px] font-bold rounded-xl shadow-md hover:shadow-lg transition-all active:scale-[0.98] inline-flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50"
           >
             {isSavingItemSettings ? (
               <Loader2 className="w-4 h-4 animate-spin" />

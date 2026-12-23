@@ -4,6 +4,12 @@ const joinMessages = (list: any, format: (item: any) => string): string | null =
 export const FRIENDLY_INCLUDED_TAX_RATE_MSG =
   'Please select a tax rate in Taxes when "With Tax" is selected for a price.';
 
+export const FRIENDLY_FIRM_INACTIVE_MSG =
+  'This firm is inactive. Choose an active firm.';
+
+export const FRIENDLY_FIRM_NOT_FOUND_MSG =
+  'The selected firm could not be found. Choose an active firm.';
+
 /**
  * Converts known backend jargon messages (e.g. ITEM_SETTINGS_VALIDATION) into plain UI-aligned language.
  */
@@ -21,6 +27,12 @@ export const normalizeKnownBackendMessage = (
       /tax\s*rate/i.test(raw))
   ) {
     return FRIENDLY_INCLUDED_TAX_RATE_MSG;
+  }
+  if (upperCode === 'FIRM_INACTIVE' || /\bfirm\b.*\binactive\b/i.test(raw)) {
+    return FRIENDLY_FIRM_INACTIVE_MSG;
+  }
+  if (upperCode === 'FIRM_NOT_FOUND') {
+    return FRIENDLY_FIRM_NOT_FOUND_MSG;
   }
   return null;
 };

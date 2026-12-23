@@ -1,0 +1,93 @@
+/* landing/bill-printer.css — WEB_LANDING_PRINTER.md §5 */
+
+/*
+ * Every size is a multiple of --u, one unit of the 300-wide drawing. --u grows with the
+ * space available, up to 1.3px on phones and 1.7px on desktop.
+ * 344 = printer plus amber block and margins. 384 = printer plus the full bill.
+ */
+.printer-stage { container-type: size; display: grid; justify-items: center; width: 100%; height: 100%; }
+.printer {
+  --u: min(var(--printer-max, 1.3px), 100cqw / 344, 100cqh / 384);
+  position: relative; align-self: start;
+  width: calc(300 * var(--u));
+  padding: 0; border: 0; background: none;
+  text-align: left; cursor: pointer;
+}
+.printer:focus-visible { outline: 3px solid #ffc24b; outline-offset: 6px; }
+.printer span { display: block; }
+
+.printer::before {
+  content: ''; position: absolute;
+  top: calc(36 * var(--u)); right: calc(-14 * var(--u)); bottom: calc(34 * var(--u));
+  width: calc(168 * var(--u)); background: #ffc24b;
+}
+.printer__machine { position: relative; }
+.printer__body { display: block; width: 100%; height: calc(148 * var(--u)); }
+.printer__light {
+  position: absolute; top: calc(73.5 * var(--u)); right: calc(32 * var(--u));
+  width: calc(8 * var(--u)); height: calc(8 * var(--u));
+  border-radius: 50%; background: #ffc24b;
+  animation: printer-blink 237.5ms ease-in-out 12 alternate;
+}
+
+/* The paper leaves the slot 98 units down, so this pulls up over the printer's front. */
+.printer__feed { position: relative; overflow: hidden; width: calc(216 * var(--u)); margin: calc(-50 * var(--u)) auto 0; }
+/* The printer's shadow on the paper just below the slot. */
+.printer__feed::after {
+  content: ''; position: absolute; inset: 0 0 auto; height: calc(22 * var(--u));
+  background: linear-gradient(rgba(6, 20, 27, 0.55), rgba(6, 20, 27, 0));
+}
+
+/* At rest the bill is fully printed. The animation only describes how it gets there. */
+.bill {
+  position: relative; color: #14242d;
+  font-family: 'Space Mono', ui-monospace, monospace;
+  animation: bill-feed 2400ms linear 450ms backwards;
+}
+.bill__paper { padding: calc(20 * var(--u)) calc(16 * var(--u)) calc(8 * var(--u)); background: #fff; }
+.bill__shop { font-size: calc(15 * var(--u)); line-height: calc(22 * var(--u)); font-weight: 700; letter-spacing: calc(1 * var(--u)); text-align: center; }
+.bill__number { font-size: calc(10.5 * var(--u)); line-height: calc(16 * var(--u)); color: #5c6a72; text-align: center; }
+.bill__dashes { margin: calc(8 * var(--u)) 0; border-top: 1px dashed #9aa6ac; }
+.printer .bill__line { display: flex; justify-content: space-between; padding: calc(1.5 * var(--u)) 0; font-size: calc(11 * var(--u)); line-height: calc(16 * var(--u)); white-space: nowrap; }
+.printer .bill__line--total { font-size: calc(14.5 * var(--u)); line-height: calc(21 * var(--u)); font-weight: 700; }
+.printer .bill__barcode { display: flex; width: calc(70 * var(--u)); height: calc(34 * var(--u)); margin-top: calc(20 * var(--u)); }
+.bill__barcode i { flex-basis: 0; }
+.bill__barcode i:nth-child(odd) { background: #14242d; }
+/* The small overlap hides a hairline gap between the paper and its torn edge. */
+.bill__torn { display: block; width: 100%; height: calc(8 * var(--u)); margin-top: -0.5px; }
+.bill__stamp {
+  position: absolute; right: calc(12 * var(--u)); bottom: calc(13 * var(--u));
+  padding: calc(2 * var(--u)) calc(10 * var(--u));
+  border: calc(3 * var(--u)) solid #15803d; border-radius: calc(4 * var(--u));
+  background: rgba(255, 255, 255, 0.85); color: #15803d;
+  font: 800 calc(23 * var(--u)) / 1.1 'Archivo', system-ui, sans-serif;
+  letter-spacing: calc(2 * var(--u));
+  transform: rotate(-13deg);
+  animation: bill-stamp 350ms cubic-bezier(0.3, 1.35, 0.6, 1) 3000ms backwards;
+}
+
+/* 12 pulls. Each step moves for 130ms, then holds for 70ms. */
+@keyframes bill-feed {
+  0% { transform: translateY(-100%); }
+  5.42%, 8.33% { transform: translateY(-91.67%); }
+  13.75%, 16.67% { transform: translateY(-83.33%); }
+  22.08%, 25.00% { transform: translateY(-75.00%); }
+  30.42%, 33.33% { transform: translateY(-66.67%); }
+  38.75%, 41.67% { transform: translateY(-58.33%); }
+  47.08%, 50.00% { transform: translateY(-50.00%); }
+  55.42%, 58.33% { transform: translateY(-41.67%); }
+  63.75%, 66.67% { transform: translateY(-33.33%); }
+  72.08%, 75.00% { transform: translateY(-25.00%); }
+  80.42%, 83.33% { transform: translateY(-16.67%); }
+  88.75%, 91.67% { transform: translateY(-8.33%); }
+  97.08%, 100% { transform: translateY(0); }
+}
+@keyframes bill-stamp {
+  from { opacity: 0; transform: rotate(-13deg) scale(2.1); }
+  60% { opacity: 1; }
+}
+@keyframes printer-blink { to { opacity: 0.15; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .bill, .bill__stamp, .printer__light { animation: none; }
+}

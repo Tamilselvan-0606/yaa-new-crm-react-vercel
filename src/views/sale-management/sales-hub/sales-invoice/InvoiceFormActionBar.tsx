@@ -59,7 +59,7 @@ export const InvoiceFormActionBar: React.FC<InvoiceFormActionBarProps> = ({
         <button
           type="submit"
           disabled={isActionLoading || isSubmitting}
-          className="h-11 px-6 rounded-xl bg-[#33077C] hover:bg-[#4309A2] text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
+          className="h-11 px-6 rounded-xl bg-primary hover:bg-primary text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
         >
           {isActionLoading ? (
             <Loader2 className="w-4 h-4 animate-spin text-white" />

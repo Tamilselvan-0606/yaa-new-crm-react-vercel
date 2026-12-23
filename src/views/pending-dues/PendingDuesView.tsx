@@ -43,6 +43,7 @@ import { Modal } from "../../components/common/Modal";
 import { CustomSelect } from "../../components/common/CustomSelect";
 import { exportTableToExcel } from "../../utils/excelExport";
 import { toast } from "../../utils/toast";
+import { Dialog } from '../../ui/dialog';
 
 export interface PendingDueItem {
   id: string;
@@ -361,7 +362,7 @@ export const PendingDuesView: React.FC = () => {
     exportTableToExcel({
       filename: `Pending_Dues_Report_${new Date().toISOString().split("T")[0]}`,
       sheetName: "Pending Dues",
-      title: "YAA CREATIONS CRM - CUSTOMER PENDING DUES & RECEIVABLES",
+      title: "YAA CREATIONS ERP - CUSTOMER PENDING DUES & RECEIVABLES",
       subtitle: `Total Invoices: ${filteredDues.length} | Generated: ${new Date().toLocaleDateString("en-GB")}`,
       columns: [
         { header: "#", key: "sNo", align: "center", width: 8 },
@@ -459,7 +460,7 @@ export const PendingDuesView: React.FC = () => {
       {/* Summary KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs flex items-center gap-4">
-          <div className="w-12 h-12 rounded-full bg-[#33077C]/10 text-[#33077C] flex items-center justify-center shrink-0">
+          <div className="w-12 h-12 rounded-full bg-primary/10 text-primary-text flex items-center justify-center shrink-0">
             <IndianRupee className="w-5 h-5 stroke-[2.5]" />
           </div>
           <div>
@@ -558,7 +559,7 @@ export const PendingDuesView: React.FC = () => {
           <div className="flex items-center gap-3 pr-1">
             <span className="text-xs font-semibold text-slate-500">
               Total Dues :{" "}
-              <span className="text-[#33077C] font-bold">
+              <span className="text-primary-text font-bold">
                 {filteredDues.length}
               </span>
             </span>
@@ -1089,7 +1090,7 @@ export const PendingDuesView: React.FC = () => {
                 setFormData({ ...formData, customerName: e.target.value })
               }
               placeholder="e.g. Acme Technologies"
-              className="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#33077C]/20 focus:border-[#33077C]"
+              className="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
             />
           </div>
 
@@ -1109,7 +1110,7 @@ export const PendingDuesView: React.FC = () => {
                   })
                 }
                 placeholder="e.g. INV-2026-001"
-                className="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#33077C]/20 focus:border-[#33077C]"
+                className="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
               />
             </div>
 
@@ -1124,7 +1125,7 @@ export const PendingDuesView: React.FC = () => {
                   setFormData({ ...formData, phone: e.target.value })
                 }
                 placeholder="+91 98765 43210"
-                className="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#33077C]/20 focus:border-[#33077C]"
+                className="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
               />
             </div>
           </div>
@@ -1160,7 +1161,7 @@ export const PendingDuesView: React.FC = () => {
                 onChange={(e) =>
                   setFormData({ ...formData, dueDate: e.target.value })
                 }
-                className="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#33077C]/20 focus:border-[#33077C]"
+                className="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
               />
             </div>
           </div>
@@ -1179,7 +1180,7 @@ export const PendingDuesView: React.FC = () => {
                   setFormData({ ...formData, totalAmount: e.target.value })
                 }
                 placeholder="45000"
-                className="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#33077C]/20 focus:border-[#33077C]"
+                className="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
               />
             </div>
 
@@ -1195,7 +1196,7 @@ export const PendingDuesView: React.FC = () => {
                   setFormData({ ...formData, paidAmount: e.target.value })
                 }
                 placeholder="15000"
-                className="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#33077C]/20 focus:border-[#33077C]"
+                className="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
               />
             </div>
           </div>
@@ -1322,7 +1323,7 @@ export const PendingDuesView: React.FC = () => {
                   setIsViewModalOpen(false);
                   setSelectedDue(null);
                 }}
-                className="px-5 py-2 bg-[#33077C] text-white font-bold text-sm rounded-xl hover:bg-[#432eb5] transition-colors cursor-pointer"
+                className="px-5 py-2 bg-primary text-white font-bold text-sm rounded-xl hover:bg-primary transition-colors cursor-pointer"
               >
                 Close
               </button>
@@ -1414,7 +1415,7 @@ export const PendingDuesView: React.FC = () => {
                 max={selectedDue.dueAmount}
                 value={paymentAmountInput}
                 onChange={(e) => setPaymentAmountInput(e.target.value)}
-                className="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#33077C]/20 focus:border-[#33077C] font-bold text-slate-900"
+                className="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary font-bold text-slate-900"
               />
             </div>
 
@@ -1444,7 +1445,7 @@ export const PendingDuesView: React.FC = () => {
                 value={paymentNotesInput}
                 onChange={(e) => setPaymentNotesInput(e.target.value)}
                 placeholder="UTR #, cheque number or transaction remarks"
-                className="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#33077C]/20 focus:border-[#33077C]"
+                className="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
               />
             </div>
 
@@ -1550,7 +1551,7 @@ export const PendingDuesView: React.FC = () => {
                   setIsHistoryModalOpen(false);
                   setSelectedDue(null);
                 }}
-                className="px-5 py-2 bg-[#33077C] text-white font-bold text-sm rounded-xl hover:bg-[#432eb5] transition-colors cursor-pointer"
+                className="px-5 py-2 bg-primary text-white font-bold text-sm rounded-xl hover:bg-primary transition-colors cursor-pointer"
               >
                 Close
               </button>

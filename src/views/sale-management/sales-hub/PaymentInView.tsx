@@ -1043,6 +1043,8 @@ export const PaymentInView: React.FC = () => {
       companyGstin: itemProfile.companyGstin,
       companyPhone: itemProfile.companyPhone,
       companyEmail: itemProfile.companyEmail,
+      companyLogo: itemProfile.logo || undefined,
+      companySignature: itemProfile.signature || undefined,
       partyTitle: "Received From (Customer)",
       partyName: item.partyName,
       partyPhone: item.customerPhone,
@@ -1175,7 +1177,7 @@ export const PaymentInView: React.FC = () => {
     );
     const email = customer?.email || "";
     const subject = encodeURIComponent(
-      `Payment Receipt Voucher #${item.receiptNo} from YAA CRM`,
+      `Payment Receipt Voucher #${item.receiptNo} from YAA ERP`,
     );
     const body = encodeURIComponent(
       `Dear ${item.partyName},\n\n` +
@@ -1210,7 +1212,7 @@ export const PaymentInView: React.FC = () => {
         (item.invoiceNo ? `*Linked Invoice:* ${item.invoiceNo}\n` : "") +
         (item.referenceNo ? `*Ref / Txn No:* ${item.referenceNo}\n` : "") +
         (item.description ? `*Note:* ${item.description}\n` : "") +
-        `\nThank you for choosing YAA CRM!`,
+        `\nThank you for choosing YAA ERP!`,
     );
     const waUrl = cleanPhone
       ? `https://wa.me/${cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone}?text=${text}`
@@ -1636,7 +1638,7 @@ export const PaymentInView: React.FC = () => {
         exportTableToExcel({
           filename: `Payment_In_Report_${new Date().toISOString().split("T")[0]}`,
           sheetName: "Payment Receipts",
-          title: "YAA CREATIONS CRM - PAYMENT-IN REPORT",
+          title: "YAA CREATIONS ERP - PAYMENT-IN REPORT",
           subtitle: `Filter: ${selectedPeriod} | Total Records: ${rows.length} | Generated: ${new Date().toLocaleDateString("en-GB")}`,
           columns: [
             { header: "#", key: "srNo", align: "center", width: 8 },
@@ -1805,7 +1807,7 @@ export const PaymentInView: React.FC = () => {
       {/* 1. TOP HEADER CARD */}
       <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-[220px] flex-1">
-          <div className="w-8 h-8 rounded-lg bg-[#33077C]/10 text-[#33077C] flex items-center justify-center font-bold shrink-0">
+          <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary-text flex items-center justify-center font-bold shrink-0">
             <CreditCard className="w-4 h-4" />
           </div>
           <div>
@@ -1813,11 +1815,8 @@ export const PaymentInView: React.FC = () => {
               <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
                 Payment-In
               </h1>
-              <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-purple-50 text-[#33077C] border border-purple-200">
-                {serverTotal || paymentIns.length} total
-              </span>
               {isFetching && (
-                <Loader2 className="w-4 h-4 text-[#33077C] animate-spin" />
+                <Loader2 className="w-4 h-4 text-primary-text animate-spin" />
               )}
             </div>
             <p className="text-xs sm:text-sm text-slate-500 font-medium mt-1">
@@ -1854,7 +1853,7 @@ export const PaymentInView: React.FC = () => {
             size="md"
             icon={<Plus className="w-4 h-4 text-white stroke-[2.5]" />}
             onClick={() => handleOpenCreateModal()}
-            className="bg-[#33077C] hover:bg-[#280563] text-white shadow-sm hover:shadow transition-all"
+            className="bg-primary hover:bg-ink text-white shadow-sm hover:shadow transition-all"
           >
             Add Payment-In
           </Button>
@@ -1866,7 +1865,7 @@ export const PaymentInView: React.FC = () => {
               e.stopPropagation();
               setIsSettingsDrawerOpen(true);
             }}
-            className="p-2 text-slate-500 hover:text-[#33077C] hover:bg-purple-50 rounded-xl transition-all cursor-pointer active:scale-95 shrink-0"
+            className="p-2 text-slate-500 hover:text-primary-text hover:bg-purple-50 rounded-xl transition-all cursor-pointer active:scale-95 shrink-0"
             title="Payment-In Settings"
           >
             <Settings className="w-5 h-5 stroke-[2] pointer-events-none" />
@@ -1892,7 +1891,7 @@ export const PaymentInView: React.FC = () => {
               {cardTotalCount} recorded receipts
             </div>
           </div>
-          <div className="w-11 h-11 rounded-2xl bg-purple-50 text-[#33077C] flex items-center justify-center font-bold">
+          <div className="w-11 h-11 rounded-2xl bg-purple-50 text-primary-text flex items-center justify-center font-bold">
             <IndianRupee className="w-5 h-5 stroke-[2.5]" />
           </div>
         </div>
@@ -2030,7 +2029,7 @@ export const PaymentInView: React.FC = () => {
           <div className="flex items-center gap-3 pr-1">
             <span className="text-xs font-semibold text-slate-500">
               Total Receipts :{" "}
-              <span className="text-[#33077C] font-bold">
+              <span className="text-primary-text font-bold">
                 {serverTotal || paymentIns.length}
               </span>
             </span>
@@ -2041,7 +2040,7 @@ export const PaymentInView: React.FC = () => {
       {/* 4. MAIN CONTENT: EMPTY STATE OR TRANSACTIONS TABLE */}
       {isInitialLoading && paymentIns.length === 0 ? (
         <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-16 flex flex-col items-center justify-center text-center">
-          <Loader2 className="w-10 h-10 text-[#33077C] animate-spin mb-3" />
+          <Loader2 className="w-10 h-10 text-primary-text animate-spin mb-3" />
           <h3 className="text-base font-bold text-slate-800">
             Loading Payment Receipts...
           </h3>
@@ -2056,7 +2055,7 @@ export const PaymentInView: React.FC = () => {
         selectedPeriod !== "This Month" ? (
           /* Filter Empty State */
           <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-12 sm:p-16 flex flex-col items-center justify-center text-center">
-            <div className="w-16 h-16 rounded-2xl bg-purple-50 text-[#33077C] flex items-center justify-center mb-4">
+            <div className="w-16 h-16 rounded-2xl bg-purple-50 text-primary-text flex items-center justify-center mb-4">
               <Search className="w-8 h-8 stroke-[1.8]" />
             </div>
             <h3 className="text-base sm:text-lg font-bold text-slate-900">
@@ -2081,7 +2080,7 @@ export const PaymentInView: React.FC = () => {
           /* Total Empty State */
           <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-16 sm:p-20 flex flex-col items-center justify-center text-center">
             <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-3xl bg-purple-50/70 border border-purple-100 flex items-center justify-center mb-6 relative shadow-inner">
-              <div className="w-14 h-16 bg-[#33077C]/80 rounded-2xl p-2.5 flex flex-col justify-between shadow-md">
+              <div className="w-14 h-16 bg-primary/80 rounded-2xl p-2.5 flex flex-col justify-between shadow-md">
                 <div className="flex items-center gap-1.5 border-b border-purple-400/50 pb-1.5">
                   <div className="w-3.5 h-3.5 rounded-full bg-white/90" />
                   <div className="w-6 h-1.5 bg-white/90 rounded-full" />
@@ -2110,7 +2109,7 @@ export const PaymentInView: React.FC = () => {
                 size="lg"
                 onClick={() => handleOpenCreateModal()}
                 icon={<Plus className="w-5 h-5 text-white" />}
-                className="bg-[#33077C] hover:bg-[#280563]"
+                className="bg-primary hover:bg-ink"
               >
                 Add Payment-In
               </Button>
@@ -2203,7 +2202,7 @@ export const PaymentInView: React.FC = () => {
                               {item.partyName}
                             </span>
                             {resolvedCustomerCode && (
-                              <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-purple-50 text-[#33077C] border border-purple-200/80">
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-purple-50 text-primary-text border border-purple-200/80">
                                 {resolvedCustomerCode}
                               </span>
                             )}
@@ -2216,13 +2215,13 @@ export const PaymentInView: React.FC = () => {
                           {item.customerPhone && (
                             <div>
                               <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-800 text-[11px] font-semibold font-mono tracking-tight">
-                                <Phone className="w-3 h-3 text-[#33077C] shrink-0" />
+                                <Phone className="w-3 h-3 text-primary-text shrink-0" />
                                 {item.customerPhone}
                               </span>
                             </div>
                           )}
                           {item.invoiceNo && (
-                            <div className="inline-flex items-center text-[11px] font-semibold text-[#33077C] mt-1 bg-purple-50 px-2 py-0.5 rounded-md border border-purple-200/60 whitespace-nowrap">
+                            <div className="inline-flex items-center text-[11px] font-semibold text-primary-text mt-1 bg-purple-50 px-2 py-0.5 rounded-md border border-purple-200/60 whitespace-nowrap">
                               {String(item.invoiceNo)
                                 .replace(/^s*(inv(oice)?s*)?#?s*/i, (m) =>
                                   /^s*inv-/i.test(m + "x") ? m : "",
@@ -2261,7 +2260,7 @@ export const PaymentInView: React.FC = () => {
                                 item.paymentType === "Cash"
                                   ? "bg-emerald-500"
                                   : item.paymentType === "UPI"
-                                    ? "bg-[#33077C]"
+                                    ? "bg-primary"
                                     : item.paymentType === "Bank Transfer"
                                       ? "bg-blue-500"
                                       : item.paymentType === "Card"
@@ -2279,7 +2278,7 @@ export const PaymentInView: React.FC = () => {
 
                         {/* Amount Received */}
                         <td className="py-4 px-4 text-right font-black text-slate-900 border-r border-slate-200 whitespace-nowrap align-middle">
-                          <span className="text-[#33077C] text-sm sm:text-base font-extrabold">
+                          <span className="text-primary-text text-sm sm:text-base font-extrabold">
                             ₹{" "}
                             {item.receivedAmount.toLocaleString("en-IN", {
                               minimumFractionDigits: 2,
@@ -2431,8 +2430,8 @@ export const PaymentInView: React.FC = () => {
             {/* Section 1: Customer & Basic Voucher Info */}
             <div>
               <div className="flex items-center gap-2 mb-3 pb-2 border-b border-purple-100">
-                <span className="px-2.5 py-1 rounded-lg bg-purple-50 text-[#33077C] font-bold text-xs flex items-center gap-1.5 border border-purple-200">
-                  <User className="w-3.5 h-3.5 text-[#4309A2]" />
+                <span className="px-2.5 py-1 rounded-lg bg-purple-50 text-primary-text font-bold text-xs flex items-center gap-1.5 border border-purple-200">
+                  <User className="w-3.5 h-3.5 text-primary-text" />
                   1. Customer & Voucher Information
                 </span>
               </div>
@@ -2499,7 +2498,7 @@ export const PaymentInView: React.FC = () => {
                     }
                     readOnly
                     placeholder="Auto-generated on save"
-                    className="w-full h-11 px-4 bg-purple-50/70 border border-purple-200/90 rounded-xl text-xs sm:text-[13px] font-extrabold text-[#33077C] font-mono outline-none cursor-default"
+                    className="w-full h-11 px-4 bg-purple-50/70 border border-purple-200/90 rounded-xl text-xs sm:text-[13px] font-extrabold text-primary-text font-mono outline-none cursor-default"
                   />
                   <FormError message={payFE.errors.receiptNo} />
                 </div>
@@ -2589,8 +2588,8 @@ export const PaymentInView: React.FC = () => {
             {/* Section 2: Payment & Amount Details */}
             <div>
               <div className="flex items-center gap-2 mb-3 pb-2 border-b border-purple-100">
-                <span className="px-2.5 py-1 rounded-lg bg-purple-50 text-[#33077C] font-bold text-xs flex items-center gap-1.5 border border-purple-200">
-                  <CreditCard className="w-3.5 h-3.5 text-[#4309A2]" />
+                <span className="px-2.5 py-1 rounded-lg bg-purple-50 text-primary-text font-bold text-xs flex items-center gap-1.5 border border-purple-200">
+                  <CreditCard className="w-3.5 h-3.5 text-primary-text" />
                   2. Amount & Settlement Details
                 </span>
               </div>
@@ -2616,7 +2615,7 @@ export const PaymentInView: React.FC = () => {
                         payFE.clearError("amount");
                       }}
                       autoFocus
-                      className={`${FORM_INPUT_CLS} pl-8 text-base font-extrabold text-[#33077C]`}
+                      className={`${FORM_INPUT_CLS} pl-8 text-base font-extrabold text-primary-text`}
                     />
                   </div>
                   <FormError message={payFE.errors.amount} />
@@ -2650,8 +2649,8 @@ export const PaymentInView: React.FC = () => {
             {/* Section 3: Remarks & Proof Attachments */}
             <div>
               <div className="flex items-center gap-2 mb-3 pb-2 border-b border-purple-100">
-                <span className="px-2.5 py-1 rounded-lg bg-purple-50 text-[#33077C] font-bold text-xs flex items-center gap-1.5 border border-purple-200">
-                  <FileText className="w-3.5 h-3.5 text-[#4309A2]" />
+                <span className="px-2.5 py-1 rounded-lg bg-purple-50 text-primary-text font-bold text-xs flex items-center gap-1.5 border border-purple-200">
+                  <FileText className="w-3.5 h-3.5 text-primary-text" />
                   3. Description & Receipt Attachment
                 </span>
               </div>
@@ -2684,7 +2683,7 @@ export const PaymentInView: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="w-full h-24 rounded-xl border-2 border-dashed border-slate-200 hover:border-[#33077C] text-slate-500 hover:text-[#33077C] hover:bg-purple-50/40 flex flex-col items-center justify-center gap-1.5 transition-all cursor-pointer"
+                      className="w-full h-24 rounded-xl border-2 border-dashed border-slate-200 hover:border-primary text-slate-500 hover:text-primary-text hover:bg-purple-50/40 flex flex-col items-center justify-center gap-1.5 transition-all cursor-pointer"
                     >
                       <Camera className="w-5 h-5 text-slate-400" />
                       <span className="text-xs font-bold">
@@ -2731,7 +2730,7 @@ export const PaymentInView: React.FC = () => {
                 size="md"
                 type="submit"
                 disabled={isSaving}
-                className="bg-[#33077C] hover:bg-[#280563]"
+                className="bg-primary hover:bg-ink"
                 icon={
                   isSaving ? (
                     <Loader2 className="w-4 h-4 animate-spin text-white" />
@@ -2830,7 +2829,7 @@ export const PaymentInView: React.FC = () => {
                 variant="primary"
                 size="md"
                 type="submit"
-                className="bg-[#33077C] hover:bg-[#280563]"
+                className="bg-primary hover:bg-ink"
               >
                 Save Customer
               </Button>
@@ -2881,11 +2880,11 @@ export const PaymentInView: React.FC = () => {
           }}
         >
           <div className="space-y-6 text-xs sm:text-sm p-2">
-            <div className="bg-purple-50/70 border-2 border-[#33077C]/20 rounded-2xl p-6 text-center">
-              <div className="text-xs font-bold text-[#33077C] uppercase tracking-wider">
+            <div className="bg-purple-50/70 border-2 border-primary/20 rounded-2xl p-6 text-center">
+              <div className="text-xs font-bold text-primary-text uppercase tracking-wider">
                 Amount Received
               </div>
-              <div className="text-4xl font-black text-[#33077C] mt-1.5">
+              <div className="text-4xl font-black text-primary-text mt-1.5">
                 ₹{" "}
                 {selectedPaymentIn.receivedAmount.toLocaleString("en-IN", {
                   minimumFractionDigits: 2,
@@ -2946,7 +2945,7 @@ export const PaymentInView: React.FC = () => {
                 {selectedPaymentIn.invoiceNo && (
                   <div className="flex justify-between">
                     <span className="text-slate-500">Linked Invoice:</span>
-                    <span className="font-bold text-[#33077C]">
+                    <span className="font-bold text-primary-text">
                       {selectedPaymentIn.invoiceNo}
                     </span>
                   </div>
@@ -2997,7 +2996,7 @@ export const PaymentInView: React.FC = () => {
                 type="button"
                 onClick={() => handlePrintReceipt(selectedPaymentIn)}
                 icon={<Printer className="w-4 h-4" />}
-                className="bg-[#33077C] hover:bg-[#280563]"
+                className="bg-primary hover:bg-ink"
               >
                 Print Receipt
               </Button>
@@ -3147,7 +3146,7 @@ export const PaymentInView: React.FC = () => {
           <div className="fixed inset-0 z-[9999] flex justify-end font-sans">
             {/* Backdrop */}
             <div
-              className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity animate-in fade-in"
+              className="fixed inset-0 bg-overlay backdrop-blur-xs transition-opacity animate-in fade-in"
               onClick={() => setIsSettingsDrawerOpen(false)}
             />
 
@@ -3183,7 +3182,7 @@ export const PaymentInView: React.FC = () => {
                       type="checkbox"
                       checked={discountDuringPayments}
                       onChange={(e) => handleToggleDiscount(e.target.checked)}
-                      className="w-4 h-4 rounded border-slate-300 text-[#33077C] focus:ring-[#33077C] accent-[#33077C] cursor-pointer"
+                      className="w-4 h-4 rounded border-slate-300 text-primary-text focus:ring-primary accent-primary cursor-pointer"
                     />
                     <span className="text-xs sm:text-[13px] font-medium flex items-center gap-1.5 flex-1">
                       Discount during Payments
@@ -3201,7 +3200,7 @@ export const PaymentInView: React.FC = () => {
                       type="checkbox"
                       checked={linkPaymentsToInvoices}
                       onChange={(e) => handleToggleLinkPayments(e.target.checked)}
-                      className="w-4 h-4 rounded border-slate-300 text-[#33077C] focus:ring-[#33077C] accent-[#33077C] cursor-pointer"
+                      className="w-4 h-4 rounded border-slate-300 text-primary-text focus:ring-primary accent-primary cursor-pointer"
                     />
                     <span className="text-xs sm:text-[13px] font-medium flex items-center gap-1.5 flex-1">
                       Link Payments to Invoices
@@ -3224,7 +3223,7 @@ export const PaymentInView: React.FC = () => {
                     setIsSettingsDrawerOpen(false);
                     navigate("/settings?tab=transaction");
                   }}
-                  className="inline-flex items-center gap-2 text-xs sm:text-[13px] font-bold text-slate-700 hover:text-[#33077C] transition-colors cursor-pointer py-1 px-3"
+                  className="inline-flex items-center gap-2 text-xs sm:text-[13px] font-bold text-slate-700 hover:text-primary-text transition-colors cursor-pointer py-1 px-3"
                 >
                   <Settings className="w-4 h-4 stroke-[2]" />
                   <span>More Settings</span>

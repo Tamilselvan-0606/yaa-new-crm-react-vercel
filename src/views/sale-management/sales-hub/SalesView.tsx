@@ -1636,6 +1636,8 @@ export const SalesView: React.FC = () => {
         companyGstin: receiptProfile.companyGstin || undefined,
         companyPhone: receiptProfile.companyPhone || undefined,
         companyEmail: receiptProfile.companyEmail || undefined,
+        companyLogo: receiptProfile.logo || undefined,
+        companySignature: receiptProfile.signature || undefined,
         partyTitle: "Received From (Customer)",
         partyName:
           (record as any).customerName ||
@@ -4213,7 +4215,7 @@ export const SalesView: React.FC = () => {
       {isFormModalOpen ? (
         <div className="space-y-6 animate-in fade-in duration-150 font-sans pb-12">
           {/* Top Full-Page Navigation Header with Back button on the RIGHT */}
-          <div className="bg-[#33077C] rounded-2xl shadow-md p-5 sm:p-6 flex items-center justify-between gap-4 text-white">
+          <div className="bg-primary rounded-2xl shadow-md p-5 sm:p-6 flex items-center justify-between gap-4 text-white">
             <div>
               <div className="flex items-center gap-2.5">
                 <h1 className="text-lg sm:text-xl font-bold text-white tracking-tight">
@@ -4221,7 +4223,7 @@ export const SalesView: React.FC = () => {
                 </h1>
                 {editingSale && formData.invoiceNo && (
                   <div className="flex items-center gap-1.5">
-                    <span className="font-extrabold text-[#33077C] font-mono text-xs sm:text-[13px] bg-white px-2.5 py-0.5 rounded-md border border-purple-200/80 shadow-2xs">
+                    <span className="font-extrabold text-primary-text font-mono text-xs sm:text-[13px] bg-white px-2.5 py-0.5 rounded-md border border-purple-200/80 shadow-2xs">
                       #{formData.invoiceNo}
                     </span>
                   </div>
@@ -4248,9 +4250,9 @@ export const SalesView: React.FC = () => {
                   setIsBulkAttachConversion(false);
                   setIsFormModalOpen(false);
                 }}
-                className="inline-flex items-center justify-center gap-2 h-10 px-4.5 bg-white text-[#33077C] hover:bg-slate-100 rounded-xl text-sm font-bold transition-all cursor-pointer shadow-sm hover:shadow-md hover:scale-[1.02] active:scale-[0.98] shrink-0"
+                className="inline-flex items-center justify-center gap-2 h-10 px-4.5 bg-white text-primary-text hover:bg-slate-100 rounded-xl text-sm font-bold transition-all cursor-pointer shadow-sm hover:shadow-md hover:scale-[1.02] active:scale-[0.98] shrink-0"
               >
-                <ArrowLeft className="w-4 h-4 text-[#33077C] stroke-[2.5]" />
+                <ArrowLeft className="w-4 h-4 text-primary-text stroke-[2.5]" />
                 <span>Back</span>
               </button>
             </div>
@@ -4498,7 +4500,7 @@ export const SalesView: React.FC = () => {
                     {
                       label: "Confirmed",
                       value: "Confirmed",
-                      dotColor: "#33077C",
+                      dotColor: "var(--primary)",
                     },
                     {
                       label: "Cancelled",
@@ -4559,7 +4561,7 @@ export const SalesView: React.FC = () => {
               <div className="flex items-center gap-3 pr-1 whitespace-nowrap">
                 <span className="text-xs font-semibold text-slate-500">
                   Total Sales :{" "}
-                  <span className="text-[#33077C] font-bold">
+                  <span className="text-primary-text font-bold">
                     {filteredSales.length}
                   </span>
                 </span>

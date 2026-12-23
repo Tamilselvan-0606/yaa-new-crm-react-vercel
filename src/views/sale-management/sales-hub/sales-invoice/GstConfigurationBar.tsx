@@ -28,8 +28,8 @@ export const GstConfigurationBar: React.FC<GstConfigurationBarProps> = ({
     <div className="bg-gradient-to-r from-purple-50/70 via-indigo-50/40 to-slate-50 border border-purple-100/80 rounded-xl p-3 sm:p-3.5 space-y-3">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
         <div>
-          <span className="text-[11px] font-bold uppercase tracking-wider text-[#33077C] flex items-center gap-1.5">
-            <Percent className="w-3.5 h-3.5 text-[#4309A2]" />
+          <span className="text-[11px] font-bold uppercase tracking-wider text-primary-text flex items-center gap-1.5">
+            <Percent className="w-3.5 h-3.5 text-primary-text" />
             Taxation &amp; GST Configuration
           </span>
           <p className="text-[11px] text-slate-500 mt-0.5">
@@ -45,7 +45,7 @@ export const GstConfigurationBar: React.FC<GstConfigurationBarProps> = ({
             onClick={() => onToggleWithGst(true)}
             className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
               withGst
-                ? "bg-[#33077C] text-white shadow-sm"
+                ? "bg-primary text-white shadow-sm"
                 : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
             }`}
           >
@@ -90,8 +90,8 @@ export const GstConfigurationBar: React.FC<GstConfigurationBarProps> = ({
               onClick={() => onSetGstType("intra_state")}
               className={`px-3 py-1 rounded-md text-xs font-bold transition-all cursor-pointer ${
                 gstType === "intra_state"
-                  ? "bg-purple-100 text-[#33077C]"
-                  : "text-slate-600 hover:text-[#33077C]"
+                  ? "bg-purple-100 text-primary-text"
+                  : "text-slate-600 hover:text-primary-text"
               }`}
             >
               Intra-State (CGST + SGST)
@@ -101,8 +101,8 @@ export const GstConfigurationBar: React.FC<GstConfigurationBarProps> = ({
               onClick={() => onSetGstType("inter_state")}
               className={`px-3 py-1 rounded-md text-xs font-bold transition-all cursor-pointer ${
                 gstType === "inter_state"
-                  ? "bg-purple-100 text-[#33077C]"
-                  : "text-slate-600 hover:text-[#33077C]"
+                  ? "bg-purple-100 text-primary-text"
+                  : "text-slate-600 hover:text-primary-text"
               }`}
             >
               Inter-State (IGST)

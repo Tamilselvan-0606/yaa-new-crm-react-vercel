@@ -441,8 +441,8 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
     if (pc.subscription?.planName || pc.subscriptionPlan) {
       rawProds.push({
         productId: pc.subscription?.planId || "prod_sub",
-        productName: pc.subscription?.planName || pc.subscriptionPlan || "Enterprise Plan",
-        planName: pc.subscription?.planName || pc.subscriptionPlan || "Enterprise Plan",
+        productName: pc.subscription?.planName || pc.subscriptionPlan || "",
+        planName: pc.subscription?.planName || pc.subscriptionPlan || "",
         amount: pc.subscription?.amount || 0,
         since: pc.subscription?.startDate || (pc.createdAt ? pc.createdAt.split("T")[0] : ""),
         status: pc.subscription?.status || "Active",
@@ -489,7 +489,7 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
       state: (pc as any).stateName || (pc as any).state || "",
       district: (pc as any).districtName || (pc as any).district || "",
       pincode: (pc as any).pincode || "",
-      industry: pc.industry || "Technology & Logistics",
+      industry: pc.industry || "",
       status: pc.status || (pc.active ? "Active" : "Inactive"),
       active: pc.active,
       organizationType: pc.organizationType,
@@ -543,9 +543,8 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
   };
   const clientsFromApi: any[] = rawPlatformClients.map(mapPlatformClientToRow);
 
-  // Filtered Clients (incorporating live API clients + fallback + client safeguard for subOrg and branch)
-  const allCustomerSource = clientsFromApi.length > 0 ? clientsFromApi : customers;
-  const filteredCustomers = allCustomerSource.filter((c: any) => {
+  // Filtered Clients (live API clients with optional subOrg/branch scope safeguard)
+  const filteredCustomers = clientsFromApi.filter((c: any) => {
     // Sub-org safeguard filter if selected
     if (effectiveSubOrgId) {
       const clientSubId = c.subOrganizationId || c.sub_organization_id;
@@ -573,7 +572,7 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
       ) ||
       (clientProductFilter === "Digital Marketing" && c.usesDigitalMarketing);
 
-    const staff = c.assignedStaffName || "Alex Rivera";
+    const staff = c.assignedStaffName || "";
     const matchesStaff =
       clientStaffFilter === "All" || staff.includes(clientStaffFilter);
 
@@ -608,10 +607,10 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
       districtId: pl.districtId || "",
       pincode: pl.pincode || "",
       location: pl.address || pl.city || pl.location || "",
-      leadSource: pl.source || "Website",
-      source: pl.source || "Website",
-      interestedProducts: pl.planInterest ? [pl.planInterest] : ["YaaConnect"],
-      interestedProductOrService: pl.planInterest || "YaaConnect",
+      leadSource: pl.source || "",
+      source: pl.source || "",
+      interestedProducts: pl.planInterest ? [pl.planInterest] : [],
+      interestedProductOrService: pl.planInterest || "",
       assignedStaffId: pl.assignedTo || "",
       assignedStaffName: pl.assignedTo ? "Assigned Agent" : undefined,
       // A lead that produced a client is Converted to Client, whatever stored status the API keeps for it.
@@ -685,35 +684,10 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
     return `${prefix}-${fallbackIdx}`;
   };
 
-  // Product Name Normalizer & Dot Color
+  // Product Name Normalizer & Dot Color (preserves real API product names verbatim)
   const normalizeProductName = (name?: string): string => {
-    if (!name) return "YaaConnect";
-    const clean = name.trim();
-    const lower = clean.toLowerCase();
-    if (
-      lower.includes("enterprise service") ||
-      lower.includes("omniflow") ||
-      lower.includes("yaa")
-    )
-      return "YaaConnect";
-    if (lower.includes("chatsphere") || lower.includes("aarudam"))
-      return "Aarudam AI";
-    if (
-      lower.includes("nexus") ||
-      lower.includes("dentq") ||
-      lower.includes("doc dent")
-    )
-      return "Doc DentQ";
-    if (
-      lower.includes("pulse") ||
-      lower.includes("motez") ||
-      lower.includes("doc motez")
-    )
-      return "DocMotez";
-    if (lower.includes("turfy") || lower.includes("turf")) return "TurfyLock";
-    if (lower.includes("marketing") || lower.includes("digital"))
-      return "Digital Marketing";
-    return clean;
+    if (!name) return "";
+    return name.trim();
   };
 
   const getProductDotColor = (name: string): string => {
@@ -791,7 +765,7 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
               setEditingLead(null);
               setIsAddLeadOpen(true);
             }}
-            className="h-10 sm:h-11 px-5 sm:px-6 bg-[#33077C] hover:bg-[#432eb5] text-white font-bold text-xs sm:text-sm rounded-xl transition-all duration-200 cursor-pointer flex items-center justify-center gap-2 shadow-sm hover:shadow-md hover:scale-[1.02] active:scale-[0.98] whitespace-nowrap shrink-0"
+            className="h-10 sm:h-11 px-5 sm:px-6 bg-primary hover:bg-primary text-white font-bold text-xs sm:text-sm rounded-xl transition-all duration-200 cursor-pointer flex items-center justify-center gap-2 shadow-sm hover:shadow-md hover:scale-[1.02] active:scale-[0.98] whitespace-nowrap shrink-0"
           >
             <Plus className="w-4 h-4 text-white stroke-[2.5]" />
             <span>Add Lead</span>
@@ -803,7 +777,7 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
               setEditingCustomer(null);
               setIsAddClientOpen(true);
             }}
-            className="h-10 sm:h-11 px-5 sm:px-6 bg-[#33077C] hover:bg-[#432eb5] text-white font-bold text-xs sm:text-sm rounded-xl transition-all duration-200 cursor-pointer flex items-center justify-center gap-2 shadow-sm hover:shadow-md hover:scale-[1.02] active:scale-[0.98] whitespace-nowrap shrink-0"
+            className="h-10 sm:h-11 px-5 sm:px-6 bg-primary hover:bg-primary text-white font-bold text-xs sm:text-sm rounded-xl transition-all duration-200 cursor-pointer flex items-center justify-center gap-2 shadow-sm hover:shadow-md hover:scale-[1.02] active:scale-[0.98] whitespace-nowrap shrink-0"
           >
             <Plus className="w-4 h-4 text-white stroke-[2.5]" />
             <span>Add Client</span>
@@ -818,7 +792,7 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
             type="button"
             onClick={() => setViewMode("leads")}
             className={`px-4 py-2.5 rounded-xl text-xs sm:text-[13px] font-bold transition-all cursor-pointer flex items-center gap-2 ${viewMode === "leads"
-                ? "bg-[#33077C] text-white shadow-sm"
+                ? "bg-primary text-white shadow-sm"
                 : "bg-white text-slate-700 border border-slate-200 hover:border-slate-300 shadow-2xs"
               }`}
           >
@@ -832,7 +806,7 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
             type="button"
             onClick={() => setViewMode("clients")}
             className={`px-4 py-2.5 rounded-xl text-xs sm:text-[13px] font-bold transition-all cursor-pointer flex items-center gap-2 ${viewMode === "clients"
-                ? "bg-[#33077C] text-white shadow-sm"
+                ? "bg-primary text-white shadow-sm"
                 : "bg-white text-slate-700 border border-slate-200 hover:border-slate-300 shadow-2xs"
               }`}
           >
@@ -890,7 +864,7 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
               <div className="flex items-center gap-3 pr-1">
                 <span className="text-xs font-semibold text-slate-500">
                   Total Clients :{" "}
-                  <span className="text-[#33077C] font-bold">
+                  <span className="text-primary-text font-bold">
                     {totalClientsCount}
                   </span>
                 </span>
@@ -903,26 +877,26 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse border border-slate-200">
                 <thead>
-                  <tr className="bg-[#33077C] text-[12px] font-bold text-white tracking-wider uppercase">
-                    <th className="py-4 px-4 border border-[#3e0b96] bg-[#33077C] text-white">
+                  <tr className="bg-primary text-[12px] font-bold text-white tracking-wider uppercase">
+                    <th className="py-4 px-4 border border-primary bg-primary text-white">
                       CLIENT
                     </th>
-                    <th className="py-4 px-4 border border-[#3e0b96] bg-[#33077C] text-white">
+                    <th className="py-4 px-4 border border-primary bg-primary text-white">
                       CONTACT PERSON
                     </th>
-                    <th className="py-4 px-4 border border-[#3e0b96] bg-[#33077C] text-white">
+                    <th className="py-4 px-4 border border-primary bg-primary text-white">
                       BUSINESS NAME
                     </th>
-                    <th className="py-4 px-4 border border-[#3e0b96] bg-[#33077C] text-white text-center">
+                    <th className="py-4 px-4 border border-primary bg-primary text-white text-center">
                       CONTACT
                     </th>
-                    <th className="py-4 px-4 border border-[#3e0b96] bg-[#33077C] text-white">
+                    <th className="py-4 px-4 border border-primary bg-primary text-white">
                       STATUS
                     </th>
-                    <th className="py-4 px-4 border border-[#3e0b96] bg-[#33077C] text-white">
+                    <th className="py-4 px-4 border border-primary bg-primary text-white">
                       PRODUCTS
                     </th>
-                    <th className="py-4 px-4 border border-[#3e0b96] bg-[#33077C] text-white text-center">
+                    <th className="py-4 px-4 border border-primary bg-primary text-white text-center">
                       ACTIONS
                     </th>
                   </tr>
@@ -1097,8 +1071,8 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
                               type="button"
                               onClick={(e) => rowMenu.toggle(e, client.id)}
                               data-row-menu-trigger className={`w-8 h-8 rounded-lg flex items-center justify-center transition-all cursor-pointer shadow-xs active:scale-95 mx-auto ${rowMenu.activeId === client.id
-                                  ? "bg-[#4309A2] text-white ring-2 ring-[#4309A2]/20"
-                                  : "bg-[#33077C] hover:bg-[#4309A2] text-white"
+                                  ? "bg-primary text-white ring-2 ring-primary/20"
+                                  : "bg-primary hover:bg-primary text-white"
                                 }`}
                               title="Actions"
                             >
@@ -1171,7 +1145,7 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
               <div className="flex items-center gap-3 pr-1">
                 <span className="text-xs font-semibold text-slate-500">
                   Total Leads :{" "}
-                  <span className="text-[#33077C] font-bold">
+                  <span className="text-primary-text font-bold">
                     {totalLeadsCount}
                   </span>
                 </span>
@@ -1184,26 +1158,26 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse border border-slate-200">
                 <thead>
-                  <tr className="bg-[#33077C] text-[12px] font-bold text-white tracking-wider uppercase">
-                    <th className="py-4 px-5 border border-[#3e0b96] bg-[#33077C] text-white">
+                  <tr className="bg-primary text-[12px] font-bold text-white tracking-wider uppercase">
+                    <th className="py-4 px-5 border border-primary bg-primary text-white">
                       LEAD NAME AND CODE
                     </th>
-                    <th className="py-4 px-5 border border-[#3e0b96] bg-[#33077C] text-white">
+                    <th className="py-4 px-5 border border-primary bg-primary text-white">
                       CONTACT PERSON
                     </th>
-                    <th className="py-4 px-5 border border-[#3e0b96] bg-[#33077C] text-white">
+                    <th className="py-4 px-5 border border-primary bg-primary text-white">
                       CONTACT DETAILS
                     </th>
-                    <th className="py-4 px-5 border border-[#3e0b96] bg-[#33077C] text-white">
+                    <th className="py-4 px-5 border border-primary bg-primary text-white">
                       LEAD SOURCE
                     </th>
-                    <th className="py-4 px-5 border border-[#3e0b96] bg-[#33077C] text-white">
+                    <th className="py-4 px-5 border border-primary bg-primary text-white">
                       PRODUCT INTEREST
                     </th>
-                    <th className="py-4 px-5 border border-[#3e0b96] bg-[#33077C] text-white">
+                    <th className="py-4 px-5 border border-primary bg-primary text-white">
                       STATUS
                     </th>
-                    <th className="py-4 px-5 border border-[#3e0b96] bg-[#33077C] text-white text-center">
+                    <th className="py-4 px-5 border border-primary bg-primary text-white text-center">
                       ACTION
                     </th>
                   </tr>
@@ -1241,7 +1215,7 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
                               <span className="font-bold text-slate-900 text-xs sm:text-[13px] tracking-tight">
                                 {lead.company || lead.name}
                               </span>
-                              <span className="text-xs font-semibold text-[#33077C]">
+                              <span className="text-xs font-semibold text-primary-text">
                                 (
                                 {formatDisplayId(
                                   "LD",
@@ -1277,7 +1251,7 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
                           {/* Lead Source */}
                           <td className="py-4 px-5 border border-slate-200">
                             <span className="text-xs font-semibold text-slate-700">
-                              {lead.leadSource || lead.source || "Website"}
+                              {lead.leadSource || lead.source || "-"}
                             </span>
                           </td>
 
@@ -1285,16 +1259,23 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
                           <td className="py-4 px-5 border border-slate-200">
                             <div className="flex flex-col gap-1">
                               {(() => {
-                                const raw = (
+                                const raw: string[] = (
                                   lead.interestedProducts || [
                                     lead.interestedProductOrService,
                                   ]
                                 )
                                   .filter(Boolean)
-                                  .map((p) => normalizeProductName(p));
-                                const unique = Array.from(new Set(raw));
-                                const final =
-                                  unique.length > 0 ? unique : ["YaaConnect"];
+                                  .map((p: string) => normalizeProductName(p))
+                                  .filter(Boolean);
+                                const final = Array.from(new Set(raw));
+
+                                if (final.length === 0) {
+                                  return (
+                                    <span className="text-xs text-slate-400 font-normal">
+                                      -
+                                    </span>
+                                  );
+                                }
 
                                 const visibleProds = final.slice(0, 1);
                                 const remainingCount = final.length - 1;
@@ -1351,8 +1332,8 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
                               type="button"
                               onClick={(e) => rowMenu.toggle(e, lead.id)}
                               data-row-menu-trigger className={`w-8 h-8 rounded-lg flex items-center justify-center transition-all cursor-pointer shadow-xs active:scale-95 mx-auto ${rowMenu.activeId === lead.id
-                                  ? "bg-[#4309A2] text-white ring-2 ring-[#4309A2]/20"
-                                  : "bg-[#33077C] hover:bg-[#4309A2] text-white"
+                                  ? "bg-primary text-white ring-2 ring-primary/20"
+                                  : "bg-primary hover:bg-primary text-white"
                                 }`}
                               title="Actions"
                             >
@@ -1401,7 +1382,7 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
             {/* Top Overview / Profile Header Card matching reference standard */}
             <div className="bg-white rounded-2xl border border-slate-200/90 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-2xs">
               <div className="flex items-center gap-4">
-                <div className="w-14 h-14 rounded-full bg-[#33077C] text-white flex items-center justify-center font-bold text-base shrink-0 shadow-xs">
+                <div className="w-14 h-14 rounded-full bg-primary text-white flex items-center justify-center font-bold text-base shrink-0 shadow-xs">
                   {((selectedClientDetail.company || selectedClientDetail.name) || "CL").substring(0, 2).toUpperCase()}
                 </div>
                 <div>
@@ -1445,7 +1426,7 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
               {/* COLUMN 1: Client Information */}
               <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs space-y-3.5">
                 <div className="flex items-center gap-2 pb-3 border-b border-slate-100 text-slate-900 font-bold text-sm">
-                  <div className="w-6 h-6 rounded-lg bg-indigo-50 text-[#33077C] flex items-center justify-center font-bold">
+                  <div className="w-6 h-6 rounded-lg bg-indigo-50 text-primary-text flex items-center justify-center font-bold">
                     <Users className="w-3.5 h-3.5" />
                   </div>
                   <span>Client Information</span>
@@ -1518,7 +1499,7 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
               {/* COLUMN 2: Location Details */}
               <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs space-y-3.5">
                 <div className="flex items-center gap-2 pb-3 border-b border-slate-100 text-slate-900 font-bold text-sm">
-                  <div className="w-6 h-6 rounded-lg bg-indigo-50 text-[#33077C] flex items-center justify-center font-bold">
+                  <div className="w-6 h-6 rounded-lg bg-indigo-50 text-primary-text flex items-center justify-center font-bold">
                     <MapPin className="w-3.5 h-3.5" />
                   </div>
                   <span>Location Details</span>
@@ -1527,7 +1508,7 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
                 <div className="flex items-center justify-between gap-4 text-xs sm:text-[13px]">
                   <span className="text-slate-400 font-medium shrink-0">Organization</span>
                   <span className="font-bold text-slate-800 text-right">
-                    {(selectedClientDetail as any).organizationName || "Yaa Creations"}
+                    {(selectedClientDetail as any).organizationName || "-"}
                   </span>
                 </div>
 
@@ -1603,7 +1584,7 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
                 <div className="pt-2 border-t border-slate-100 space-y-3">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <div className="w-6 h-6 rounded-lg bg-purple-50 text-[#33077C] flex items-center justify-center font-bold">
+                      <div className="w-6 h-6 rounded-lg bg-purple-50 text-primary-text flex items-center justify-center font-bold">
                         <Paperclip className="w-3.5 h-3.5" />
                       </div>
                       <span className="text-slate-900 font-bold text-sm">Attached Documents</span>
@@ -1618,7 +1599,7 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
                     <div className="bg-gradient-to-b from-purple-50/40 via-white to-white rounded-2xl border border-purple-100/80 p-4 space-y-2.5 shadow-2xs">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
-                          <div className="w-7 h-7 rounded-lg bg-purple-100/70 text-[#4309A2] flex items-center justify-center shrink-0">
+                          <div className="w-7 h-7 rounded-lg bg-purple-100/70 text-primary-text flex items-center justify-center shrink-0">
                             <FileText className="w-3.5 h-3.5" />
                           </div>
                           <div>
@@ -1626,7 +1607,7 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
                             <p className="text-[10px] text-slate-400">Contracts, MSA &amp; proposals sent</p>
                           </div>
                         </div>
-                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-purple-100/80 text-[#4309A2]">
+                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-purple-100/80 text-primary-text">
                           {ourDocs.length}
                         </span>
                       </div>
@@ -1641,7 +1622,7 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
                               className="p-2 bg-white rounded-xl border border-slate-200/80 hover:border-purple-200 flex items-center justify-between gap-2 transition-all shadow-2xs"
                             >
                               <div className="flex items-center gap-2 min-w-0">
-                                <FileText className="w-3.5 h-3.5 text-[#4309A2] shrink-0" />
+                                <FileText className="w-3.5 h-3.5 text-primary-text shrink-0" />
                                 <span className="text-xs font-semibold text-slate-800 truncate" title={doc.name}>
                                   {doc.name}
                                 </span>
@@ -1650,7 +1631,7 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => handleOpenDocument(doc.url)}
-                                  className="text-slate-400 hover:text-[#4309A2] hover:bg-purple-50 p-1.5 rounded-lg transition-colors cursor-pointer shrink-0"
+                                  className="text-slate-400 hover:text-primary-text hover:bg-purple-50 p-1.5 rounded-lg transition-colors cursor-pointer shrink-0"
                                   title="View / Download Document"
                                 >
                                   <Eye className="w-3.5 h-3.5" />
@@ -1730,7 +1711,7 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
                   setSelectedClientDetail(null);
                   handleEditCustomer(c);
                 }}
-                className="h-10 px-6 bg-[#33077C] hover:bg-[#4309A2] text-white font-bold rounded-xl text-xs sm:text-sm shadow-sm transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2"
+                className="h-10 px-6 bg-primary hover:bg-primary text-white font-bold rounded-xl text-xs sm:text-sm shadow-sm transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2"
               >
                 <Edit3 className="w-3.5 h-3.5" />
                 Edit Client Profile
@@ -1756,7 +1737,7 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
             {/* Top Overview / Profile Header Card matching reference standard */}
             <div className="bg-white rounded-2xl border border-slate-200/90 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-2xs">
               <div className="flex items-center gap-4">
-                <div className="w-14 h-14 rounded-full bg-[#33077C] text-white flex items-center justify-center font-bold text-base shrink-0 shadow-xs">
+                <div className="w-14 h-14 rounded-full bg-primary text-white flex items-center justify-center font-bold text-base shrink-0 shadow-xs">
                   {((selectedLeadDetail.company || selectedLeadDetail.name) || "LD").substring(0, 2).toUpperCase()}
                 </div>
                 <div>
@@ -1805,7 +1786,7 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
               {/* COLUMN 1: Lead Information */}
               <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs space-y-3.5">
                 <div className="flex items-center gap-2 pb-3 border-b border-slate-100 text-slate-900 font-bold text-sm">
-                  <div className="w-6 h-6 rounded-lg bg-indigo-50 text-[#33077C] flex items-center justify-center font-bold">
+                  <div className="w-6 h-6 rounded-lg bg-indigo-50 text-primary-text flex items-center justify-center font-bold">
                     <Users className="w-3.5 h-3.5" />
                   </div>
                   <span>Lead Information</span>
@@ -1856,7 +1837,7 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
                 <div className="flex items-center justify-between gap-4 text-xs sm:text-[13px] pt-2.5 border-t border-slate-100">
                   <span className="text-slate-400 font-medium shrink-0">Lead Source</span>
                   <span className="font-bold text-slate-800 text-right">
-                    {selectedLeadDetail.leadSource || selectedLeadDetail.source || "Website"}
+                    {selectedLeadDetail.leadSource || selectedLeadDetail.source || "-"}
                   </span>
                 </div>
 
@@ -1889,7 +1870,7 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
               {/* COLUMN 2: Location Details */}
               <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs space-y-3.5">
                 <div className="flex items-center gap-2 pb-3 border-b border-slate-100 text-slate-900 font-bold text-sm">
-                  <div className="w-6 h-6 rounded-lg bg-indigo-50 text-[#33077C] flex items-center justify-center font-bold">
+                  <div className="w-6 h-6 rounded-lg bg-indigo-50 text-primary-text flex items-center justify-center font-bold">
                     <MapPin className="w-3.5 h-3.5" />
                   </div>
                   <span>Location Details</span>
@@ -1898,7 +1879,7 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
                 <div className="flex items-center justify-between gap-4 text-xs sm:text-[13px]">
                   <span className="text-slate-400 font-medium shrink-0">Organization</span>
                   <span className="font-bold text-slate-800 text-right">
-                    {(selectedLeadDetail as any).organizationName || "Yaa Creations"}
+                    {(selectedLeadDetail as any).organizationName || "-"}
                   </span>
                 </div>
 
@@ -1980,7 +1961,7 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
                   setSelectedLeadDetail(null);
                   handleConvertLeadToCustomer(l);
                 }}
-                className="h-10 px-6 bg-[#33077C] hover:bg-[#4309A2] text-white font-bold rounded-xl text-xs sm:text-sm shadow-sm transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2"
+                className="h-10 px-6 bg-primary hover:bg-primary text-white font-bold rounded-xl text-xs sm:text-sm shadow-sm transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2"
               >
                 <UserCheck className="w-3.5 h-3.5" />
                 Convert to Active Client
@@ -2020,7 +2001,7 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
         rowMenu.pos &&
         (() => {
           const currentLead = leads.find((l) => l.id === rowMenu.activeId);
-          const currentClient = allCustomerSource.find(
+          const currentClient = clientsFromApi.find(
             (c) => c.id === rowMenu.activeId,
           );
 
@@ -2057,10 +2038,10 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
                           }}
                           className="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-lg text-left hover:bg-slate-50 transition-colors cursor-pointer"
                         >
-                          <div className="w-[26px] h-[26px] rounded-full bg-[#3B82F6] text-white flex items-center justify-center shrink-0 shadow-xs">
+                          <div className="w-[26px] h-[26px] rounded-full bg-info text-white flex items-center justify-center shrink-0 shadow-xs">
                             <Pencil className="w-3.5 h-3.5 stroke-[2.2]" />
                           </div>
-                          <span className="text-[13px] font-bold text-[#1E293B] tracking-tight">
+                          <span className="text-[13px] font-bold text-fg tracking-tight">
                             Edit Lead
                           </span>
                         </button>
@@ -2076,10 +2057,10 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
                       }}
                       className="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-lg text-left hover:bg-slate-50 transition-colors cursor-pointer"
                     >
-                      <div className="w-[26px] h-[26px] rounded-full bg-[#2A085C] text-white flex items-center justify-center shrink-0 shadow-xs">
+                      <div className="w-[26px] h-[26px] rounded-full bg-ink text-white flex items-center justify-center shrink-0 shadow-xs">
                         <Eye className="w-3.5 h-3.5 stroke-[2.2]" />
                       </div>
-                      <span className="text-[13px] font-bold text-[#1E293B] tracking-tight">
+                      <span className="text-[13px] font-bold text-fg tracking-tight">
                         View Details
                       </span>
                     </button>
@@ -2096,10 +2077,10 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
                             }}
                             className="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-lg text-left hover:bg-slate-50 transition-colors cursor-pointer"
                           >
-                            <div className="w-[26px] h-[26px] rounded-full bg-[#94A3B8] text-white flex items-center justify-center shrink-0 shadow-xs">
+                            <div className="w-[26px] h-[26px] rounded-full bg-surface-muted text-white flex items-center justify-center shrink-0 shadow-xs">
                               <Ban className="w-3.5 h-3.5 stroke-[2.2]" />
                             </div>
-                            <span className="text-[13px] font-bold text-[#1E293B] tracking-tight">
+                            <span className="text-[13px] font-bold text-fg tracking-tight">
                               Inactive
                             </span>
                           </button>
@@ -2113,10 +2094,10 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
                             }}
                             className="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-lg text-left hover:bg-slate-50 transition-colors cursor-pointer"
                           >
-                            <div className="w-[26px] h-[26px] rounded-full bg-[#5A6E85] text-white flex items-center justify-center shrink-0 shadow-xs">
+                            <div className="w-[26px] h-[26px] rounded-full bg-ink-raised text-white flex items-center justify-center shrink-0 shadow-xs">
                               <Ban className="w-3.5 h-3.5 stroke-[2.2]" />
                             </div>
-                            <span className="text-[13px] font-bold text-[#1E293B] tracking-tight">
+                            <span className="text-[13px] font-bold text-fg tracking-tight">
                               Lost
                             </span>
                           </button>
@@ -2133,7 +2114,7 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
                             <div className="w-[26px] h-[26px] rounded-full bg-[#16A34A] text-white flex items-center justify-center shrink-0 shadow-xs">
                               <CheckCircle2 className="w-3.5 h-3.5 stroke-[2.2]" />
                             </div>
-                            <span className="text-[13px] font-bold text-[#1E293B] tracking-tight">
+                            <span className="text-[13px] font-bold text-fg tracking-tight">
                               Converted to Client
                             </span>
                           </button>
@@ -2156,10 +2137,10 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
                           }}
                           className="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-lg text-left hover:bg-rose-50/50 transition-colors cursor-pointer"
                         >
-                          <div className="w-[26px] h-[26px] rounded-full bg-[#E11D48] text-white flex items-center justify-center shrink-0 shadow-xs">
+                          <div className="w-[26px] h-[26px] rounded-full bg-danger text-white flex items-center justify-center shrink-0 shadow-xs">
                             <Trash2 className="w-3.5 h-3.5 stroke-[2.2]" />
                           </div>
-                          <span className="text-[13px] font-bold text-[#E11D48] tracking-tight">
+                          <span className="text-[13px] font-bold text-danger tracking-tight">
                             Delete
                           </span>
                         </button>
@@ -2179,10 +2160,10 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
                       }}
                       className="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-lg text-left hover:bg-slate-50 transition-colors cursor-pointer"
                     >
-                      <div className="w-[26px] h-[26px] rounded-full bg-[#3B82F6] text-white flex items-center justify-center shrink-0 shadow-xs">
+                      <div className="w-[26px] h-[26px] rounded-full bg-info text-white flex items-center justify-center shrink-0 shadow-xs">
                         <Pencil className="w-3.5 h-3.5 stroke-[2.2]" />
                       </div>
-                      <span className="text-[13px] font-bold text-[#1E293B] tracking-tight">
+                      <span className="text-[13px] font-bold text-fg tracking-tight">
                         Edit Client
                       </span>
                     </button>
@@ -2196,10 +2177,10 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
                       }}
                       className="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-lg text-left hover:bg-slate-50 transition-colors cursor-pointer"
                     >
-                      <div className="w-[26px] h-[26px] rounded-full bg-[#2A085C] text-white flex items-center justify-center shrink-0 shadow-xs">
+                      <div className="w-[26px] h-[26px] rounded-full bg-ink text-white flex items-center justify-center shrink-0 shadow-xs">
                         <Eye className="w-3.5 h-3.5 stroke-[2.2]" />
                       </div>
-                      <span className="text-[13px] font-bold text-[#1E293B] tracking-tight">
+                      <span className="text-[13px] font-bold text-fg tracking-tight">
                         View Details
                       </span>
                     </button>
@@ -2218,10 +2199,10 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
                       }}
                       className="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-lg text-left hover:bg-slate-50 transition-colors cursor-pointer"
                     >
-                      <div className="w-[26px] h-[26px] rounded-full bg-[#5A6E85] text-white flex items-center justify-center shrink-0 shadow-xs">
+                      <div className="w-[26px] h-[26px] rounded-full bg-ink-raised text-white flex items-center justify-center shrink-0 shadow-xs">
                         <Ban className="w-3.5 h-3.5 stroke-[2.2]" />
                       </div>
-                      <span className="text-[13px] font-bold text-[#1E293B] tracking-tight">
+                      <span className="text-[13px] font-bold text-fg tracking-tight">
                         Inactive
                       </span>
                     </button>
@@ -2243,10 +2224,10 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
                       }}
                       className="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-lg text-left hover:bg-rose-50/50 transition-colors cursor-pointer"
                     >
-                      <div className="w-[26px] h-[26px] rounded-full bg-[#E11D48] text-white flex items-center justify-center shrink-0 shadow-xs">
+                      <div className="w-[26px] h-[26px] rounded-full bg-danger text-white flex items-center justify-center shrink-0 shadow-xs">
                         <Trash2 className="w-3.5 h-3.5 stroke-[2.2]" />
                       </div>
-                      <span className="text-[13px] font-bold text-[#E11D48] tracking-tight">
+                      <span className="text-[13px] font-bold text-danger tracking-tight">
                         Delete
                       </span>
                     </button>

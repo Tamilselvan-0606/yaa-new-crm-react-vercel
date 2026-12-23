@@ -33,7 +33,7 @@ export const SalesInvoiceSummaryCards: React.FC<
           <span className="text-[11px] xl:text-xs font-semibold uppercase tracking-wider text-slate-500 leading-snug">
             Total Sales
           </span>
-          <div className="w-7 h-7 xl:w-8 xl:h-8 rounded-lg bg-purple-50 text-[#33077C] flex items-center justify-center shrink-0">
+          <div className="w-7 h-7 xl:w-8 xl:h-8 rounded-lg bg-purple-50 text-primary-text flex items-center justify-center shrink-0">
             <IndianRupee className="w-4 h-4" />
           </div>
         </div>

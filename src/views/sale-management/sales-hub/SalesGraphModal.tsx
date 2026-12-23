@@ -167,7 +167,7 @@ export const SalesGraphModal: React.FC<SalesGraphModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-5 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-5 bg-overlay backdrop-blur-xs animate-in fade-in duration-150">
       <div className="bg-white w-full max-w-6xl rounded-xl sm:rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[93dvh]">
         {/* Top Control Bar: Date Range (From - To) & Excel Export Icon & Close */}
         <div className="px-3.5 sm:px-5 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 bg-white shrink-0">
@@ -233,7 +233,7 @@ export const SalesGraphModal: React.FC<SalesGraphModalProps> = ({
                     onClick={() => setInterval(tab)}
                     className={`pb-1 cursor-pointer transition-all ${
                       isActive
-                        ? 'text-[#2563EB] border-b-2 border-[#2563EB] font-bold'
+                        ? 'text-info border-b-2 border-info font-bold'
                         : 'text-slate-500 hover:text-slate-800'
                     }`}
                   >

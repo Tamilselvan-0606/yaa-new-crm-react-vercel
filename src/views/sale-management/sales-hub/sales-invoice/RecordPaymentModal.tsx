@@ -86,12 +86,12 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
             {/* 1. Amount Due Banner */}
             <div className="p-3.5 bg-purple-50/60 border border-purple-200/80 rounded-xl flex items-center justify-between">
               <div className="flex items-center gap-2.5 text-slate-700 font-semibold text-xs sm:text-[13px]">
-                <div className="w-8 h-8 rounded-lg bg-[#33077C] text-white flex items-center justify-center shadow-2xs">
+                <div className="w-8 h-8 rounded-lg bg-primary text-white flex items-center justify-center shadow-2xs">
                   <Receipt className="w-4 h-4" />
                 </div>
                 <span>Amount Due on Invoice</span>
               </div>
-              <span className="font-bold text-[#33077C] text-base sm:text-lg">
+              <span className="font-bold text-primary-text text-base sm:text-lg">
                 ₹
                 {selectedSale.balance.toLocaleString("en-IN", {
                   minimumFractionDigits: 2,
@@ -114,7 +114,7 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
                 <button
                   type="button"
                   onClick={onAddSplit}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#33077C]/10 hover:bg-[#33077C]/15 text-[#33077C] rounded-lg text-xs font-bold transition-all cursor-pointer shadow-2xs active:scale-[0.98]"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-primary/10 hover:bg-primary/15 text-primary-text rounded-lg text-xs font-bold transition-all cursor-pointer shadow-2xs active:scale-[0.98]"
                 >
                   <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
                   <span>Add Another Payment</span>
@@ -171,7 +171,7 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
                             )
                           }
                           placeholder="0.00"
-                          className="w-full h-10 pl-7 pr-3 text-right bg-white border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] focus:ring-2 focus:ring-[#4309A2]/10 rounded-lg text-xs sm:text-[13px] font-semibold text-slate-900 outline-none transition-all shadow-2xs"
+                          className="w-full h-10 pl-7 pr-3 text-right bg-white border border-slate-200 hover:border-slate-300 focus:border-primary focus:ring-2 focus:ring-primary/10 rounded-lg text-xs sm:text-[13px] font-semibold text-slate-900 outline-none transition-all shadow-2xs"
                         />
                       </div>
 
@@ -188,7 +188,7 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
                             )
                           }
                           placeholder="Enter reference number"
-                          className="w-full h-10 px-3 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] focus:ring-2 focus:ring-[#4309A2]/10 rounded-lg text-xs sm:text-[13px] font-normal text-slate-700 placeholder:text-slate-400 outline-none transition-all shadow-2xs"
+                          className="w-full h-10 px-3 bg-white border border-slate-200 hover:border-slate-300 focus:border-primary focus:ring-2 focus:ring-primary/10 rounded-lg text-xs sm:text-[13px] font-normal text-slate-700 placeholder:text-slate-400 outline-none transition-all shadow-2xs"
                         />
                         <FormError
                           message={
@@ -293,7 +293,7 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
                   </div>
                   <div className="flex items-center justify-between font-bold text-slate-900 pt-2 border-t border-slate-200 text-xs sm:text-[13px]">
                     <span>Remaining Balance:</span>
-                    <span className="text-[#33077C] font-bold text-sm">
+                    <span className="text-primary-text font-bold text-sm">
                       ₹
                       {remainingBal.toLocaleString("en-IN", {
                         minimumFractionDigits: 2,
@@ -313,11 +313,11 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
                   <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
                     EXISTING INVOICE
                   </span>
-                  <div className="font-bold text-[#33077C] text-sm mt-0.5">
+                  <div className="font-bold text-primary-text text-sm mt-0.5">
                     {selectedSale.invoiceNo}
                   </div>
                 </div>
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-purple-50 text-[#33077C] border border-purple-200">
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-purple-50 text-primary-text border border-purple-200">
                   Generated
                 </span>
               </div>
@@ -428,7 +428,7 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
                         })}
                       </span>
                     </div>
-                    <div className="flex justify-between text-[#33077C] font-bold pt-1 border-t border-slate-200 text-xs sm:text-[13px]">
+                    <div className="flex justify-between text-primary-text font-bold pt-1 border-t border-slate-200 text-xs sm:text-[13px]">
                       <span>Balance After Payment:</span>
                       <span className="text-sm">
                         ₹
@@ -448,7 +448,7 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
                 onClick={() => {
                   onViewInvoice();
                 }}
-                className="w-full h-9 rounded-lg border border-slate-200 hover:border-purple-200 bg-white hover:bg-purple-50/50 text-[#33077C] text-xs font-semibold transition-all shadow-2xs flex items-center justify-center gap-1.5 cursor-pointer"
+                className="w-full h-9 rounded-lg border border-slate-200 hover:border-purple-200 bg-white hover:bg-purple-50/50 text-primary-text text-xs font-semibold transition-all shadow-2xs flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Eye className="w-3.5 h-3.5" />
                 <span>View Invoice</span>
@@ -469,7 +469,7 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
           <button
             type="submit"
             disabled={isSubmitting}
-            className="h-10 px-6 rounded-xl bg-[#33077C] hover:bg-[#4309A2] text-white text-xs sm:text-[13px] font-bold shadow-md shadow-[#33077C]/20 hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
+            className="h-10 px-6 rounded-xl bg-primary hover:bg-primary text-white text-xs sm:text-[13px] font-bold shadow-md shadow-primary/20 hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
           >
             <Check className="w-4 h-4 stroke-[2.5]" />
             <span>Confirm Payment</span>

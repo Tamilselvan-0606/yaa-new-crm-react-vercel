@@ -3300,6 +3300,8 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
       companyGstin: docProfile.companyGstin || undefined,
       companyPhone: docProfile.companyPhone || undefined,
       companyEmail: docProfile.companyEmail || undefined,
+      companyLogo: docProfile.logo || undefined,
+      companySignature: docProfile.signature || undefined,
       partyTitle: "Billed To",
       partyName: proforma.partyName,
       partyCompany: proforma.customerCompany,
@@ -3644,7 +3646,7 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
                   onClick={() => handleSelectTab(tab.id)}
                   className={`group relative flex items-center gap-2.5 px-4 py-2 rounded-t-xl text-xs font-semibold cursor-pointer transition-all border ${
                     isActive
-                      ? "bg-white text-[#33077C] border-slate-200 border-b-white shadow-xs font-bold ring-1 ring-[#33077C]/10"
+                      ? "bg-white text-primary-text border-slate-200 border-b-white shadow-xs font-bold ring-1 ring-primary/10"
                       : "bg-slate-100/80 text-slate-600 hover:bg-slate-200/70 border-transparent"
                   }`}
                 >
@@ -3661,11 +3663,11 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
               );
             })}
 
-            {/* Plus Tab Button (CRM Theme - Adds another proforma tab) */}
+            {/* Plus Tab Button (ERP Theme - Adds another proforma tab) */}
             <button
               type="button"
               onClick={handleAddNewTab}
-              className="w-7 h-7 rounded-full bg-[#33077C] hover:bg-[#4309A2] text-white flex items-center justify-center shadow-xs transition-transform active:scale-95 cursor-pointer ml-1"
+              className="w-7 h-7 rounded-full bg-primary hover:bg-primary text-white flex items-center justify-center shadow-xs transition-transform active:scale-95 cursor-pointer ml-1"
               title="Add New Proforma Tab"
             >
               <Plus className="w-4 h-4 stroke-[3]" />
@@ -3676,7 +3678,7 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
         {/* 2. FORM HEADER / TITLE */}
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#33077C]/10 text-[#33077C] flex items-center justify-center font-bold shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary-text flex items-center justify-center font-bold shrink-0">
               <FileText className="w-5 h-5 stroke-[2.2]" />
             </div>
             <div>
@@ -3687,7 +3689,7 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
                 {editingProforma ? (
                   <>
                     <span>Edit Proforma</span>
-                    <span className="font-extrabold text-[#33077C] font-mono text-xs sm:text-[13px] bg-purple-50 px-2 py-0.5 rounded-md border border-purple-200/80 shadow-2xs">
+                    <span className="font-extrabold text-primary-text font-mono text-xs sm:text-[13px] bg-purple-50 px-2 py-0.5 rounded-md border border-purple-200/80 shadow-2xs">
                       {editingProforma.proformaNo}
                     </span>
                   </>
@@ -3701,7 +3703,7 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
           <button
             type="button"
             onClick={() => navigate('/settings?tab=transaction')}
-            className="p-2 text-slate-500 hover:text-[#33077C] hover:bg-purple-50 rounded-xl transition-all cursor-pointer active:scale-95 shrink-0"
+            className="p-2 text-slate-500 hover:text-primary-text hover:bg-purple-50 rounded-xl transition-all cursor-pointer active:scale-95 shrink-0"
             title="Transaction Settings"
           >
             <Settings className="w-5 h-5 stroke-[2]" />
@@ -3745,7 +3747,7 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
           <div>
             {/* Top Meta Details (Party + Ref/Date/State) */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start pb-6 border-b border-slate-100">
-              {/* Left Column: Party (CRM Theme) */}
+              {/* Left Column: Party (ERP Theme) */}
               <div className="lg:col-span-6 xl:col-span-5" ref={partySelectRef}>
                 <div {...fieldAttr("customerId")}>
                   <CustomerSearchableSelect
@@ -3845,7 +3847,7 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
                   <span className="font-bold text-slate-700 w-24 sm:w-auto text-right">
                     Proforma S.No.
                   </span>
-                  <div className="w-40 sm:w-48 h-9 px-3 bg-purple-50/70 border border-purple-200/90 rounded-lg flex items-center justify-between text-xs sm:text-[13px] font-extrabold text-[#33077C] font-mono shadow-2xs">
+                  <div className="w-40 sm:w-48 h-9 px-3 bg-purple-50/70 border border-purple-200/90 rounded-lg flex items-center justify-between text-xs sm:text-[13px] font-extrabold text-primary-text font-mono shadow-2xs">
                     <span>
                       {editingProforma
                         ? editingProforma.proformaNo || formData.proformaNo
@@ -3921,7 +3923,7 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
                           gstType: determineGstType(e.target.value),
                         })
                       }
-                      className="w-40 sm:w-48 h-9 px-2.5 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#33077C] rounded-lg text-xs font-semibold text-slate-800 outline-none cursor-pointer transition-colors"
+                      className="w-40 sm:w-48 h-9 px-2.5 bg-white border border-slate-200 hover:border-slate-300 focus:border-primary rounded-lg text-xs font-semibold text-slate-800 outline-none cursor-pointer transition-colors"
                     >
                       {STATE_OPTIONS.map((st) => (
                         <option key={st} value={st}>
@@ -3952,7 +3954,7 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
                         validUntil: computedValidUntil,
                       }));
                     }}
-                    className="w-40 sm:w-48 h-9 px-2.5 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#33077C] rounded-lg text-xs font-semibold text-slate-800 outline-none cursor-pointer transition-colors"
+                    className="w-40 sm:w-48 h-9 px-2.5 bg-white border border-slate-200 hover:border-slate-300 focus:border-primary rounded-lg text-xs font-semibold text-slate-800 outline-none cursor-pointer transition-colors"
                   >
                     <option value="15">15 Days</option>
                     <option value="30">30 Days</option>
@@ -4043,8 +4045,8 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
                     onClick={() => setShowTermsSection(!showTermsSection)}
                     className={`px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-2 transition-all cursor-pointer ${
                       showTermsSection
-                        ? "bg-purple-50 text-[#33077C] border-purple-300 ring-2 ring-purple-100"
-                        : "bg-white text-slate-600 hover:text-[#33077C] hover:bg-purple-50/50 border-slate-200"
+                        ? "bg-purple-50 text-primary-text border-purple-300 ring-2 ring-purple-100"
+                        : "bg-white text-slate-600 hover:text-primary-text hover:bg-purple-50/50 border-slate-200"
                     }`}
                   >
                     <AlignLeft className="w-3.5 h-3.5" />
@@ -4058,8 +4060,8 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
                     }
                     className={`px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-2 transition-all cursor-pointer ${
                       showDescriptionSection
-                        ? "bg-purple-50 text-[#33077C] border-purple-300 ring-2 ring-purple-100"
-                        : "bg-white text-slate-600 hover:text-[#33077C] hover:bg-purple-50/50 border-slate-200"
+                        ? "bg-purple-50 text-primary-text border-purple-300 ring-2 ring-purple-100"
+                        : "bg-white text-slate-600 hover:text-primary-text hover:bg-purple-50/50 border-slate-200"
                     }`}
                   >
                     <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
@@ -4071,8 +4073,8 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
                     onClick={() => setShowImageSection(!showImageSection)}
                     className={`px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-2 transition-all cursor-pointer ${
                       showImageSection
-                        ? "bg-purple-50 text-[#33077C] border-purple-300 ring-2 ring-purple-100"
-                        : "bg-white text-slate-600 hover:text-[#33077C] hover:bg-purple-50/50 border-slate-200"
+                        ? "bg-purple-50 text-primary-text border-purple-300 ring-2 ring-purple-100"
+                        : "bg-white text-slate-600 hover:text-primary-text hover:bg-purple-50/50 border-slate-200"
                     }`}
                   >
                     <ImageIcon className="w-3.5 h-3.5" />
@@ -4084,8 +4086,8 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
                     onClick={() => setShowDocumentSection(!showDocumentSection)}
                     className={`px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-2 transition-all cursor-pointer ${
                       showDocumentSection
-                        ? "bg-purple-50 text-[#33077C] border-purple-300 ring-2 ring-purple-100"
-                        : "bg-white text-slate-600 hover:text-[#33077C] hover:bg-purple-50/50 border-slate-200"
+                        ? "bg-purple-50 text-primary-text border-purple-300 ring-2 ring-purple-100"
+                        : "bg-white text-slate-600 hover:text-primary-text hover:bg-purple-50/50 border-slate-200"
                     }`}
                   >
                     <Paperclip className="w-3.5 h-3.5" />
@@ -4136,8 +4138,8 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
                   <div className="p-3.5 bg-slate-50/70 border border-purple-100 rounded-xl space-y-2 animate-in fade-in duration-100 text-xs">
                     <FormLabel>Attach Document / PDF</FormLabel>
                     <div className="flex items-center gap-3">
-                      <label className="px-3 py-1.5 bg-white border border-slate-200 hover:border-[#33077C] rounded-lg font-semibold text-slate-700 cursor-pointer flex items-center gap-1.5 transition-colors">
-                        <FileUp className="w-3.5 h-3.5 text-[#33077C]" />
+                      <label className="px-3 py-1.5 bg-white border border-slate-200 hover:border-primary rounded-lg font-semibold text-slate-700 cursor-pointer flex items-center gap-1.5 transition-colors">
+                        <FileUp className="w-3.5 h-3.5 text-primary-text" />
                         <span>Choose Document</span>
                         <input
                           type="file"
@@ -4189,7 +4191,7 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
             </div>
           </div>
 
-          {/* 6. BOTTOM ACTION FOOTER (CRM THEME) */}
+          {/* 6. BOTTOM ACTION FOOTER (ERP THEME) */}
           <div className="flex items-center justify-end gap-3 pt-6 mt-8 border-t border-slate-200">
             <div className="flex items-center gap-3">
               {/* Cancel / Back Button */}
@@ -4230,7 +4232,7 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
                         );
                         window.open(`https://wa.me/?text=${text}`, "_blank");
                       }}
-                      className="w-full px-3 py-2 text-left font-bold text-slate-700 hover:bg-purple-50 hover:text-[#33077C] rounded-xl flex items-center gap-2 cursor-pointer transition-colors"
+                      className="w-full px-3 py-2 text-left font-bold text-slate-700 hover:bg-purple-50 hover:text-primary-text rounded-xl flex items-center gap-2 cursor-pointer transition-colors"
                     >
                       <span>Share via WhatsApp</span>
                     </button>
@@ -4253,7 +4255,7 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
                           "_blank",
                         );
                       }}
-                      className="w-full px-3 py-2 text-left font-bold text-slate-700 hover:bg-purple-50 hover:text-[#33077C] rounded-xl flex items-center gap-2 cursor-pointer transition-colors"
+                      className="w-full px-3 py-2 text-left font-bold text-slate-700 hover:bg-purple-50 hover:text-primary-text rounded-xl flex items-center gap-2 cursor-pointer transition-colors"
                     >
                       <span>Share via Email</span>
                     </button>
@@ -4261,7 +4263,7 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
                 )}
               </div>
 
-              {/* Save Button (CRM Primary Theme #33077C) */}
+              {/* Save Button (ERP Primary Theme #33077C) */}
               <Button
                 variant="primary"
                 size="md"
@@ -4370,7 +4372,7 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
     exportTableToExcel({
       filename: `Proforma_Invoices_Report_${new Date().toISOString().split("T")[0]}`,
       sheetName: "Proforma Invoices",
-      title: "YAA CREATIONS CRM - PROFORMA INVOICE REPORT",
+      title: "YAA CREATIONS ERP - PROFORMA INVOICE REPORT",
       subtitle: `Filter: ${appliedPeriod} | Total Proformas: ${rows.length} | Generated: ${new Date().toLocaleDateString("en-GB")}`,
       columns: [
         {
@@ -4529,14 +4531,14 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
     });
 
   // =========================================================================
-  // VIEW MODE: LIST (Master Proforma Invoices Table View matching CRM Theme)
+  // VIEW MODE: LIST (Master Proforma Invoices Table View matching ERP Theme)
   // =========================================================================
   return (
     <div className="space-y-5 pb-16 font-sans animate-in fade-in duration-150">
       {/* 1. Top Header Card */}
       <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-[220px] flex-1">
-          <div className="w-8 h-8 rounded-lg bg-[#33077C]/10 text-[#33077C] flex items-center justify-center font-bold shrink-0">
+          <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary-text flex items-center justify-center font-bold shrink-0">
             <FileText className="w-4 h-4" />
           </div>
           <div>
@@ -4544,9 +4546,6 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
               <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
                 Proforma Invoice
               </h1>
-              <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-purple-50 text-[#33077C] border border-purple-200">
-                {metrics.totalCount} total
-              </span>
             </div>
             <p className="text-xs sm:text-sm text-slate-500 font-medium mt-1">
               Create, track, and convert commercial proforma invoices into
@@ -4581,7 +4580,7 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
             size="md"
             icon={<Plus className="w-4 h-4 text-white stroke-[2.5]" />}
             onClick={handleOpenCreateForm}
-            className="bg-[#33077C] hover:bg-[#280563] text-white shadow-sm hover:shadow transition-all"
+            className="bg-primary hover:bg-ink text-white shadow-sm hover:shadow transition-all"
           >
             Add Proforma
           </Button>
@@ -4602,7 +4601,7 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
         </div>
       )}
 
-      {/* 2. SUMMARY KPI CARD (Themed matching CRM design) */}
+      {/* 2. SUMMARY KPI CARD (Themed matching ERP design) */}
       <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs max-w-sm">
         <div className="flex items-start justify-between">
           <div>
@@ -4734,7 +4733,7 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
           <div className="flex items-center gap-3 pr-1">
             <span className="text-xs font-semibold text-slate-500">
               Total Proformas :{" "}
-              <span className="text-[#33077C] font-bold">
+              <span className="text-primary-text font-bold">
                 {metrics.totalCount}
               </span>
             </span>
@@ -4747,7 +4746,7 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
         {displayProformas.length === 0 ? (
           /* Empty State */
           <div className="py-20 px-4 flex flex-col items-center justify-center text-center space-y-4">
-            <div className="w-16 h-16 rounded-2xl bg-purple-50 text-[#33077C] flex items-center justify-center font-bold shadow-xs">
+            <div className="w-16 h-16 rounded-2xl bg-purple-50 text-primary-text flex items-center justify-center font-bold shadow-xs">
               <FileSpreadsheet className="w-8 h-8 stroke-[1.5]" />
             </div>
             <div>
@@ -4876,14 +4875,14 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
                             {item.partyName}
                           </span>
                           {resolvedCustomerCode && (
-                            <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-purple-50 text-[#33077C] border border-purple-200/80">
+                            <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-purple-50 text-primary-text border border-purple-200/80">
                               {resolvedCustomerCode}
                             </span>
                           )}
                         </div>
                         {item.customerPhone && (
                           <div>
-                            <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-800 text-[11px] font-semibold font-mono tracking-tight"><Phone className="w-3 h-3 text-[#33077C] shrink-0" />{item.customerPhone}</span>
+                            <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-800 text-[11px] font-semibold font-mono tracking-tight"><Phone className="w-3 h-3 text-primary-text shrink-0" />{item.customerPhone}</span>
                           </div>
                         )}
                       </td>
@@ -5003,7 +5002,7 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
                                       setDropdownPos(null);
                                     }
                                   }}
-                                  className="proforma-convert-btn text-xs sm:text-[13px] font-semibold text-[#2563EB] hover:text-[#1D4ED8] bg-transparent hover:bg-blue-50/60 flex items-center justify-center gap-1 px-1.5 py-1 rounded transition-colors cursor-pointer select-none"
+                                  className="proforma-convert-btn text-xs sm:text-[13px] font-semibold text-info hover:text-info bg-transparent hover:bg-blue-50/60 flex items-center justify-center gap-1 px-1.5 py-1 rounded transition-colors cursor-pointer select-none"
                                   title="Convert to next sales stage"
                                 >
                                   <span>Convert</span>
@@ -5030,7 +5029,7 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
                                           setConvertDropdownPos(null);
                                           handleConvertExistingToOrder(item);
                                         }}
-                                        className="w-full text-left px-3 py-2 text-[13px] font-bold text-slate-700 hover:bg-purple-50 hover:text-[#33077C] transition-colors cursor-pointer flex items-center gap-3"
+                                        className="w-full text-left px-3 py-2 text-[13px] font-bold text-slate-700 hover:bg-purple-50 hover:text-primary-text transition-colors cursor-pointer flex items-center gap-3"
                                       >
                                         <ActionIconBadge variant="order" />
                                         <span>Convert to Sale Order</span>
@@ -5044,7 +5043,7 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
                                           setConvertDropdownPos(null);
                                           handleConvertExistingToChallan(item);
                                         }}
-                                        className="w-full text-left px-3 py-2 text-[13px] font-bold text-slate-700 hover:bg-purple-50 hover:text-[#33077C] transition-colors cursor-pointer flex items-center gap-3"
+                                        className="w-full text-left px-3 py-2 text-[13px] font-bold text-slate-700 hover:bg-purple-50 hover:text-primary-text transition-colors cursor-pointer flex items-center gap-3"
                                       >
                                         <ActionIconBadge variant="challan" />
                                         <span>Convert to Delivery Challan</span>
@@ -5058,7 +5057,7 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
                                           setConvertDropdownPos(null);
                                           handleConvertExistingToSale(item);
                                         }}
-                                        className="w-full text-left px-3 py-2 text-[13px] font-bold text-slate-700 hover:bg-purple-50 hover:text-[#33077C] transition-colors cursor-pointer flex items-center gap-3"
+                                        className="w-full text-left px-3 py-2 text-[13px] font-bold text-slate-700 hover:bg-purple-50 hover:text-primary-text transition-colors cursor-pointer flex items-center gap-3"
                                       >
                                         <ActionIconBadge variant="invoice" />
                                         <span>Convert to Sale Invoice</span>
@@ -5184,7 +5183,7 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
                 ).profile;
                 return (
                   <div>
-                    <h2 className="text-2xl font-black text-[#33077C]">
+                    <h2 className="text-2xl font-black text-primary-text">
                       {previewProfile.companyName}
                     </h2>
                     <p className="text-xs text-slate-500 mt-1">
@@ -5198,7 +5197,7 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
                 );
               })()}
               <div className="text-right">
-                <span className="inline-block px-3 py-1 rounded-lg bg-purple-100 text-[#33077C] font-black text-xs uppercase tracking-wider mb-2">
+                <span className="inline-block px-3 py-1 rounded-lg bg-purple-100 text-primary-text font-black text-xs uppercase tracking-wider mb-2">
                   PROFORMA INVOICE
                 </span>
                 <p className="text-sm font-bold text-slate-900">
@@ -5255,7 +5254,7 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
             {/* Items Table */}
             <div className="overflow-x-auto rounded-xl border border-slate-200">
               <table className="w-full min-w-[560px] text-xs text-left">
-                <thead className="bg-[#33077C] text-white font-bold uppercase text-[11px] tracking-wider">
+                <thead className="bg-primary text-white font-bold uppercase text-[11px] tracking-wider">
                   <tr>
                     <th className="p-2.5 text-white">#</th>
                     <th className="p-2.5 text-white">Item &amp; Description</th>
@@ -5280,7 +5279,7 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
                             </span>
                           )}
                       </td>
-                      <td className="p-2.5 text-center font-mono font-bold text-[#33077C]">
+                      <td className="p-2.5 text-center font-mono font-bold text-primary-text">
                         {it.batch || "—"}
                       </td>
                       <td className="p-2.5 text-center">
@@ -5370,7 +5369,7 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
                     </span>
                   </div>
                 )}
-                <div className="flex justify-between text-sm font-black text-[#33077C] pt-2 border-t border-slate-200">
+                <div className="flex justify-between text-sm font-black text-primary-text pt-2 border-t border-slate-200">
                   <span>Grand Total:</span>
                   <span>
                     ₹
@@ -5414,7 +5413,7 @@ export const ProformaInvoiceView: React.FC<ProformaInvoiceViewProps> = ({
                 type="button"
                 disabled={isDownloadingPdf}
                 onClick={() => handleDownloadProforma(previewProforma)}
-                className="h-10 px-5 rounded-xl bg-[#33077C] hover:bg-[#4309A2] text-white text-xs font-bold flex items-center gap-2 shadow-md cursor-pointer whitespace-nowrap justify-center"
+                className="h-10 px-5 rounded-xl bg-primary hover:bg-primary text-white text-xs font-bold flex items-center gap-2 shadow-md cursor-pointer whitespace-nowrap justify-center"
               >
                 <Download className="w-4 h-4" />
                 <span>Download Proforma</span>

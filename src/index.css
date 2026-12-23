@@ -1,128 +1,69 @@
 @import "tailwindcss";
+@import "./styles/tokens.css";
+@import "./styles/ui.css" layer(components);
+@import "./styles/shell.css" layer(components);
+@import "./styles/tailwind-bridge.css";
+@import "./styles/print.css";
+
+/* Legacy `dark:` classes in older screens target a `.dark` class that is never set.
+   Dark mode now comes from the tokens via <html data-theme>, so those classes stay inert. */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Screens big enough to show a whole dashboard without scrolling (wide and tall). */
+@custom-variant fit {
+  @media (min-width: 1280px) and (min-height: 820px) {
+    @slot;
+  }
+}
+
+/* Aliases for variable names older components still read. */
 :root {
-  /* Central Website Font & Colors:
-     Change here or via Theme Settings to update the entire application.
-     Automatic contrast text is dynamically computed for light and dark backgrounds.
-  */
-  --font-family-base: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-
-  /* Primary Brand Palette */
-  --primary: #33077C;
+  --font-family-base: var(--font);
+  --surface: var(--card);
+  --accent: var(--primary);
   --primary-contrast: #ffffff;
-  --primary-dark: #432eb5;
-  --primary-light: #6a55e0;
-  --primary-surface: #4833be;
-  --primary-subtle: rgba(83, 60, 204, 0.08);
-
-  /* Accent / Action Palette */
-  --accent: #4309A2;
   --accent-contrast: #ffffff;
-  --accent-hover: #e67e00;
-  --accent-light: #fff4e6;
-  --accent-dark: #cc7201;
-  --accent-subtle: rgba(255, 142, 1, 0.12);
-
-  /* Canvas & Surface */
-  --bg: #F5F7FA;
-  --bg-contrast: #0F172A;
-  --surface: #FFFFFF;
-  --surface-contrast: #0F172A;
-
-  /* Typography & Borders */
-  --text: #0F172A;
-  --text-muted: #64748B;
-  --border: #E2E8F0;
 }
 
-@theme {
-  --font-sans: var(--font-family-base);
-  --font-serif: var(--font-family-base);
-  --font-mono: "JetBrains Mono", monospace;
-
-  --color-primary: var(--primary);
-  --color-primary-contrast: var(--primary-contrast);
-  --color-primary-dark: var(--primary-dark);
-  --color-primary-light: var(--primary-light);
-  --color-primary-surface: var(--primary-surface);
-  --color-primary-subtle: var(--primary-subtle);
-
-  --color-accent: var(--accent);
-  --color-accent-contrast: var(--accent-contrast);
-  --color-accent-hover: var(--accent-hover);
-  --color-accent-light: var(--accent-light);
-  --color-accent-dark: var(--accent-dark);
-  --color-accent-subtle: var(--accent-subtle);
-
-  --color-bg: var(--bg);
-  --color-bg-contrast: var(--bg-contrast);
-  --color-surface: var(--surface);
-  --color-surface-contrast: var(--surface-contrast);
-  --color-border: var(--border);
-
-  --radius-xs: 2px;
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 10px;
-  --radius-xl: 10px;
-  --radius-2xl: 10px;
-  --radius-3xl: 10px;
-  --radius: 10px;
-}
-
+/* The app uses rem sizes tuned for this root size; body text follows the design system (14.5px). */
 html {
   font-size: 16.5px;
 }
 
 html, body, #root {
-  color-scheme: light;
-  font-family: var(--font-family-base);
-  font-size: 15px;
-  line-height: 1.6;
+  font-family: var(--font);
   background-color: var(--bg);
   color: var(--text);
-  transition: background-color 0.2s ease, color 0.2s ease;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Clear, high-contrast text selection for the entire website */
+body {
+  font-size: 14.5px;
+  line-height: 21px;
+}
+
+h1, h2, h3 {
+  letter-spacing: -0.02em;
+}
+
 ::selection {
-  background-color: #33077C !important;
-  color: #ffffff !important;
+  background-color: var(--primary);
+  color: #ffffff;
+}
+.on-ink ::selection,
+.bg-ink ::selection,
+.bg-primary ::selection,
+thead ::selection {
+  background-color: var(--highlight);
+  color: var(--on-highlight);
 }
 
-::-moz-selection {
-  background-color: #33077C !important;
-  color: #ffffff !important;
+/* Numbers in tables line up; tables never use the mono face. */
+table td,
+table th {
+  font-variant-numeric: tabular-nums;
 }
-
-/* For dark or purple headers (like the table thead, modal header, etc.) selection displays crystal clear with inverted colors */
-.bg-\[\#33077C\] ::selection,
-.bg-\[\#33077C\]::selection,
-.bg-\[\#4309A2\] ::selection,
-.bg-\[\#4309A2\]::selection,
-thead ::selection,
-thead::selection,
-header ::selection,
-header::selection {
-  background-color: #ffffff !important;
-  color: #33077C !important;
-}
-
-.bg-\[\#33077C\] ::-moz-selection,
-.bg-\[\#33077C\]::-moz-selection,
-.bg-\[\#4309A2\] ::-moz-selection,
-.bg-\[\#4309A2\]::-moz-selection,
-thead ::-moz-selection,
-thead::-moz-selection,
-header ::-moz-selection,
-header::-moz-selection {
-  background-color: #ffffff !important;
-  color: #33077C !important;
-}
-
 .tabular-nums,
 table td,
 table th,
@@ -130,41 +71,37 @@ table td.font-mono,
 table th.font-mono,
 table td .font-mono,
 table th .font-mono {
-  font-family: var(--font-family-base) !important;
+  font-family: var(--font) !important;
 }
 
-/* Global border-radius rules:
-   - Form fields (inputs, selects, textareas) and standard buttons = 4px
-   - All Cards, stat cards, panels, and modals = 10px
-*/
-button:not(.rounded-full):not(.dropdown-item):not(.sidebar-link):not(.sidebar-sublink),
+/* Corners: controls 4px, cards and panels 6px. Pill-shaped buttons are not part of the look. */
+button:not(.rounded-full):not(.dropdown-item):not(.sidebar-link):not(.sidebar-sublink):not(.icon-btn):not(.split),
 input:not([type="checkbox"]):not([type="radio"]):not(.rounded-full),
 select,
-textarea,
-.btn {
-  border-radius: 4px !important;
+textarea {
+  border-radius: var(--r-sm) !important;
 }
 
 .card,
 .modal-card,
 .stat-card,
-.rounded-xl,
-.rounded-2xl {
-  border-radius: 10px !important;
-}
-
 .dropdown-menu {
-  border-radius: 12px !important;
+  border-radius: var(--r-md) !important;
 }
 
 .dropdown-item {
-  border-radius: 8px !important;
+  border-radius: var(--r-sm) !important;
 }
 
-/* Ensure all buttons, inputs, textareas, selects, and nested components inherit the font and line-height */
 input, select, textarea, button, optgroup, table {
   font-family: inherit;
   line-height: inherit;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
 }
 
 @layer base {
@@ -174,134 +111,32 @@ input, select, textarea, button, optgroup, table {
   }
 }
 
-/* Dynamic Brand Utility Classes with Automatic Contrast Text */
-.bg-brand, .bg-primary {
-  background-color: var(--primary) !important;
-  color: var(--primary-contrast) !important;
-}
-
-.text-brand, .text-primary {
-  color: var(--primary) !important;
-}
-
-.border-brand, .border-primary {
-  border-color: var(--primary) !important;
-}
-
-.bg-accent {
-  background-color: var(--accent) !important;
-  color: var(--accent-contrast) !important;
-}
-
-.text-accent {
-  color: var(--accent) !important;
-}
-
-.border-accent {
-  border-color: var(--accent) !important;
-}
-
-.bg-surface {
-  background-color: var(--surface) !important;
-  color: var(--surface-contrast) !important;
-}
-
-.bg-app {
-  background-color: var(--bg) !important;
-  color: var(--bg-contrast) !important;
-}
-
-.text-primary-contrast {
-  color: var(--primary-contrast) !important;
-}
-
-.text-accent-contrast {
-  color: var(--accent-contrast) !important;
-}
-
-.text-surface-contrast {
-  color: var(--surface-contrast) !important;
-}
-
-.text-bg-contrast {
-  color: var(--bg-contrast) !important;
-}
-
 .card {
-  background: var(--surface);
-  color: var(--surface-contrast);
+  background: var(--card);
+  color: var(--text);
   border: 1px solid var(--border);
-  border-radius: 10px !important;
-}
-
-.sidebar-container {
-  background-color: #33077C;
-  color: #FFFFFF;
-  border-right: 1px solid rgba(255, 255, 255, 0.12);
-}
-
-.sidebar-link {
-  display: flex;
-  align-items: center;
-  position: relative;
-  box-sizing: border-box;
-  width: 100%;
-  padding: 10px 14px;
-  color: rgba(255, 255, 255, 0.75);
-  opacity: 1;
-  font-size: 14.5px;
-  line-height: 1.5;
-  font-weight: 500;
-  border-radius: 10px;
-  text-decoration: none;
-  background: transparent;
-  transition: all 0.15s ease-in-out;
-}
-
-.sidebar-link:hover {
-  opacity: 1;
-  color: #FFFFFF;
-  background: rgba(255, 255, 255, 0.1);
-}
-
-.sidebar-link.active {
-  opacity: 1;
-  background: rgba(255, 255, 255, 0.15);
-  font-weight: 800 !important;
-  color: #FFFFFF !important;
-  box-shadow: none;
-  border: none;
-}
-
-.sidebar-link.active span {
-  font-weight: 800 !important;
-  color: #FFFFFF !important;
-}
-
-.sidebar-sublink {
-  padding-left: 36px !important;
 }
 
 .stat-icon {
-  background: var(--accent-subtle);
-  color: var(--accent);
+  background: var(--highlight);
+  color: var(--on-highlight);
   padding: 10px;
-  border-radius: 8px;
+  border-radius: var(--r-sm);
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
 
 .badge-status {
-  padding: 4px 8px;
-  border-radius: 6px;
-  font-size: 11px;
-  font-weight: 600;
+  padding: 3px 7px;
+  border-radius: 2px;
+  font-size: 10.5px;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.025em;
+  letter-spacing: 0.8px;
 }
 
-/* Custom geometric scrollbars */
+/* Scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -310,14 +145,13 @@ input, select, textarea, button, optgroup, table {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 4px;
+  background: color-mix(in srgb, var(--text-muted) 45%, transparent);
+  border-radius: var(--r-sm);
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: var(--text-muted);
 }
 
-/* Hide scrollbar utility */
 .no-scrollbar::-webkit-scrollbar,
 #main-sidebar nav::-webkit-scrollbar {
   display: none;
@@ -326,134 +160,30 @@ input, select, textarea, button, optgroup, table {
 }
 .no-scrollbar,
 #main-sidebar nav {
-  -ms-overflow-style: none; /* IE and Edge */
-  scrollbar-width: none; /* Firefox */
-}
-
-/* ========================================================================= */
-/* PRINT STYLESHEET: HIGH-FIDELITY INVOICE PRINTING */
-/* ========================================================================= */
-@media print {
-  /* Suppresses browser default headers and footers (URL, title, date, page numbers) */
-  @page {
-    size: A4 portrait;
-    margin: 0mm !important;
-  }
-
-  /* 1. Force all background colors, gradients, and borders to print exactly */
-  *,
-  *::before,
-  *::after {
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
-  }
-
-  /* 2. Reset document root and layout containers & hide all scrollbars */
-  *,
-  *::before,
-  *::after {
-    scrollbar-width: none !important;
-    -ms-overflow-style: none !important;
-  }
-  *::-webkit-scrollbar {
-    display: none !important;
-    width: 0 !important;
-    height: 0 !important;
-  }
-  .overflow-x-auto,
-  div[class*="overflow-"] {
-    overflow: visible !important;
-  }
-
-  html,
-  body,
-  #root {
-    background: #ffffff !important;
-    color: #0f172a !important;
-    height: auto !important;
-    min-height: auto !important;
-    overflow: visible !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    font-size: 13.5px !important;
-  }
-
-  /* 3. Hide all non-printable UI: Sidebar, Header, Toasts, Action buttons */
-  aside,
-  header,
-  nav,
-  #main-sidebar,
-  .sidebar,
-  .navbar,
-  .print-hidden,
-  [data-no-print],
-  [data-sonner-toaster],
-  .MuiSnackbar-root {
-    display: none !important;
-  }
-
-  /* 4. Reset flex containers to avoid overflow clipping */
-  .flex.h-screen,
-  .flex-1.flex.flex-col,
-  .flex-1.overflow-y-auto,
-  main {
-    display: block !important;
-    height: auto !important;
-    min-height: auto !important;
-    max-height: none !important;
-    overflow: visible !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    background: transparent !important;
-  }
-
-  /* 5. Printable Invoice Container with clean page padding */
-  .invoice-printable-document {
-    display: block !important;
-    width: 100% !important;
-    max-width: 210mm !important;
-    margin: 0 auto !important;
-    padding: 10mm 14mm 10mm 14mm !important;
-    border: none !important;
-    box-shadow: none !important;
-    background: #ffffff !important;
-    box-sizing: border-box !important;
-  }
-
-  /* 6. Prevent awkward page breaks */
-  .break-inside-avoid,
-  .invoice-ribbon-header,
-  .invoice-summary-ribbon,
-  .invoice-signature-section,
-  tr,
-  table {
-    break-inside: avoid !important;
-    page-break-inside: avoid !important;
-  }
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 /* Rich text content (announcement editor and previews): Tailwind resets headings, lists and tables. */
-.rte-content { color: #334155; font-size: 14px; line-height: 1.65; word-wrap: break-word; }
-.rte-content h1 { font-size: 1.6em; font-weight: 700; margin: 0.6em 0 0.3em; color: #0F172A; }
-.rte-content h2 { font-size: 1.35em; font-weight: 700; margin: 0.6em 0 0.3em; color: #0F172A; }
-.rte-content h3 { font-size: 1.15em; font-weight: 700; margin: 0.6em 0 0.3em; color: #0F172A; }
+.rte-content { color: var(--text-secondary); font-size: 14px; line-height: 1.65; word-wrap: break-word; }
+.rte-content h1 { font-size: 1.6em; font-weight: 800; margin: 0.6em 0 0.3em; color: var(--text); }
+.rte-content h2 { font-size: 1.35em; font-weight: 800; margin: 0.6em 0 0.3em; color: var(--text); }
+.rte-content h3 { font-size: 1.15em; font-weight: 800; margin: 0.6em 0 0.3em; color: var(--text); }
 .rte-content p { margin: 0 0 0.6em; }
 .rte-content ul { list-style: disc; padding-left: 1.5em; margin: 0 0 0.6em; }
 .rte-content ol { list-style: decimal; padding-left: 1.5em; margin: 0 0 0.6em; }
-.rte-content blockquote { border-left: 3px solid #33077C; margin: 0.6em 0; padding: 0.2em 0 0.2em 0.9em; color: #475569; background: #F8FAFC; }
-.rte-content a { color: #33077C; text-decoration: underline; }
-.rte-content hr { border: 0; border-top: 1px solid #CBD5E1; margin: 1em 0; }
-.rte-content code { background: #F1F5F9; border-radius: 4px; padding: 0.1em 0.35em; font-size: 0.9em; }
+.rte-content blockquote { border-left: 3px solid var(--primary); margin: 0.6em 0; padding: 0.2em 0 0.2em 0.9em; color: var(--text-secondary); background: var(--paper); }
+.rte-content a { color: var(--primary-text); text-decoration: underline; }
+.rte-content hr { border: 0; border-top: 1px solid var(--border); margin: 1em 0; }
+.rte-content code { background: var(--tint); border-radius: var(--r-sm); padding: 0.1em 0.35em; font-size: 0.9em; }
 .rte-content table { border-collapse: collapse; width: 100%; margin: 0.6em 0; }
-.rte-content th, .rte-content td { border: 1px solid #CBD5E1; padding: 6px 10px; text-align: left; }
-.rte-content th { background: #F1F5F9; font-weight: 600; }
-.rte-content .rte-callout { border: 1px solid #DDD6FE; background: #F5F3FF; border-left: 4px solid #33077C; border-radius: 6px; padding: 10px 14px; margin: 0.6em 0; }
+.rte-content th, .rte-content td { border: 1px solid var(--border); padding: 6px 10px; text-align: left; }
+.rte-content th { background: var(--tint); font-weight: 600; }
+.rte-content .rte-callout { border: 1px solid var(--border); background: var(--card-tint); border-left: 4px solid var(--highlight); border-radius: var(--r-md); padding: 10px 14px; margin: 0.6em 0; }
 .rte-content img { max-width: 100%; height: auto; }
-.rte-editor:empty::before { content: attr(data-placeholder); color: #94A3B8; pointer-events: none; }
-/* AI Copilot — small looping effects (thinking halo, text shimmer, loading skeleton, scrollbar). One-shot animations live in motion/react. */
+.rte-editor:empty::before { content: attr(data-placeholder); color: var(--text-muted); pointer-events: none; }
 
+/* AI Copilot loading indicators. Only loading indicators loop (§5). */
 @keyframes ai-spin {
   to { transform: rotate(360deg); }
 }
@@ -463,17 +193,17 @@ input, select, textarea, button, optgroup, table {
   100% { background-position: -200% 0; }
 }
 
-/* Spinning conic halo around the bot avatar while it is thinking. */
+/* Spinning ring around the bot avatar while it is thinking. */
 .ai-orb-ring {
   position: absolute;
   inset: -3px;
   border-radius: inherit;
-  background: conic-gradient(from 0deg, #33077C, #8B5CF6, #EC4899, #F59E0B, #33077C);
+  background: conic-gradient(from 0deg, var(--ink), var(--accent-on-dark), var(--highlight), var(--ink));
   animation: ai-spin 1.6s linear infinite;
 }
 
 .ai-shimmer-text {
-  background: linear-gradient(90deg, #64748B 0%, #64748B 40%, #7C3AED 50%, #64748B 60%, #64748B 100%);
+  background: linear-gradient(90deg, var(--text-muted) 0%, var(--text-muted) 40%, var(--primary-text) 50%, var(--text-muted) 60%, var(--text-muted) 100%);
   background-size: 200% 100%;
   -webkit-background-clip: text;
   background-clip: text;
@@ -481,20 +211,13 @@ input, select, textarea, button, optgroup, table {
   animation: ai-shimmer 2.2s linear infinite;
 }
 
-/* Skeleton shimmer for loading history. */
 .ai-skeleton {
-  background: linear-gradient(90deg, #F1F5F9 0%, #E9E5F7 50%, #F1F5F9 100%);
+  background: linear-gradient(90deg, var(--surface-muted) 0%, var(--tint) 50%, var(--surface-muted) 100%);
   background-size: 200% 100%;
   animation: ai-shimmer 1.6s linear infinite;
 }
 
 .ai-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
-.ai-scroll::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 9999px; }
-.ai-scroll::-webkit-scrollbar-thumb:hover { background: #A78BFA; }
+.ai-scroll::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--text-muted) 45%, transparent); border-radius: var(--r-sm); }
+.ai-scroll::-webkit-scrollbar-thumb:hover { background: var(--primary-text); }
 .ai-scroll::-webkit-scrollbar-track { background: transparent; }
-
-@media (prefers-reduced-motion: reduce) {
-  .ai-orb-ring, .ai-shimmer-text, .ai-skeleton {
-    animation: none;
-  }
-}

@@ -126,7 +126,7 @@ export const AnnouncementsView: React.FC = () => {
     }
   };
 
-  const headCell = 'py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white';
+  const headCell = 'py-4 px-5 border border-primary/30 bg-primary text-white';
 
   return (
     <div className="space-y-6 pb-12 font-sans">
@@ -194,7 +194,7 @@ export const AnnouncementsView: React.FC = () => {
         rightSlot={
           <div className="flex items-center gap-3 pr-1">
             <span className="text-xs font-semibold text-slate-500">
-              Total Announcements : <span className="text-[#33077C] font-bold">{total}</span>
+              Total Announcements : <span className="text-primary-text font-bold">{total}</span>
             </span>
           </div>
         }
@@ -205,7 +205,7 @@ export const AnnouncementsView: React.FC = () => {
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse border border-slate-200 min-w-[900px]">
             <thead>
-              <tr className="bg-[#33077C] text-[11px] sm:text-[12px] font-bold text-white tracking-wider uppercase">
+              <tr className="bg-primary text-[11px] sm:text-[12px] font-bold text-white tracking-wider uppercase">
                 <th className={headCell}>SUBJECT & THEME</th>
                 <th className={headCell}>RECIPIENTS</th>
                 <th className={`${headCell} text-center`}>ATTACHMENT</th>
@@ -219,7 +219,7 @@ export const AnnouncementsView: React.FC = () => {
                 <tr>
                   <td colSpan={6} className="py-16 text-center text-slate-400 border border-slate-200 font-medium">
                     <div className="flex flex-col items-center justify-center gap-2">
-                      <div className="w-7 h-7 border-2 border-purple-200 border-t-[#33077C] rounded-full animate-spin" />
+                      <div className="w-7 h-7 border-2 border-purple-200 border-t-primary rounded-full animate-spin" />
                       <span className="text-xs text-slate-500">Loading announcements...</span>
                     </div>
                   </td>
@@ -242,7 +242,7 @@ export const AnnouncementsView: React.FC = () => {
                   <tr key={a.id} className="hover:bg-slate-50/60 transition-colors">
                     <td className="py-4 px-5 border border-slate-200 align-top max-w-[360px]">
                       <div className="font-bold text-slate-900 truncate">{a.subject}</div>
-                      <div className="text-xs text-[#33077C] font-semibold mt-0.5">
+                      <div className="text-xs text-primary-text font-semibold mt-0.5">
                         {a.theme}
                         {a.code ? <span className="text-slate-400 font-medium"> · {a.code}</span> : null}
                       </div>
@@ -256,7 +256,7 @@ export const AnnouncementsView: React.FC = () => {
                     <td className="py-4 px-5 border border-slate-200 text-center">
                       {a.attachment ? (
                         <span title={a.attachment.fileName} className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600">
-                          <Paperclip className="w-3.5 h-3.5 text-[#33077C]" />
+                          <Paperclip className="w-3.5 h-3.5 text-primary-text" />
                           <span className="truncate max-w-[120px]">{a.attachment.fileName}</span>
                         </span>
                       ) : (
@@ -273,7 +273,7 @@ export const AnnouncementsView: React.FC = () => {
                           type="button"
                           onClick={() => openAnnouncement(a)}
                           title="View"
-                          className="w-8 h-8 rounded-lg bg-indigo-50 text-[#33077C] hover:bg-indigo-100 flex items-center justify-center cursor-pointer transition-colors"
+                          className="w-8 h-8 rounded-lg bg-indigo-50 text-primary-text hover:bg-indigo-100 flex items-center justify-center cursor-pointer transition-colors"
                         >
                           <Eye className="w-4 h-4" />
                         </button>
@@ -328,7 +328,7 @@ export const AnnouncementsView: React.FC = () => {
                   onClick={() => setViewTab(tab)}
                   className={`h-10 px-6 inline-flex items-center gap-2 rounded-lg text-xs sm:text-[13px] font-bold cursor-pointer transition-all active:scale-[0.98] ${
                     viewTab === tab
-                      ? 'bg-[#33077C] text-white shadow-md'
+                      ? 'bg-primary text-white shadow-md'
                       : 'bg-white text-slate-700 border border-slate-200 shadow-xs hover:bg-slate-50'
                   }`}
                 >
@@ -347,7 +347,7 @@ export const AnnouncementsView: React.FC = () => {
             ) : (
               <>
             <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-600">
-              <span className="px-2.5 py-1 rounded-full bg-indigo-50 text-[#33077C] border border-indigo-100">
+              <span className="px-2.5 py-1 rounded-full bg-indigo-50 text-primary-text border border-indigo-100">
                 {recipientsLabel(viewing)} · {viewing.recipientCount}
               </span>
             </div>
@@ -366,7 +366,7 @@ export const AnnouncementsView: React.FC = () => {
             {viewing.attachment && (
               <div className="flex flex-wrap items-center justify-between gap-3 border border-slate-200 rounded-xl px-4 py-3 bg-slate-50/60">
                 <span className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700">
-                  <Paperclip className="w-4 h-4 text-[#33077C]" />
+                  <Paperclip className="w-4 h-4 text-primary-text" />
                   {viewing.attachment.fileName}
                 </span>
                 {viewing.attachment.url && (

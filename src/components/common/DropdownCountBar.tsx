@@ -30,7 +30,7 @@ export const DropdownCountBar: React.FC<DropdownCountBarProps> = ({ singular, pl
     >
       <span className="font-bold uppercase tracking-wider text-slate-500 truncate">{label}</span>
       <span
-        className="shrink-0 rounded-full bg-violet-100 px-2 py-0.5 font-bold tabular-nums text-[#5B21B6]"
+        className="shrink-0 rounded-full bg-violet-100 px-2 py-0.5 font-bold tabular-nums text-primary-text"
         title={`${pill} ${count === 1 ? singular : plural}`}
       >
         {pill}

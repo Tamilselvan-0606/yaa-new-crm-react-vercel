@@ -292,16 +292,16 @@ export const PaymentsView: React.FC = () => {
 
       {/* Metrics Row */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-4 bg-white border border-[#E2E8F0] rounded-xl shadow-xs">
+        <div className="p-4 bg-white border border-line rounded-xl shadow-xs">
           <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">
             Total Revenue Collected
           </span>
-          <p className="text-xl font-black text-[#33077C] mt-1">
+          <p className="text-xl font-black text-primary-text mt-1">
             ₹{totalCollected.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </p>
         </div>
 
-        <div className="p-4 bg-white border border-[#E2E8F0] rounded-xl shadow-xs">
+        <div className="p-4 bg-white border border-line rounded-xl shadow-xs">
           <span className="text-[11px] font-bold text-amber-600 uppercase tracking-wider block">
             Pending & Overdue Receivables
           </span>
@@ -310,16 +310,16 @@ export const PaymentsView: React.FC = () => {
           </p>
         </div>
 
-        <div className="p-4 bg-white border border-[#E2E8F0] rounded-xl shadow-xs">
-          <span className="text-[11px] font-bold text-[#33077C] uppercase tracking-wider block">
+        <div className="p-4 bg-white border border-line rounded-xl shadow-xs">
+          <span className="text-[11px] font-bold text-primary-text uppercase tracking-wider block">
             Total Payment Entries
           </span>
-          <p className="text-xl font-black text-[#33077C] mt-1">
+          <p className="text-xl font-black text-primary-text mt-1">
             {totalInvoicesCount} {totalInvoicesCount === 1 ? 'Receipt' : 'Receipts'}
           </p>
         </div>
 
-        <div className="p-4 bg-white border border-[#E2E8F0] rounded-xl shadow-xs">
+        <div className="p-4 bg-white border border-line rounded-xl shadow-xs">
           <span className="text-[11px] font-bold text-emerald-600 uppercase tracking-wider block">
             Collection Success Rate
           </span>
@@ -361,7 +361,7 @@ export const PaymentsView: React.FC = () => {
           <div className="flex items-center gap-3 pr-1">
             <span className="text-xs font-semibold text-slate-500">
               Total Invoices :{' '}
-              <span className="text-[#33077C] font-bold">{totalRecords}</span>
+              <span className="text-primary-text font-bold">{totalRecords}</span>
             </span>
           </div>
         }
@@ -372,17 +372,17 @@ export const PaymentsView: React.FC = () => {
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse border border-slate-200 min-w-[1300px]">
             <thead>
-              <tr className="bg-[#33077C] text-[11px] sm:text-[12px] font-bold text-white tracking-wider uppercase">
-                <th className="py-4 px-4 border border-[#33077C]/30 bg-[#33077C] text-white">INVOICE NUMBER</th>
-                <th className="py-4 px-4 border border-[#33077C]/30 bg-[#33077C] text-white">CUSTOMER NAME</th>
-                <th className="py-4 px-4 border border-[#33077C]/30 bg-[#33077C] text-white">TOTAL AMOUNT</th>
-                <th className="py-4 px-4 border border-[#33077C]/30 bg-[#33077C] text-white">PAID AMOUNT</th>
-                <th className="py-4 px-4 border border-[#33077C]/30 bg-[#33077C] text-white">OUTSTANDING</th>
-                <th className="py-4 px-4 border border-[#33077C]/30 bg-[#33077C] text-white">PAYMENT MODE</th>
-                <th className="py-4 px-4 border border-[#33077C]/30 bg-[#33077C] text-white">TRANSACTION ID</th>
-                <th className="py-4 px-4 border border-[#33077C]/30 bg-[#33077C] text-white">PAYMENT DATE</th>
-                <th className="py-4 px-4 border border-[#33077C]/30 bg-[#33077C] text-white text-center">STATUS</th>
-                <th className="py-4 px-4 border border-[#33077C]/30 bg-[#33077C] text-white text-center">ACTION</th>
+              <tr className="bg-primary text-[11px] sm:text-[12px] font-bold text-white tracking-wider uppercase">
+                <th className="py-4 px-4 border border-primary/30 bg-primary text-white">INVOICE NUMBER</th>
+                <th className="py-4 px-4 border border-primary/30 bg-primary text-white">CUSTOMER NAME</th>
+                <th className="py-4 px-4 border border-primary/30 bg-primary text-white">TOTAL AMOUNT</th>
+                <th className="py-4 px-4 border border-primary/30 bg-primary text-white">PAID AMOUNT</th>
+                <th className="py-4 px-4 border border-primary/30 bg-primary text-white">OUTSTANDING</th>
+                <th className="py-4 px-4 border border-primary/30 bg-primary text-white">PAYMENT MODE</th>
+                <th className="py-4 px-4 border border-primary/30 bg-primary text-white">TRANSACTION ID</th>
+                <th className="py-4 px-4 border border-primary/30 bg-primary text-white">PAYMENT DATE</th>
+                <th className="py-4 px-4 border border-primary/30 bg-primary text-white text-center">STATUS</th>
+                <th className="py-4 px-4 border border-primary/30 bg-primary text-white text-center">ACTION</th>
               </tr>
             </thead>
             <tbody className="text-sm">
@@ -390,7 +390,7 @@ export const PaymentsView: React.FC = () => {
                 <tr>
                   <td colSpan={10} className="py-16 text-center text-slate-400 border border-slate-200 font-medium">
                     <div className="flex flex-col items-center justify-center gap-2">
-                      <div className="w-7 h-7 border-2 border-purple-200 border-t-[#33077C] rounded-full animate-spin" />
+                      <div className="w-7 h-7 border-2 border-purple-200 border-t-primary rounded-full animate-spin" />
                       <span className="text-xs text-slate-500">Loading payments...</span>
                     </div>
                   </td>
@@ -420,7 +420,7 @@ export const PaymentsView: React.FC = () => {
                     >
                       {/* 2. INVOICE NUMBER */}
                       <td className="py-4 px-4 border border-slate-200 whitespace-nowrap">
-                        <span className="text-xs font-bold text-[#33077C] tracking-wide">
+                        <span className="text-xs font-bold text-primary-text tracking-wide">
                           #{item.invoiceNumber || item.id}
                         </span>
                       </td>
@@ -543,7 +543,7 @@ export const PaymentsView: React.FC = () => {
                                 setActiveDropdownId(item.id);
                               }
                             }}
-                            className="w-8 h-8 rounded-lg bg-[#33077C] hover:bg-[#432fb3] flex items-center justify-center text-white shadow-xs transition-all hover:scale-105 active:scale-95 mx-auto cursor-pointer"
+                            className="w-8 h-8 rounded-lg bg-primary hover:bg-primary flex items-center justify-center text-white shadow-xs transition-all hover:scale-105 active:scale-95 mx-auto cursor-pointer"
                             title="More Actions"
                           >
                             <MoreVertical className="w-4 h-4 fill-white text-white" />
@@ -569,7 +569,7 @@ export const PaymentsView: React.FC = () => {
                               >
                                 <span
                                   style={{ width: '26px', height: '26px' }}
-                                  className="rounded-full bg-[#33077C] flex items-center justify-center shrink-0 shadow-2xs"
+                                  className="rounded-full bg-primary flex items-center justify-center shrink-0 shadow-2xs"
                                 >
                                   <FileText style={{ width: '13px', height: '13px' }} className="text-white stroke-[2.2]" />
                                 </span>
@@ -589,7 +589,7 @@ export const PaymentsView: React.FC = () => {
                               >
                                 <span
                                   style={{ width: '26px', height: '26px' }}
-                                  className="rounded-full bg-[#33077C] flex items-center justify-center shrink-0 shadow-2xs"
+                                  className="rounded-full bg-primary flex items-center justify-center shrink-0 shadow-2xs"
                                 >
                                   <History style={{ width: '13px', height: '13px' }} className="text-white stroke-[2.2]" />
                                 </span>
@@ -604,11 +604,11 @@ export const PaymentsView: React.FC = () => {
                                     setActiveDropdownId(null);
                                     handleDeletePayment(item);
                                   }}
-                                  className="w-full px-3 py-2 text-left text-[13px] font-bold text-[#E11D48] hover:bg-rose-50/70 rounded-xl flex items-center gap-3 cursor-pointer transition-colors"
+                                  className="w-full px-3 py-2 text-left text-[13px] font-bold text-danger hover:bg-rose-50/70 rounded-xl flex items-center gap-3 cursor-pointer transition-colors"
                                 >
                                   <span
                                     style={{ width: '26px', height: '26px' }}
-                                    className="rounded-full bg-[#E11D48] flex items-center justify-center shrink-0 shadow-2xs"
+                                    className="rounded-full bg-danger flex items-center justify-center shrink-0 shadow-2xs"
                                   >
                                     <Trash2 style={{ width: '13px', height: '13px' }} className="text-white stroke-[2.2]" />
                                   </span>
@@ -685,7 +685,7 @@ export const PaymentsView: React.FC = () => {
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
                 <div className="rounded-xl border border-purple-100 bg-purple-50/50 px-4 py-3.5">
                   <p className="text-xs font-bold uppercase tracking-wide text-purple-700">Total Amount</p>
-                  <p className="text-xl font-extrabold text-[#33077C] mt-1">
+                  <p className="text-xl font-extrabold text-primary-text mt-1">
                     ₹{totalVal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </p>
                 </div>
@@ -721,7 +721,7 @@ export const PaymentsView: React.FC = () => {
               {/* Payment details */}
               <div className="rounded-xl border border-slate-200 bg-white px-4 py-3">
                 <div className="flex items-center gap-2 pb-2.5 border-b border-slate-100">
-                  <span className="w-7 h-7 rounded-full bg-purple-50 text-[#33077C] flex items-center justify-center">
+                  <span className="w-7 h-7 rounded-full bg-purple-50 text-primary-text flex items-center justify-center">
                     <CreditCard className="w-3.5 h-3.5" />
                   </span>
                   <span className="text-sm font-bold text-slate-900">Payment Details</span>
@@ -798,7 +798,7 @@ export const PaymentsView: React.FC = () => {
                       setIsDownloadingReceipt(false);
                     }
                   }}
-                  className="h-10 px-5 rounded-xl bg-[#33077C] hover:bg-[#4309A2] disabled:opacity-60 disabled:cursor-not-allowed text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center gap-2"
+                  className="h-10 px-5 rounded-xl bg-primary hover:bg-primary disabled:opacity-60 disabled:cursor-not-allowed text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center gap-2"
                 >
                   <Download className="w-4 h-4" />
                   <span>Download PDF Receipt</span>

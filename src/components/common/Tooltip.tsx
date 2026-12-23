@@ -18,7 +18,7 @@ export const Tooltip: React.FC<TooltipProps> = ({ title, children, placement = '
       {children}
       <span
         role="tooltip"
-        className={`pointer-events-none absolute left-1/2 -translate-x-1/2 z-[1500] max-w-[300px] w-max px-2.5 py-1.5 rounded bg-[#1E293B] text-white text-xs font-medium leading-snug text-center opacity-0 transition-opacity duration-150 group-hover/tt:opacity-100 group-hover/tt:delay-100 group-focus-within/tt:opacity-100 ${
+        className={`pointer-events-none absolute left-1/2 -translate-x-1/2 z-[1500] max-w-[300px] w-max px-2.5 py-1.5 rounded bg-ink text-white text-xs font-medium leading-snug text-center opacity-0 transition-opacity duration-150 group-hover/tt:opacity-100 group-hover/tt:delay-100 group-focus-within/tt:opacity-100 ${
           placement === 'bottom' ? 'top-full mt-3.5' : 'bottom-full mb-3.5'
         }`}
       >

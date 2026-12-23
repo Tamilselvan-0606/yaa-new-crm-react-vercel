@@ -28,8 +28,8 @@ export interface PlatformLeadItem {
   leadCode: string;
   name: string;
   company: string;
-  email: string;
-  phone: string;
+  email?: string | null;
+  phone?: string | null;
   whatsapp?: string | null;
   source: PlatformLeadSource | string;
   status: PlatformLeadStatus | string;
@@ -138,8 +138,8 @@ export interface PlatformLeadSingleResponse {
 export interface CreatePlatformLeadRequest {
   name: string;
   company: string;
-  email: string;
-  phone: string;
+  email?: string;
+  phone?: string;
   whatsapp?: string;
   source?: PlatformLeadSource | string;
   status?: PlatformLeadStatus | string;

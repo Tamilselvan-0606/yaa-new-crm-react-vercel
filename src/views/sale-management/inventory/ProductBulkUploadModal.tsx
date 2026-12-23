@@ -160,14 +160,14 @@ export const ProductBulkUploadModal: React.FC<Props> = ({ isOpen, onClose, onUpl
       <div className="space-y-4 p-1 text-xs">
         <div className="p-4 bg-purple-50/70 dark:bg-purple-950/40 rounded-2xl border border-purple-200/80 dark:border-purple-800/60">
           <div className="flex items-start justify-between gap-3">
-            <h4 className="font-bold text-[#33077C] text-sm flex items-center gap-1.5">
+            <h4 className="font-bold text-primary-text text-sm flex items-center gap-1.5">
               <FileSpreadsheet className="w-4 h-4" />
               <span>Excel file format</span>
             </h4>
             <button
               type="button"
               onClick={() => downloadProductBulkTemplate().then(() => toast.success('Template downloaded.')).catch(() => toast.error('The template could not be created.'))}
-              className="px-3 py-1.5 rounded-xl bg-white border border-purple-300 hover:border-[#33077C] text-[#33077C] font-bold text-xs flex items-center gap-1.5 shrink-0 cursor-pointer"
+              className="px-3 py-1.5 rounded-xl bg-white border border-purple-300 hover:border-primary text-primary-text font-bold text-xs flex items-center gap-1.5 shrink-0 cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
               <span>Download Sample Excel</span>
@@ -178,19 +178,19 @@ export const ProductBulkUploadModal: React.FC<Props> = ({ isOpen, onClose, onUpl
           </p>
           <p className="text-slate-600 mt-1">
             <span className="font-bold">Product:</span>{' '}
-            <code className="font-mono text-[11px] text-[#33077C]">productName, unit, baseUnitId, secondaryUnitId, category, subcategory, itemImage</code>
+            <code className="font-mono text-[11px] text-primary-text">productName, unit, baseUnitId, secondaryUnitId, category, subcategory, itemImage</code>
           </p>
           <p className="text-slate-600 mt-0.5">
             <span className="font-bold">Price and tax:</span>{' '}
-            <code className="font-mono text-[11px] text-[#33077C]">salePrice, salePriceTaxType, discountValue, discountType, hasWholesale, wholesalePrice, wholesaleTaxType, minWholesaleQty, purchasePrice, purchasePriceTaxType, taxRate</code>
+            <code className="font-mono text-[11px] text-primary-text">salePrice, salePriceTaxType, discountValue, discountType, hasWholesale, wholesalePrice, wholesaleTaxType, minWholesaleQty, purchasePrice, purchasePriceTaxType, taxRate</code>
           </p>
           <p className="text-slate-600 mt-0.5">
             <span className="font-bold">Stock:</span>{' '}
-            <code className="font-mono text-[11px] text-[#33077C]">atPrice, asOfDate, minStockAlert, location, status</code>
+            <code className="font-mono text-[11px] text-primary-text">atPrice, asOfDate, minStockAlert, location, status</code>
           </p>
           <p className="text-slate-600 mt-0.5">
             <span className="font-bold">Batch:</span>{' '}
-            <code className="font-mono text-[11px] text-[#33077C]">isBatchTracking, batchNo, mfgDate, expDate</code>
+            <code className="font-mono text-[11px] text-primary-text">isBatchTracking, batchNo, mfgDate, expDate</code>
           </p>
           <p className="text-slate-500 text-[11px] mt-1">Maximum file size 5 MB. Duplicate product codes / SKUs are reported per row.</p>
         </div>
@@ -271,11 +271,11 @@ export const ProductBulkUploadModal: React.FC<Props> = ({ isOpen, onClose, onUpl
             )}
 
             <div className="pt-3 flex flex-wrap justify-end items-center gap-2.5 border-t border-slate-100">
-              <button type="button" onClick={reset} className="h-10 px-4 rounded-xl border border-purple-200 hover:border-purple-300 text-xs font-bold text-[#33077C] hover:bg-purple-50 transition-all cursor-pointer flex items-center gap-1.5">
+              <button type="button" onClick={reset} className="h-10 px-4 rounded-xl border border-purple-200 hover:border-purple-300 text-xs font-bold text-primary-text hover:bg-purple-50 transition-all cursor-pointer flex items-center gap-1.5">
                 <RefreshCw className="w-3.5 h-3.5" />
                 Upload Another Excel
               </button>
-              <button type="button" onClick={close} className="h-10 px-5 rounded-xl bg-[#33077C] hover:bg-[#4309A2] text-white text-xs font-bold shadow-md hover:shadow-lg transition-all cursor-pointer flex items-center gap-1.5">
+              <button type="button" onClick={close} className="h-10 px-5 rounded-xl bg-primary hover:bg-primary text-white text-xs font-bold shadow-md hover:shadow-lg transition-all cursor-pointer flex items-center gap-1.5">
                 <Check className="w-4 h-4 stroke-[2.5]" />
                 <span>Done & View Items</span>
               </button>
@@ -300,11 +300,11 @@ export const ProductBulkUploadModal: React.FC<Props> = ({ isOpen, onClose, onUpl
               className={`border-2 border-dashed rounded-2xl p-6 text-center transition-all cursor-pointer ${
                 file
                   ? 'border-purple-300 bg-purple-50/30 dark:bg-purple-950/20'
-                  : 'border-slate-300 dark:border-slate-700 hover:border-[#33077C] hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                  : 'border-slate-300 dark:border-slate-700 hover:border-primary hover:bg-slate-50 dark:hover:bg-slate-800/40'
               }`}
             >
               <div className="flex flex-col items-center justify-center gap-2">
-                <div className="w-12 h-12 rounded-2xl bg-purple-100 dark:bg-purple-900/40 text-[#33077C] dark:text-purple-300 flex items-center justify-center">
+                <div className="w-12 h-12 rounded-2xl bg-purple-100 dark:bg-purple-900/40 text-primary-text dark:text-purple-300 flex items-center justify-center">
                   <FileUp className="w-6 h-6 stroke-[2]" />
                 </div>
                 {file ? (
@@ -339,7 +339,7 @@ export const ProductBulkUploadModal: React.FC<Props> = ({ isOpen, onClose, onUpl
                 type="button"
                 onClick={upload}
                 disabled={busy || !file}
-                className="h-10 px-5 rounded-xl bg-[#33077C] hover:bg-[#4309A2] text-white text-xs font-bold shadow-md hover:shadow-lg transition-all cursor-pointer flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="h-10 px-5 rounded-xl bg-primary hover:bg-primary text-white text-xs font-bold shadow-md hover:shadow-lg transition-all cursor-pointer flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {busy ? (
                   <>

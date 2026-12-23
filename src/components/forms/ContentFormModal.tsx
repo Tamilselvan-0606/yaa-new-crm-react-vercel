@@ -73,7 +73,7 @@ export const ContentFormModal: React.FC<ContentFormModalProps> = ({
             className={`w-full h-11 px-4 bg-white border rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none transition-all ${
               errors.title
                 ? 'border-rose-400 focus:ring-4 focus:ring-rose-500/10'
-                : 'border-slate-200 hover:border-slate-300 focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10'
+                : 'border-slate-200 hover:border-slate-300 focus:border-primary focus:ring-4 focus:ring-primary/10'
             }`}
           />
           {errors.title && <p className="text-xs text-rose-500 mt-1 font-medium">{errors.title.message}</p>}
@@ -92,7 +92,7 @@ export const ContentFormModal: React.FC<ContentFormModalProps> = ({
               className={`w-full h-11 px-4 bg-white border rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none transition-all ${
                 errors.clientName
                   ? 'border-rose-400 focus:ring-4 focus:ring-rose-500/10'
-                  : 'border-slate-200 hover:border-slate-300 focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10'
+                  : 'border-slate-200 hover:border-slate-300 focus:border-primary focus:ring-4 focus:ring-primary/10'
               }`}
             />
             {errors.clientName && <p className="text-xs text-rose-500 mt-1 font-medium">{errors.clientName.message}</p>}
@@ -104,7 +104,7 @@ export const ContentFormModal: React.FC<ContentFormModalProps> = ({
             </label>
             <select
               {...register('platform')}
-              className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:ring-4 focus:ring-[#4309A2]/10 transition-all cursor-pointer"
+              className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 focus:border-primary rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:ring-4 focus:ring-primary/10 transition-all cursor-pointer"
             >
               <option value="Instagram">Instagram</option>
               <option value="Facebook">Facebook</option>
@@ -124,7 +124,7 @@ export const ContentFormModal: React.FC<ContentFormModalProps> = ({
             </label>
             <select
               {...register('contentType')}
-              className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:ring-4 focus:ring-[#4309A2]/10 transition-all cursor-pointer"
+              className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 focus:border-primary rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:ring-4 focus:ring-primary/10 transition-all cursor-pointer"
             >
               <option value="Post">Single Image Post</option>
               <option value="Reel">Short-form Reel / Video</option>
@@ -140,7 +140,7 @@ export const ContentFormModal: React.FC<ContentFormModalProps> = ({
             </label>
             <select
               {...register('assignedStaffId')}
-              className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:ring-4 focus:ring-[#4309A2]/10 transition-all cursor-pointer"
+              className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 focus:border-primary rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:ring-4 focus:ring-primary/10 transition-all cursor-pointer"
             >
               {users.map((u) => (
                 <option key={u.id} value={u.id}>
@@ -157,7 +157,7 @@ export const ContentFormModal: React.FC<ContentFormModalProps> = ({
             <input
               {...register('dueDate')}
               type="date"
-              className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:ring-4 focus:ring-[#4309A2]/10 transition-all"
+              className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 focus:border-primary rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:ring-4 focus:ring-primary/10 transition-all"
             />
           </div>
         </div>
@@ -171,7 +171,7 @@ export const ContentFormModal: React.FC<ContentFormModalProps> = ({
             {...register('caption')}
             rows={3}
             placeholder="Draft caption, hashtags, and call to action..."
-            className="w-full p-4 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:ring-4 focus:ring-[#4309A2]/10 transition-all resize-none"
+            className="w-full p-4 bg-white border border-slate-200 hover:border-slate-300 focus:border-primary rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:ring-4 focus:ring-primary/10 transition-all resize-none"
           />
         </div>
 
@@ -187,7 +187,7 @@ export const ContentFormModal: React.FC<ContentFormModalProps> = ({
           <button
             type="submit"
             disabled={isSubmitting || createContentMutation.isPending}
-            className="w-full sm:w-auto px-6 py-2.5 bg-[#4309A2] hover:bg-[#e67e00] text-white rounded-xl text-xs sm:text-sm font-semibold shadow-xs transition-all hover:scale-[1.01] active:scale-[0.99] cursor-pointer disabled:opacity-50 text-center"
+            className="w-full sm:w-auto px-6 py-2.5 bg-primary hover:bg-warning text-white rounded-xl text-xs sm:text-sm font-semibold shadow-xs transition-all hover:scale-[1.01] active:scale-[0.99] cursor-pointer disabled:opacity-50 text-center"
           >
             {isSubmitting || createContentMutation.isPending ? 'Creating...' : 'Create Content Item'}
           </button>

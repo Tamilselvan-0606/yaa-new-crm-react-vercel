@@ -280,8 +280,8 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
             : error
             ? 'border-red-500 focus:border-red-500 focus:ring-4 focus:ring-red-500/10'
             : isOpen
-            ? 'border-[#4309A2] ring-4 ring-[#4309A2]/10 shadow-xs cursor-pointer'
-            : 'border-slate-200 hover:border-slate-300 cursor-pointer focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10'
+            ? 'border-primary ring-4 ring-primary/10 shadow-xs cursor-pointer'
+            : 'border-slate-200 hover:border-slate-300 cursor-pointer focus:border-primary focus:ring-4 focus:ring-primary/10'
         } ${triggerClassName}`}
       >
         <span
@@ -295,7 +295,7 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
         </span>
         <ChevronDown
           className={`w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200 ml-1.5 ${
-            isOpen ? 'rotate-180 text-[#33077C]' : ''
+            isOpen ? 'rotate-180 text-primary-text' : ''
           }`}
         />
       </div>
@@ -336,7 +336,7 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
                     e.target.setSelectionRange(end, end);
                   }}
                   placeholder="Search..."
-                  className="w-full h-8 px-2.5 text-[11.5px] border border-slate-200 rounded-md outline-none focus:border-[#4309A2]"
+                  className="w-full h-8 px-2.5 text-[11.5px] border border-slate-200 rounded-md outline-none focus:border-primary"
                 />
               </div>
             )}
@@ -349,7 +349,7 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
                   setQuery('');
                   onAdd();
                 }}
-                className="px-3.5 py-2.5 mb-0.5 text-xs sm:text-[13px] font-bold text-[#33077C] hover:bg-purple-50/70 cursor-pointer flex items-center gap-2 border-b border-slate-100"
+                className="px-3.5 py-2.5 mb-0.5 text-xs sm:text-[13px] font-bold text-primary-text hover:bg-purple-50/70 cursor-pointer flex items-center gap-2 border-b border-slate-100"
                 style={{ borderRadius: '4px' }}
               >
                 <Plus className="w-4 h-4 stroke-[2.5]" />
@@ -362,14 +362,14 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
                 onClick={() => handleSelect('')}
                 className={`px-3 py-2 text-xs sm:text-[13px] transition-all cursor-pointer flex items-center justify-between ${
                   !value
-                    ? 'bg-[#33077C]/10 text-[#33077C] font-semibold'
+                    ? 'bg-primary/10 text-primary-text font-semibold'
                     : 'text-slate-400 font-medium hover:bg-slate-50 hover:text-slate-700'
                 }`}
                 style={{ borderRadius: '4px' }}
               >
                 <span className="truncate">{placeholder}</span>
                 {!value && (
-                  <Check className="w-4 h-4 stroke-[2.5] ml-2 shrink-0 text-[#33077C]" />
+                  <Check className="w-4 h-4 stroke-[2.5] ml-2 shrink-0 text-primary-text" />
                 )}
               </div>
             )}
@@ -400,13 +400,13 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
                   className={`group ${optionVariant === 'strong' ? 'px-3.5 py-2.5 text-xs gap-3' : 'px-2.5 py-1.5 text-[11.5px]'} transition-all cursor-pointer flex items-center justify-between ${
                     isSelected
                       ? activeColor === 'brand'
-                        ? 'bg-[#33077C]/10 text-[#33077C] font-bold'
+                        ? 'bg-primary/10 text-primary-text font-bold'
                         : activeColor === 'orange'
-                        ? 'bg-orange-50 text-[#4309A2] font-bold'
+                        ? 'bg-orange-50 text-primary-text font-bold'
                         : 'bg-emerald-50 text-emerald-700 font-bold'
                       : optionVariant === 'strong'
                       ? `text-slate-800 font-semibold ${isActive ? 'bg-slate-100' : 'hover:bg-slate-50'}`
-                      : `text-slate-700 font-medium ${isActive ? 'bg-purple-50/80 text-[#33077C]' : 'hover:bg-purple-50/60 hover:text-[#33077C]'}`
+                      : `text-slate-700 font-medium ${isActive ? 'bg-purple-50/80 text-primary-text' : 'hover:bg-purple-50/60 hover:text-primary-text'}`
                   }`}
                   style={{ borderRadius: '4px' }}
                 >
@@ -424,7 +424,7 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
                               if (opt.onView) opt.onView();
                               else if (onViewOption) onViewOption(opt.value);
                             }}
-                            className="p-1 rounded text-slate-400 hover:text-[#33077C] hover:bg-purple-100/60 transition-colors"
+                            className="p-1 rounded text-slate-400 hover:text-primary-text hover:bg-purple-100/60 transition-colors"
                           >
                             <Eye className="w-3.5 h-3.5 stroke-[2]" />
                           </button>
@@ -449,9 +449,9 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
                       <Check
                         className={`w-3.5 h-3.5 stroke-[2.5] shrink-0 ${
                           activeColor === 'brand'
-                            ? 'text-[#33077C]'
+                            ? 'text-primary-text'
                             : activeColor === 'orange'
-                            ? 'text-[#4309A2]'
+                            ? 'text-primary-text'
                             : 'text-emerald-600'
                         }`}
                       />

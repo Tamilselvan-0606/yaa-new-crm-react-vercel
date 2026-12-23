@@ -4,19 +4,22 @@ export type ActivityLogStatus = 'Success' | 'Blocked' | 'Failed' | 'All';
 
 export interface ActivityLogItem {
   id: string;
+  timestamp?: string;
   userId?: string;
+  user?: string | { id?: string; name?: string; email?: string };
   userName?: string;
   userEmail?: string;
   organizationId?: string | null;
   subOrganizationId?: string | null;
   branchId?: string | null;
-  suite?: SettingsSuite | string;
+  suite?: SettingsSuite | string | null;
   action: string;
-  module: string;
+  module?: string;
+  moduleTarget?: string;
   status: 'Success' | 'Blocked' | 'Failed' | string;
   ipAddress?: string;
-  details?: string;
-  createdAt: string;
+  details?: string | Record<string, unknown>;
+  createdAt?: string;
   updatedAt?: string;
 }
 

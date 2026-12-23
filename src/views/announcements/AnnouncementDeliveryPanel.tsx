@@ -77,10 +77,10 @@ export const AnnouncementDeliveryPanel: React.FC<Props> = ({ announcementId, tot
     { label: 'Delivered', value: totals?.delivered, cls: 'text-emerald-700 bg-emerald-50 border-emerald-200' },
     { label: 'Failed', value: totals?.failed, cls: 'text-rose-700 bg-rose-50 border-rose-200' },
     { label: 'Pending', value: totals?.pending, cls: 'text-amber-700 bg-amber-50 border-amber-200' },
-    { label: 'Read', value: totals?.read, cls: 'text-[#33077C] bg-indigo-50 border-indigo-100' },
+    { label: 'Read', value: totals?.read, cls: 'text-primary-text bg-indigo-50 border-indigo-100' },
   ];
 
-  const headCell = 'py-3 px-4 border border-[#33077C]/30 bg-[#33077C] text-white';
+  const headCell = 'py-3 px-4 border border-primary/30 bg-primary text-white';
 
   return (
     <div className="space-y-4">
@@ -118,7 +118,7 @@ export const AnnouncementDeliveryPanel: React.FC<Props> = ({ announcementId, tot
               { label: 'Delivered', value: 'Delivered', dotColor: '#10b981' },
               { label: 'Pending', value: 'Pending', dotColor: '#f59e0b' },
               { label: 'Failed', value: 'Failed', dotColor: '#f43f5e' },
-              { label: 'Read', value: 'READ', dotColor: '#33077C' },
+              { label: 'Read', value: 'READ', dotColor: 'var(--primary)' },
               { label: 'Not read', value: 'UNREAD', dotColor: '#94a3b8' },
             ]}
             value={pendingStatus}
@@ -128,7 +128,7 @@ export const AnnouncementDeliveryPanel: React.FC<Props> = ({ announcementId, tot
         }
         rightSlot={
           <span className="text-xs font-semibold text-slate-500 pr-1">
-            Organizations : <span className="text-[#33077C] font-bold">{total}</span>
+            Organizations : <span className="text-primary-text font-bold">{total}</span>
           </span>
         }
       />

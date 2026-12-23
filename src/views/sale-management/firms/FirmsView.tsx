@@ -25,6 +25,7 @@ import { toast } from '../../../utils/toast';
 import { useRowActionMenu, ROW_MENU_TRIGGER_ATTR, ROW_MENU_ATTR } from '../../../hooks/useRowActionMenu';
 import { branchApi } from '../../../api/platform/branchApi';
 import { subOrganizationApi } from '../../../api/platform/subOrganizationApi';
+import { baseClient } from '../../../api/baseApi';
 import { firmApi, mapApiFirmToFirmItem, FirmItem } from '../../../api/commerce/firmApi';
 import { invalidateActiveFirmsCache } from '../sales-hub/FirmSelectField';
 import { FirmFormModal, FirmFormValues, FirmProfileMeta } from './FirmFormModal';
@@ -47,6 +48,34 @@ const saveFirmMetaMap = (map: Record<string, FirmProfileMeta>) => {
   } catch {
     // ignore storage errors
   }
+};
+
+/** Uploads a data-URL image via POST /uploads/base64 and returns its URL; other values pass through unchanged. */
+const uploadImageIfDataUrl = async (value: string, namePrefix: string): Promise<string> => {
+  const raw = (value || '').trim();
+  if (!raw.startsWith('data:')) return raw;
+  const res = await baseClient.post('/uploads/base64', {
+    image: raw,
+    folder: 'attachments',
+    fileName: `${namePrefix}_${Date.now()}.png`,
+  });
+  const d = res.data;
+  const url =
+    (typeof d?.data === 'string' ? d.data : null) ||
+    d?.data?.url ||
+    d?.data?.fileUrl ||
+    d?.data?.imageUrl ||
+    d?.data?.location ||
+    d?.data?.path ||
+    (typeof d === 'string' ? d : null) ||
+    d?.url ||
+    d?.fileUrl ||
+    d?.imageUrl ||
+    d?.location;
+  if (!url || typeof url !== 'string') {
+    throw new Error('The image upload did not return a file location.');
+  }
+  return url;
 };
 
 const INITIAL_FORM_DATA: FirmFormValues = {
@@ -185,27 +214,9 @@ export const FirmsView: React.FC = () => {
       if (res && Array.isArray(res.data)) {
         const metaMap = loadFirmMetaMap();
         setFirmMetaMap(metaMap);
-        setFirms(
-          res.data.map((raw) => {
-            const mapped = mapApiFirmToFirmItem(raw);
-            const meta = metaMap[mapped.id];
-            return meta
-              ? {
-                  ...mapped,
-                  gstin: mapped.gstin || meta.gstin,
-                  email: mapped.email || meta.email,
-                  logoUrl: mapped.logoUrl || meta.logoUrl,
-                  signatureUrl: mapped.signatureUrl || meta.signatureUrl,
-                  businessAddress: mapped.businessAddress || meta.businessAddress,
-                  pincode: mapped.pincode || meta.pincode,
-                  state: mapped.state || meta.state,
-                  businessDescription: mapped.businessDescription || meta.businessDescription,
-                  businessType: mapped.businessType || meta.businessType,
-                  businessCategory: mapped.businessCategory || meta.businessCategory,
-                }
-              : mapped;
-          }),
-        );
+        // The list shows only what the API returns. Details saved earlier in this browser
+        // (legacy local storage) are used solely to prefill the edit form so they can be re-saved.
+        setFirms(res.data.map((raw) => mapApiFirmToFirmItem(raw)));
         setTotalRecords(res.pagination?.totalRecords ?? res.data.length);
       } else {
         setFirms([]);
@@ -287,29 +298,11 @@ export const FirmsView: React.FC = () => {
 
   // View details modal handler
   const handleOpenView = async (firm: FirmItem) => {
-    const mergeMeta = (item: FirmItem): FirmItem => {
-      const meta = firmMetaMap[item.id];
-      return meta
-        ? {
-            ...item,
-            gstin: item.gstin || meta.gstin,
-            email: item.email || meta.email,
-            logoUrl: item.logoUrl || meta.logoUrl,
-            signatureUrl: item.signatureUrl || meta.signatureUrl,
-            businessAddress: item.businessAddress || meta.businessAddress,
-            pincode: item.pincode || meta.pincode,
-            state: item.state || meta.state,
-            businessDescription: item.businessDescription || meta.businessDescription,
-            businessType: item.businessType || meta.businessType,
-            businessCategory: item.businessCategory || meta.businessCategory,
-          }
-        : item;
-    };
-    setViewingFirm(mergeMeta(firm));
+    setViewingFirm(firm);
     try {
       const res = await firmApi.getFirmById(firm.id);
       if (res?.data) {
-        setViewingFirm(mergeMeta(mapApiFirmToFirmItem(res.data)));
+        setViewingFirm(mapApiFirmToFirmItem(res.data));
       }
     } catch (err) {
       console.warn('Could not load detailed firm item for view modal:', err);
@@ -356,7 +349,34 @@ export const FirmsView: React.FC = () => {
           ? formData.subOrganizationId
           : null;
 
+      // Logo / signature picked in the form are data URLs: upload them and save the returned URL.
+      let logoUrl = formData.logoUrl;
+      let signatureUrl = formData.signatureUrl;
+      try {
+        logoUrl = await uploadImageIfDataUrl(formData.logoUrl, 'firm_logo');
+        signatureUrl = await uploadImageIfDataUrl(formData.signatureUrl, 'firm_signature');
+      } catch (upErr: any) {
+        toast.error(upErr?.message || 'Could not upload the firm image. Please try again.');
+        return;
+      }
+
+      // Every business detail is saved on the firm itself (not only in this browser), so
+      // GET /commerce/* documents return them in `firm` and printed bills can use them.
+      const businessFields = {
+        gstin: formData.gstin.trim().toUpperCase() || null,
+        email: formData.email.trim() || null,
+        logo_url: logoUrl || null,
+        signature_url: signatureUrl || null,
+        business_address: formData.businessAddress.trim() || null,
+        pincode: formData.pincode.trim() || null,
+        state: formData.state || null,
+        business_description: formData.businessDescription.trim() || null,
+        business_type: formData.businessType || null,
+        business_category: formData.businessCategory.trim() || null,
+      };
+
       let savedId = editingFirm?.id || '';
+      let savedData: any;
       if (editingFirm) {
         const res = await firmApi.updateFirm(editingFirm.id, {
           firm_name: formData.name.trim(),
@@ -364,7 +384,9 @@ export const FirmsView: React.FC = () => {
           sub_organization_id: subOrgVal,
           branch_id: formData.branchId || null,
           status: formData.status,
+          ...businessFields,
         });
+        savedData = res?.data;
         savedId = res?.data?.id || editingFirm.id;
         toast.success(`Firm "${formData.name}" updated successfully.`);
       } else {
@@ -374,29 +396,53 @@ export const FirmsView: React.FC = () => {
           sub_organization_id: subOrgVal,
           branch_id: formData.branchId || null,
           status: formData.status,
+          ...businessFields,
         });
+        savedData = res?.data;
         savedId = res?.data?.id || '';
         toast.success(`Firm "${formData.name}" created successfully.`);
       }
 
+      // Only treat the details as stored on the backend when the response actually returns them.
+      // If the API ignored them, keep a browser copy (so nothing is lost) and tell the user.
+      const stored = savedData ? mapApiFirmToFirmItem(savedData) : null;
+      const backendStoredDetails =
+        !!stored &&
+        (!businessFields.gstin || !!stored.gstin) &&
+        (!businessFields.logo_url || !!stored.logoUrl) &&
+        (!businessFields.signature_url || !!stored.signatureUrl) &&
+        (!businessFields.business_address || !!stored.businessAddress);
       if (savedId) {
-        const nextMeta: Record<string, FirmProfileMeta> = {
-          ...firmMetaMap,
-          [savedId]: {
-            gstin: formData.gstin.trim().toUpperCase() || undefined,
-            email: formData.email.trim() || undefined,
-            logoUrl: formData.logoUrl || undefined,
-            signatureUrl: formData.signatureUrl || undefined,
-            businessAddress: formData.businessAddress.trim() || undefined,
-            pincode: formData.pincode.trim() || undefined,
-            state: formData.state || undefined,
-            businessDescription: formData.businessDescription.trim() || undefined,
-            businessType: formData.businessType || undefined,
-            businessCategory: formData.businessCategory.trim() || undefined,
-          },
-        };
-        setFirmMetaMap(nextMeta);
-        saveFirmMetaMap(nextMeta);
+        if (backendStoredDetails) {
+          if (firmMetaMap[savedId]) {
+            const { [savedId]: _migrated, ...rest } = firmMetaMap;
+            setFirmMetaMap(rest);
+            saveFirmMetaMap(rest);
+          }
+        } else {
+          const nextMeta: Record<string, FirmProfileMeta> = {
+            ...firmMetaMap,
+            [savedId]: {
+              gstin: businessFields.gstin || undefined,
+              email: businessFields.email || undefined,
+              logoUrl: logoUrl || undefined,
+              signatureUrl: signatureUrl || undefined,
+              businessAddress: businessFields.business_address || undefined,
+              pincode: businessFields.pincode || undefined,
+              state: businessFields.state || undefined,
+              businessDescription: businessFields.business_description || undefined,
+              businessType: businessFields.business_type || undefined,
+              businessCategory: businessFields.business_category || undefined,
+            },
+          };
+          setFirmMetaMap(nextMeta);
+          saveFirmMetaMap(nextMeta);
+          if (Object.values(businessFields).some(Boolean)) {
+            toast.warning(
+              'The server did not store the firm\'s GSTIN, logo, signature or address, so they will not appear on bills yet. The backend needs to support these fields on /firms.',
+            );
+          }
+        }
       }
 
       invalidateActiveFirmsCache();
@@ -461,7 +507,7 @@ export const FirmsView: React.FC = () => {
       <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-            <Building2 className="w-5 h-5 text-[#33077C]" />
+            <Building2 className="w-5 h-5 text-primary-text" />
             <span>Firms</span>
           </h1>
           <p className="text-sm text-slate-500 font-medium mt-0.5">
@@ -535,21 +581,21 @@ export const FirmsView: React.FC = () => {
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse border border-slate-200 min-w-[900px]">
             <thead>
-              <tr className="bg-[#33077C] text-[11px] sm:text-[12px] font-bold text-white tracking-wider uppercase">
-                <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white">FIRM NAME & CODE</th>
-                <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white">SUB-ORGANIZATION</th>
-                <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white">BRANCH</th>
-                <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white">MOBILE NUMBER</th>
-                <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white text-center">STATUS</th>
-                <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white">CREATED DATE</th>
-                <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white text-center w-24">ACTIONS</th>
+              <tr className="bg-primary text-[11px] sm:text-[12px] font-bold text-white tracking-wider uppercase">
+                <th className="py-4 px-5 border border-primary/30 bg-primary text-white">FIRM NAME & CODE</th>
+                <th className="py-4 px-5 border border-primary/30 bg-primary text-white">SUB-ORGANIZATION</th>
+                <th className="py-4 px-5 border border-primary/30 bg-primary text-white">BRANCH</th>
+                <th className="py-4 px-5 border border-primary/30 bg-primary text-white">MOBILE NUMBER</th>
+                <th className="py-4 px-5 border border-primary/30 bg-primary text-white text-center">STATUS</th>
+                <th className="py-4 px-5 border border-primary/30 bg-primary text-white">CREATED DATE</th>
+                <th className="py-4 px-5 border border-primary/30 bg-primary text-white text-center w-24">ACTIONS</th>
               </tr>
             </thead>
             <tbody className="text-sm">
               {loading ? (
                 <tr>
                   <td colSpan={7} className="py-16 text-center text-slate-500 border border-slate-200 font-medium">
-                    <RefreshCw className="w-8 h-8 mx-auto text-[#33077C] animate-spin mb-3" />
+                    <RefreshCw className="w-8 h-8 mx-auto text-primary-text animate-spin mb-3" />
                     Loading firms from server...
                   </td>
                 </tr>
@@ -573,13 +619,13 @@ export const FirmsView: React.FC = () => {
                             className="w-10 h-10 rounded-full object-cover border border-slate-200 bg-white shrink-0"
                           />
                         ) : (
-                          <div className="w-10 h-10 rounded-full bg-[#33077C] text-white flex items-center justify-center font-bold text-xs tracking-wider shadow-xs shrink-0 select-none">
+                          <div className="w-10 h-10 rounded-full bg-primary text-white flex items-center justify-center font-bold text-xs tracking-wider shadow-xs shrink-0 select-none">
                             {firm.name.slice(0, 2).toUpperCase()}
                           </div>
                         )}
                         <div className="flex flex-col">
                           <span className="font-bold text-slate-900 text-xs sm:text-[14px]">{firm.name}</span>
-                          <span className="text-[11px] font-bold text-[#33077C] tracking-wide mt-0.5">
+                          <span className="text-[11px] font-bold text-primary-text tracking-wide mt-0.5">
                             {firm.code}
                             {firm.gstin ? ` • ${firm.gstin}` : ''}
                           </span>
@@ -610,7 +656,7 @@ export const FirmsView: React.FC = () => {
                     {/* Mobile Number */}
                     <td className="py-4 px-5 border border-slate-200 whitespace-nowrap">
                       <div className="flex items-center gap-2 text-xs font-semibold text-slate-800">
-                        <Phone className="w-3.5 h-3.5 text-[#33077C] shrink-0" />
+                        <Phone className="w-3.5 h-3.5 text-primary-text shrink-0" />
                         <span>{firm.mobileNumber || firm.phone || '-'}</span>
                       </div>
                     </td>
@@ -638,7 +684,7 @@ export const FirmsView: React.FC = () => {
                         <button
                           type="button"
                           onClick={(e) => rowMenu.toggle(e, firm.id)}
-                          className="w-8 h-8 rounded-lg bg-[#33077C] hover:bg-[#432fb3] flex items-center justify-center text-white shadow-xs transition-all hover:scale-105 active:scale-95 mx-auto cursor-pointer"
+                          className="w-8 h-8 rounded-lg bg-primary hover:bg-primary flex items-center justify-center text-white shadow-xs transition-all hover:scale-105 active:scale-95 mx-auto cursor-pointer"
                           title="Actions"
                         >
                           <MoreVertical className="w-4 h-4 fill-white text-white" />
@@ -665,7 +711,7 @@ export const FirmsView: React.FC = () => {
                             >
                               <span
                                 style={{ width: '26px', height: '26px' }}
-                                className="rounded-full bg-[#3B82F6] flex items-center justify-center shrink-0 shadow-2xs"
+                                className="rounded-full bg-info flex items-center justify-center shrink-0 shadow-2xs"
                               >
                                 <Pencil style={{ width: '13px', height: '13px' }} className="text-white stroke-[2.2]" />
                               </span>
@@ -683,7 +729,7 @@ export const FirmsView: React.FC = () => {
                             >
                               <span
                                 style={{ width: '26px', height: '26px' }}
-                                className="rounded-full bg-[#33077C] flex items-center justify-center shrink-0 shadow-2xs"
+                                className="rounded-full bg-primary flex items-center justify-center shrink-0 shadow-2xs"
                               >
                                 <Eye style={{ width: '13px', height: '13px' }} className="text-white stroke-[2.2]" />
                               </span>
@@ -745,11 +791,11 @@ export const FirmsView: React.FC = () => {
                                 rowMenu.close();
                                 setDeletingFirm(firm);
                               }}
-                              className="w-full px-3 py-2 text-left text-[13px] font-bold text-[#E11D48] hover:bg-rose-50/70 rounded-xl flex items-center gap-3 cursor-pointer transition-colors"
+                              className="w-full px-3 py-2 text-left text-[13px] font-bold text-danger hover:bg-rose-50/70 rounded-xl flex items-center gap-3 cursor-pointer transition-colors"
                             >
                               <span
                                 style={{ width: '26px', height: '26px' }}
-                                className="rounded-full bg-[#E11D48] flex items-center justify-center shrink-0 shadow-2xs"
+                                className="rounded-full bg-danger flex items-center justify-center shrink-0 shadow-2xs"
                               >
                                 <Trash2 style={{ width: '13px', height: '13px' }} className="text-white stroke-[2.2]" />
                               </span>
@@ -814,13 +860,13 @@ export const FirmsView: React.FC = () => {
                   className="w-12 h-12 rounded-2xl object-contain bg-white border border-purple-200 p-1 shadow-sm shrink-0"
                 />
               ) : (
-                <div className="w-12 h-12 rounded-2xl bg-[#33077C] text-white flex items-center justify-center font-bold text-base shadow-sm shrink-0">
+                <div className="w-12 h-12 rounded-2xl bg-primary text-white flex items-center justify-center font-bold text-base shadow-sm shrink-0">
                   {viewingFirm.name.slice(0, 2).toUpperCase()}
                 </div>
               )}
               <div>
                 <h3 className="text-base font-extrabold text-slate-900">{viewingFirm.name}</h3>
-                <div className="text-xs font-semibold text-[#33077C] flex flex-wrap items-center gap-2">
+                <div className="text-xs font-semibold text-primary-text flex flex-wrap items-center gap-2">
                   <span>Code: {viewingFirm.code}</span>
                   {viewingFirm.gstin && (
                     <>

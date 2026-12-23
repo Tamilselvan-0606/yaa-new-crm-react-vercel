@@ -75,6 +75,14 @@ export const {
 } = subscriptionPlanEndpoints;
 
 export const subscriptionPlanApi = {
+  /** GET /subscription-plans: the active plans a business can choose from, cheapest first. */
+  getAvailablePlans: async (): Promise<SubscriptionPlanListResponse> => {
+    const res = await baseClient.get<SubscriptionPlanListResponse>('/subscription-plans', {
+      params: { page: 1, limit: 100, status: 'Active', sortBy: 'monthlyPrice', sortOrder: 'asc' },
+    });
+    return res.data;
+  },
+
   getSubscriptionPlans: async (
     params?: SubscriptionPlanListParams
   ): Promise<SubscriptionPlanListResponse> => {
@@ -87,10 +95,7 @@ export const subscriptionPlanApi = {
   createSubscriptionPlan: async (
     payload: CreateSubscriptionPlanRequest
   ): Promise<SubscriptionPlanSingleResponse> => {
-    const res = await baseClient.post<SubscriptionPlanSingleResponse>(
-      '/platform/subscription-plans',
-      payload
-    );
+    const res = await baseClient.post<SubscriptionPlanSingleResponse>('/platform/subscription-plans', payload);
     return res.data;
   },
 
@@ -105,10 +110,7 @@ export const subscriptionPlanApi = {
     id: string,
     payload: UpdateSubscriptionPlanRequest
   ): Promise<SubscriptionPlanSingleResponse> => {
-    const res = await baseClient.put<SubscriptionPlanSingleResponse>(
-      `/platform/subscription-plans/${id}`,
-      payload
-    );
+    const res = await baseClient.put<SubscriptionPlanSingleResponse>(`/platform/subscription-plans/${id}`, payload);
     return res.data;
   },
 

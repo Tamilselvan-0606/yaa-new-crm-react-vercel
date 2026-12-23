@@ -68,7 +68,7 @@ import { AddCategoryModal } from "./AddCategoryModal";
 import { AddSubcategoryModal } from "./AddSubcategoryModal";
 import { useItemSettings } from "./ItemSettingsModal";
 import { useSaleTaxConfig } from "../../../hooks/useSaleTaxConfig";
-import { buildProductTaxSelectOptions } from "../../../api/platform/taxSettingsHelpers";
+import { TaxRateSearchableSelect } from "../../../components/common/paginated-select";
 import { MrpPricingCard } from "./MrpPricingCard";
 import { ItemDynamicSettingsFields } from "./ItemDynamicSettingsFields";
 import {
@@ -157,10 +157,8 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({
     useState(false);
   const [rawItemSettings] = useItemSettings();
   const {
-    taxRates,
     enableGst,
     enableHsnSac,
-    isLoaded: isTaxConfigLoaded,
   } = useSaleTaxConfig();
   const itemSettings = React.useMemo(
     () => ({
@@ -393,16 +391,6 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({
 
     return opts;
   }, [allAvailableUnits]);
-
-  const taxRateOptions = React.useMemo(
-    () =>
-      buildProductTaxSelectOptions(
-        taxRates,
-        formData.taxRate,
-        !isTaxConfigLoaded,
-      ),
-    [taxRates, formData.taxRate, isTaxConfigLoaded],
-  );
 
   const handleUnitChange = (val: string) => {
     setValue("unit", val, { shouldValidate: isSubmitted });
@@ -1005,7 +993,7 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({
   return (
     <>
       <div
-        className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-6 bg-slate-950/60 backdrop-blur-xs animate-in fade-in duration-150 overflow-y-auto"
+        className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-6 bg-overlay backdrop-blur-xs animate-in fade-in duration-150 overflow-y-auto"
         onClick={(e) => {
           if (e.target === e.currentTarget) onClose();
         }}
@@ -1018,7 +1006,7 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({
           {/* Modal Header matching Image 1 */}
           <div
             className="flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4.5 text-white shrink-0"
-            style={{ background: "#33077C" }}
+            style={{ background: "var(--primary)" }}
           >
             <div className="flex items-center gap-3 min-w-0">
               <button
@@ -1058,7 +1046,7 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({
           </div>
 
           {/* Modal Body Scroll Area */}
-          <div className="overflow-y-auto p-3.5 sm:p-6 pb-8 space-y-5 sm:space-y-6 flex-1 min-w-0 bg-[#fafbfc]">
+          <div className="overflow-y-auto p-3.5 sm:p-6 pb-8 space-y-5 sm:space-y-6 flex-1 min-w-0 bg-paper">
             {/* Row 1: Category, Subcategory, Item Name */}
             <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-start">
               {/* Category */}
@@ -1211,8 +1199,8 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({
                       </FormLabel>
                     )}
                     {isUploadingImage ? (
-                      <div className="w-full h-11 px-3 bg-[#33077C]/5 border border-[#33077C]/20 rounded-xl flex items-center justify-center gap-2 text-xs font-bold text-[#33077C]">
-                        <Loader2 className="w-4 h-4 animate-spin text-[#33077C]" />
+                      <div className="w-full h-11 px-3 bg-primary/5 border border-primary/20 rounded-xl flex items-center justify-center gap-2 text-xs font-bold text-primary-text">
+                        <Loader2 className="w-4 h-4 animate-spin text-primary-text" />
                         <span>Processing image...</span>
                       </div>
                     ) : itemImageState || formData.itemImage ? (
@@ -1225,7 +1213,7 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({
                         <button
                           type="button"
                           onClick={() => fileInputRef.current?.click()}
-                          className="text-xs text-[#33077C] hover:underline font-bold cursor-pointer"
+                          className="text-xs text-primary-text hover:underline font-bold cursor-pointer"
                         >
                           Change Image
                         </button>
@@ -1248,9 +1236,9 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({
                       <button
                         type="button"
                         onClick={() => fileInputRef.current?.click()}
-                        className="w-full h-11 px-3 bg-white hover:bg-[#33077C]/5 border border-slate-300 hover:border-[#33077C]/40 text-[#33077C] rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer shadow-2xs flex items-center justify-center gap-2"
+                        className="w-full h-11 px-3 bg-white hover:bg-primary/5 border border-slate-300 hover:border-primary/40 text-primary-text rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer shadow-2xs flex items-center justify-center gap-2"
                       >
-                        <ImageIcon className="w-4 h-4 text-[#33077C]" />
+                        <ImageIcon className="w-4 h-4 text-primary-text" />
                         <span>Add Item Image</span>
                       </button>
                     )}
@@ -1311,7 +1299,7 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({
                     {/* Sale Price + Tax Type */}
                     <div className="flex flex-col">
                       <FormLabel>Sale Price</FormLabel>
-                      <div className="relative flex items-center h-11 bg-white rounded-xl border border-slate-200 hover:border-slate-300 focus-within:border-[#4309A2] focus-within:ring-4 focus-within:ring-[#4309A2]/10 transition-all">
+                      <div className="relative flex items-center h-11 bg-white rounded-xl border border-slate-200 hover:border-slate-300 focus-within:border-primary focus-within:ring-4 focus-within:ring-primary/10 transition-all">
                         <input
                           type="text"
                           inputMode="decimal"
@@ -1352,7 +1340,7 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({
                     {itemSettings.itemWiseDiscount && (
                       <div className="flex flex-col">
                         <FormLabel>Disc. On Sale Price</FormLabel>
-                        <div className="relative flex items-center h-11 bg-white rounded-xl border border-slate-200 hover:border-slate-300 focus-within:border-[#4309A2] focus-within:ring-4 focus-within:ring-[#4309A2]/10 transition-all">
+                        <div className="relative flex items-center h-11 bg-white rounded-xl border border-slate-200 hover:border-slate-300 focus-within:border-primary focus-within:ring-4 focus-within:ring-primary/10 transition-all">
                           <input
                             type="text"
                             inputMode="decimal"
@@ -1412,9 +1400,9 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({
                             <button
                               type="button"
                               onClick={() => setValue("hasWholesale", true)}
-                              className="text-xs font-bold text-[#33077C] hover:text-[#4309A2] flex items-center gap-1 transition-colors cursor-pointer"
+                              className="text-xs font-bold text-primary-text hover:text-primary-text flex items-center gap-1 transition-colors cursor-pointer"
                             >
-                              <Plus className="w-3.5 h-3.5 text-[#33077C]" />
+                              <Plus className="w-3.5 h-3.5 text-primary-text" />
                               <span>Add Wholesale Price</span>
                             </button>
                           )}
@@ -1425,7 +1413,7 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({
                             {/* Wholesale Price */}
                             <div className="flex flex-col">
                               <FormLabel>Wholesale Price</FormLabel>
-                              <div className="relative flex items-center h-11 bg-white rounded-xl border border-slate-200 hover:border-slate-300 focus-within:border-[#4309A2] focus-within:ring-4 focus-within:ring-[#4309A2]/10 transition-all">
+                              <div className="relative flex items-center h-11 bg-white rounded-xl border border-slate-200 hover:border-slate-300 focus-within:border-primary focus-within:ring-4 focus-within:ring-primary/10 transition-all">
                                 <input
                                   type="text"
                                   inputMode="decimal"
@@ -1470,7 +1458,7 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({
                             {/* Minimum Wholesale Qty */}
                             <div className="flex flex-col">
                               <FormLabel>Min Wholesale Qty</FormLabel>
-                              <div className="relative flex items-center h-11 bg-white rounded-xl pr-3 border border-slate-200 hover:border-slate-300 focus-within:border-[#4309A2] focus-within:ring-4 focus-within:ring-[#4309A2]/10 transition-all">
+                              <div className="relative flex items-center h-11 bg-white rounded-xl pr-3 border border-slate-200 hover:border-slate-300 focus-within:border-primary focus-within:ring-4 focus-within:ring-primary/10 transition-all">
                                 <input
                                   type="text"
                                   inputMode="numeric"
@@ -1489,7 +1477,7 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({
                                 />
                                 <div
                                   title="Minimum order quantity for wholesale pricing to apply"
-                                  className="text-slate-400 hover:text-[#33077C] cursor-help"
+                                  className="text-slate-400 hover:text-primary-text cursor-help"
                                 >
                                   <Info className="w-4 h-4" />
                                 </div>
@@ -1515,7 +1503,7 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({
                   <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
                     <div className="flex flex-col">
                       <FormLabel>Purchase Price</FormLabel>
-                      <div className="relative flex items-center h-11 bg-white rounded-xl border border-slate-200 hover:border-slate-300 focus-within:border-[#4309A2] focus-within:ring-4 focus-within:ring-[#4309A2]/10 transition-all">
+                      <div className="relative flex items-center h-11 bg-white rounded-xl border border-slate-200 hover:border-slate-300 focus-within:border-primary focus-within:ring-4 focus-within:ring-primary/10 transition-all">
                         <input
                           type="text"
                           inputMode="decimal"
@@ -1562,7 +1550,7 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({
                       }`}
                     >
                       <div>
-                        <SearchableDropdown
+                        <TaxRateSearchableSelect
                           label="Taxes"
                           required={
                             formData.salePriceTaxType === "Included" ||
@@ -1571,12 +1559,11 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({
                               formData.wholesaleTaxType === "Included")
                           }
                           error={fe.errors.taxRate}
-                          value={formData.taxRate}
-                          onChange={(val) => setValue("taxRate", val)}
-                          options={taxRateOptions}
-                          placeholder="Select Tax Rate"
-                          searchPlaceholder="Search Tax Rate (e.g. 18%, Exempted)..."
+                          value={formData.taxRate || ""}
+                          onChange={(val) => setValue("taxRate", val || "None")}
+                          placeholder="Select or search tax rate..."
                         />
+                        <FormError message={fe.errors.taxRate} showIcon />
                       </div>
                     </div>
                   )}
@@ -1725,7 +1712,7 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full sm:w-auto h-10 px-5 rounded-xl bg-[#33077C] hover:bg-[#4309A2] text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
+              className="w-full sm:w-auto h-10 px-5 rounded-xl bg-primary hover:bg-primary text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
             >
               {isSubmitting ? (
                 <>
@@ -1748,7 +1735,7 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({
       {/* ========================================================================= */}
       {isUnitModalOpen && (
         <div
-          className="fixed inset-0 z-60 flex items-center justify-center p-2.5 sm:p-4 bg-slate-950/60 backdrop-blur-xs animate-in fade-in duration-100"
+          className="fixed inset-0 z-60 flex items-center justify-center p-2.5 sm:p-4 bg-overlay backdrop-blur-xs animate-in fade-in duration-100"
           onClick={(e) => {
             if (e.target === e.currentTarget) setIsUnitModalOpen(false);
           }}
@@ -1757,7 +1744,7 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({
             {/* Header */}
             <div
               className="flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4.5 text-white shrink-0"
-              style={{ background: "#33077C" }}
+              style={{ background: "var(--primary)" }}
             >
               <div className="flex items-center gap-3 min-w-0">
                 <button
@@ -1786,7 +1773,7 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({
             </div>
 
             {/* Body */}
-            <div className="p-4 sm:p-6 space-y-5 bg-[#fafbfc] flex-1 overflow-y-auto">
+            <div className="p-4 sm:p-6 space-y-5 bg-paper flex-1 overflow-y-auto">
               <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs space-y-4">
                 <div className="text-xs font-bold text-slate-700 uppercase tracking-wider">
                   Unit Configuration
@@ -1869,7 +1856,7 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({
                   type="button"
                   disabled={isCreatingUnit}
                   onClick={handleAddCustomUnit}
-                  className="px-4 py-2 bg-[#33077C]/10 text-[#33077C] hover:bg-[#33077C]/20 rounded-xl text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5"
+                  className="px-4 py-2 bg-primary/10 text-primary-text hover:bg-primary/20 rounded-xl text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5"
                 >
                   {isCreatingUnit ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1893,7 +1880,7 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({
               <button
                 type="button"
                 onClick={handleConfirmUnit}
-                className="h-10 px-5 rounded-xl bg-[#33077C] text-white text-xs font-bold shadow-md hover:bg-[#4309A2] transition-colors cursor-pointer"
+                className="h-10 px-5 rounded-xl bg-primary text-white text-xs font-bold shadow-md hover:bg-primary transition-colors cursor-pointer"
               >
                 Done
               </button>

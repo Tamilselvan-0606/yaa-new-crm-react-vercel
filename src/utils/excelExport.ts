@@ -53,48 +53,48 @@ export function exportTableToExcel({
       </x:ExcelWorkbook>
     </xml>
     <![endif]-->
-    <style>
+    <style>@import url('https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap');
       body { font-family: Calibri, Arial, sans-serif; }
       table { border-collapse: collapse; width: 100%; }
       th {
-        background-color: #33077C;
+        background-color: #153A4C;
         color: #ffffff;
         font-weight: bold;
         font-size: 11pt;
         text-transform: uppercase;
-        border: 1px solid #230459;
+        border: 1px solid #153A4C;
         padding: 8px 12px;
         text-align: left;
       }
       th.center { text-align: center; }
       th.right { text-align: right; }
       td {
-        border: 1px solid #d1d5db;
+        border: 1px solid #DDDDDD;
         padding: 6px 10px;
         font-size: 10pt;
-        color: #1f2937;
+        color: #14242D;
       }
       td.center { text-align: center; }
       td.right { text-align: right; }
-      tr:nth-child(even) td { background-color: #f9fafb; }
+      tr:nth-child(even) td { background-color: #FAFAFA; }
       .title-row {
         font-size: 16pt;
         font-weight: bold;
-        color: #33077C;
+        color: #153A4C;
         text-align: left;
         padding: 10px 0;
       }
       .subtitle-row {
         font-size: 10pt;
-        color: #6b7280;
+        color: #666666;
         text-align: left;
         padding-bottom: 12px;
       }
       .summary-row td {
-        background-color: #f3e8ff;
+        background-color: #E9EFF2;
         font-weight: bold;
-        border-top: 2px solid #33077C;
-        color: #33077C;
+        border-top: 2px solid #153A4C;
+        color: #153A4C;
       }
     </style>
   </head>

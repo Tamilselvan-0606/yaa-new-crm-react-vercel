@@ -698,7 +698,7 @@ export const SubcategoryView: React.FC = () => {
     exportTableToExcel({
       filename: `Subcategories_Report_${new Date().toISOString().split("T")[0]}`,
       sheetName: "Subcategories",
-      title: "YAA CREATIONS CRM - PRODUCT SUBCATEGORIES DIRECTORY",
+      title: "YAA CREATIONS ERP - PRODUCT SUBCATEGORIES DIRECTORY",
       subtitle: `Total Subcategories: ${dataToExport.length} | Generated: ${new Date().toLocaleDateString("en-GB")}`,
       columns: [
         { header: "#", key: "sNo", align: "center", width: 8 },
@@ -730,16 +730,13 @@ export const SubcategoryView: React.FC = () => {
       <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-[220px] flex-1">
           <div className="flex items-center gap-2.5 flex-wrap">
-            <div className="w-8 h-8 rounded-lg bg-[#33077C]/10 text-[#33077C] flex items-center justify-center font-bold shrink-0">
+            <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary-text flex items-center justify-center font-bold shrink-0">
               <Layers className="w-4.5 h-4.5" />
             </div>
             <div className="flex items-center gap-2 flex-wrap">
               <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
                 Subcategory List
               </h1>
-              <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-purple-50 text-[#33077C] border border-purple-200">
-                {totalCount} total
-              </span>
             </div>
           </div>
           <p className="text-xs sm:text-sm text-slate-500 font-medium mt-1">
@@ -833,7 +830,7 @@ export const SubcategoryView: React.FC = () => {
           <div className="flex items-center gap-3 pr-1">
             <span className="text-xs font-semibold text-slate-500">
               Total Subcategories :{" "}
-              <span className="text-[#33077C] font-bold">{totalCount}</span>
+              <span className="text-primary-text font-bold">{totalCount}</span>
             </span>
           </div>
         }
@@ -861,7 +858,7 @@ export const SubcategoryView: React.FC = () => {
                     className="py-16 text-center text-slate-400 font-medium"
                   >
                     <div className="flex flex-col items-center justify-center gap-2">
-                      <Loader2 className="w-7 h-7 text-[#33077C] animate-spin" />
+                      <Loader2 className="w-7 h-7 text-primary-text animate-spin" />
                       <span className="text-xs text-slate-500 font-semibold">
                         Loading subcategories...
                       </span>
@@ -908,7 +905,7 @@ export const SubcategoryView: React.FC = () => {
                       {/* 2. CATEGORY */}
                       <td className="py-3 sm:py-4 px-3 sm:px-4 font-semibold text-slate-800 border-r border-slate-200 break-words">
                         <div className="flex items-center gap-2">
-                          <FolderTree className="w-3.5 h-3.5 text-[#33077C]/60 shrink-0" />
+                          <FolderTree className="w-3.5 h-3.5 text-primary-text/60 shrink-0" />
                           <span>{item.category}</span>
                         </div>
                       </td>
@@ -989,7 +986,7 @@ export const SubcategoryView: React.FC = () => {
           {isLoading ? (
             <div className="py-16 text-center text-slate-400 font-medium">
               <div className="flex flex-col items-center justify-center gap-2">
-                <Loader2 className="w-7 h-7 text-[#33077C] animate-spin" />
+                <Loader2 className="w-7 h-7 text-primary-text animate-spin" />
                 <span className="text-xs text-slate-500 font-semibold">
                   Loading subcategories...
                 </span>
@@ -1019,7 +1016,7 @@ export const SubcategoryView: React.FC = () => {
                 <div key={item.id} className="p-4 space-y-3">
                   <div className="flex items-start justify-between gap-2.5">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="w-6 h-6 rounded-full bg-purple-50 text-[#33077C] font-bold text-xs flex items-center justify-center shrink-0 border border-purple-100">
+                      <span className="w-6 h-6 rounded-full bg-purple-50 text-primary-text font-bold text-xs flex items-center justify-center shrink-0 border border-purple-100">
                         {sNo}
                       </span>
                       <div>
@@ -1063,7 +1060,7 @@ export const SubcategoryView: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => handleOpenDetailModal(item)}
-                      className="px-2.5 py-1 rounded-lg bg-purple-50 hover:bg-purple-100 text-[#33077C] text-xs font-semibold flex items-center gap-1 transition-colors"
+                      className="px-2.5 py-1 rounded-lg bg-purple-50 hover:bg-purple-100 text-primary-text text-xs font-semibold flex items-center gap-1 transition-colors"
                       title="View Details"
                     >
                       <Eye className="w-3.5 h-3.5" />
@@ -1239,7 +1236,7 @@ export const SubcategoryView: React.FC = () => {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="h-10 px-5 rounded-xl bg-[#33077C] hover:bg-[#4309A2] text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center gap-2 disabled:opacity-50"
+                className="h-10 px-5 rounded-xl bg-primary hover:bg-primary text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center gap-2 disabled:opacity-50"
               >
                 {isSubmitting ? (
                   <>
@@ -1273,7 +1270,7 @@ export const SubcategoryView: React.FC = () => {
           <div className="p-4 sm:p-5 space-y-4 font-sans">
             {isLoadingDetail ? (
               <div className="py-12 flex flex-col items-center justify-center gap-2">
-                <Loader2 className="w-8 h-8 text-[#4309A2] animate-spin" />
+                <Loader2 className="w-8 h-8 text-primary-text animate-spin" />
                 <span className="text-xs font-semibold text-slate-500">
                   Fetching subcategory details...
                 </span>
@@ -1283,7 +1280,7 @@ export const SubcategoryView: React.FC = () => {
                 {/* Header Information Card */}
                 <div className="p-4 rounded-xl bg-purple-50/50 border border-purple-100 flex items-start justify-between gap-3">
                   <div>
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#4309A2] block mb-0.5">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-primary-text block mb-0.5">
                       {selectedSubcategoryDetail.category ||
                         selectedSubcategoryDetail.categoryName ||
                         "Subcategory"}

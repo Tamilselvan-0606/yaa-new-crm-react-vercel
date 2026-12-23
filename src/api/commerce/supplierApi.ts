@@ -12,12 +12,16 @@ import {
 } from './supplierTypes';
 import type { ApiPurchaseOrder } from '../work/purchaseOrderTypes';
 
+import { extractDocumentFirmFields } from './firmApi';
+import { applyFirmIdToPayload, resolveFilterFirmId } from '../../utils/purchaseFirm';
+
 export * from './supplierTypes';
 
 /**
  * Maps raw ApiSupplier from backend to the frontend Supplier interface
  */
 export const mapApiSupplierToSupplier = (apiSup: ApiSupplier): Supplier => {
+  const firmRef = extractDocumentFirmFields(apiSup);
   return {
     id: apiSup.id,
     supplierCode: apiSup.supplierCode || '',
@@ -50,6 +54,7 @@ export const mapApiSupplierToSupplier = (apiSup: ApiSupplier): Supplier => {
     totalPurchase: Number(apiSup.purchaseSummary?.totalPurchases ?? apiSup.totalPurchase) || 0,
     paid: Number(apiSup.purchaseSummary?.totalPaid ?? apiSup.paid) || 0,
     payable: Number(apiSup.purchaseSummary?.balance ?? apiSup.payable) || 0,
+    ...firmRef,
     createdAt: apiSup.createdAt || new Date().toISOString(),
     updatedAt: apiSup.updatedAt || new Date().toISOString(),
   };
@@ -96,6 +101,7 @@ export const mapSupplierToPayload = (sup: Supplier | Partial<Supplier>): CreateS
   if (sup.panNumber?.trim()) payload.panNumber = sup.panNumber.trim().toUpperCase();
   if (sup.paymentTerms?.trim()) payload.paymentTerms = sup.paymentTerms.trim();
   Object.assign(payload, bankFieldsForPayload(sup));
+  applyFirmIdToPayload(payload, sup.firmId);
 
   return payload;
 };
@@ -126,6 +132,11 @@ export const supplierEndpoints = baseApi.injectEndpoints({
           if (params.organization_id) queryParams.organization_id = params.organization_id;
           if (params.sub_organization_id) queryParams.sub_organization_id = params.sub_organization_id;
           if (params.branch_id) queryParams.branch_id = params.branch_id;
+          const fId = resolveFilterFirmId(params.firmId || params.firm_id);
+          if (fId) queryParams.firmId = fId;
+          if (params.includeShared !== undefined && params.includeShared !== false && params.includeShared !== 'false') {
+            queryParams.includeShared = 'true';
+          }
           if (params.sortOrder) queryParams.sortOrder = params.sortOrder;
         }
         return {
@@ -225,6 +236,11 @@ export const supplierApi = {
       if (params.organization_id) queryParams.organization_id = params.organization_id;
       if (params.sub_organization_id) queryParams.sub_organization_id = params.sub_organization_id;
       if (params.branch_id) queryParams.branch_id = params.branch_id;
+      const fId = resolveFilterFirmId(params.firmId || params.firm_id);
+      if (fId) queryParams.firmId = fId;
+      if (params.includeShared !== undefined && params.includeShared !== false && params.includeShared !== 'false') {
+        queryParams.includeShared = 'true';
+      }
       if (params.sortOrder) queryParams.sortOrder = params.sortOrder;
     }
 

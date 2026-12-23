@@ -122,6 +122,22 @@ import { SaleActionDropdown } from "../utils";
 
 import { formatDate } from "../utils/dateUtils";
 import { evictApiCache } from "../../../api/queryCache";
+import { useMultiFirmEnabled } from "../../../hooks/useMultiFirmEnabled";
+import { useCompanyDocumentProfile } from "../../../hooks/useCompanyDocumentProfile";
+import { extractDocumentFirmFields } from "../../../api/commerce/firmApi";
+import {
+  FirmSelectField,
+  FirmFilterDropdown,
+  useActiveFirms,
+  resolveRecordFirmDocument,
+  hydrateRecordFirmDetails,
+} from "../sales-hub/FirmSelectField";
+import {
+  FirmSelectionSource,
+  applyFirmIdToPayload,
+  resolveFilterFirmId,
+  resolveFirmIdForPayload,
+} from "../../../utils/purchaseFirm";
 import { DateInput } from "../../../components/common/DateInput";
 const getLoggedInUserName = (): string => {
   try {
@@ -168,6 +184,10 @@ export const PurchaseRequestView: React.FC = () => {
   const isFetchingRef = useRef(false);
   const lastFetchKeyRef = useRef<string | null>(null);
 
+  const multiFirmEnabled = useMultiFirmEnabled();
+  const companyProfile = useCompanyDocumentProfile();
+  const { firms: activeFirms } = useActiveFirms();
+
   // Filter State
   const [pendingSearch, setPendingSearch] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
@@ -175,8 +195,16 @@ export const PurchaseRequestView: React.FC = () => {
   const [appliedPriority, setAppliedPriority] = useState("All");
   const [pendingStatus, setPendingStatus] = useState("All");
   const [appliedStatus, setAppliedStatus] = useState("All");
+  const [pendingFirmId, setPendingFirmId] = useState("All");
+  const [appliedFirmId, setAppliedFirmId] = useState("All");
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(5);
+
+  // Firm state inside Create / Edit PR modal
+  const [formFirmId, setFormFirmId] = useState("");
+  const [formFirmName, setFormFirmName] = useState("");
+  const [firmSelectionSource, setFirmSelectionSource] =
+    useState<FirmSelectionSource>("auto");
 
   // 3-Dots Action dropdown & Share Popover State
   const [activeDropdownId, setActiveDropdownId] = useState<string | null>(null);
@@ -253,6 +281,7 @@ export const PurchaseRequestView: React.FC = () => {
         search?: string;
         status?: string;
         priority?: string;
+        firmId?: string;
         page?: number;
       },
     ) => {
@@ -265,7 +294,12 @@ export const PurchaseRequestView: React.FC = () => {
         overrides?.priority !== undefined
           ? overrides.priority
           : appliedPriority;
-      const fetchKey = `${targetPage}_${pageSize}_${targetSearch.trim()}_${targetStatus}_${targetPriority}`;
+      const targetFirmId =
+        overrides?.firmId !== undefined ? overrides.firmId : appliedFirmId;
+      const effectiveFirmId = multiFirmEnabled
+        ? resolveFilterFirmId(targetFirmId)
+        : undefined;
+      const fetchKey = `${targetPage}_${pageSize}_${targetSearch.trim()}_${targetStatus}_${targetPriority}_${effectiveFirmId || "All"}`;
 
       if (isFetchingRef.current) return;
       if (!forceRefresh && lastFetchKeyRef.current === fetchKey) return;
@@ -283,6 +317,7 @@ export const PurchaseRequestView: React.FC = () => {
           sortOrder: "desc",
           status: targetStatus !== "All" ? targetStatus : undefined,
           priority: targetPriority !== "All" ? targetPriority : undefined,
+          firmId: effectiveFirmId,
         });
 
         if (res && res.success && Array.isArray(res.data)) {
@@ -319,7 +354,15 @@ export const PurchaseRequestView: React.FC = () => {
         setIsApiLoading(false);
       }
     },
-    [currentPage, pageSize, appliedSearch, appliedStatus, appliedPriority],
+    [
+      currentPage,
+      pageSize,
+      appliedSearch,
+      appliedStatus,
+      appliedPriority,
+      appliedFirmId,
+      multiFirmEnabled,
+    ],
   );
 
   // Trigger API fetch on query changes
@@ -337,9 +380,12 @@ export const PurchaseRequestView: React.FC = () => {
   // Modals
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
 
-  const { data: firmNumberingRes } = useGetNumberingSettingsQuery(undefined, {
-    skip: !isCreateModalOpen,
-  });
+  const { data: firmNumberingRes } = useGetNumberingSettingsQuery(
+    multiFirmEnabled && formFirmId ? { firmId: formFirmId } : undefined,
+    {
+      skip: !isCreateModalOpen,
+    },
+  );
 
   // Computed next preview number reflecting the new backend / Settings numbering format
   const computedPreviewNo = useMemo(() => {
@@ -771,6 +817,9 @@ export const PurchaseRequestView: React.FC = () => {
     setEditingRequest(null);
     resetLineErrors();
     setPurchaseRequestManualNo("");
+    setFormFirmId("");
+    setFormFirmName("");
+    setFirmSelectionSource("auto");
     reset({
       requestNo: "",
       requestedBy: getLoggedInUserName(),
@@ -793,6 +842,9 @@ export const PurchaseRequestView: React.FC = () => {
     setEditingRequest(req);
     resetLineErrors();
     setPurchaseRequestManualNo(req.purchaseRequestManualNo || "");
+    setFormFirmId(multiFirmEnabled ? req.firmId || "" : "");
+    setFormFirmName(multiFirmEnabled ? req.firmName || "" : "");
+    setFirmSelectionSource("auto");
     reset({
       requestNo: req.requestNo,
       requestedBy: req.requestedBy || "",
@@ -834,6 +886,9 @@ export const PurchaseRequestView: React.FC = () => {
     setEditingRequest(null);
     resetLineErrors();
     setPurchaseRequestManualNo("");
+    setFormFirmId(multiFirmEnabled ? req.firmId || "" : "");
+    setFormFirmName(multiFirmEnabled ? req.firmName || "" : "");
+    setFirmSelectionSource("auto");
     reset({
       requestNo: "",
       requestedBy: req.requestedBy || getLoggedInUserName(),
@@ -1001,6 +1056,11 @@ export const PurchaseRequestView: React.FC = () => {
           status: editingRequest.status || status,
           notes: data.notes || "",
           items: requestItems,
+          firmId: resolveFirmIdForPayload({
+            multiFirmEnabled,
+            firmId: formFirmId,
+            selectionSource: firmSelectionSource,
+          }),
         });
 
         // The supplier is sent only when the user picked a different one (nothing else about it changes).
@@ -1043,6 +1103,11 @@ export const PurchaseRequestView: React.FC = () => {
             priority: data.priority,
             status,
             notes: data.notes || "",
+            firmId: resolveFirmIdForPayload({
+              multiFirmEnabled,
+              firmId: formFirmId,
+              selectionSource: firmSelectionSource,
+            }),
           },
           requestItems,
         );
@@ -1224,6 +1289,8 @@ export const PurchaseRequestView: React.FC = () => {
           requestNo: req.requestNo,
           supplierId: targetSupplier?.id || "",
           supplierName: targetSupplier?.name || "",
+          firmId: multiFirmEnabled ? req.firmId || undefined : undefined,
+          firmName: multiFirmEnabled ? req.firmName || undefined : undefined,
           dueDate:
             req.requiredDate ||
             new Date(Date.now() + 30 * 86400000).toISOString().split("T")[0],
@@ -1370,6 +1437,7 @@ export const PurchaseRequestView: React.FC = () => {
       sortOrder: "desc",
       status: appliedStatus !== "All" ? appliedStatus : undefined,
       priority: appliedPriority !== "All" ? appliedPriority : undefined,
+      firmId: multiFirmEnabled ? resolveFilterFirmId(appliedFirmId) : undefined,
     });
     return {
       items:
@@ -1400,6 +1468,7 @@ export const PurchaseRequestView: React.FC = () => {
           return {
             sNo: idx + 1,
             requestNo: r.requestNo,
+            firmName: r.firmName || "—",
             purchaseRequestManualNo: r.purchaseRequestManualNo || "—",
             requestDate: r.requestDate,
             requestedBy: r.requestedBy,
@@ -1421,7 +1490,7 @@ export const PurchaseRequestView: React.FC = () => {
         exportTableToExcel({
           filename: `Purchase_Requests_Report_${new Date().toISOString().split("T")[0]}`,
           sheetName: "Purchase Requests",
-          title: "YAA CREATIONS CRM - PURCHASE REQUESTS & REQUISITIONS",
+          title: "YAA CREATIONS ERP - PURCHASE REQUESTS & REQUISITIONS",
           subtitle: `Total Requests: ${listToExport.length} | Generated: ${new Date().toLocaleDateString("en-GB")}`,
           columns: [
             { header: "#", key: "sNo", align: "center", width: 8 },
@@ -1431,6 +1500,9 @@ export const PurchaseRequestView: React.FC = () => {
               align: "center",
               width: 14,
             },
+            ...(multiFirmEnabled
+              ? [{ header: "Firm", key: "firmName", align: "left" as const, width: 18 }]
+              : []),
             {
               header: "Request No.",
               key: "purchaseRequestManualNo",
@@ -1495,6 +1567,12 @@ export const PurchaseRequestView: React.FC = () => {
   const buildPurchaseRequestPrintOptions = (
     req: PurchaseRequest,
   ): DocumentPrintOptions => {
+    const { profile: docProfile, firmDisplayName } = resolveRecordFirmDocument(
+      req,
+      activeFirms,
+      companyProfile,
+      multiFirmEnabled,
+    );
     const totalEst = req.items.reduce(
       (acc, it) =>
         acc +
@@ -1515,6 +1593,14 @@ export const PurchaseRequestView: React.FC = () => {
           : req.status === "Rejected"
             ? "rose"
             : "purple",
+      companyName: docProfile.companyName,
+      companySubtitle: docProfile.companySubtitle,
+      companyAddress: docProfile.companyAddress || undefined,
+      companyGstin: docProfile.companyGstin || undefined,
+      companyPhone: docProfile.companyPhone || undefined,
+      companyEmail: docProfile.companyEmail || undefined,
+      companyLogo: docProfile.logo || undefined,
+      companySignature: docProfile.signature || undefined,
       partyTitle: "Requisitioner / Department",
       partyName: req.requestedBy,
       partyCompany: req.department
@@ -1522,6 +1608,7 @@ export const PurchaseRequestView: React.FC = () => {
         : undefined,
       extraMeta: [
         { label: "Request ID", value: req.requestNo },
+        ...(firmDisplayName ? [{ label: "Firm", value: firmDisplayName }] : []),
         ...(req.purchaseRequestManualNo
           ? [{ label: "Request No", value: req.purchaseRequestManualNo }]
           : []),
@@ -1564,19 +1651,23 @@ export const PurchaseRequestView: React.FC = () => {
   const fetchLatestPurchaseRequest = async (
     req: PurchaseRequest,
   ): Promise<PurchaseRequest> => {
-    if (!req.id) return req;
+    if (!req.id) return hydrateRecordFirmDetails(req, activeFirms, multiFirmEnabled);
     try {
       const res = await commercePurchaseRequestApi.getPurchaseRequestById(
         req.id,
       );
       if (res?.data) {
         const mapped = mapApiPurchaseRequestToUi(res.data);
-        return {
-          ...req,
-          ...mapped,
-          purchaseRequestManualNo:
-            mapped.purchaseRequestManualNo || req.purchaseRequestManualNo || "",
-        };
+        return hydrateRecordFirmDetails(
+          {
+            ...req,
+            ...mapped,
+            purchaseRequestManualNo:
+              mapped.purchaseRequestManualNo || req.purchaseRequestManualNo || "",
+          },
+          activeFirms,
+          multiFirmEnabled,
+        );
       }
     } catch (err) {
       console.warn(
@@ -1584,7 +1675,7 @@ export const PurchaseRequestView: React.FC = () => {
         err,
       );
     }
-    return req;
+    return hydrateRecordFirmDetails(req, activeFirms, multiFirmEnabled);
   };
 
   const handlePrintPurchaseRequest = async (req: PurchaseRequest) => {
@@ -1627,6 +1718,7 @@ export const PurchaseRequestView: React.FC = () => {
           );
           return {
             requestNo: r.requestNo,
+            firmName: r.firmName || "—",
             purchaseRequestManualNo: r.purchaseRequestManualNo || "—",
             requestDate: r.requestDate,
             requestedBy: `${r.requestedBy} (${r.department})`,
@@ -1647,6 +1739,9 @@ export const PurchaseRequestView: React.FC = () => {
           subtitle: `Total Requests: ${listToPrint.length} | Status Filter: ${appliedStatus} | Priority: ${appliedPriority}`,
           columns: [
             { header: "Request ID", key: "requestNo", width: "12%" },
+            ...(multiFirmEnabled
+              ? [{ header: "Firm", key: "firmName", width: "14%" }]
+              : []),
             {
               header: "Request No.",
               key: "purchaseRequestManualNo",
@@ -1703,7 +1798,7 @@ export const PurchaseRequestView: React.FC = () => {
       <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-[220px] flex-1">
           <div className="flex items-center gap-2.5 flex-wrap">
-            <div className="w-8 h-8 rounded-lg bg-[#33077C]/10 text-[#33077C] flex items-center justify-center font-bold shrink-0">
+            <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary-text flex items-center justify-center font-bold shrink-0">
               <FilePlus className="w-4.5 h-4.5" />
             </div>
             <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
@@ -1722,7 +1817,7 @@ export const PurchaseRequestView: React.FC = () => {
             size="md"
             className="flex-1 sm:flex-initial justify-center"
             onClick={handlePrintTableReport}
-            icon={<Printer className="w-4 h-4 text-[#33077C]" />}
+            icon={<Printer className="w-4 h-4 text-primary-text" />}
           >
             Print Report
           </Button>
@@ -1776,7 +1871,7 @@ export const PurchaseRequestView: React.FC = () => {
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
               Total
             </span>
-            <div className="w-7 h-7 rounded-lg bg-purple-50 text-[#33077C] flex items-center justify-center">
+            <div className="w-7 h-7 rounded-lg bg-purple-50 text-primary-text flex items-center justify-center">
               <FilePlus className="w-3.5 h-3.5" />
             </div>
           </div>
@@ -1891,11 +1986,13 @@ export const PurchaseRequestView: React.FC = () => {
             appliedSearch === trimmed &&
             appliedPriority === pendingPriority &&
             appliedStatus === pendingStatus &&
+            appliedFirmId === pendingFirmId &&
             currentPage === 1;
 
           setAppliedSearch(trimmed);
           setAppliedPriority(pendingPriority);
           setAppliedStatus(pendingStatus);
+          setAppliedFirmId(pendingFirmId);
           setCurrentPage(1);
 
           if (isSame) {
@@ -1911,11 +2008,14 @@ export const PurchaseRequestView: React.FC = () => {
           setAppliedPriority("All");
           setPendingStatus("All");
           setAppliedStatus("All");
+          setPendingFirmId("All");
+          setAppliedFirmId("All");
           setCurrentPage(1);
           loadPurchaseRequests(true, {
             search: "",
             status: "All",
             priority: "All",
+            firmId: "All",
             page: 1,
           });
         }}
@@ -1959,13 +2059,19 @@ export const PurchaseRequestView: React.FC = () => {
                 { label: "Rejected", value: "Rejected", dotColor: "#ef4444" },
               ]}
             />
+            <FirmFilterDropdown
+              value={pendingFirmId}
+              onChange={(val) => {
+                setPendingFirmId(val);
+              }}
+            />
           </div>
         }
         rightSlot={
           <div className="flex items-center gap-3 pr-1">
             <span className="text-xs font-semibold text-slate-500">
               Total Requests :{" "}
-              <span className="text-[#33077C] font-bold">{totalCount}</span>
+              <span className="text-primary-text font-bold">{totalCount}</span>
             </span>
           </div>
         }
@@ -1979,6 +2085,9 @@ export const PurchaseRequestView: React.FC = () => {
               columns={[
                 { label: "REQUEST ID", align: "center", minWidth: "140px" },
                 { label: "REQUEST NO.", align: "center", minWidth: "130px" },
+                ...(multiFirmEnabled
+                  ? [{ label: "FIRM", align: "left" as const, minWidth: "140px" }]
+                  : []),
                 { label: "DATE", align: "left", minWidth: "120px" },
                 { label: "REQUESTED BY", align: "left", minWidth: "160px" },
                 { label: "DEPARTMENT", align: "left", minWidth: "140px" },
@@ -1992,10 +2101,10 @@ export const PurchaseRequestView: React.FC = () => {
               {isApiLoading && paginatedRequests.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={9}
+                    colSpan={multiFirmEnabled ? 10 : 9}
                     className="py-16 text-center text-slate-400 border border-slate-200 font-medium"
                   >
-                    <Loader2 className="w-8 h-8 mx-auto mb-2 text-[#33077C] animate-spin" />
+                    <Loader2 className="w-8 h-8 mx-auto mb-2 text-primary-text animate-spin" />
                     <p className="font-semibold text-slate-600 text-sm">
                       Loading purchase requests...
                     </p>
@@ -2007,7 +2116,7 @@ export const PurchaseRequestView: React.FC = () => {
               ) : paginatedRequests.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={9}
+                    colSpan={multiFirmEnabled ? 10 : 9}
                     className="py-16 text-center text-slate-400 border border-slate-200 font-medium"
                   >
                     <FilePlus className="w-10 h-10 mx-auto mb-2 text-slate-300 stroke-[1.5]" />
@@ -2042,6 +2151,19 @@ export const PurchaseRequestView: React.FC = () => {
                       {req.purchaseRequestManualNo || "—"}
                     </td>
 
+                    {/* 1c. Firm */}
+                    {multiFirmEnabled && (
+                      <td className="py-3.5 px-4 border-r border-slate-200 whitespace-nowrap align-middle">
+                        {req.firmName ? (
+                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-purple-50 text-[#33077C] border border-purple-200 text-[11px] font-semibold">
+                            {req.firmName}
+                          </span>
+                        ) : (
+                          <span className="text-xs text-slate-400">—</span>
+                        )}
+                      </td>
+                    )}
+
                     {/* 2. Date */}
                     <td className="py-4 px-5 border border-slate-200 whitespace-nowrap">
                       <span className="font-semibold text-slate-900 text-xs sm:text-[13px] block">
@@ -2058,7 +2180,7 @@ export const PurchaseRequestView: React.FC = () => {
                     <td className="py-4 px-5 border border-slate-200 whitespace-nowrap">
                       <div className="flex items-center gap-2.5">
                         <div className="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
-                          <User className="w-4 h-4 text-[#33077C]" />
+                          <User className="w-4 h-4 text-primary-text" />
                         </div>
                         <div>
                           <span className="font-bold text-slate-900 text-xs sm:text-[13px] block">
@@ -2080,7 +2202,7 @@ export const PurchaseRequestView: React.FC = () => {
                         {req.items[0]?.requestedQuantity || 0} units)
                       </div>
                       {req.items.length > 1 && (
-                        <span className="text-[11px] text-[#33077C] font-bold block mt-0.5">
+                        <span className="text-[11px] text-primary-text font-bold block mt-0.5">
                           +{req.items.length - 1} more product(s)
                         </span>
                       )}
@@ -2308,7 +2430,7 @@ export const PurchaseRequestView: React.FC = () => {
                   editingRequest ? editingRequest.requestNo : computedPreviewNo
                 }
                 readOnly
-                className="w-full h-11 px-4 bg-purple-50/70 border border-purple-200/90 rounded-xl text-xs sm:text-[13px] font-extrabold text-[#33077C] font-mono outline-none cursor-default"
+                className="w-full h-11 px-4 bg-purple-50/70 border border-purple-200/90 rounded-xl text-xs sm:text-[13px] font-extrabold text-primary-text font-mono outline-none cursor-default"
                 placeholder="Auto-generated on save"
               />
               <FormError message={errors.requestNo?.message} />
@@ -2320,6 +2442,7 @@ export const PurchaseRequestView: React.FC = () => {
               </label>
               <ManualDocNumberInput
                 moduleKey="purchase_request"
+                firmId={multiFirmEnabled ? formFirmId : undefined}
                 value={purchaseRequestManualNo}
                 onChange={(val) => setPurchaseRequestManualNo(val)}
                 placeholder="Enter Purchase Request No"
@@ -2327,6 +2450,24 @@ export const PurchaseRequestView: React.FC = () => {
                 className="w-full"
               />
             </div>
+
+            {multiFirmEnabled && (
+              <div>
+                <FirmSelectField
+                  label="Firm"
+                  value={formFirmId}
+                  firmName={formFirmName}
+                  autoSelectDefault={!editingRequest}
+                  onChange={(firmId, firm, meta) => {
+                    setFormFirmId(firmId);
+                    setFormFirmName(firm?.name || "");
+                    setFirmSelectionSource(
+                      meta?.source || (firmId ? "user" : "clear"),
+                    );
+                  }}
+                />
+              </div>
+            )}
 
             <div>
               <label className="text-xs sm:text-[13px] font-medium text-slate-500 block mb-1.5">
@@ -2376,7 +2517,7 @@ export const PurchaseRequestView: React.FC = () => {
               <input
                 type="text"
                 {...register("requestedBy")}
-                className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10 transition-all"
+                className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all"
                 placeholder="Enter requester name"
               />
               <FormError message={errors.requestedBy?.message} />
@@ -2446,6 +2587,13 @@ export const PurchaseRequestView: React.FC = () => {
                 onChange={(selId, sup) => {
                   setValue("supplierId", selId);
                   setValue("supplierName", sup ? sup.name : "");
+                  if (multiFirmEnabled && sup && firmSelectionSource === "auto") {
+                    const supFirm = extractDocumentFirmFields(sup);
+                    if (supFirm.firmId) {
+                      setFormFirmId(supFirm.firmId);
+                      setFormFirmName(supFirm.firmName || "");
+                    }
+                  }
                 }}
                 selectedSupplier={
                   watch("supplierId")
@@ -2469,7 +2617,7 @@ export const PurchaseRequestView: React.FC = () => {
                 type="text"
                 {...register("notes")}
                 placeholder="Why is this purchase required? Any preferred vendors?"
-                className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10 transition-all"
+                className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all"
               />
               <FormError message={errors.notes?.message} />
             </div>
@@ -2497,7 +2645,7 @@ export const PurchaseRequestView: React.FC = () => {
               <div className="overflow-x-auto max-w-full">
                 <table className="w-full min-w-[1100px] text-xs border-collapse">
                   <thead>
-                    <tr className="bg-[#33077C] text-white font-bold uppercase text-[11px] border-b border-[#33077C] tracking-wider select-none">
+                    <tr className="bg-primary text-white font-bold uppercase text-[11px] border-b border-primary tracking-wider select-none">
                       <th className="py-2.5 px-2.5 text-center border-r border-white/20 w-10 text-white/80 font-extrabold">
                         #
                       </th>
@@ -2568,7 +2716,7 @@ export const PurchaseRequestView: React.FC = () => {
                               priceType="purchase"
                               placeholder="Select Product..."
                               size="sm"
-                              triggerClassName="!h-10 !rounded-[4px] !border !border-slate-300 hover:!border-slate-400 focus:!border-[#33077C] !bg-white shadow-2xs text-xs font-semibold"
+                              triggerClassName="!h-10 !rounded-[4px] !border !border-slate-300 hover:!border-slate-400 focus:!border-primary !bg-white shadow-2xs text-xs font-semibold"
                             />
                             <FormError
                               message={lineErrors[`items.${idx}.product`]}
@@ -2602,7 +2750,7 @@ export const PurchaseRequestView: React.FC = () => {
                                   Number(e.target.value),
                                 )
                               }
-                              className="w-full h-10 px-2 text-center bg-white hover:border-slate-400 focus:bg-white border border-slate-300 focus:border-[#33077C] focus:ring-2 focus:ring-[#33077C]/10 rounded-[4px] text-xs font-bold text-slate-800 outline-none shadow-2xs transition-all"
+                              className="w-full h-10 px-2 text-center bg-white hover:border-slate-400 focus:bg-white border border-slate-300 focus:border-primary focus:ring-2 focus:ring-primary/10 rounded-[4px] text-xs font-bold text-slate-800 outline-none shadow-2xs transition-all"
                             />
                             <FormError
                               message={lineErrors[`items.${idx}.quantity`]}
@@ -2721,8 +2869,8 @@ export const PurchaseRequestView: React.FC = () => {
                 </div>
               </div>
               <div className="text-right">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-purple-50 text-[#33077C] border border-purple-200 text-xs font-bold shadow-2xs">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#33077C] shrink-0" />
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-purple-50 text-primary-text border border-purple-200 text-xs font-bold shadow-2xs">
+                  <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0" />
                   <span>{selectedRequest.status}</span>
                 </span>
               </div>
@@ -2738,7 +2886,7 @@ export const PurchaseRequestView: React.FC = () => {
                     {selectedRequest.supplierName || "Supplier"}
                   </span>
                   {selectedRequest.supplierCode && (
-                    <span className="rounded-md bg-purple-50 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#33077C]">
+                    <span className="rounded-md bg-purple-50 px-1.5 py-0.5 font-mono text-[10px] font-bold text-primary-text">
                       {selectedRequest.supplierCode}
                     </span>
                   )}
@@ -2824,7 +2972,7 @@ export const PurchaseRequestView: React.FC = () => {
                       >
                         Total Estimated Amount:
                       </td>
-                      <td className="py-3 px-3 text-right text-[#33077C] font-extrabold text-sm">
+                      <td className="py-3 px-3 text-right text-primary-text font-extrabold text-sm">
                         ₹
                         {(
                           selectedRequest.totalEstimatedAmount ??
@@ -2906,7 +3054,7 @@ export const PurchaseRequestView: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => handleConvertToPurchase(selectedRequest)}
-                    className="h-10 px-4 rounded-lg border border-purple-200 hover:border-purple-300 text-xs sm:text-[13px] font-bold text-[#33077C] hover:bg-purple-50 transition-all cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap"
+                    className="h-10 px-4 rounded-lg border border-purple-200 hover:border-purple-300 text-xs sm:text-[13px] font-bold text-primary-text hover:bg-purple-50 transition-all cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap"
                   >
                     <ShoppingBag className="w-4 h-4" />
                     <span>Generate Purchase Order</span>
@@ -2924,7 +3072,7 @@ export const PurchaseRequestView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => handlePrintPurchaseRequest(selectedRequest)}
-                className="h-10 px-5 rounded-lg bg-[#33077C] hover:bg-[#26055d] text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap"
+                className="h-10 px-5 rounded-lg bg-primary hover:bg-ink text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap"
               >
                 <Printer className="w-4 h-4" />
                 <span>Print Request</span>
@@ -2933,7 +3081,7 @@ export const PurchaseRequestView: React.FC = () => {
                 type="button"
                 disabled={isDownloadingRequest}
                 onClick={() => handleDownloadPurchaseRequest(selectedRequest)}
-                className="h-10 px-5 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50 whitespace-nowrap"
+                className="h-10 px-5 rounded-lg bg-status-orange hover:bg-status-orange text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50 whitespace-nowrap"
               >
                 {isDownloadingRequest ? (
                   <Loader2 className="w-4 h-4 animate-spin" />

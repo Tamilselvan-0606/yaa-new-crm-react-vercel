@@ -52,13 +52,12 @@ const SAMPLE_ROWS: Record<string, string | number | boolean>[] = [
   },
 ];
 
-const FALLBACK_TAX_RATE_LIST = ['None', 'Exempted', 'GST @ 0%', 'GST @ 0.25%', 'GST @ 3%', 'GST @ 5%', 'GST @ 12%', 'GST @ 18%', 'GST @ 28%'];
 const LAST_VALIDATED_ROW = 1000;
 
 const uniqueClean = (list: Array<string | undefined | null>): string[] =>
   Array.from(new Set(list.map((v) => String(v ?? '').trim()).filter(Boolean)));
 
-/** Category / subcategory / unit names and live GST slabs from the API. A failed call gives an empty/fallback list. */
+/** Category / subcategory / unit names and live GST slabs from GET /settings/taxes. */
 async function loadDropdownLists(): Promise<{ units: string[]; categories: string[]; subcategories: string[]; taxRates: string[] }> {
   const [{ categoryApi }, { subcategoryApi }, { unitApi }, { taxSettingsApi, normalizeTaxSettingsData, buildProductTaxSelectOptions }] = await Promise.all([
     import('../api/commerce/categoryApi'),
@@ -66,12 +65,11 @@ async function loadDropdownLists(): Promise<{ units: string[]; categories: strin
     import('../api/commerce/unitApi'),
     import('../api/platform/taxSettingsApi'),
   ]);
-  const [cats, subs, units, taxSettings, taxRatesList] = await Promise.allSettled([
+  const [cats, subs, units, taxSettings] = await Promise.allSettled([
     categoryApi.getCategories({ pagination_required: false, status: 'Active' }),
     subcategoryApi.getSubcategories({ pagination_required: false, status: 'Active' }),
     unitApi.getUnits({ sortOrder: 'asc' }),
     taxSettingsApi.getTaxSettings(),
-    taxSettingsApi.getTaxRates(),
   ]);
   const rows = (r: PromiseSettledResult<any>): any[] => {
     if (r.status !== 'fulfilled') return [];
@@ -79,13 +77,8 @@ async function loadDropdownLists(): Promise<{ units: string[]; categories: strin
     return Array.isArray(v?.data) ? v.data : Array.isArray(v) ? v : Array.isArray(v?.data?.data) ? v.data.data : [];
   };
   const resolvedSettings = taxSettings.status === 'fulfilled' ? taxSettings.value?.data : undefined;
-  const resolvedRates = taxRatesList.status === 'fulfilled' && Array.isArray(taxRatesList.value?.data)
-    ? taxRatesList.value.data
-    : undefined;
-  const normalizedTax = normalizeTaxSettingsData(resolvedSettings, resolvedRates);
-  const liveTaxValues = normalizedTax.taxRates.length > 0
-    ? buildProductTaxSelectOptions(normalizedTax.taxRates, undefined, false).map((o) => o.value)
-    : FALLBACK_TAX_RATE_LIST;
+  const normalizedTax = normalizeTaxSettingsData(resolvedSettings);
+  const liveTaxValues = buildProductTaxSelectOptions(normalizedTax.taxRates).map((o) => o.value);
 
   return {
     categories: uniqueClean(rows(cats).filter((c) => String(c.status || 'Active').toLowerCase() !== 'inactive').map((c) => c.name || c.categoryName || c.category)),
@@ -108,7 +101,7 @@ export async function downloadProductBulkTemplate(): Promise<void> {
   ws.views = [{ state: 'frozen', ySplit: 1 }];
 
   // Dropdown lists: a hidden "Lists" sheet holds the values, and each column points at its list.
-  const api = await loadDropdownLists().catch(() => ({ units: [], categories: [], subcategories: [], taxRates: FALLBACK_TAX_RATE_LIST }));
+  const api = await loadDropdownLists().catch(() => ({ units: [], categories: [], subcategories: [], taxRates: ['None'] }));
   const lists: Record<string, string[]> = {
     unit: api.units,
     category: api.categories,

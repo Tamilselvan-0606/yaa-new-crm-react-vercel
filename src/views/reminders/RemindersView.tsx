@@ -81,7 +81,7 @@ export const RemindersView: React.FC = () => {
     switch (type) {
       case 'Lead Follow-up':
       case 'Overdue Follow-up':
-        return <Clock className="w-4 h-4 text-[#4309A2]" />;
+        return <Clock className="w-4 h-4 text-primary-text" />;
       case 'Task Deadline':
         return <CheckSquare className="w-4 h-4 text-purple-600" />;
       case 'Payment Due':
@@ -90,7 +90,7 @@ export const RemindersView: React.FC = () => {
       case 'Subscription Expiry':
         return <Repeat className="w-4 h-4 text-amber-500" />;
       default:
-        return <Bell className="w-4 h-4 text-[#4309A2]" />;
+        return <Bell className="w-4 h-4 text-primary-text" />;
     }
   };
 
@@ -241,7 +241,7 @@ export const RemindersView: React.FC = () => {
           <div className="flex items-center gap-3 pr-1">
             <span className="text-xs font-semibold text-slate-500">
               Total Reminders :{' '}
-              <span className="text-[#33077C] font-bold">{filteredReminders.length}</span>
+              <span className="text-primary-text font-bold">{filteredReminders.length}</span>
             </span>
           </div>
         }
@@ -252,13 +252,13 @@ export const RemindersView: React.FC = () => {
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse border border-slate-200 min-w-[950px]">
             <thead>
-              <tr className="bg-[#33077C] text-[11px] sm:text-[12px] font-bold text-white tracking-wider uppercase">
-                <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white">NOTIFICATION</th>
-                <th className="py-4 px-4 border border-[#33077C]/30 bg-[#33077C] text-white text-center">CATEGORY</th>
-                <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white text-center">PRIORITY</th>
-                <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white text-center">DATE & TIME</th>
-                <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white text-center">STATUS</th>
-                <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white text-center w-[150px] whitespace-nowrap">ACTIONS</th>
+              <tr className="bg-primary text-[11px] sm:text-[12px] font-bold text-white tracking-wider uppercase">
+                <th className="py-4 px-5 border border-primary/30 bg-primary text-white">NOTIFICATION</th>
+                <th className="py-4 px-4 border border-primary/30 bg-primary text-white text-center">CATEGORY</th>
+                <th className="py-4 px-5 border border-primary/30 bg-primary text-white text-center">PRIORITY</th>
+                <th className="py-4 px-5 border border-primary/30 bg-primary text-white text-center">DATE & TIME</th>
+                <th className="py-4 px-5 border border-primary/30 bg-primary text-white text-center">STATUS</th>
+                <th className="py-4 px-5 border border-primary/30 bg-primary text-white text-center w-[150px] whitespace-nowrap">ACTIONS</th>
               </tr>
             </thead>
             <tbody className="text-sm">
@@ -285,7 +285,7 @@ export const RemindersView: React.FC = () => {
                       {/* 1. REMINDER & DETAILS */}
                       <td className="py-4 px-5 border border-slate-200">
                         <div className="flex items-start gap-3.5">
-                          <div className="w-9 h-9 rounded-xl bg-[#33077C]/10 text-[#33077C] flex items-center justify-center shrink-0 mt-0.5 shadow-xs">
+                          <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary-text flex items-center justify-center shrink-0 mt-0.5 shadow-xs">
                             {getReminderIcon(rem.type)}
                           </div>
                           <div className="min-w-0">
@@ -347,7 +347,7 @@ export const RemindersView: React.FC = () => {
                           <button
                             onClick={() => handleResolveReminder(rem.id)}
                             disabled={markingId === rem.id}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#33077C] hover:bg-[#4309A2] active:scale-[0.98] text-white text-xs font-semibold rounded-xl shadow-xs transition-all cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-primary hover:bg-primary active:scale-[0.98] text-white text-xs font-semibold rounded-xl shadow-xs transition-all cursor-pointer disabled:opacity-50 whitespace-nowrap"
                           >
                             <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                             <span className="whitespace-nowrap">{markingId === rem.id ? 'Marking...' : 'Mark as Read'}</span>

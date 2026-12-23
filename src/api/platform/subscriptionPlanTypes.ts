@@ -6,11 +6,14 @@ export interface SubscriptionPlanLimits {
   [key: string]: any;
 }
 
+/** Module or submodule id -> allowed ('all') or restricted ('none'). One map covers Software and Retail. */
+export type PlanModulePermissions = Record<string, 'all' | 'none'>;
+
 export interface SubscriptionPlanApiItem {
   id: string;
   code: string;
   name: string;
-  tier: string;
+  tier: string | null;
   description?: string;
   monthlyPrice: number;
   annualPrice: number;
@@ -20,6 +23,10 @@ export interface SubscriptionPlanApiItem {
   status: 'Active' | 'Inactive' | string;
   features: string[];
   limits?: SubscriptionPlanLimits;
+  /** All module ids: the saved map, or the plan code's defaults when none is saved. */
+  modulePermissions?: PlanModulePermissions | null;
+  /** false: nothing is saved on the plan yet. */
+  modulePermissionsConfigured?: boolean;
   isPopular?: boolean;
   activeSubscriptions?: number;
   createdAt: string;
@@ -97,6 +104,7 @@ export interface CreateSubscriptionPlanRequest {
   status?: 'Active' | 'Inactive' | string;
   features?: string[];
   limits?: SubscriptionPlanLimits;
+  modulePermissions?: PlanModulePermissions | null;
   isPopular?: boolean;
 }
 
@@ -113,5 +121,6 @@ export interface UpdateSubscriptionPlanRequest {
   status?: 'Active' | 'Inactive' | string;
   features?: string[];
   limits?: SubscriptionPlanLimits;
+  modulePermissions?: PlanModulePermissions | null;
   isPopular?: boolean;
 }

@@ -1,5 +1,5 @@
 import React from "react";
-import { Document, Page, Text, View, StyleSheet } from "@react-pdf/renderer";
+import { Document, Page, Text, View, Image, StyleSheet } from "@react-pdf/renderer";
 import {
   DocumentPrintOptions,
   formatDocumentDiscountCell,
@@ -24,7 +24,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 36,
     fontSize: 8.5,
     fontFamily: "Helvetica",
-    color: "#334155",
+    color: "#494949",
     backgroundColor: "#FFFFFF",
   },
   // Top Header
@@ -33,40 +33,57 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "flex-start",
     borderBottomWidth: 2,
-    borderBottomColor: "#33077C",
+    borderBottomColor: "#153A4C",
     paddingBottom: 12,
     marginBottom: 12,
   },
+  // Equal columns (48% | 48%) matching the Billed To / Document Details boxes below.
   companyCol: {
-    width: "58%",
+    width: "48%",
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 10,
+  },
+  companyLogo: {
+    width: 44,
+    height: 44,
+    objectFit: "contain",
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+    padding: 2,
+    backgroundColor: "#FFFFFF",
+  },
+  companyTextWrap: {
+    flex: 1,
   },
   companyName: {
     fontSize: 16,
     fontFamily: "Helvetica-Bold",
-    color: "#33077C",
+    color: "#153A4C",
     letterSpacing: -0.3,
     marginBottom: 2,
   },
   companySubtitle: {
     fontSize: 9,
     fontFamily: "Helvetica",
-    color: "#64748B",
+    color: "#666666",
     marginBottom: 2,
   },
   companyDetails: {
     fontSize: 7.5,
     fontFamily: "Helvetica",
-    color: "#475569",
+    color: "#494949",
     lineHeight: 1.3,
   },
   docMetaCol: {
-    width: "40%",
+    width: "48%",
     alignItems: "flex-end",
   },
   docTitle: {
     fontSize: 14,
     fontFamily: "Helvetica-Bold",
-    color: "#0F172A",
+    color: "#14242D",
     textTransform: "uppercase",
     letterSpacing: 0.5,
     marginBottom: 3,
@@ -75,7 +92,7 @@ const styles = StyleSheet.create({
   docNumber: {
     fontSize: 10,
     fontFamily: "Helvetica-Bold",
-    color: "#33077C",
+    color: "#153A4C",
     marginBottom: 4,
     textAlign: "right",
   },
@@ -90,7 +107,7 @@ const styles = StyleSheet.create({
   },
   metaSmallText: {
     fontSize: 7.5,
-    color: "#64748B",
+    color: "#666666",
     marginBottom: 1.5,
     textAlign: "right",
   },
@@ -103,18 +120,18 @@ const styles = StyleSheet.create({
   },
   billingCol: {
     width: "48%",
-    backgroundColor: "#F8FAFC",
+    backgroundColor: "#FAFAFA",
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: "#DDDDDD",
     borderRadius: 6,
     padding: 8,
   },
   sectionTitle: {
     fontSize: 9,
     fontFamily: "Helvetica-Bold",
-    color: "#33077C",
+    color: "#153A4C",
     borderBottomWidth: 1,
-    borderBottomColor: "#E2E8F0",
+    borderBottomColor: "#DDDDDD",
     paddingBottom: 3,
     marginBottom: 5,
     textTransform: "uppercase",
@@ -122,12 +139,12 @@ const styles = StyleSheet.create({
   partyName: {
     fontSize: 10,
     fontFamily: "Helvetica-Bold",
-    color: "#0F172A",
+    color: "#14242D",
     marginBottom: 2,
   },
   partyLine: {
     fontSize: 8,
-    color: "#475569",
+    color: "#494949",
     marginBottom: 1.5,
     lineHeight: 1.25,
   },
@@ -136,30 +153,30 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     paddingVertical: 1.5,
     borderBottomWidth: 0.5,
-    borderBottomColor: "#F1F5F9",
+    borderBottomColor: "#E9EFF2",
   },
   metaItemLabel: {
     fontSize: 8,
-    color: "#64748B",
+    color: "#666666",
     fontFamily: "Helvetica",
   },
   metaItemValue: {
     fontSize: 8,
     fontFamily: "Helvetica-Bold",
-    color: "#1E293B",
+    color: "#14242D",
   },
 
   // Items Table
   tableContainer: {
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: "#DDDDDD",
     borderRadius: 4,
     marginBottom: 10,
     overflow: "hidden",
   },
   tableHeader: {
     flexDirection: "row",
-    backgroundColor: "#33077C",
+    backgroundColor: "#153A4C",
     alignItems: "center",
     paddingVertical: 5,
     paddingHorizontal: 4,
@@ -173,7 +190,7 @@ const styles = StyleSheet.create({
   tableRow: {
     flexDirection: "row",
     borderTopWidth: 1,
-    borderTopColor: "#E2E8F0",
+    borderTopColor: "#DDDDDD",
     paddingVertical: 4.5,
     paddingHorizontal: 4,
     alignItems: "center",
@@ -184,16 +201,16 @@ const styles = StyleSheet.create({
   },
   tableCell: {
     fontSize: 7.5,
-    color: "#334155",
+    color: "#494949",
   },
   tableCellBold: {
     fontSize: 7.5,
     fontFamily: "Helvetica-Bold",
-    color: "#0F172A",
+    color: "#14242D",
   },
   tableCellSub: {
     fontSize: 6.5,
-    color: "#64748B",
+    color: "#666666",
     marginTop: 1,
   },
 
@@ -207,9 +224,9 @@ const styles = StyleSheet.create({
     width: "54%",
   },
   notesBox: {
-    backgroundColor: "#F8FAFC",
+    backgroundColor: "#FAFAFA",
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: "#DDDDDD",
     borderRadius: 6,
     padding: 7,
     marginBottom: 6,
@@ -217,26 +234,26 @@ const styles = StyleSheet.create({
   notesTitle: {
     fontSize: 8,
     fontFamily: "Helvetica-Bold",
-    color: "#475569",
+    color: "#494949",
     textTransform: "uppercase",
     marginBottom: 2,
   },
   notesBody: {
     fontSize: 7.5,
-    color: "#64748B",
+    color: "#666666",
     lineHeight: 1.3,
   },
   inWordsText: {
     fontSize: 8,
     fontFamily: "Helvetica-Bold",
-    color: "#33077C",
+    color: "#153A4C",
     marginTop: 3,
   },
 
   totalsCol: {
     width: "42%",
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: "#DDDDDD",
     borderRadius: 6,
     padding: 8,
     backgroundColor: "#FFFFFF",
@@ -248,18 +265,18 @@ const styles = StyleSheet.create({
   },
   totalsLabel: {
     fontSize: 8,
-    color: "#64748B",
+    color: "#666666",
   },
   totalsValue: {
     fontSize: 8,
     fontFamily: "Helvetica-Bold",
-    color: "#1E293B",
+    color: "#14242D",
   },
   grandTotalRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     borderTopWidth: 1.5,
-    borderTopColor: "#33077C",
+    borderTopColor: "#153A4C",
     paddingTop: 4,
     marginTop: 4,
     marginBottom: 3,
@@ -267,12 +284,12 @@ const styles = StyleSheet.create({
   grandTotalLabel: {
     fontSize: 9.5,
     fontFamily: "Helvetica-Bold",
-    color: "#33077C",
+    color: "#153A4C",
   },
   grandTotalValue: {
     fontSize: 10,
     fontFamily: "Helvetica-Bold",
-    color: "#33077C",
+    color: "#153A4C",
   },
   paidRow: {
     flexDirection: "row",
@@ -282,22 +299,22 @@ const styles = StyleSheet.create({
   paidLabel: {
     fontSize: 8,
     fontFamily: "Helvetica-Bold",
-    color: "#16A34A",
+    color: "#116A33",
   },
   paidValue: {
     fontSize: 8,
     fontFamily: "Helvetica-Bold",
-    color: "#16A34A",
+    color: "#116A33",
   },
   balanceLabel: {
     fontSize: 8,
     fontFamily: "Helvetica-Bold",
-    color: "#D97706",
+    color: "#8A5100",
   },
   balanceValue: {
     fontSize: 8,
     fontFamily: "Helvetica-Bold",
-    color: "#D97706",
+    color: "#8A5100",
   },
 
   // Signatures
@@ -308,17 +325,18 @@ const styles = StyleSheet.create({
     marginTop: 14,
     paddingTop: 10,
     borderTopWidth: 0.5,
-    borderTopColor: "#CBD5E1",
+    borderTopColor: "#DDDDDD",
   },
   signBox: {
+    position: "relative",
     width: 140,
     borderTopWidth: 1,
-    borderTopColor: "#475569",
+    borderTopColor: "#494949",
     paddingTop: 4,
     textAlign: "center",
     fontSize: 8,
     fontFamily: "Helvetica-Bold",
-    color: "#334155",
+    color: "#494949",
   },
 
   // Footer
@@ -330,10 +348,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     borderTopWidth: 0.5,
-    borderTopColor: "#E2E8F0",
+    borderTopColor: "#DDDDDD",
     paddingTop: 5,
     fontSize: 7,
-    color: "#94A3B8",
+    color: "#666666",
   },
 });
 
@@ -353,6 +371,8 @@ export const BusinessPDFDocument: React.FC<{
     companyGstin = "",
     companyPhone = "",
     companyEmail = "",
+    companyLogo = "",
+    companySignature = "",
     partyTitle = "Billed To",
     partyName,
     partyCompany,
@@ -430,15 +450,15 @@ export const BusinessPDFDocument: React.FC<{
   const getBadgeStyle = () => {
     switch (statusColor) {
       case "emerald":
-        return { backgroundColor: "#ECFDF5", color: "#047857" };
+        return { backgroundColor: "#E1F0E5", color: "#116A33" };
       case "amber":
-        return { backgroundColor: "#FEF3C7", color: "#B45309" };
+        return { backgroundColor: "#F7EDD8", color: "#8A5100" };
       case "rose":
-        return { backgroundColor: "#FFE4E6", color: "#BE123C" };
+        return { backgroundColor: "#F9E3E3", color: "#C0262D" };
       case "blue":
-        return { backgroundColor: "#EFF6FF", color: "#1D4ED8" };
+        return { backgroundColor: "#E2E9FA", color: "#1D4ED8" };
       default:
-        return { backgroundColor: "#F3E8FF", color: "#6B21A8" };
+        return { backgroundColor: "#E9EFF2", color: "#153A4C" };
     }
   };
 
@@ -448,28 +468,33 @@ export const BusinessPDFDocument: React.FC<{
         {/* 1. Header Banner */}
         <View style={styles.headerRow}>
           <View style={styles.companyCol}>
-            <Text style={styles.companyName}>{companyName}</Text>
-            {companySubtitle ? (
-              <Text style={styles.companySubtitle}>{companySubtitle}</Text>
+            {companyLogo ? (
+              <Image src={companyLogo} style={styles.companyLogo} />
             ) : null}
-            {companyAddress ? (
-              <Text style={styles.companyDetails}>{companyAddress}</Text>
-            ) : null}
-            {companyGstin || companyPhone ? (
-              <Text style={styles.companyDetails}>
-                {[
-                  companyGstin ? `GSTIN: ${companyGstin}` : "",
-                  companyPhone
-                    ? `Phone: ${formatPhoneNumber(companyPhone)}`
-                    : "",
-                ]
-                  .filter(Boolean)
-                  .join(" | ")}
-              </Text>
-            ) : null}
-            {companyEmail ? (
-              <Text style={styles.companyDetails}>Email: {companyEmail}</Text>
-            ) : null}
+            <View style={styles.companyTextWrap}>
+              <Text style={styles.companyName}>{companyName}</Text>
+              {companySubtitle ? (
+                <Text style={styles.companySubtitle}>{companySubtitle}</Text>
+              ) : null}
+              {companyAddress ? (
+                <Text style={styles.companyDetails}>{companyAddress}</Text>
+              ) : null}
+              {companyGstin || companyPhone ? (
+                <Text style={styles.companyDetails}>
+                  {[
+                    companyGstin ? `GSTIN: ${companyGstin}` : "",
+                    companyPhone
+                      ? `Phone: ${formatPhoneNumber(companyPhone)}`
+                      : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" | ")}
+                </Text>
+              ) : null}
+              {companyEmail ? (
+                <Text style={styles.companyDetails}>Email: {companyEmail}</Text>
+              ) : null}
+            </View>
           </View>
           <View style={styles.docMetaCol}>
             <Text style={styles.docTitle}>{docTypeTitle}</Text>
@@ -619,8 +644,8 @@ export const BusinessPDFDocument: React.FC<{
                     {it.isWholesaleApplied ? (
                       <Text
                         style={{
-                          backgroundColor: "#ECFDF5",
-                          color: "#047857",
+                          backgroundColor: "#E1F0E5",
+                          color: "#116A33",
                           fontSize: 6.5,
                           fontFamily: "Helvetica-Bold",
                           paddingVertical: 1,
@@ -690,7 +715,7 @@ export const BusinessPDFDocument: React.FC<{
               </View>
             ))}
             {(showDiscountColumn || showTaxColumn) && (
-              <View style={[styles.tableRow, { backgroundColor: "#F8FAFC" }]}>
+              <View style={[styles.tableRow, { backgroundColor: "#FAFAFA" }]}>
                 <Text
                   style={[
                     styles.tableCellBold,
@@ -776,7 +801,7 @@ export const BusinessPDFDocument: React.FC<{
             {discount ? (
               <View style={styles.totalsRow}>
                 <Text style={styles.totalsLabel}>Discount:</Text>
-                <Text style={[styles.totalsValue, { color: "#EA580C" }]}>
+                <Text style={[styles.totalsValue, { color: "#B23A0A" }]}>
                   -{pdfCurrency(discount)}
                 </Text>
               </View>
@@ -882,6 +907,19 @@ export const BusinessPDFDocument: React.FC<{
             <View style={{ width: 140 }} />
           )}
           <View style={styles.signBox}>
+            {companySignature ? (
+              <Image
+                src={companySignature}
+                style={{
+                  position: "absolute",
+                  bottom: "100%",
+                  left: 20,
+                  width: 100,
+                  height: 36,
+                  objectFit: "contain",
+                }}
+              />
+            ) : null}
             <Text>{primarySignatoryLabel}</Text>
           </View>
         </View>
@@ -889,7 +927,7 @@ export const BusinessPDFDocument: React.FC<{
         {/* 6. Footer Notice */}
         <View style={styles.footer} fixed>
           <Text>
-            Computer-generated document via YAA CRM. Issued on {pdfToday()}.
+            Computer-generated document via YAA ERP. Issued on {pdfToday()}.
           </Text>
           <Text
             render={({ pageNumber, totalPages }) =>

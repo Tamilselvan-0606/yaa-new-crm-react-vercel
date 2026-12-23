@@ -23,6 +23,7 @@ import {
   pct,
 } from '../../components/dashboard/DashboardParts';
 import { leadFunnelFromCounts } from '../../utils/dashboardStats';
+import { useSplashUntilLoaded } from '../../utils/splash';
 
 const ZERO_TOTALS = { total: 0, active: 0 };
 const ZERO_FUNNEL = { open: 0, contacted: 0, qualified: 0, converted: 0, lost: 0 };
@@ -37,6 +38,7 @@ export const SubOrgAdminDashboardView: React.FC = () => {
     { organizationId: orgId, subOrganizationId: subOrgId, branchId },
     { skip: !subOrgId }
   );
+  useSplashUntilLoaded(isLoading);
   const o = res?.data;
 
   const [lastUpdated, setLastUpdated] = useState(() => new Date());
@@ -108,32 +110,32 @@ export const SubOrgAdminDashboardView: React.FC = () => {
             label="Branches"
             value={branches.total}
             percent={pct(branches.active, branches.total)}
-            icon={<GitBranch className="w-5 h-5 text-[#4309A2]" />}
-            iconCls="bg-[#EDE7F9]"
+            icon={<GitBranch className="w-5 h-5 text-primary-text" />}
+            iconCls="bg-tint"
             onClick={() => navigate('/branches')}
           />
           <StatCard
             label="Products"
             value={products.total}
             note={`${products.active} active products`}
-            icon={<Package className="w-5 h-5 text-[#33077C]" />}
-            iconCls="bg-[#E3DAF5]"
+            icon={<Package className="w-5 h-5 text-primary-text" />}
+            iconCls="bg-tint"
             onClick={() => navigate('/products')}
           />
           <StatCard
             label="Leads"
             value={leads.total}
             note={`${leads.converted} converted`}
-            icon={<Target className="w-5 h-5 text-[#4309A2]" />}
-            iconCls="bg-[#EDE7F9]"
+            icon={<Target className="w-5 h-5 text-primary-text" />}
+            iconCls="bg-tint"
             onClick={() => navigate('/leads')}
           />
           <StatCard
             label="Clients"
             value={clients.total}
             note={`${clients.active} active clients`}
-            icon={<Users className="w-5 h-5 text-[#33077C]" />}
-            iconCls="bg-[#E3DAF5]"
+            icon={<Users className="w-5 h-5 text-primary-text" />}
+            iconCls="bg-tint"
             onClick={() => navigate('/leads')}
           />
         </div>
@@ -182,10 +184,10 @@ export const SubOrgAdminDashboardView: React.FC = () => {
       <QuickActions
         onGo={navigate}
         actions={[
-          { title: 'Add Branch', desc: 'Register a new branch', icon: GitBranch, cls: 'bg-[#EDE7F9] text-[#4309A2]', to: '/branches' },
-          { title: 'Add Product', desc: 'Set up a new product', icon: Package, cls: 'bg-[#33077C] text-white', to: '/products' },
-          { title: 'Add Lead', desc: 'Capture a new sales lead', icon: UserPlus, cls: 'bg-[#7C4DDB] text-white', to: '/leads' },
-          { title: 'Record Payment', desc: 'View and manage payments', icon: Wallet, cls: 'bg-[#A78BEA] text-white', to: '/payments' },
+          { title: 'Add Branch', desc: 'Register a new branch', icon: GitBranch, cls: 'bg-tint text-primary-text', to: '/branches' },
+          { title: 'Add Product', desc: 'Set up a new product', icon: Package, cls: 'bg-primary text-white', to: '/products' },
+          { title: 'Add Lead', desc: 'Capture a new sales lead', icon: UserPlus, cls: 'bg-primary text-white', to: '/leads' },
+          { title: 'Record Payment', desc: 'View and manage payments', icon: Wallet, cls: 'bg-tint-strong text-white', to: '/payments' },
         ]}
       />
 
@@ -239,7 +241,7 @@ export const SubOrgAdminDashboardView: React.FC = () => {
               align: 'right',
               render: (l: any) => (
                 <span className="inline-flex items-center gap-1">
-                  <CalendarClock className="w-3.5 h-3.5 text-[#4309A2]" />
+                  <CalendarClock className="w-3.5 h-3.5 text-primary-text" />
                   {fmtDate(l.followUpDate)}
                 </span>
               ),

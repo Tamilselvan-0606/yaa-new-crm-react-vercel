@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { ChevronDown, Check, X, Loader2, Plus } from 'lucide-react';
 
 export interface SearchableOption {
+  id?: string;
   value: string;
   label: string;
   subLabel?: string;
@@ -270,7 +271,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
           disabled
             ? 'bg-slate-100/70 border-slate-200 text-slate-400 cursor-not-allowed'
             : isOpen
-            ? 'bg-white border-[#4309A2] ring-3 ring-[#4309A2]/10 shadow-2xs text-slate-900'
+            ? 'bg-white border-primary ring-3 ring-primary/10 shadow-2xs text-slate-900'
             : 'bg-slate-50/70 hover:bg-white border-slate-200 hover:border-slate-300 text-slate-900 shadow-2xs'
         } ${triggerClassName}`}
       >
@@ -338,11 +339,11 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
                 }
               }
             }}
-            className="p-0.5 text-slate-400 hover:text-[#33077C] transition-colors cursor-pointer"
+            className="p-0.5 text-slate-400 hover:text-primary-text transition-colors cursor-pointer"
           >
             <ChevronDown
               className={`w-4 h-4 transition-transform duration-200 ${
-                isOpen ? 'rotate-180 text-[#33077C]' : ''
+                isOpen ? 'rotate-180 text-primary-text' : ''
               }`}
             />
           </button>
@@ -384,8 +385,8 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
               className="max-h-60 overflow-y-auto p-1.5 space-y-0.5 custom-scrollbar flex-1"
             >
               {isLoading && (
-                <div className="px-3 py-2 mb-1 rounded-lg flex items-center gap-2 bg-[#33077C]/5 text-[11px] text-[#33077C] font-semibold border border-[#33077C]/15">
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#33077C]" />
+                <div className="px-3 py-2 mb-1 rounded-lg flex items-center gap-2 bg-primary/5 text-[11px] text-primary-text font-semibold border border-primary/15">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-primary-text" />
                   <span>Searching records...</span>
                 </div>
               )}
@@ -402,12 +403,12 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
                         onClick={() => handleSelect(opt)}
                         className={`w-full text-left px-3 py-1.5 rounded-lg flex items-center justify-between gap-2 transition-colors cursor-pointer ${
                           isSelected
-                            ? 'bg-[#33077C]/10 text-[#33077C] font-bold'
+                            ? 'bg-primary/10 text-primary-text font-bold'
                             : 'text-slate-500 hover:bg-slate-50 font-medium italic'
                         }`}
                       >
                         <span className="truncate">{opt.label}</span>
-                        {isSelected && <Check className="w-3.5 h-3.5 text-[#33077C]" />}
+                        {isSelected && <Check className="w-3.5 h-3.5 text-primary-text" />}
                       </button>
                     );
                   })}
@@ -417,7 +418,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
               {filteredOptions.length === 0 && filteredStaticOptions.length === 0 ? (
                 <div className="py-6 px-3 text-center text-slate-400 font-medium text-xs">
                   {isLoading ? (
-                    <div className="flex items-center justify-center gap-2 text-[#33077C]">
+                    <div className="flex items-center justify-center gap-2 text-primary-text">
                       <Loader2 className="w-4 h-4 animate-spin" />
                       <span>Loading records...</span>
                     </div>
@@ -432,7 +433,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
                   const isSelected = String(opt.value) === String(value);
                   return (
                     <button
-                      key={opt.value}
+                      key={opt.id || `${opt.value}_${opt.label}`}
                       type="button"
                       disabled={opt.disabled}
                       onClick={() => !opt.disabled && handleSelect(opt)}
@@ -441,11 +442,11 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
                           ? 'opacity-40 cursor-not-allowed bg-slate-50 text-slate-400'
                           : isSelected
                           ? activeColor === 'brand'
-                            ? 'bg-[#33077C]/10 text-[#33077C] font-bold'
+                            ? 'bg-primary/10 text-primary-text font-bold'
                             : activeColor === 'emerald'
                             ? 'bg-emerald-50 text-emerald-800 font-bold'
-                            : 'bg-orange-50 text-[#4309A2] font-bold'
-                          : 'text-slate-700 hover:bg-purple-50/60 hover:text-[#33077C] font-medium'
+                            : 'bg-orange-50 text-primary-text font-bold'
+                          : 'text-slate-700 hover:bg-purple-50/60 hover:text-primary-text font-medium'
                       }`}
                     >
                       {opt.customContent ? (
@@ -472,12 +473,12 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
 
                           <div className="flex items-center gap-1.5 shrink-0">
                             {opt.badge && (
-                              <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-purple-50 text-[#33077C] border border-purple-200">
+                              <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-purple-50 text-primary-text border border-purple-200">
                                 {opt.badge}
                               </span>
                             )}
                             {isSelected && (
-                              <Check className="w-4 h-4 text-[#33077C] stroke-[2.5]" />
+                              <Check className="w-4 h-4 text-primary-text stroke-[2.5]" />
                             )}
                           </div>
                         </>
@@ -490,7 +491,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
               {/* Loading More Indicator for Infinite Scrolling */}
               {isLoadingMore && (
                 <div className="py-2 px-3 text-center flex items-center justify-center gap-2 text-slate-500 font-semibold text-[11px] bg-slate-50/70 rounded-lg">
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#33077C]" />
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-primary-text" />
                   <span>Loading more...</span>
                 </div>
               )}
@@ -505,7 +506,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
                     handleClose();
                     onAddNew();
                   }}
-                  className="w-full py-2 px-3 rounded-lg text-xs font-bold text-[#33077C] hover:bg-[#33077C]/10 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                  className="w-full py-2 px-3 rounded-lg text-xs font-bold text-primary-text hover:bg-primary/10 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>{addNewText}</span>

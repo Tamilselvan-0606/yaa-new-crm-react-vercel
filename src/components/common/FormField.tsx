@@ -6,7 +6,7 @@ export const fieldClass = (hasError: boolean, extra = ''): string =>
   `w-full h-11 px-4 bg-white rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none transition-all ${
     hasError
       ? 'border border-red-500 focus:border-red-500 focus:ring-4 focus:ring-red-500/10'
-      : 'border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10'
+      : 'border border-slate-200 hover:border-slate-300 focus:border-primary focus:ring-4 focus:ring-primary/10'
   } ${extra}`;
 
 export const FIELD_LABEL_CLASS = 'text-xs sm:text-[13px] font-medium text-slate-500 block mb-1.5';
@@ -20,7 +20,7 @@ interface TextFieldProps extends Omit<React.InputHTMLAttributes<HTMLInputElement
   inputClassName?: string;
 }
 
-/** Label + input + error message: the unit every CRM form repeats. */
+/** Label + input + error message: the unit every ERP form repeats. */
 export const TextField: React.FC<TextFieldProps> = ({
   label,
   required,

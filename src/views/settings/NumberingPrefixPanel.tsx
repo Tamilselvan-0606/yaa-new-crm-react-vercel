@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useRef, useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
   Check,
@@ -23,6 +23,11 @@ import {
 } from "../../api/platform/numberingApi";
 import { toast } from "../../utils/toast";
 import { getApiErrorMessage } from "../../utils/formValidation";
+import {
+  DOCUMENT_NUMBER_ERROR_MESSAGE,
+  isValidDocumentNumber,
+  sanitizeDocumentNumberInput,
+} from "../../utils/validation";
 import type { SettingsSuite } from "../../api/platform/settingsSuite";
 
 interface PrefixFieldDef {
@@ -141,6 +146,8 @@ export const NumberingPrefixPanel: React.FC<NumberingPrefixPanelProps> = ({
   const [openDropdownKey, setOpenDropdownKey] = useState<string | null>(null);
   const [newPrefixText, setNewPrefixText] = useState<string>("");
   const [isDirty, setIsDirty] = useState<boolean>(false);
+  // Choices not saved yet: adding or deleting a prefix reloads the settings, which must not undo them
+  const unsavedPrefixesRef = useRef<Record<string, string>>({});
 
   const effectiveFirmId = hideFirmAndModulePrefixes ? "" : selectedFirmId;
 
@@ -176,13 +183,19 @@ export const NumberingPrefixPanel: React.FC<NumberingPrefixPanelProps> = ({
     }
   }, [hideFirmAndModulePrefixes, firms, selectedFirmId]);
 
+  // Unsaved choices belong to one firm / suite only
+  useEffect(() => {
+    unsavedPrefixesRef.current = {};
+  }, [effectiveFirmId, suite]);
+
   // Sync prefix draft from backend numbering settings
   useEffect(() => {
     if (!numberingRes?.data) return;
-    setDraftPrefixes(
-      buildPrefixDraftMap(mergeNumberingResponsePrefixes(numberingRes.data)),
-    );
-    setIsDirty(false);
+    setDraftPrefixes({
+      ...buildPrefixDraftMap(mergeNumberingResponsePrefixes(numberingRes.data)),
+      ...unsavedPrefixesRef.current,
+    });
+    setIsDirty(Object.keys(unsavedPrefixesRef.current).length > 0);
   }, [numberingRes, effectiveFirmId, suite]);
 
   const prefixOptions = useMemo(() => {
@@ -195,7 +208,11 @@ export const NumberingPrefixPanel: React.FC<NumberingPrefixPanelProps> = ({
     [firms, selectedFirmId],
   );
 
+  // Quotation, proforma and invoice numbers of these suites refuse other characters; Retail numbers do not
+  const isRestrictedPrefix = hideFirmAndModulePrefixes;
+
   const updateFieldPrefix = (key: string, prefix: string) => {
+    unsavedPrefixesRef.current[key] = prefix || "None";
     setDraftPrefixes((prev) => ({
       ...prev,
       [key]: prefix || "None",
@@ -228,6 +245,9 @@ export const NumberingPrefixPanel: React.FC<NumberingPrefixPanelProps> = ({
         suite,
         stripOrganizationHeader: isPlatformAdmin,
       }).unwrap();
+      for (const k of Object.keys(unsavedPrefixesRef.current)) {
+        if (unsavedPrefixesRef.current[k] === prefix) delete unsavedPrefixesRef.current[k];
+      }
       setDraftPrefixes((prev) => {
         const next = { ...prev };
         for (const k of Object.keys(next)) {
@@ -279,6 +299,7 @@ export const NumberingPrefixPanel: React.FC<NumberingPrefixPanelProps> = ({
         prefixOptions: numberingRes?.data?.prefixOptions || [],
         transactionPrefixes: transactionPrefixesPayload,
       }).unwrap();
+      unsavedPrefixesRef.current = {};
       setIsDirty(false);
       toast.success(
         hideFirmAndModulePrefixes
@@ -313,6 +334,7 @@ export const NumberingPrefixPanel: React.FC<NumberingPrefixPanelProps> = ({
         suite,
         stripOrganizationHeader: isPlatformAdmin,
       }).unwrap();
+      unsavedPrefixesRef.current = {};
       setDraftPrefixes(
         buildPrefixDraftMap(
           mergeNumberingResponsePrefixes(res?.data || numberingRes?.data),
@@ -340,7 +362,7 @@ export const NumberingPrefixPanel: React.FC<NumberingPrefixPanelProps> = ({
         <label
           title={field.label}
           className={`absolute -top-2 left-2.5 z-10 bg-white px-1 text-[11px] font-medium leading-none truncate max-w-[calc(100%-20px)] transition-colors pointer-events-none ${
-            isOpen ? "text-[#33077C] font-semibold" : "text-slate-500"
+            isOpen ? "text-primary-text font-semibold" : "text-slate-500"
           }`}
         >
           {field.label}
@@ -356,7 +378,7 @@ export const NumberingPrefixPanel: React.FC<NumberingPrefixPanelProps> = ({
           }}
           className={`w-full h-11 px-3.5 bg-white rounded-[4px] flex items-center justify-between text-left cursor-pointer transition-all ${
             isOpen
-              ? "border-[1.5px] border-[#33077C] ring-2 ring-[#33077C]/10"
+              ? "border-[1.5px] border-primary ring-2 ring-primary/10"
               : "border border-slate-300 hover:border-slate-400"
           }`}
         >
@@ -371,7 +393,7 @@ export const NumberingPrefixPanel: React.FC<NumberingPrefixPanelProps> = ({
           </span>
           <ChevronDown
             className={`w-4 h-4 shrink-0 ml-2 transition-transform duration-150 ${
-              isOpen ? "rotate-180 text-[#33077C]" : "text-slate-400"
+              isOpen ? "rotate-180 text-primary-text" : "text-slate-400"
             }`}
           />
         </button>
@@ -398,13 +420,13 @@ export const NumberingPrefixPanel: React.FC<NumberingPrefixPanelProps> = ({
                   }}
                   className={`w-full px-2.5 py-1.5 rounded-[4px] flex items-center justify-between text-xs cursor-pointer ${
                     !hasValue
-                      ? "bg-[#33077C]/10 text-[#33077C] font-bold"
+                      ? "bg-primary/10 text-primary-text font-bold"
                       : "text-slate-600 font-medium hover:bg-slate-50"
                   }`}
                 >
                   <span>None</span>
                   {!hasValue && (
-                    <Check className="w-3.5 h-3.5 text-[#33077C]" />
+                    <Check className="w-3.5 h-3.5 text-primary-text" />
                   )}
                 </button>
 
@@ -419,12 +441,17 @@ export const NumberingPrefixPanel: React.FC<NumberingPrefixPanelProps> = ({
                       <div
                         key={opt}
                         onClick={() => {
+                          // Saved before the rule: it can still be deleted, but not used
+                          if (isRestrictedPrefix && !isValidDocumentNumber(opt)) {
+                            toast.error(`Prefix "${opt}" cannot be used. ${DOCUMENT_NUMBER_ERROR_MESSAGE}`);
+                            return;
+                          }
                           updateFieldPrefix(field.key, opt);
                           setOpenDropdownKey(null);
                         }}
                         className={`group/opt px-2.5 py-1.5 rounded-[4px] flex items-center justify-between text-xs cursor-pointer ${
                           isSelected
-                            ? "bg-[#33077C]/10 text-[#33077C] font-bold"
+                            ? "bg-primary/10 text-primary-text font-bold"
                             : "text-slate-700 font-medium hover:bg-slate-50"
                         }`}
                       >
@@ -451,7 +478,11 @@ export const NumberingPrefixPanel: React.FC<NumberingPrefixPanelProps> = ({
                   type="text"
                   maxLength={24}
                   value={newPrefixText}
-                  onChange={(e) => setNewPrefixText(e.target.value)}
+                  onChange={(e) =>
+                    setNewPrefixText(
+                      isRestrictedPrefix ? sanitizeDocumentNumberInput(e.target.value) : e.target.value,
+                    )
+                  }
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
                       e.preventDefault();
@@ -459,18 +490,21 @@ export const NumberingPrefixPanel: React.FC<NumberingPrefixPanelProps> = ({
                     }
                   }}
                   placeholder="Add prefix..."
-                  className="flex-1 min-w-0 h-8 px-2.5 text-xs border border-slate-200 rounded-[4px] outline-none focus:border-[#33077C]"
+                  className="flex-1 min-w-0 h-8 px-2.5 text-xs border border-slate-200 rounded-[4px] outline-none focus:border-primary"
                 />
                 <button
                   type="button"
                   disabled={isAddingPrefix || !newPrefixText.trim()}
                   onClick={() => void handleAddCustomPrefix(field.key)}
-                  className="h-8 px-2.5 bg-[#33077C] hover:bg-[#432eb5] disabled:opacity-50 text-white text-[11px] font-bold rounded-[4px] cursor-pointer flex items-center gap-1 uppercase shrink-0"
+                  className="h-8 px-2.5 bg-primary hover:bg-primary disabled:opacity-50 text-white text-[11px] font-bold rounded-[4px] cursor-pointer flex items-center gap-1 uppercase shrink-0"
                 >
                   <Plus className="w-3 h-3" />
                   <span>Add</span>
                 </button>
               </div>
+              {isRestrictedPrefix && (
+                <p className="px-1 text-[11px] text-slate-500">Letters, numbers and hyphens (-) only.</p>
+              )}
             </div>
           </>
         )}
@@ -489,7 +523,7 @@ export const NumberingPrefixPanel: React.FC<NumberingPrefixPanelProps> = ({
           <p className="text-xs text-slate-500 mt-0.5">
             {hideFirmAndModulePrefixes
               ? "Configure custom numbering prefixes across your modules."
-              : "Select a firm to configure custom numbering prefixes across your CRM modules."}
+              : "Select a firm to configure custom numbering prefixes across your ERP modules."}
           </p>
         </div>
 
@@ -522,7 +556,7 @@ export const NumberingPrefixPanel: React.FC<NumberingPrefixPanelProps> = ({
               (!hideFirmAndModulePrefixes && !selectedFirm) ||
               isLoadingNumbering
             }
-            className="h-9 sm:h-10 px-4 sm:px-5 bg-[#33077C] hover:bg-[#432eb5] text-white text-xs sm:text-[13px] font-bold rounded-xl shadow-md hover:shadow-lg transition-all active:scale-[0.98] inline-flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 self-start sm:self-auto disabled:opacity-50"
+            className="h-9 px-4 bg-primary hover:bg-primary text-white text-xs font-bold rounded-[4px] shadow-xs inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
           >
             {isSavingNumbering ? (
               <Loader2 className="w-4 h-4 animate-spin" />
@@ -540,7 +574,7 @@ export const NumberingPrefixPanel: React.FC<NumberingPrefixPanelProps> = ({
         <label
           className={`absolute -top-2 left-2.5 z-10 bg-white px-1 text-[11px] font-medium leading-none pointer-events-none ${
             isFirmDropdownOpen
-              ? "text-[#33077C] font-semibold"
+              ? "text-primary-text font-semibold"
               : "text-slate-500"
           }`}
         >
@@ -549,7 +583,7 @@ export const NumberingPrefixPanel: React.FC<NumberingPrefixPanelProps> = ({
 
         {firmsLoading ? (
           <div className="w-full h-11 px-3.5 rounded-[4px] border border-slate-300 bg-slate-50 flex items-center gap-2 text-xs text-slate-500">
-            <Loader2 className="w-4 h-4 animate-spin text-[#33077C]" />
+            <Loader2 className="w-4 h-4 animate-spin text-primary-text" />
             <span>Loading firms...</span>
           </div>
         ) : firmsError ? (
@@ -585,7 +619,7 @@ export const NumberingPrefixPanel: React.FC<NumberingPrefixPanelProps> = ({
               }}
               className={`w-full h-11 px-3.5 bg-white rounded-[4px] flex items-center justify-between text-left cursor-pointer transition-all ${
                 isFirmDropdownOpen
-                  ? "border-[1.5px] border-[#33077C] ring-2 ring-[#33077C]/10"
+                  ? "border-[1.5px] border-primary ring-2 ring-primary/10"
                   : "border border-slate-300 hover:border-slate-400"
               }`}
             >
@@ -599,7 +633,7 @@ export const NumberingPrefixPanel: React.FC<NumberingPrefixPanelProps> = ({
               <ChevronDown
                 className={`w-4 h-4 shrink-0 ml-2 transition-transform duration-150 ${
                   isFirmDropdownOpen
-                    ? "rotate-180 text-[#33077C]"
+                    ? "rotate-180 text-primary-text"
                     : "text-slate-400"
                 }`}
               />
@@ -625,7 +659,7 @@ export const NumberingPrefixPanel: React.FC<NumberingPrefixPanelProps> = ({
                         }}
                         className={`w-full px-3 py-2 rounded-[4px] flex items-center justify-between text-xs cursor-pointer ${
                           isSelected
-                            ? "bg-[#33077C]/10 text-[#33077C] font-bold"
+                            ? "bg-primary/10 text-primary-text font-bold"
                             : "text-slate-700 font-medium hover:bg-slate-50"
                         }`}
                       >
@@ -635,7 +669,7 @@ export const NumberingPrefixPanel: React.FC<NumberingPrefixPanelProps> = ({
                             : firm.name}
                         </span>
                         {isSelected && (
-                          <Check className="w-3.5 h-3.5 text-[#33077C] shrink-0" />
+                          <Check className="w-3.5 h-3.5 text-primary-text shrink-0" />
                         )}
                       </button>
                     );
@@ -651,7 +685,7 @@ export const NumberingPrefixPanel: React.FC<NumberingPrefixPanelProps> = ({
       {/* Loading / Error State for Numbering API */}
       {isLoadingNumbering ? (
         <div className="rounded-[4px] border border-slate-200 bg-white py-12 flex flex-col items-center justify-center gap-2 text-xs text-slate-500">
-          <Loader2 className="w-5 h-5 animate-spin text-[#33077C]" />
+          <Loader2 className="w-5 h-5 animate-spin text-primary-text" />
           <span>Loading prefixes...</span>
         </div>
       ) : isNumberingError ? (

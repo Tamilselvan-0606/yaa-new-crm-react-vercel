@@ -137,63 +137,63 @@ export const SalesDocumentItemsTable: React.FC<SalesDocumentItemsTableProps> = (
               <col className="w-[70px]" />
             </colgroup>
             <thead>
-              <tr className="bg-[#33077C] text-[11px] font-bold text-white tracking-wider uppercase">
+              <tr className="bg-primary text-[11px] font-bold text-white tracking-wider uppercase">
                 <th
                   rowSpan={2}
-                  className="py-3 px-5 text-left border border-[#33077C]/40 bg-[#33077C] text-white align-middle"
+                  className="py-3 px-5 text-left border border-primary/40 bg-primary text-white align-middle"
                 >
                   PROJECTS
                 </th>
                 <th
                   rowSpan={2}
-                  className="py-3 px-3 text-center border border-[#33077C]/40 bg-[#33077C] text-white align-middle"
+                  className="py-3 px-3 text-center border border-primary/40 bg-primary text-white align-middle"
                 >
                   BATCH NO
                 </th>
                 <th
                   rowSpan={2}
-                  className="py-3 px-2 text-center border border-[#33077C]/40 bg-[#33077C] text-white align-middle"
+                  className="py-3 px-2 text-center border border-primary/40 bg-primary text-white align-middle"
                 >
                   QTY
                 </th>
                 {showTaxCol && (
                   <th
                     rowSpan={2}
-                    className="py-3 px-2 text-center border border-[#33077C]/40 bg-[#33077C] text-white align-middle"
+                    className="py-3 px-2 text-center border border-primary/40 bg-primary text-white align-middle"
                   >
                     {withGst ? "GST (%)" : "GST (0%)"}
                   </th>
                 )}
                 <th
                   rowSpan={2}
-                  className="py-3 px-2 text-center border border-[#33077C]/40 bg-[#33077C] text-white align-middle"
+                  className="py-3 px-2 text-center border border-primary/40 bg-primary text-white align-middle"
                 >
                   PRICE
                 </th>
                 <th
                   colSpan={2}
-                  className="py-1.5 px-2 text-center border border-[#33077C]/40 bg-[#33077C] text-white"
+                  className="py-1.5 px-2 text-center border border-primary/40 bg-primary text-white"
                 >
                   <span className="text-[11px] font-bold">DISCOUNT</span>
                 </th>
                 <th
                   rowSpan={2}
-                  className="py-3 px-2 text-center border border-[#33077C]/40 bg-[#33077C] text-white align-middle"
+                  className="py-3 px-2 text-center border border-primary/40 bg-primary text-white align-middle"
                 >
                   TOTAL
                 </th>
                 <th
                   rowSpan={2}
-                  className="py-3 px-2 text-center border border-[#33077C]/40 bg-[#33077C] text-white align-middle"
+                  className="py-3 px-2 text-center border border-primary/40 bg-primary text-white align-middle"
                 >
                   ACTION
                 </th>
               </tr>
-              <tr className="bg-[#33077C] text-[10px] font-bold text-purple-200 tracking-wider uppercase">
-                <th className="py-1.5 px-1 text-center border border-[#33077C]/40 bg-[#33077C]">
+              <tr className="bg-primary text-[10px] font-bold text-purple-200 tracking-wider uppercase">
+                <th className="py-1.5 px-1 text-center border border-primary/40 bg-primary">
                   %
                 </th>
-                <th className="py-1.5 px-2 text-center border border-[#33077C]/40 bg-[#33077C]">
+                <th className="py-1.5 px-2 text-center border border-primary/40 bg-primary">
                   AMOUNT
                 </th>
               </tr>
@@ -225,7 +225,7 @@ export const SalesDocumentItemsTable: React.FC<SalesDocumentItemsTableProps> = (
                         <div
                           className={`w-full min-h-[38px] px-3 py-1.5 bg-white border rounded-xl flex items-center justify-between text-xs cursor-pointer transition-all ${
                             openProductDropdownRow === idx
-                              ? "border-[#33077C] ring-2 ring-[#33077C]/10 bg-white"
+                              ? "border-primary ring-2 ring-primary/10 bg-white"
                               : item.productName
                                 ? "border-slate-300 hover:border-slate-400"
                                 : "border-slate-200 hover:border-slate-300"
@@ -269,7 +269,7 @@ export const SalesDocumentItemsTable: React.FC<SalesDocumentItemsTableProps> = (
                             className="w-full bg-transparent text-xs font-semibold text-slate-800 outline-none cursor-pointer"
                           />
                           {isLoadingProducts ? (
-                            <Loader2 className="w-3.5 h-3.5 text-[#33077C] animate-spin shrink-0 ml-1" />
+                            <Loader2 className="w-3.5 h-3.5 text-primary-text animate-spin shrink-0 ml-1" />
                           ) : (
                             <div
                               onClick={(e) => {
@@ -289,7 +289,7 @@ export const SalesDocumentItemsTable: React.FC<SalesDocumentItemsTableProps> = (
                               <ChevronDown
                                 className={`w-3.5 h-3.5 text-slate-400 transition-transform ${
                                   openProductDropdownRow === idx
-                                    ? "rotate-180 text-[#33077C]"
+                                    ? "rotate-180 text-primary-text"
                                     : ""
                                 }`}
                               />
@@ -318,7 +318,7 @@ export const SalesDocumentItemsTable: React.FC<SalesDocumentItemsTableProps> = (
                           >
                             {/* Search Bar */}
                             <div className="relative mb-2">
-                              <div className="flex items-center w-full h-9 px-3 bg-slate-50 border border-slate-200 rounded-xl focus-within:border-[#33077C] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#33077C]/10 transition-all">
+                              <div className="flex items-center w-full h-9 px-3 bg-slate-50 border border-slate-200 rounded-xl focus-within:border-primary focus-within:bg-white focus-within:ring-2 focus-within:ring-primary/10 transition-all">
                                 <Search className="w-3.5 h-3.5 text-slate-400 shrink-0 mr-2" />
                                 <input
                                   type="text"
@@ -360,7 +360,7 @@ export const SalesDocumentItemsTable: React.FC<SalesDocumentItemsTableProps> = (
                                   setOpenProductDropdownRow(null);
                                   onOpenAddProductModal(idx);
                                 }}
-                                className="w-full py-2 px-3 rounded-xl bg-purple-50 hover:bg-purple-100/80 text-[#33077C] font-bold text-xs flex items-center justify-center gap-1.5 transition-colors border border-purple-200/80 cursor-pointer"
+                                className="w-full py-2 px-3 rounded-xl bg-purple-50 hover:bg-purple-100/80 text-primary-text font-bold text-xs flex items-center justify-center gap-1.5 transition-colors border border-purple-200/80 cursor-pointer"
                               >
                                 <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
                                 <span>Add New Product</span>
@@ -376,7 +376,7 @@ export const SalesDocumentItemsTable: React.FC<SalesDocumentItemsTableProps> = (
                                 }}
                                 className={`w-full px-2.5 py-2 rounded-xl flex items-center justify-between text-xs transition-colors cursor-pointer ${
                                   !item.productName
-                                    ? "bg-purple-50 text-[#33077C] font-bold"
+                                    ? "bg-purple-50 text-primary-text font-bold"
                                     : "hover:bg-slate-50 text-slate-600"
                                 }`}
                               >
@@ -386,7 +386,7 @@ export const SalesDocumentItemsTable: React.FC<SalesDocumentItemsTableProps> = (
                                   </span>
                                 </div>
                                 {!item.productName && (
-                                  <Check className="w-4 h-4 text-[#33077C]" />
+                                  <Check className="w-4 h-4 text-primary-text" />
                                 )}
                               </div>
 
@@ -396,7 +396,7 @@ export const SalesDocumentItemsTable: React.FC<SalesDocumentItemsTableProps> = (
                                 if (isLoadingProducts && visibleProducts.length === 0) {
                                   return (
                                     <div className="py-6 text-center text-slate-400 text-xs flex items-center justify-center gap-2">
-                                      <Loader2 className="w-4 h-4 animate-spin text-[#33077C]" />
+                                      <Loader2 className="w-4 h-4 animate-spin text-primary-text" />
                                       <span>Loading products...</span>
                                     </div>
                                   );
@@ -419,7 +419,7 @@ export const SalesDocumentItemsTable: React.FC<SalesDocumentItemsTableProps> = (
                                             setOpenProductDropdownRow(null);
                                             onOpenAddProductModal(idx);
                                           }}
-                                          className="mt-2.5 inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-[#33077C] text-white text-[11px] font-bold hover:bg-[#4309A2] transition-colors"
+                                          className="mt-2.5 inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-primary text-white text-[11px] font-bold hover:bg-primary transition-colors"
                                         >
                                           <Plus className="w-3 h-3" />
                                           <span>Add &quot;{productSearchQuery.trim()}&quot;</span>
@@ -464,12 +464,12 @@ export const SalesDocumentItemsTable: React.FC<SalesDocumentItemsTableProps> = (
                                       onClick={() => onSelectProduct(idx, p)}
                                       className={`w-full px-2.5 py-2 rounded-xl flex items-center justify-between gap-3 text-xs transition-colors text-left cursor-pointer ${
                                         isSelected
-                                            ? "bg-purple-50 text-[#33077C] font-semibold border border-purple-200/60"
+                                            ? "bg-purple-50 text-primary-text font-semibold border border-purple-200/60"
                                             : "hover:bg-slate-50/80 text-slate-800"
                                       }`}
                                     >
                                       <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                                        <div className="w-8 h-8 rounded-full bg-purple-100 text-[#33077C] font-bold text-xs flex items-center justify-center shrink-0 border border-purple-200/60 overflow-hidden">
+                                        <div className="w-8 h-8 rounded-full bg-purple-100 text-primary-text font-bold text-xs flex items-center justify-center shrink-0 border border-purple-200/60 overflow-hidden">
                                           {imgUrl ? (
                                             <img
                                               src={imgUrl}
@@ -519,7 +519,7 @@ export const SalesDocumentItemsTable: React.FC<SalesDocumentItemsTableProps> = (
                                               <ProductStockLabel qty={p.stockQty ?? p.inStock} unit={pUnit} />
                                             )}
                                             {enableGst && pGst > 0 && (
-                                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-purple-50 text-[#33077C] font-semibold border border-purple-200/60">
+                                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-purple-50 text-primary-text font-semibold border border-purple-200/60">
                                                 GST {pGst}%
                                               </span>
                                             )}
@@ -544,7 +544,7 @@ export const SalesDocumentItemsTable: React.FC<SalesDocumentItemsTableProps> = (
 
                                       <div className="flex items-center gap-2 shrink-0 text-right">
                                         <div>
-                                          <span className="font-bold text-[#33077C] text-xs block">
+                                          <span className="font-bold text-primary-text text-xs block">
                                             ₹{pPrice.toLocaleString("en-IN", { maximumFractionDigits: 2 })}
                                           </span>
                                           {pMrp !== null && (
@@ -554,7 +554,7 @@ export const SalesDocumentItemsTable: React.FC<SalesDocumentItemsTableProps> = (
                                           )}
                                         </div>
                                         {isSelected && (
-                                          <Check className="w-4 h-4 text-[#33077C] stroke-[2.5]" />
+                                          <Check className="w-4 h-4 text-primary-text stroke-[2.5]" />
                                         )}
                                       </div>
                                     </div>
@@ -618,7 +618,7 @@ export const SalesDocumentItemsTable: React.FC<SalesDocumentItemsTableProps> = (
                                 placeholder="Select Batch..."
                                 searchPlaceholder="Search batch..."
                                 size="md"
-                                triggerClassName="bg-purple-50/60 hover:bg-purple-50 text-[#33077C] font-bold border-purple-200 hover:border-purple-300"
+                                triggerClassName="bg-purple-50/60 hover:bg-purple-50 text-primary-text font-bold border-purple-200 hover:border-purple-300"
                               />
                               {batchAvail !== null && (
                                 <p className="mt-1 text-[10px] font-semibold text-slate-500 text-center">
@@ -634,7 +634,7 @@ export const SalesDocumentItemsTable: React.FC<SalesDocumentItemsTableProps> = (
                             value={item.batch || ""}
                             onChange={(e) => onBatchChange(idx, e.target.value)}
                             placeholder="Batch No"
-                            className="w-full h-10 px-2.5 bg-slate-50/70 hover:bg-white focus:bg-white border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] rounded-xl text-xs font-bold text-center text-[#33077C] focus:ring-3 focus:ring-[#4309A2]/10 outline-none shadow-2xs transition-all"
+                            className="w-full h-10 px-2.5 bg-slate-50/70 hover:bg-white focus:bg-white border border-slate-200 hover:border-slate-300 focus:border-primary rounded-xl text-xs font-bold text-center text-primary-text focus:ring-3 focus:ring-primary/10 outline-none shadow-2xs transition-all"
                           />
                         );
                       })()}
@@ -653,7 +653,7 @@ export const SalesDocumentItemsTable: React.FC<SalesDocumentItemsTableProps> = (
                           clearError?.(`items.${idx}.quantity`);
                           onFieldChange(idx, "quantity", Number(e.target.value));
                         }}
-                        className={`w-full h-10 px-2 bg-slate-50/70 hover:bg-white focus:bg-white border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] rounded-xl text-xs font-semibold text-center text-slate-800 focus:ring-3 focus:ring-[#4309A2]/10 outline-none shadow-2xs transition-all ${
+                        className={`w-full h-10 px-2 bg-slate-50/70 hover:bg-white focus:bg-white border border-slate-200 hover:border-slate-300 focus:border-primary rounded-xl text-xs font-semibold text-center text-slate-800 focus:ring-3 focus:ring-primary/10 outline-none shadow-2xs transition-all ${
                           formErrors[`items.${idx}.quantity`] ||
                           liveStockErrors[`items.${idx}.quantity`]
                             ? FORM_ERROR_INPUT_CLS
@@ -700,7 +700,7 @@ export const SalesDocumentItemsTable: React.FC<SalesDocumentItemsTableProps> = (
                           clearError?.(`items.${idx}.price`);
                           onFieldChange(idx, "unitPrice", Number(e.target.value));
                         }}
-                        className={`w-full h-10 px-2 bg-slate-50/70 hover:bg-white focus:bg-white border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] rounded-xl text-xs font-bold text-center text-slate-800 focus:ring-3 focus:ring-[#4309A2]/10 outline-none shadow-2xs transition-all ${
+                        className={`w-full h-10 px-2 bg-slate-50/70 hover:bg-white focus:bg-white border border-slate-200 hover:border-slate-300 focus:border-primary rounded-xl text-xs font-bold text-center text-slate-800 focus:ring-3 focus:ring-primary/10 outline-none shadow-2xs transition-all ${
                           formErrors[`items.${idx}.price`] ? FORM_ERROR_INPUT_CLS : ""
                         }`}
                       />
@@ -739,7 +739,7 @@ export const SalesDocumentItemsTable: React.FC<SalesDocumentItemsTableProps> = (
                           onFieldChange(idx, "discountPercent", Number(e.target.value));
                         }}
                         placeholder="0"
-                        className={`w-full h-10 px-1 bg-slate-50/70 hover:bg-white focus:bg-white border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] rounded-xl text-xs font-semibold text-center text-slate-800 focus:ring-3 focus:ring-[#4309A2]/10 outline-none shadow-2xs transition-all disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed ${
+                        className={`w-full h-10 px-1 bg-slate-50/70 hover:bg-white focus:bg-white border border-slate-200 hover:border-slate-300 focus:border-primary rounded-xl text-xs font-semibold text-center text-slate-800 focus:ring-3 focus:ring-primary/10 outline-none shadow-2xs transition-all disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed ${
                           formErrors[`items.${idx}.discountPercent`]
                             ? FORM_ERROR_INPUT_CLS
                             : ""
@@ -773,7 +773,7 @@ export const SalesDocumentItemsTable: React.FC<SalesDocumentItemsTableProps> = (
                           onFieldChange(idx, "discountAmount", Number(e.target.value));
                         }}
                         placeholder="0.00"
-                        className={`w-full h-10 px-2 bg-slate-50/70 hover:bg-white focus:bg-white border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] rounded-xl text-xs font-semibold text-center text-slate-800 focus:ring-3 focus:ring-[#4309A2]/10 outline-none shadow-2xs transition-all disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed ${
+                        className={`w-full h-10 px-2 bg-slate-50/70 hover:bg-white focus:bg-white border border-slate-200 hover:border-slate-300 focus:border-primary rounded-xl text-xs font-semibold text-center text-slate-800 focus:ring-3 focus:ring-primary/10 outline-none shadow-2xs transition-all disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed ${
                           formErrors[`items.${idx}.discountAmount`]
                             ? FORM_ERROR_INPUT_CLS
                             : ""
@@ -821,7 +821,7 @@ export const SalesDocumentItemsTable: React.FC<SalesDocumentItemsTableProps> = (
         <button
           type="button"
           onClick={onAddRow}
-          className="h-10 px-5 bg-[#33077C] hover:bg-[#4309A2] text-white rounded-xl text-xs sm:text-[13px] font-bold flex items-center gap-2 transition-all shadow-md hover:shadow-lg active:scale-[0.98] cursor-pointer"
+          className="h-10 px-5 bg-primary hover:bg-primary text-white rounded-xl text-xs sm:text-[13px] font-bold flex items-center gap-2 transition-all shadow-md hover:shadow-lg active:scale-[0.98] cursor-pointer"
         >
           <Plus className="w-4 h-4 stroke-[2.5]" />
           <span>Add Item</span>

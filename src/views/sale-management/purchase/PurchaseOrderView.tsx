@@ -140,6 +140,21 @@ import {
   loadDraftSupplier,
 } from "../../../utils/documentDraftRestore";
 import { fetchAllReportRows, runReport } from "../../../utils/reportData";
+import { useMultiFirmEnabled } from "../../../hooks/useMultiFirmEnabled";
+import { useCompanyDocumentProfile } from "../../../hooks/useCompanyDocumentProfile";
+import { extractDocumentFirmFields } from "../../../api/commerce/firmApi";
+import {
+  FirmSelectField,
+  FirmFilterDropdown,
+  useActiveFirms,
+  resolveRecordFirmDocument,
+  hydrateRecordFirmDetails,
+} from "../sales-hub/FirmSelectField";
+import {
+  FirmSelectionSource,
+  resolveFilterFirmId,
+  resolveFirmIdForPayload,
+} from "../../../utils/purchaseFirm";
 import { FormError } from "../../../components/common/FormError";
 import {
   FieldErrors,
@@ -172,10 +187,8 @@ import { formatDate } from "../utils/dateUtils";
 import { useItemSettings } from "../inventory/ItemSettingsModal";
 import { resolvePartyWiseItemRate } from "../inventory/mrpPricingUtils";
 import { useSaleTaxConfig } from "../../../hooks/useSaleTaxConfig";
-import {
-  buildProductTaxSelectOptions,
-  buildTransactionGstRateOptions,
-} from "../../../api/platform/taxSettingsHelpers";
+import { TaxRateSearchableSelect } from "../../../components/common/paginated-select";
+import { GstRateSelect } from "../../../components/common/GstRateSelect";
 import { SplitPaymentSection, makeSplitRowId } from "./SplitPaymentSection";
 import {
   activeSplitRows,
@@ -220,6 +233,34 @@ interface PurchaseFormValidationContext {
 
 const fmtInr = (n: number) =>
   `₹${n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+/**
+ * GST % configured on the product master (`taxPercent`, or the number inside `taxRate` such as
+ * "GST @ 18%"). Products with no tax ("None") or no product at all give 0 — never an assumed 18%.
+ */
+const productGstPercent = (product: unknown): number => {
+  const p = product as
+    | { taxPercent?: unknown; taxRate?: unknown }
+    | null
+    | undefined;
+  if (!p) return 0;
+  if (
+    p.taxPercent !== undefined &&
+    p.taxPercent !== null &&
+    p.taxPercent !== ""
+  ) {
+    const direct = Number(p.taxPercent);
+    if (Number.isFinite(direct)) return Math.max(0, direct);
+  }
+  const match = String(p.taxRate ?? "").match(/(\d+(?:\.\d+)?)/);
+  return match ? Math.max(0, parseFloat(match[1])) : 0;
+};
+
+/** A line's GST %, keeping an explicit 0 as 0 (the old `|| 18` turned 0% into 18%). */
+const lineGstPercent = (taxPercent: unknown): number => {
+  const n = Number(taxPercent);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+};
 
 /** Validates the whole purchase bill form. Returns a map of `fieldKey -> message` (empty when valid). */
 const validatePurchaseForm = (
@@ -396,7 +437,12 @@ const validatePurchaseForm = (
 
 /** Validates the "Record Payment" modal inside the bill form. */
 const validateFormPayment = (
-  details: { amountPaid: number; date: string; paymentType: string; transactionId?: string },
+  details: {
+    amountPaid: number;
+    date: string;
+    paymentType: string;
+    transactionId?: string;
+  },
   balanceLimit: number,
   limitLabel: string,
 ): FieldErrors => {
@@ -564,7 +610,10 @@ export const PurchaseOrderView: React.FC = () => {
     setIsAddBankModalOpen(true);
   };
   const [itemSettings] = useItemSettings();
-  const { taxRates, enableGst, isLoaded: isTaxConfigLoaded } = useSaleTaxConfig();
+  const { enableGst } = useSaleTaxConfig();
+  const multiFirmEnabled = useMultiFirmEnabled();
+  const companyProfile = useCompanyDocumentProfile();
+  const { firms: activeFirms } = useActiveFirms();
   // Inline validation state (one error map per form / modal) and double-submit guards
   const formErr = useFieldErrors(); // purchase bill form
   const formPayErr = useFieldErrors(); // "Record Payment" modal inside the bill form
@@ -617,9 +666,17 @@ export const PurchaseOrderView: React.FC = () => {
   // Modals
   const [isFormModalOpen, setIsFormModalOpen] = useState(false);
 
-  const { data: firmNumberingRes } = useGetNumberingSettingsQuery(undefined, {
-    skip: !isFormModalOpen,
-  });
+  const [formFirmId, setFormFirmId] = useState("");
+  const [formFirmName, setFormFirmName] = useState("");
+  const [firmSelectionSource, setFirmSelectionSource] =
+    useState<FirmSelectionSource>("auto");
+
+  const { data: firmNumberingRes } = useGetNumberingSettingsQuery(
+    multiFirmEnabled && formFirmId ? { firmId: formFirmId } : undefined,
+    {
+      skip: !isFormModalOpen,
+    },
+  );
 
   // Computed next preview number reflecting the new backend / Settings numbering format
   const computedPreviewNo = useMemo(() => {
@@ -803,7 +860,7 @@ export const PurchaseOrderView: React.FC = () => {
                 salePrice: 0,
                 discountPercent: 0,
                 discountAmount: 0,
-                taxPercent: 18,
+                taxPercent: 0,
                 total: 0,
               });
             }
@@ -831,7 +888,7 @@ export const PurchaseOrderView: React.FC = () => {
               ? currentItem.discountAmount
               : sub * ((currentItem.discountPercent || 0) / 100);
           const tax = prev.withGst
-            ? (sub - disc) * ((currentItem.taxPercent || 18) / 100)
+            ? (sub - disc) * (lineGstPercent(currentItem.taxPercent) / 100)
             : 0;
           currentItem.total = Math.round((sub - disc + tax) * 100) / 100;
 
@@ -999,7 +1056,9 @@ export const PurchaseOrderView: React.FC = () => {
     const byName = new Map<string, ApiProduct>();
     availableProducts.forEach((p) => {
       byId.set(p.id, p);
-      const pName = (p.productName || (p as any).name || "").trim().toLowerCase();
+      const pName = (p.productName || (p as any).name || "")
+        .trim()
+        .toLowerCase();
       if (pName && !byName.has(pName)) byName.set(pName, p);
     });
 
@@ -1013,7 +1072,9 @@ export const PurchaseOrderView: React.FC = () => {
           : undefined);
       if (!prod) return it;
 
-      const resolvedSale = Number(prod.salePrice ?? (prod as any).sellingPrice ?? 0);
+      const resolvedSale = Number(
+        prod.salePrice ?? (prod as any).sellingPrice ?? 0,
+      );
       const currentSale = Number(it.salePrice || 0);
       if (currentSale <= 0 && resolvedSale > 0) {
         updated = true;
@@ -1043,23 +1104,28 @@ export const PurchaseOrderView: React.FC = () => {
     if (missingIds.length === 0) return;
 
     missingIds.forEach((id) => fetchedMissingProductIdsRef.current.add(id));
-    Promise.allSettled(missingIds.map((id) => productApi.getProductById(id))).then(
-      (results) => {
-        const loaded = results
-          .filter(
-            (r): r is PromiseFulfilledResult<any> =>
-              r.status === "fulfilled" && Boolean(r.value?.data),
-          )
-          .map((r) => r.value.data as ApiProduct);
-        if (loaded.length === 0) return;
-        setAvailableProducts((prev) => {
-          const map = new Map<string, ApiProduct>(prev.map((p) => [p.id, p]));
-          loaded.forEach((p) => map.set(p.id, p));
-          return Array.from(map.values());
-        });
-      },
-    );
-  }, [isFormModalOpen, hasLoadedFormProducts, availableProducts, formData.items]);
+    Promise.allSettled(
+      missingIds.map((id) => productApi.getProductById(id)),
+    ).then((results) => {
+      const loaded = results
+        .filter(
+          (r): r is PromiseFulfilledResult<any> =>
+            r.status === "fulfilled" && Boolean(r.value?.data),
+        )
+        .map((r) => r.value.data as ApiProduct);
+      if (loaded.length === 0) return;
+      setAvailableProducts((prev) => {
+        const map = new Map<string, ApiProduct>(prev.map((p) => [p.id, p]));
+        loaded.forEach((p) => map.set(p.id, p));
+        return Array.from(map.values());
+      });
+    });
+  }, [
+    isFormModalOpen,
+    hasLoadedFormProducts,
+    availableProducts,
+    formData.items,
+  ]);
 
   const formHasProductLine = formData.items.some((it) => !!it.productId);
   useEffect(() => {
@@ -1229,6 +1295,8 @@ export const PurchaseOrderView: React.FC = () => {
             requestNo: string;
             supplierId?: string;
             supplierName?: string;
+            firmId?: string;
+            firmName?: string;
             dueDate?: string;
             notes?: string;
             items: {
@@ -1314,7 +1382,8 @@ export const PurchaseOrderView: React.FC = () => {
         );
         const u = it.unit || matchingProd?.unit || prodOpt?.unit || "PCS";
         const qty = Math.max(1, it.quantity || 1);
-        const itemTax = pPrice * qty * 0.18;
+        const taxPct = productGstPercent(matchingProd);
+        const itemTax = enableGst ? pPrice * qty * (taxPct / 100) : 0;
         const initialBatch =
           (it as any).batchNo ||
           (it as any).batch ||
@@ -1342,13 +1411,19 @@ export const PurchaseOrderView: React.FC = () => {
           salePrice: sPrice,
           discountPercent: 0,
           discountAmount: 0,
-          taxPercent: 18,
+          taxPercent: taxPct,
           total: Math.round((pPrice * qty + itemTax) * 100) / 100,
         };
       });
 
       const matchedSupplier =
         mergedSuppliers.find((s) => s.id === prData.supplierId) || null;
+      const inheritedFirm = prData.firmId
+        ? { firmId: prData.firmId, firmName: prData.firmName || "" }
+        : extractDocumentFirmFields(matchedSupplier);
+      setFormFirmId(multiFirmEnabled ? inheritedFirm.firmId || "" : "");
+      setFormFirmName(multiFirmEnabled ? inheritedFirm.firmName || "" : "");
+      setFirmSelectionSource("auto");
 
       setFormData({
         purchaseNo: nextPoNo,
@@ -1420,6 +1495,8 @@ export const PurchaseOrderView: React.FC = () => {
   const [appliedPaymentStatus, setAppliedPaymentStatus] = useState("All");
   const [pendingSupplier, setPendingSupplier] = useState("All");
   const [appliedSupplier, setAppliedSupplier] = useState("All");
+  const [pendingFirmId, setPendingFirmId] = useState("All");
+  const [appliedFirmId, setAppliedFirmId] = useState("All");
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(5);
   // Purchase price is always entered without tax now that the header toggle is removed
@@ -1436,6 +1513,7 @@ export const PurchaseOrderView: React.FC = () => {
       overrides?: {
         search?: string;
         status?: string;
+        firmId?: string;
         page?: number;
       },
     ) => {
@@ -1446,7 +1524,12 @@ export const PurchaseOrderView: React.FC = () => {
         overrides?.status !== undefined
           ? overrides.status
           : appliedPurchaseStatus;
-      const fetchKey = `${targetPage}_${pageSize}_${targetSearch.trim()}_${targetStatus}`;
+      const targetFirmId =
+        overrides?.firmId !== undefined ? overrides.firmId : appliedFirmId;
+      const effectiveFirmId = multiFirmEnabled
+        ? resolveFilterFirmId(targetFirmId)
+        : undefined;
+      const fetchKey = `${targetPage}_${pageSize}_${targetSearch.trim()}_${targetStatus}_${effectiveFirmId || "All"}`;
       if (isFetchingRef.current) return;
       if (!forceRefresh && lastFetchKeyRef.current === fetchKey) return;
 
@@ -1462,6 +1545,7 @@ export const PurchaseOrderView: React.FC = () => {
           limit: pageSize,
           search: targetSearch.trim() || undefined,
           status: statusParam,
+          firmId: effectiveFirmId,
           pagination_required: true,
         });
 
@@ -1504,7 +1588,14 @@ export const PurchaseOrderView: React.FC = () => {
         setIsApiLoading(false);
       }
     },
-    [currentPage, pageSize, appliedSearch, appliedPurchaseStatus],
+    [
+      currentPage,
+      pageSize,
+      appliedSearch,
+      appliedPurchaseStatus,
+      appliedFirmId,
+      multiFirmEnabled,
+    ],
   );
 
   // Initial and reactive fetch on filter change
@@ -1627,7 +1718,7 @@ export const PurchaseOrderView: React.FC = () => {
       salePrice: 0,
       discountPercent: 0,
       discountAmount: 0,
-      taxPercent: 18,
+      taxPercent: 0,
       total: 0,
     };
 
@@ -1639,7 +1730,13 @@ export const PurchaseOrderView: React.FC = () => {
       initialItem.purchasePrice = validProduct.unitCost;
       initialItem.salePrice = validProduct.salePrice || 0;
       initialItem.unit = validProduct.unit || "NONE";
-      initialItem.total = Math.round(validProduct.unitCost * 1.18 * 100) / 100;
+      initialItem.taxPercent = productGstPercent(
+        availableProducts.find((p) => p.id === validProduct.value),
+      );
+      initialItem.total =
+        Math.round(
+          validProduct.unitCost * (1 + initialItem.taxPercent / 100) * 100,
+        ) / 100;
     }
 
     const defaultSupplier =
@@ -1649,6 +1746,9 @@ export const PurchaseOrderView: React.FC = () => {
     setPurchaseType("without_request");
     setSelectedRequestId("");
     setOriginatingRequestId(null);
+    setFormFirmId("");
+    setFormFirmName("");
+    setFirmSelectionSource("auto");
 
     setFormData({
       purchaseNo: nextPoNo,
@@ -1691,7 +1791,9 @@ export const PurchaseOrderView: React.FC = () => {
                   ...prev,
                   ...fresh,
                   purchaseBillManualNo:
-                    fresh.purchaseBillManualNo || prev.purchaseBillManualNo || "",
+                    fresh.purchaseBillManualNo ||
+                    prev.purchaseBillManualNo ||
+                    "",
                 }
               : prev,
           );
@@ -1702,7 +1804,26 @@ export const PurchaseOrderView: React.FC = () => {
     }
   };
 
-  const handleOpenEditModal = (po: PurchaseOrder) => {
+  // Edit opens from the bill as the API returns it (GET /work/purchase-orders/{id}), like print and
+  // download do. GST and every other value come from that response only.
+  const handleOpenEditModal = async (listPo: PurchaseOrder) => {
+    if (!listPo.id || !UUID_REGEX.test(listPo.id)) {
+      toast.error("This purchase bill could not be opened for editing.");
+      return;
+    }
+    try {
+      const res = await workPurchaseOrderApi.getPurchaseOrderById(listPo.id);
+      if (!res?.data) throw new Error("Empty response");
+      openEditForm(mapApiPurchaseOrderToUi(res.data));
+    } catch (err) {
+      console.warn("Could not load the purchase bill for editing:", err);
+      toast.error(
+        "Could not load this purchase bill. Check your connection and try again.",
+      );
+    }
+  };
+
+  const openEditForm = (po: PurchaseOrder) => {
     if (po.purchaseStatus === "Received" || po.purchaseStatus === "Cancelled") {
       toast.warning(
         `Purchase order ${po.purchaseNo} is ${po.purchaseStatus.toLowerCase()} and locked from modifications.`,
@@ -1733,6 +1854,9 @@ export const PurchaseOrderView: React.FC = () => {
     }
     setSelectedRequestId(matchedPrId);
     setOriginatingRequestId(matchedPrId || null);
+    setFormFirmId(multiFirmEnabled ? po.firmId || "" : "");
+    setFormFirmName(multiFirmEnabled ? po.firmName || "" : "");
+    setFirmSelectionSource("auto");
     setFormData({
       purchaseNo: po.purchaseNo,
       purchaseInvoiceNo: po.purchaseInvoiceNo || "",
@@ -1767,6 +1891,9 @@ export const PurchaseOrderView: React.FC = () => {
   // Duplicate Purchase Bill: Pre-fills form fields so user can review/edit before saving
   const handleDuplicatePurchase = (po: PurchaseOrder) => {
     const nextPoNo = ""; // server generates the PO number on save
+    setFormFirmId(multiFirmEnabled ? po.firmId || "" : "");
+    setFormFirmName(multiFirmEnabled ? po.firmName || "" : "");
+    setFirmSelectionSource("auto");
 
     setFormData({
       purchaseNo: nextPoNo,
@@ -1862,6 +1989,8 @@ export const PurchaseOrderView: React.FC = () => {
           purchaseNo: po.purchaseNo,
           supplierId: po.supplierId,
           supplierName: po.supplierName,
+          firmId: multiFirmEnabled ? po.firmId || undefined : undefined,
+          firmName: multiFirmEnabled ? po.firmName || undefined : undefined,
           items: returnItems,
           totalAmount: po.grandTotal,
           notes: `Return generated from Purchase Bill ${po.purchaseNo}`,
@@ -1894,12 +2023,18 @@ export const PurchaseOrderView: React.FC = () => {
     } catch (err) {
       console.warn("Could not fetch single purchase order details:", err);
     }
-    return targetPo;
+    return hydrateRecordFirmDetails(targetPo, activeFirms, multiFirmEnabled);
   };
 
   const buildPurchaseBillPrintOptions = (
     targetPo: PurchaseOrder,
   ): DocumentPrintOptions => {
+    const { profile: docProfile, firmDisplayName } = resolveRecordFirmDocument(
+      targetPo,
+      activeFirms,
+      companyProfile,
+      multiFirmEnabled,
+    );
     const matchedSup = mergedSuppliers.find(
       (s) => s.id === targetPo.supplierId || s.name === targetPo.supplierName,
     );
@@ -1922,6 +2057,14 @@ export const PurchaseOrderView: React.FC = () => {
           : targetPo.purchaseStatus === "Cancelled"
             ? "rose"
             : "purple",
+      companyName: docProfile.companyName,
+      companySubtitle: docProfile.companySubtitle,
+      companyAddress: docProfile.companyAddress || undefined,
+      companyGstin: docProfile.companyGstin || undefined,
+      companyPhone: docProfile.companyPhone || undefined,
+      companyEmail: docProfile.companyEmail || undefined,
+      companyLogo: docProfile.logo || undefined,
+      companySignature: docProfile.signature || undefined,
       partyTitle: "Supplier / Vendor",
       partyName: targetPo.supplierName,
       partyCompany: targetPo.supplier?.name || (matchedSup as any)?.company,
@@ -1935,6 +2078,7 @@ export const PurchaseOrderView: React.FC = () => {
           label: "Purchase ID",
           value: targetPo.purchaseNo || targetPo.poNo || "PO-DRAFT",
         },
+        ...(firmDisplayName ? [{ label: "Firm", value: firmDisplayName }] : []),
         ...(targetPo.purchaseBillManualNo
           ? [{ label: "Purchase No", value: targetPo.purchaseBillManualNo }]
           : []),
@@ -2055,6 +2199,7 @@ export const PurchaseOrderView: React.FC = () => {
       search: appliedSearch.trim() || undefined,
       status:
         appliedPurchaseStatus !== "All" ? appliedPurchaseStatus : undefined,
+      firmId: multiFirmEnabled ? resolveFilterFirmId(appliedFirmId) : undefined,
       pagination_required: true,
     });
     return {
@@ -2104,6 +2249,7 @@ export const PurchaseOrderView: React.FC = () => {
       onRows: (rows) => {
         const printRows = rows.map((p) => ({
           purchaseNo: p.purchaseNo,
+          firmName: p.firmName || "—",
           purchaseBillManualNo: p.purchaseBillManualNo || "—",
           purchaseDate: p.purchaseDate,
           supplierName: p.supplierName,
@@ -2119,6 +2265,9 @@ export const PurchaseOrderView: React.FC = () => {
           subtitle: `Total Orders: ${totalRecordsCount} | Filters: Status [${appliedPurchaseStatus}], Payment [${appliedPaymentStatus}], Supplier [${appliedSupplier}]`,
           columns: [
             { header: "Purchase ID", key: "purchaseNo", width: "12%" },
+            ...(multiFirmEnabled
+              ? [{ header: "Firm", key: "firmName", width: "14%" }]
+              : []),
             {
               header: "Purchase No.",
               key: "purchaseBillManualNo",
@@ -2268,7 +2417,7 @@ export const PurchaseOrderView: React.FC = () => {
       const u =
         (it as any).unit || matchingProd?.unit || prodOpt?.unit || "PCS";
       const qty = Math.max(1, it.requestedQuantity || 1);
-      const taxPct = 18;
+      const taxPct = productGstPercent(matchingProd);
       const sub = qty * pPrice;
       const tax = formData.withGst ? sub * (taxPct / 100) : 0;
       const initialBatch =
@@ -2317,6 +2466,16 @@ export const PurchaseOrderView: React.FC = () => {
         : `Converted from Purchase Requisition ${pr.requestNo}`,
       items: prItems.length > 0 ? prItems : prev.items,
     }));
+
+    if (multiFirmEnabled && firmSelectionSource === "auto") {
+      const prFirm = pr.firmId
+        ? { firmId: pr.firmId, firmName: pr.firmName || "" }
+        : extractDocumentFirmFields(matchedSupplier);
+      if (prFirm.firmId) {
+        setFormFirmId(prFirm.firmId);
+        setFormFirmName(prFirm.firmName || "");
+      }
+    }
 
     toast.success(
       `Populated details from Purchase Request ${pr.requestNo} (${prItems.length} items).`,
@@ -2505,7 +2664,7 @@ export const PurchaseOrderView: React.FC = () => {
             ? item.discountAmount
             : sub * ((item.discountPercent || 0) / 100);
         const tax = prev.withGst
-          ? (sub - disc) * ((item.taxPercent || 18) / 100)
+          ? (sub - disc) * (lineGstPercent(item.taxPercent) / 100)
           : 0;
         item.total = Math.round((sub - disc + tax) * 100) / 100;
       }
@@ -2534,7 +2693,8 @@ export const PurchaseOrderView: React.FC = () => {
     const firstRealBatch = batchOpts.find(
       (b) => b.value !== "__enter_custom_batch__",
     );
-    const autoBatch = itemSettings.batchNoEnabled && firstRealBatch ? firstRealBatch.value : "";
+    const autoBatch =
+      itemSettings.batchNoEnabled && firstRealBatch ? firstRealBatch.value : "";
     const partyPurchaseRate = itemSettings.partyWiseItemRate
       ? resolvePartyWiseItemRate(livePurchases, {
           partyId: formData.supplierId,
@@ -2557,7 +2717,9 @@ export const PurchaseOrderView: React.FC = () => {
       item.purchasePrice = effectiveCost;
       item.salePrice =
         option.salePrice !== undefined ? option.salePrice : item.salePrice;
-      item.unit = itemSettings.itemUnits ? option.unit || item.unit || "NONE" : "PCS";
+      item.unit = itemSettings.itemUnits
+        ? option.unit || item.unit || "NONE"
+        : "PCS";
 
       // Auto-populate expiry date if found on the selected batch and Exp Date is enabled
       if (itemSettings.expDateEnabled) {
@@ -2572,14 +2734,20 @@ export const PurchaseOrderView: React.FC = () => {
         item.discountAmount = 0;
       }
 
+      // GST comes from the product master, not an assumed 18%.
+      item.taxPercent = productGstPercent(
+        availableProducts.find((p) => p.id === option.value),
+      );
+
       const sub = (item.quantity || 1) * effectiveCost;
-      const disc =
-        itemSettings.itemWiseDiscount
-          ? item.discountAmount !== undefined && item.discountAmount > 0
-            ? item.discountAmount
-            : sub * ((item.discountPercent || 0) / 100)
-          : 0;
-      const taxPct = itemSettings.itemWiseTax ? item.taxPercent || 18 : 0;
+      const disc = itemSettings.itemWiseDiscount
+        ? item.discountAmount !== undefined && item.discountAmount > 0
+          ? item.discountAmount
+          : sub * ((item.discountPercent || 0) / 100)
+        : 0;
+      const taxPct = itemSettings.itemWiseTax
+        ? lineGstPercent(item.taxPercent)
+        : 0;
       const tax = prev.withGst ? (sub - disc) * (taxPct / 100) : 0;
       item.total = Math.round((sub - disc + tax) * 100) / 100;
       copy[index] = item;
@@ -2656,7 +2824,7 @@ export const PurchaseOrderView: React.FC = () => {
       salePrice: 0,
       discountPercent: 0,
       discountAmount: 0,
-      taxPercent: 18,
+      taxPercent: 0,
       total: 0,
     };
 
@@ -2737,10 +2905,7 @@ export const PurchaseOrderView: React.FC = () => {
     splitRows,
   );
   const allowedPurchasePaymentMethods = useMemo(
-    () => [
-      ...SPLIT_PAYMENT_METHODS,
-      ...bankOptions.map((b) => b.value),
-    ],
+    () => [...SPLIT_PAYMENT_METHODS, ...bankOptions.map((b) => b.value)],
     [bankOptions],
   );
   const splitValidation = validateSplit(
@@ -2954,8 +3119,7 @@ export const PurchaseOrderView: React.FC = () => {
       status: (pm as any).status || "",
       statusColor: "emerald",
       partyTitle: "Paid To (Supplier)",
-      partyName:
-        editingPurchase?.supplierName || formData.supplierName || "",
+      partyName: editingPurchase?.supplierName || formData.supplierName || "",
       extraMeta: [
         {
           label: "Purchase Bill #",
@@ -2998,8 +3162,7 @@ export const PurchaseOrderView: React.FC = () => {
         status: (pm as any).status || "",
         statusColor: "emerald",
         partyTitle: "Paid To (Supplier)",
-        partyName:
-          editingPurchase?.supplierName || formData.supplierName || "",
+        partyName: editingPurchase?.supplierName || formData.supplierName || "",
         extraMeta: [
           {
             label: "Purchase Bill #",
@@ -3094,7 +3257,9 @@ export const PurchaseOrderView: React.FC = () => {
           packingUnit: "",
           expDate: prod?.expDate || "",
           purchasePrice: l.unitPrice,
-          salePrice: Number(prod?.salePrice ?? (prod as any)?.sellingPrice ?? 0),
+          salePrice: Number(
+            prod?.salePrice ?? (prod as any)?.sellingPrice ?? 0,
+          ),
           discountPercent: lineRes.discountPercent,
           discountAmount: lineRes.discountAmount,
           taxPercent: l.taxPercent,
@@ -3297,8 +3462,14 @@ export const PurchaseOrderView: React.FC = () => {
             dueDate: formData.dueDate,
             expectedDeliveryDate: formData.dueDate,
             discount: calculatedTotals.discount,
+            shippingCharges: Number(formData.shipping) || 0,
             paymentType: formData.paymentMethod || "Cash",
             bankAccountId: !isSplitMode ? (resolvedBankId ?? null) : null,
+            firmId: resolveFirmIdForPayload({
+              multiFirmEnabled,
+              firmId: formFirmId,
+              selectionSource: firmSelectionSource,
+            }),
             notes: formData.notes,
           },
           formData.items,
@@ -3329,9 +3500,7 @@ export const PurchaseOrderView: React.FC = () => {
             balance: finalBalance,
             paymentStatus: finalPaymentStatus,
             hasManualPayment: finalPaid > 0,
-            paymentMethod:
-              (formData.paymentMethod as any) ||
-              "Cash",
+            paymentMethod: (formData.paymentMethod as any) || "Cash",
             paymentTerms: formData.paymentTerms || mapped.paymentTerms,
             withGst: formData.withGst,
             gstType: formData.gstType,
@@ -3416,10 +3585,16 @@ export const PurchaseOrderView: React.FC = () => {
             dueDate: formData.dueDate,
             expectedDeliveryDate: formData.dueDate,
             discount: calculatedTotals.discount,
+            shippingCharges: Number(formData.shipping) || 0,
             // In split mode the payments are recorded one by one after the bill is saved
             paidAmount: isSplitMode ? 0 : finalPaid,
             paymentType: formData.paymentMethod || "Cash",
             bankAccountId: !isSplitMode ? (createBankId ?? null) : null,
+            firmId: resolveFirmIdForPayload({
+              multiFirmEnabled,
+              firmId: formFirmId,
+              selectionSource: firmSelectionSource,
+            }),
             notes: formData.notes,
           },
           formData.items,
@@ -3451,9 +3626,7 @@ export const PurchaseOrderView: React.FC = () => {
           balance: finalBalance,
           paymentStatus: finalPaymentStatus,
           hasManualPayment: finalPaid > 0,
-          paymentMethod:
-            (formData.paymentMethod as any) ||
-            "Cash",
+          paymentMethod: (formData.paymentMethod as any) || "Cash",
           paymentTerms: formData.paymentTerms || createdPo.paymentTerms,
           withGst: formData.withGst,
           gstType: formData.gstType,
@@ -4030,6 +4203,7 @@ export const PurchaseOrderView: React.FC = () => {
         const excelRows = rows.map((p, idx) => ({
           sNo: idx + 1,
           purchaseNo: p.purchaseNo,
+          firmName: p.firmName || "—",
           purchaseBillManualNo: p.purchaseBillManualNo || "—",
           purchaseInvoiceNo: p.purchaseInvoiceNo || "-",
           purchaseDate: p.purchaseDate,
@@ -4057,7 +4231,7 @@ export const PurchaseOrderView: React.FC = () => {
         exportTableToExcel({
           filename: `Purchase_Bills_Report_${new Date().toISOString().split("T")[0]}`,
           sheetName: "Purchase Bills",
-          title: "YAA CREATIONS CRM - PURCHASE ORDERS & BILLS DIRECTORY",
+          title: "YAA CREATIONS ERP - PURCHASE ORDERS & BILLS DIRECTORY",
           subtitle: `Total Purchase Orders: ${rows.length} | Generated: ${new Date().toLocaleDateString("en-GB")}`,
           columns: [
             { header: "#", key: "sNo", align: "center", width: 8 },
@@ -4067,6 +4241,16 @@ export const PurchaseOrderView: React.FC = () => {
               align: "center",
               width: 16,
             },
+            ...(multiFirmEnabled
+              ? [
+                  {
+                    header: "Firm",
+                    key: "firmName",
+                    align: "left" as const,
+                    width: 18,
+                  },
+                ]
+              : []),
             {
               header: "Purchase No.",
               key: "purchaseBillManualNo",
@@ -4155,7 +4339,7 @@ export const PurchaseOrderView: React.FC = () => {
       {isFormModalOpen ? (
         <div className="space-y-6 animate-in fade-in duration-150 font-sans pb-12">
           {/* Top Full-Page Navigation Header with Back button on the RIGHT */}
-          <div className="bg-[#33077C] rounded-2xl shadow-md p-5 sm:p-6 flex items-center justify-between gap-4 text-white">
+          <div className="bg-primary rounded-2xl shadow-md p-5 sm:p-6 flex items-center justify-between gap-4 text-white">
             <div>
               <h1 className="text-lg sm:text-xl font-bold text-white tracking-tight">
                 {editingPurchase
@@ -4171,7 +4355,7 @@ export const PurchaseOrderView: React.FC = () => {
             <div className="flex items-center gap-3 shrink-0">
               <button
                 type="button"
-                onClick={() => navigate('/settings?tab=transaction')}
+                onClick={() => navigate("/settings?tab=transaction")}
                 className="p-2 text-white/80 hover:text-white hover:bg-white/10 rounded-xl transition-all cursor-pointer active:scale-95"
                 title="Transaction Settings"
               >
@@ -4180,9 +4364,9 @@ export const PurchaseOrderView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setIsFormModalOpen(false)}
-                className="inline-flex items-center justify-center gap-2 h-10 px-4.5 bg-white text-[#33077C] hover:bg-slate-100 rounded-xl text-sm font-bold transition-all cursor-pointer shadow-sm hover:shadow-md hover:scale-[1.02] active:scale-[0.98] shrink-0"
+                className="inline-flex items-center justify-center gap-2 h-10 px-4.5 bg-white text-primary-text hover:bg-slate-100 rounded-xl text-sm font-bold transition-all cursor-pointer shadow-sm hover:shadow-md hover:scale-[1.02] active:scale-[0.98] shrink-0"
               >
-                <ArrowLeft className="w-4 h-4 text-[#33077C] stroke-[2.5]" />
+                <ArrowLeft className="w-4 h-4 text-primary-text stroke-[2.5]" />
                 <span>Back</span>
               </button>
             </div>
@@ -4309,15 +4493,15 @@ export const PurchaseOrderView: React.FC = () => {
                 {purchaseType === "with_request" && selectedPurchaseRequest && (
                   <div className="p-3.5 bg-white border border-purple-200 rounded-lg shadow-2xs flex flex-wrap items-center justify-between gap-3 text-xs">
                     <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-lg bg-[#33077C] text-white flex items-center justify-center font-bold text-xs shrink-0">
+                      <div className="w-8 h-8 rounded-lg bg-primary text-white flex items-center justify-center font-bold text-xs shrink-0">
                         <FileText className="w-4 h-4" />
                       </div>
                       <div>
-                        <div className="font-bold text-[#33077C] flex items-center gap-2">
+                        <div className="font-bold text-primary-text flex items-center gap-2">
                           <span>
                             Requisition: {selectedPurchaseRequest.requestNo}
                           </span>
-                          <span className="px-2 py-0.5 rounded-full text-[10px] bg-purple-100 text-[#33077C] border border-purple-200 font-bold">
+                          <span className="px-2 py-0.5 rounded-full text-[10px] bg-purple-100 text-primary-text border border-purple-200 font-bold">
                             {selectedPurchaseRequest.status}
                           </span>
                         </div>
@@ -4354,7 +4538,7 @@ export const PurchaseOrderView: React.FC = () => {
                       <span className="text-[10px] uppercase font-bold text-slate-400 block tracking-wider">
                         Estimated Requisition Total
                       </span>
-                      <span className="font-bold text-[#33077C] text-sm">
+                      <span className="font-bold text-primary-text text-sm">
                         ₹
                         {(
                           selectedPurchaseRequest.totalEstimatedAmount || 0
@@ -4380,6 +4564,22 @@ export const PurchaseOrderView: React.FC = () => {
                             ...prev,
                             supplierName: sup.name,
                           }));
+                        }
+                        if (
+                          multiFirmEnabled &&
+                          sup &&
+                          firmSelectionSource === "auto"
+                        ) {
+                          const linkedPrHasFirm =
+                            purchaseType === "with_request" &&
+                            Boolean(selectedPurchaseRequest?.firmId);
+                          if (!linkedPrHasFirm) {
+                            const supFirm = extractDocumentFirmFields(sup);
+                            if (supFirm.firmId) {
+                              setFormFirmId(supFirm.firmId);
+                              setFormFirmName(supFirm.firmName || "");
+                            }
+                          }
                         }
                       }}
                       selectedSupplier={
@@ -4407,7 +4607,7 @@ export const PurchaseOrderView: React.FC = () => {
                     }
                     readOnly
                     placeholder="Auto-generated on save"
-                    className="w-full h-11 px-4 bg-purple-50/70 border border-purple-200/90 rounded-xl text-xs sm:text-[13px] font-extrabold text-[#33077C] font-mono outline-none cursor-default"
+                    className="w-full h-11 px-4 bg-purple-50/70 border border-purple-200/90 rounded-xl text-xs sm:text-[13px] font-extrabold text-primary-text font-mono outline-none cursor-default"
                   />
                 </div>
 
@@ -4415,6 +4615,7 @@ export const PurchaseOrderView: React.FC = () => {
                   <FormLabel>Purchase Bill No</FormLabel>
                   <ManualDocNumberInput
                     moduleKey="purchase_bill"
+                    firmId={multiFirmEnabled ? formFirmId : undefined}
                     value={formData.purchaseBillManualNo}
                     maxLength={50}
                     sanitizeSuffix={(raw) => raw.replace(/[^a-zA-Z0-9-]/g, "")}
@@ -4430,6 +4631,26 @@ export const PurchaseOrderView: React.FC = () => {
                   />
                 </div>
               </div>
+
+              {multiFirmEnabled && (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                  <div>
+                    <FirmSelectField
+                      label="Firm"
+                      value={formFirmId}
+                      firmName={formFirmName}
+                      autoSelectDefault={!editingPurchase}
+                      onChange={(firmId, firm, meta) => {
+                        setFormFirmId(firmId);
+                        setFormFirmName(firm?.name || "");
+                        setFirmSelectionSource(
+                          meta?.source || (firmId ? "user" : "clear"),
+                        );
+                      }}
+                    />
+                  </div>
+                </div>
+              )}
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
                 <div>
@@ -4509,111 +4730,112 @@ export const PurchaseOrderView: React.FC = () => {
               {/* GST & Tax Configuration Bar */}
               {(enableGst || formData.withGst) && (
                 <div className="bg-gradient-to-r from-purple-50/70 via-indigo-50/40 to-slate-50 border border-purple-100/80 rounded-xl p-4 space-y-3 font-sans">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                  <div>
-                    <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-[#33077C] flex items-center gap-1.5">
-                      <Percent className="w-3.5 h-3.5 text-[#4309A2] stroke-[2.5]" />
-                      Tax &amp; GST Settings
-                    </span>
-                    <p className="text-xs text-slate-500 font-normal leading-relaxed mt-1 max-w-3xl">
-                      Choose whether GST applies to the invoice. If the supplier
-                      is in the same state, GST is split equally between CGST
-                      and SGST. If the supplier is in another state, the full
-                      GST is applied as IGST.
-                    </p>
-                  </div>
-
-                  {/* With GST vs Without GST Toggle (Styled as independent buttons per 2nd reference image) */}
-                  <div className="flex items-center gap-2 self-start sm:self-auto">
-                    <button
-                      type="button"
-                      onClick={() => handleToggleWithGst(true)}
-                      className={`h-9 px-4 rounded-[4px] text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-2xs ${
-                        formData.withGst
-                          ? "bg-[#33077C] text-white shadow-sm"
-                          : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300"
-                      }`}
-                    >
-                      {formData.withGst && (
-                        <Check className="w-3.5 h-3.5 stroke-[2.5]" />
-                      )}
-                      <span>With GST</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleToggleWithGst(false)}
-                      className={`h-9 px-4 rounded-[4px] text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-2xs ${
-                        !formData.withGst
-                          ? "bg-[#33077C] text-white shadow-sm"
-                          : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300"
-                      }`}
-                    >
-                      {!formData.withGst && (
-                        <Check className="w-3.5 h-3.5 stroke-[2.5]" />
-                      )}
-                      <span>Without GST</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* GST Type Selection (Same State vs Other State) */}
-                {formData.withGst ? (
-                  <div className="pt-3 border-t border-purple-100/70 flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs sm:text-[13px] font-bold text-slate-800 tracking-tight">
-                        GST Type:
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <div>
+                      <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-primary-text flex items-center gap-1.5">
+                        <Percent className="w-3.5 h-3.5 text-primary-text stroke-[2.5]" />
+                        Tax &amp; GST Settings
                       </span>
-                      <span className="text-xs text-slate-500 font-medium">
-                        {formData.gstType === "intra_state"
-                          ? "(Same State: CGST + SGST applied equally)"
-                          : "(Other State: Full IGST applied)"}
-                      </span>
+                      <p className="text-xs text-slate-500 font-normal leading-relaxed mt-1 max-w-3xl">
+                        Choose whether GST applies to the invoice. If the
+                        supplier is in the same state, GST is split equally
+                        between CGST and SGST. If the supplier is in another
+                        state, the full GST is applied as IGST.
+                      </p>
                     </div>
-                    <div className="flex items-center gap-2">
+
+                    {/* With GST vs Without GST Toggle (Styled as independent buttons per 2nd reference image) */}
+                    <div className="flex items-center gap-2 self-start sm:self-auto">
                       <button
                         type="button"
-                        onClick={() => handleSetGstType("intra_state")}
+                        onClick={() => handleToggleWithGst(true)}
                         className={`h-9 px-4 rounded-[4px] text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-2xs ${
-                          formData.gstType === "intra_state"
-                            ? "bg-[#33077C] text-white shadow-sm"
+                          formData.withGst
+                            ? "bg-primary text-white shadow-sm"
                             : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300"
                         }`}
                       >
-                        {formData.gstType === "intra_state" && (
+                        {formData.withGst && (
                           <Check className="w-3.5 h-3.5 stroke-[2.5]" />
                         )}
-                        <span>Same State: CGST + SGST</span>
+                        <span>With GST</span>
                       </button>
                       <button
                         type="button"
-                        onClick={() => handleSetGstType("inter_state")}
+                        onClick={() => handleToggleWithGst(false)}
                         className={`h-9 px-4 rounded-[4px] text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-2xs ${
-                          formData.gstType === "inter_state"
-                            ? "bg-[#33077C] text-white shadow-sm"
+                          !formData.withGst
+                            ? "bg-primary text-white shadow-sm"
                             : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300"
                         }`}
                       >
-                        {formData.gstType === "inter_state" && (
+                        {!formData.withGst && (
                           <Check className="w-3.5 h-3.5 stroke-[2.5]" />
                         )}
-                        <span>Other State: IGST</span>
+                        <span>Without GST</span>
                       </button>
                     </div>
                   </div>
-                ) : (
-                  <div className="pt-2.5 border-t border-amber-100/60 flex items-center justify-between">
-                    <div className="flex items-center gap-2 text-amber-700 text-xs">
-                      <Tag className="w-3.5 h-3.5" />
-                      <span>
-                        Invoice is marked <strong>Tax Exempt / Non-GST</strong>.
-                        All product tax amounts are set to ₹0.00.
+
+                  {/* GST Type Selection (Same State vs Other State) */}
+                  {formData.withGst ? (
+                    <div className="pt-3 border-t border-purple-100/70 flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs sm:text-[13px] font-bold text-slate-800 tracking-tight">
+                          GST Type:
+                        </span>
+                        <span className="text-xs text-slate-500 font-medium">
+                          {formData.gstType === "intra_state"
+                            ? "(Same State: CGST + SGST applied equally)"
+                            : "(Other State: Full IGST applied)"}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleSetGstType("intra_state")}
+                          className={`h-9 px-4 rounded-[4px] text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-2xs ${
+                            formData.gstType === "intra_state"
+                              ? "bg-primary text-white shadow-sm"
+                              : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300"
+                          }`}
+                        >
+                          {formData.gstType === "intra_state" && (
+                            <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+                          )}
+                          <span>Same State: CGST + SGST</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleSetGstType("inter_state")}
+                          className={`h-9 px-4 rounded-[4px] text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-2xs ${
+                            formData.gstType === "inter_state"
+                              ? "bg-primary text-white shadow-sm"
+                              : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300"
+                          }`}
+                        >
+                          {formData.gstType === "inter_state" && (
+                            <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+                          )}
+                          <span>Other State: IGST</span>
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="pt-2.5 border-t border-amber-100/60 flex items-center justify-between">
+                      <div className="flex items-center gap-2 text-amber-700 text-xs">
+                        <Tag className="w-3.5 h-3.5" />
+                        <span>
+                          Invoice is marked{" "}
+                          <strong>Tax Exempt / Non-GST</strong>. All product tax
+                          amounts are set to ₹0.00.
+                        </span>
+                      </div>
+                      <span className="px-2.5 py-1 bg-amber-100 text-amber-800 rounded-lg font-semibold text-xs">
+                        0% GST Rate
                       </span>
                     </div>
-                    <span className="px-2.5 py-1 bg-amber-100 text-amber-800 rounded-lg font-semibold text-xs">
-                      0% GST Rate
-                    </span>
-                  </div>
-                )}
+                  )}
                 </div>
               )}
 
@@ -4622,7 +4844,7 @@ export const PurchaseOrderView: React.FC = () => {
                 <div className="overflow-x-auto max-w-full">
                   <table className="w-full min-w-[1000px] text-xs border-collapse">
                     <thead>
-                      <tr className="bg-[#33077C] text-white font-bold uppercase text-[11px] border-b border-[#33077C] tracking-wider select-none">
+                      <tr className="bg-primary text-white font-bold uppercase text-[11px] border-b border-primary tracking-wider select-none">
                         <th className="py-2.5 px-2.5 text-center border-r border-white/20 w-10 text-white/80 font-extrabold">
                           #
                         </th>
@@ -4742,7 +4964,7 @@ export const PurchaseOrderView: React.FC = () => {
                                         : "No products found"
                                     }
                                     allowClear
-                                    triggerClassName="!h-10 !rounded-[4px] !border !border-slate-300 hover:!border-slate-400 focus:!border-[#33077C] !bg-white shadow-2xs text-xs font-semibold"
+                                    triggerClassName="!h-10 !rounded-[4px] !border !border-slate-300 hover:!border-slate-400 focus:!border-primary !bg-white shadow-2xs text-xs font-semibold"
                                     size="sm"
                                   />
                                 </div>
@@ -4768,7 +4990,7 @@ export const PurchaseOrderView: React.FC = () => {
                                         )
                                       }
                                       placeholder="Enter Batch..."
-                                      className="w-full h-10 pl-2.5 pr-7 bg-white hover:border-slate-400 focus:bg-white border border-slate-300 focus:border-[#33077C] focus:ring-2 focus:ring-[#33077C]/10 rounded-[4px] text-xs font-semibold font-mono text-purple-900 outline-none shadow-2xs transition-all text-center"
+                                      className="w-full h-10 pl-2.5 pr-7 bg-white hover:border-slate-400 focus:bg-white border border-slate-300 focus:border-primary focus:ring-2 focus:ring-primary/10 rounded-[4px] text-xs font-semibold font-mono text-purple-900 outline-none shadow-2xs transition-all text-center"
                                       autoFocus
                                     />
                                     <button
@@ -4780,7 +5002,7 @@ export const PurchaseOrderView: React.FC = () => {
                                         }))
                                       }
                                       title="Switch back to batch dropdown"
-                                      className="absolute right-1 p-1 text-slate-400 hover:text-[#33077C] rounded hover:bg-slate-100 transition-colors"
+                                      className="absolute right-1 p-1 text-slate-400 hover:text-primary-text rounded hover:bg-slate-100 transition-colors"
                                     >
                                       <ChevronDown className="w-3.5 h-3.5" />
                                     </button>
@@ -4804,7 +5026,7 @@ export const PurchaseOrderView: React.FC = () => {
                                             : "Select Product"
                                         }
                                         disabled={!it.productId}
-                                        triggerClassName="!h-10 !rounded-[4px] !border !border-slate-300 hover:!border-slate-400 focus:!border-[#33077C] !bg-white shadow-2xs text-xs font-semibold font-mono uppercase text-purple-900 justify-between"
+                                        triggerClassName="!h-10 !rounded-[4px] !border !border-slate-300 hover:!border-slate-400 focus:!border-primary !bg-white shadow-2xs text-xs font-semibold font-mono uppercase text-purple-900 justify-between"
                                         size="sm"
                                       />
                                     </div>
@@ -4821,7 +5043,7 @@ export const PurchaseOrderView: React.FC = () => {
                                       className={`h-10 w-8 flex-shrink-0 flex items-center justify-center border rounded-[4px] transition-colors ${
                                         !it.productId
                                           ? "border-slate-200 bg-slate-50 text-slate-300 cursor-not-allowed"
-                                          : "border-slate-300 hover:border-slate-400 hover:bg-slate-50 text-slate-400 hover:text-[#33077C]"
+                                          : "border-slate-300 hover:border-slate-400 hover:bg-slate-50 text-slate-400 hover:text-primary-text"
                                       }`}
                                     >
                                       <Pencil className="w-3 h-3" />
@@ -4845,7 +5067,7 @@ export const PurchaseOrderView: React.FC = () => {
                                       Number(e.target.value),
                                     )
                                   }
-                                  className="w-full h-10 px-2 text-center bg-white hover:border-slate-400 focus:bg-white border border-slate-300 focus:border-[#33077C] focus:ring-2 focus:ring-[#33077C]/10 rounded-[4px] text-xs font-bold text-slate-800 outline-none shadow-2xs transition-all"
+                                  className="w-full h-10 px-2 text-center bg-white hover:border-slate-400 focus:bg-white border border-slate-300 focus:border-primary focus:ring-2 focus:ring-primary/10 rounded-[4px] text-xs font-bold text-slate-800 outline-none shadow-2xs transition-all"
                                 />
                                 <FormError
                                   message={
@@ -4863,9 +5085,9 @@ export const PurchaseOrderView: React.FC = () => {
                                     className="h-10 flex items-center justify-end px-3 rounded-[4px] bg-emerald-50 text-emerald-800 border border-emerald-200/80 font-bold text-xs font-sans"
                                   >
                                     ₹
-                                    {(Number(it.purchasePrice) || 0).toLocaleString(
-                                      "en-IN",
-                                    )}
+                                    {(
+                                      Number(it.purchasePrice) || 0
+                                    ).toLocaleString("en-IN")}
                                   </div>
                                   <FormError
                                     message={
@@ -4910,7 +5132,7 @@ export const PurchaseOrderView: React.FC = () => {
                                       Number(e.target.value),
                                     )
                                   }
-                                  className="w-full h-10 px-2 text-center bg-white hover:border-slate-400 focus:bg-white border border-slate-300 focus:border-[#33077C] focus:ring-2 focus:ring-[#33077C]/10 rounded-[4px] text-xs font-medium text-slate-700 outline-none shadow-2xs transition-all"
+                                  className="w-full h-10 px-2 text-center bg-white hover:border-slate-400 focus:bg-white border border-slate-300 focus:border-primary focus:ring-2 focus:ring-primary/10 rounded-[4px] text-xs font-medium text-slate-700 outline-none shadow-2xs transition-all"
                                 />
                                 <FormError
                                   message={
@@ -4939,7 +5161,7 @@ export const PurchaseOrderView: React.FC = () => {
                                       Number(e.target.value),
                                     )
                                   }
-                                  className="w-full h-10 px-2 text-right bg-white hover:border-slate-400 focus:bg-white border border-slate-300 focus:border-[#33077C] focus:ring-2 focus:ring-[#33077C]/10 rounded-[4px] text-xs font-medium text-slate-700 outline-none shadow-2xs transition-all"
+                                  className="w-full h-10 px-2 text-right bg-white hover:border-slate-400 focus:bg-white border border-slate-300 focus:border-primary focus:ring-2 focus:ring-primary/10 rounded-[4px] text-xs font-medium text-slate-700 outline-none shadow-2xs transition-all"
                                 />
                                 <FormError
                                   message={
@@ -4954,24 +5176,24 @@ export const PurchaseOrderView: React.FC = () => {
                               {formData.withGst && (
                                 <>
                                   <td className="py-3 px-2 border-r border-slate-200 min-w-[110px] align-top">
-                                    <CustomSelect
+                                    <GstRateSelect
                                       disabled={!formData.withGst}
-                                      value={String(it.taxPercent)}
-                                      onChange={(val) =>
+                                      error={Boolean(
+                                        formErr.errors[
+                                          `items.${idx}.taxPercent`
+                                        ],
+                                      )}
+                                      value={
+                                        formData.withGst ? it.taxPercent : 0
+                                      }
+                                      onChange={(rate) =>
                                         handleItemFieldChange(
                                           idx,
                                           "taxPercent",
-                                          Number(val),
+                                          rate,
                                         )
                                       }
-                                      options={buildTransactionGstRateOptions(
-                                        taxRates,
-                                        it.taxPercent,
-                                        !isTaxConfigLoaded,
-                                      )}
-                                      placeholder="0%"
-                                      triggerClassName="!h-10 !rounded-[4px] !border !border-slate-300 hover:!border-slate-400 focus:!border-[#33077C] !bg-white shadow-2xs text-xs font-semibold justify-center"
-                                      size="sm"
+                                      triggerClassName="!h-10 !rounded-[4px] !border !border-slate-300 hover:!border-slate-400 focus:!border-primary !bg-white shadow-2xs text-xs font-semibold"
                                     />
                                     <FormError
                                       message={
@@ -4984,7 +5206,10 @@ export const PurchaseOrderView: React.FC = () => {
                                   <td className="py-3 px-2 border-r border-slate-200 min-w-[110px] align-top">
                                     <div className="h-10 flex items-center justify-end px-2.5 bg-slate-50/70 border border-slate-200 rounded-[4px] text-xs font-semibold text-slate-700">
                                       {itemTaxAmt > 0
-                                        ? itemTaxAmt.toFixed(2)
+                                        ? itemTaxAmt.toLocaleString("en-IN", {
+                                            minimumFractionDigits: 2,
+                                            maximumFractionDigits: 2,
+                                          })
                                         : "0.00"}
                                     </div>
                                   </td>
@@ -5059,7 +5284,7 @@ export const PurchaseOrderView: React.FC = () => {
                         }))
                       }
                       placeholder="Carrier instructions, delivery address..."
-                      className="w-full p-3.5 bg-white border border-slate-200 hover:border-slate-300 rounded-[4px] text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:border-[#4309A2] focus:ring-2 focus:ring-[#4309A2]/10 transition-all resize-none"
+                      className="w-full p-3.5 bg-white border border-slate-200 hover:border-slate-300 rounded-[4px] text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all resize-none"
                     />
                   </div>
 
@@ -5069,7 +5294,7 @@ export const PurchaseOrderView: React.FC = () => {
                       {/* Header */}
                       <div className="px-4 py-3 bg-slate-50/80 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2.5">
-                          <div className="w-8 h-8 rounded-lg bg-[#33077C]/10 text-[#33077C] flex items-center justify-center shrink-0">
+                          <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary-text flex items-center justify-center shrink-0">
                             <History className="w-4 h-4" />
                           </div>
                           <div>
@@ -5077,7 +5302,7 @@ export const PurchaseOrderView: React.FC = () => {
                               <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
                                 Payment History
                               </h3>
-                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#33077C]/10 text-[#33077C]">
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary/10 text-primary-text">
                                 {matchingPaymentHistory.length} transaction
                                 {matchingPaymentHistory.length !== 1 ? "s" : ""}
                               </span>
@@ -5163,7 +5388,7 @@ export const PurchaseOrderView: React.FC = () => {
                                   <td className="py-2.5 px-3 font-medium text-slate-700 whitespace-nowrap">
                                     {formatDate(pm.paymentDate)}
                                   </td>
-                                  <td className="py-2.5 px-3 font-mono font-bold text-[#33077C] whitespace-nowrap">
+                                  <td className="py-2.5 px-3 font-mono font-bold text-primary-text whitespace-nowrap">
                                     {pm.paymentNo}
                                   </td>
                                   <td className="py-2.5 px-3 whitespace-nowrap">
@@ -5191,7 +5416,7 @@ export const PurchaseOrderView: React.FC = () => {
                                           handlePrintPaymentReceipt(pm)
                                         }
                                         title="Print Voucher Receipt"
-                                        className="p-1.5 text-slate-500 hover:text-[#33077C] hover:bg-slate-100 rounded-md transition-colors cursor-pointer"
+                                        className="p-1.5 text-slate-500 hover:text-primary-text hover:bg-slate-100 rounded-md transition-colors cursor-pointer"
                                       >
                                         <Printer className="w-3.5 h-3.5" />
                                       </button>
@@ -5236,7 +5461,7 @@ export const PurchaseOrderView: React.FC = () => {
                           <span className="font-bold text-slate-900 text-sm">
                             ₹
                             {calculatedTotals.subtotal.toLocaleString(
-                              undefined,
+                              "en-IN",
                               {
                                 minimumFractionDigits: 2,
                                 maximumFractionDigits: 2,
@@ -5251,7 +5476,7 @@ export const PurchaseOrderView: React.FC = () => {
                             className={`font-bold text-sm ${calculatedTotals.discount > 0 ? "text-rose-600" : "text-slate-900"}`}
                           >
                             {calculatedTotals.discount > 0
-                              ? `-₹${calculatedTotals.discount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                              ? `-₹${calculatedTotals.discount.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
                               : "₹0.00"}
                           </span>
                         </div>
@@ -5261,7 +5486,7 @@ export const PurchaseOrderView: React.FC = () => {
                           <span className="font-bold text-slate-900 text-sm">
                             ₹
                             {calculatedTotals.taxableAmount.toLocaleString(
-                              undefined,
+                              "en-IN",
                               {
                                 minimumFractionDigits: 2,
                                 maximumFractionDigits: 2,
@@ -5281,7 +5506,7 @@ export const PurchaseOrderView: React.FC = () => {
                                 <span className="font-bold text-slate-900">
                                   ₹
                                   {calculatedTotals.cgst.toLocaleString(
-                                    undefined,
+                                    "en-IN",
                                     {
                                       minimumFractionDigits: 2,
                                       maximumFractionDigits: 2,
@@ -5294,7 +5519,7 @@ export const PurchaseOrderView: React.FC = () => {
                                 <span className="font-bold text-slate-900">
                                   ₹
                                   {calculatedTotals.sgst.toLocaleString(
-                                    undefined,
+                                    "en-IN",
                                     {
                                       minimumFractionDigits: 2,
                                       maximumFractionDigits: 2,
@@ -5309,7 +5534,7 @@ export const PurchaseOrderView: React.FC = () => {
                               <span className="font-bold text-slate-900">
                                 ₹
                                 {calculatedTotals.igst.toLocaleString(
-                                  undefined,
+                                  "en-IN",
                                   {
                                     minimumFractionDigits: 2,
                                     maximumFractionDigits: 2,
@@ -5323,7 +5548,7 @@ export const PurchaseOrderView: React.FC = () => {
                             <span>Total GST:</span>
                             <span className="font-bold text-slate-900">
                               ₹
-                              {calculatedTotals.tax.toLocaleString(undefined, {
+                              {calculatedTotals.tax.toLocaleString("en-IN", {
                                 minimumFractionDigits: 2,
                                 maximumFractionDigits: 2,
                               })}
@@ -5338,7 +5563,7 @@ export const PurchaseOrderView: React.FC = () => {
                           Freight / Shipping:
                         </span>
                         <div className="relative">
-                          <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#33077C] font-bold text-xs sm:text-sm">
+                          <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-primary-text font-bold text-xs sm:text-sm">
                             ₹
                           </span>
                           <input
@@ -5381,7 +5606,7 @@ export const PurchaseOrderView: React.FC = () => {
                                 shipping: num,
                               }));
                             }}
-                            className="w-28 h-9 text-right pl-6 pr-2.5 bg-white border-2 border-[#33077C] rounded-[6px] text-xs sm:text-sm font-bold text-slate-800 outline-none focus:ring-2 focus:ring-[#33077C]/20 shadow-2xs transition-all"
+                            className="w-28 h-9 text-right pl-6 pr-2.5 bg-white border-2 border-primary rounded-[6px] text-xs sm:text-sm font-bold text-slate-800 outline-none focus:ring-2 focus:ring-primary/20 shadow-2xs transition-all"
                           />
                         </div>
                       </div>
@@ -5406,7 +5631,7 @@ export const PurchaseOrderView: React.FC = () => {
                         <span className="font-bold text-base sm:text-lg text-blue-600">
                           ₹
                           {calculatedTotals.grandTotal.toLocaleString(
-                            undefined,
+                            "en-IN",
                             {
                               minimumFractionDigits: 2,
                               maximumFractionDigits: 2,
@@ -5433,14 +5658,14 @@ export const PurchaseOrderView: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => switchPaymentMode(false)}
-                              className={`px-2.5 py-1 text-[11px] font-bold cursor-pointer transition-colors ${!isSplitMode ? "bg-[#33077C] text-white" : "bg-white text-slate-600 hover:bg-slate-50"}`}
+                              className={`px-2.5 py-1 text-[11px] font-bold cursor-pointer transition-colors ${!isSplitMode ? "bg-primary text-white" : "bg-white text-slate-600 hover:bg-slate-50"}`}
                             >
                               Single Payment
                             </button>
                             <button
                               type="button"
                               onClick={() => switchPaymentMode(true)}
-                              className={`px-2.5 py-1 text-[11px] font-bold cursor-pointer transition-colors border-l border-slate-200 ${isSplitMode ? "bg-[#33077C] text-white" : "bg-white text-slate-600 hover:bg-slate-50"}`}
+                              className={`px-2.5 py-1 text-[11px] font-bold cursor-pointer transition-colors border-l border-slate-200 ${isSplitMode ? "bg-primary text-white" : "bg-white text-slate-600 hover:bg-slate-50"}`}
                             >
                               Split Payment
                             </button>
@@ -5462,7 +5687,9 @@ export const PurchaseOrderView: React.FC = () => {
                               openAddBankModal((bankName) => {
                                 setSplitRows((prev) =>
                                   prev.map((r) =>
-                                    r.id === rowId ? { ...r, method: bankName } : r,
+                                    r.id === rowId
+                                      ? { ...r, method: bankName }
+                                      : r,
                                   ),
                                 );
                               })
@@ -5542,7 +5769,10 @@ export const PurchaseOrderView: React.FC = () => {
                               <span className="font-semibold text-slate-600">
                                 Payment Mode:
                               </span>
-                              <div className="w-44" {...fieldAttr("paymentMethod")}>
+                              <div
+                                className="w-44"
+                                {...fieldAttr("paymentMethod")}
+                              >
                                 <PaymentModeSelect
                                   value={formData.paymentMethod || "Cash"}
                                   disabled={isSubmitting}
@@ -5600,7 +5830,7 @@ export const PurchaseOrderView: React.FC = () => {
                           >
                             ₹
                             {calculatedTotals.balance.toLocaleString(
-                              undefined,
+                              "en-IN",
                               {
                                 minimumFractionDigits: 2,
                                 maximumFractionDigits: 2,
@@ -5644,7 +5874,7 @@ export const PurchaseOrderView: React.FC = () => {
                           : "Pending",
                       );
                     }}
-                    className="h-11 px-6 rounded-xl bg-[#33077C] hover:bg-[#4309A2] text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
+                    className="h-11 px-6 rounded-xl bg-primary hover:bg-primary text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
                   >
                     {isSubmitting ? (
                       <Loader2 className="w-4 h-4 animate-spin text-white" />
@@ -5696,10 +5926,10 @@ export const PurchaseOrderView: React.FC = () => {
 
                     {/* Card 2: Grand Total */}
                     <div className="p-3.5 bg-purple-50/70 border border-purple-100 rounded-[4px]">
-                      <span className="text-[11px] font-bold text-[#33077C] uppercase tracking-wider block">
+                      <span className="text-[11px] font-bold text-primary-text uppercase tracking-wider block">
                         Grand Total
                       </span>
-                      <div className="text-base sm:text-lg font-semibold text-[#33077C] mt-0.5">
+                      <div className="text-base sm:text-lg font-semibold text-primary-text mt-0.5">
                         ₹
                         {calculatedTotals.grandTotal.toLocaleString("en-IN", {
                           minimumFractionDigits: 2,
@@ -5753,7 +5983,7 @@ export const PurchaseOrderView: React.FC = () => {
                                 amountPaid: calculatedTotals.balance,
                               }))
                             }
-                            className="text-[10px] font-bold text-[#33077C] hover:underline cursor-pointer"
+                            className="text-[10px] font-bold text-primary-text hover:underline cursor-pointer"
                           >
                             Pay Full Balance (₹
                             {calculatedTotals.balance.toLocaleString("en-IN")})
@@ -5804,7 +6034,7 @@ export const PurchaseOrderView: React.FC = () => {
                             amountPaid: newAmount,
                           }));
                         }}
-                        className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 rounded-xl text-xs sm:text-[13px] font-semibold text-emerald-700 outline-none focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10 transition-all"
+                        className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 rounded-xl text-xs sm:text-[13px] font-semibold text-emerald-700 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all"
                       />
                       <FormError message={formPayErr.errors.amountPaid} />
                     </div>
@@ -5881,11 +6111,13 @@ export const PurchaseOrderView: React.FC = () => {
                         onChange={(e) => {
                           setFormPaymentDetails((prev) => ({
                             ...prev,
-                            transactionId: sanitizePaymentReferenceInput(e.target.value),
+                            transactionId: sanitizePaymentReferenceInput(
+                              e.target.value,
+                            ),
                           }));
                           formPayErr.clearError("transactionId");
                         }}
-                        className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10 transition-all"
+                        className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all"
                       />
                       <FormError message={formPayErr.errors.transactionId} />
                     </div>
@@ -5904,7 +6136,7 @@ export const PurchaseOrderView: React.FC = () => {
                             remarks: e.target.value,
                           }))
                         }
-                        className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10 transition-all"
+                        className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all"
                       />
                     </div>
                   </div>
@@ -6107,7 +6339,7 @@ export const PurchaseOrderView: React.FC = () => {
 
                   {/* Row 4: Pricing Section (Purchase Price, Sale Price, Tax Rate) */}
                   <div className="p-4 bg-purple-50/50 rounded-xl border border-purple-100 space-y-3">
-                    <div className="text-xs font-bold text-[#33077C] flex items-center gap-1.5">
+                    <div className="text-xs font-bold text-primary-text flex items-center gap-1.5">
                       <span>Pricing & Tax Configuration</span>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -6163,27 +6395,17 @@ export const PurchaseOrderView: React.FC = () => {
                       </div>
                       {enableGst && (
                         <div>
-                          <FormLabel>GST Tax Rate</FormLabel>
-                          <select
-                            value={quickProductForm.taxRate}
-                            onChange={(e) =>
+                          <TaxRateSearchableSelect
+                            label="GST Tax Rate"
+                            value={quickProductForm.taxRate || ""}
+                            onChange={(val) =>
                               setQuickProductForm((prev) => ({
                                 ...prev,
-                                taxRate: e.target.value,
+                                taxRate: val || "None",
                               }))
                             }
-                            className={FORM_SELECT_CLS}
-                          >
-                            {buildProductTaxSelectOptions(
-                              taxRates,
-                              quickProductForm.taxRate,
-                              !isTaxConfigLoaded,
-                            ).map((opt) => (
-                              <option key={opt.value} value={opt.value}>
-                                {opt.label}
-                              </option>
-                            ))}
-                          </select>
+                            placeholder="Select or search tax rate..."
+                          />
                           <span className="text-[10px] text-slate-500 mt-0.5 block">
                             Applicable tax rate
                           </span>
@@ -6233,7 +6455,7 @@ export const PurchaseOrderView: React.FC = () => {
           <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs flex flex-wrap items-center justify-between gap-4">
             <div className="min-w-[220px] flex-1">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-[#33077C]/10 text-[#33077C] flex items-center justify-center font-bold shrink-0">
+                <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary-text flex items-center justify-center font-bold shrink-0">
                   <ShoppingBag className="w-4.5 h-4.5" />
                 </div>
                 <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
@@ -6252,7 +6474,7 @@ export const PurchaseOrderView: React.FC = () => {
                 size="md"
                 className="flex-1 sm:flex-initial justify-center"
                 onClick={handlePrintTableReport}
-                icon={<Printer className="w-4 h-4 text-[#33077C]" />}
+                icon={<Printer className="w-4 h-4 text-primary-text" />}
               >
                 Print Report
               </Button>
@@ -6286,7 +6508,7 @@ export const PurchaseOrderView: React.FC = () => {
                 <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                   Total Purchases
                 </span>
-                <div className="w-8 h-8 rounded-lg bg-purple-50 text-[#33077C] flex items-center justify-center">
+                <div className="w-8 h-8 rounded-lg bg-purple-50 text-primary-text flex items-center justify-center">
                   <ShoppingBag className="w-4 h-4" />
                 </div>
               </div>
@@ -6383,7 +6605,7 @@ export const PurchaseOrderView: React.FC = () => {
                 <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                   Received / Stocked
                 </span>
-                <div className="w-8 h-8 rounded-lg bg-purple-50 text-[#33077C] flex items-center justify-center">
+                <div className="w-8 h-8 rounded-lg bg-purple-50 text-primary-text flex items-center justify-center">
                   <PackageCheck className="w-4 h-4" />
                 </div>
               </div>
@@ -6410,12 +6632,14 @@ export const PurchaseOrderView: React.FC = () => {
                 appliedPurchaseStatus === pendingPurchaseStatus &&
                 appliedPaymentStatus === pendingPaymentStatus &&
                 appliedSupplier === pendingSupplier &&
+                appliedFirmId === pendingFirmId &&
                 currentPage === 1;
 
               setAppliedSearch(trimmed);
               setAppliedPurchaseStatus(pendingPurchaseStatus);
               setAppliedPaymentStatus(pendingPaymentStatus);
               setAppliedSupplier(pendingSupplier);
+              setAppliedFirmId(pendingFirmId);
               setCurrentPage(1);
 
               if (isSame) {
@@ -6433,10 +6657,13 @@ export const PurchaseOrderView: React.FC = () => {
               setAppliedPaymentStatus("All");
               setPendingSupplier("All");
               setAppliedSupplier("All");
+              setPendingFirmId("All");
+              setAppliedFirmId("All");
               setCurrentPage(1);
               fetchPurchaseOrders(true, {
                 search: "",
                 status: "All",
+                firmId: "All",
                 page: 1,
               });
             }}
@@ -6499,13 +6726,19 @@ export const PurchaseOrderView: React.FC = () => {
                     })),
                   ]}
                 />
+                <FirmFilterDropdown
+                  value={pendingFirmId}
+                  onChange={(val) => {
+                    setPendingFirmId(val);
+                  }}
+                />
               </div>
             }
             rightSlot={
               <div className="flex items-center gap-3 pr-1">
                 <span className="text-xs font-semibold text-slate-500">
                   Total Purchases :{" "}
-                  <span className="text-[#33077C] font-bold">
+                  <span className="text-primary-text font-bold">
                     {totalRecordsCount}
                   </span>
                 </span>
@@ -6529,6 +6762,15 @@ export const PurchaseOrderView: React.FC = () => {
                       align: "center",
                       minWidth: "130px",
                     },
+                    ...(multiFirmEnabled
+                      ? [
+                          {
+                            label: "FIRM",
+                            align: "left" as const,
+                            minWidth: "140px",
+                          },
+                        ]
+                      : []),
                     { label: "SUPPLIER", align: "left", minWidth: "180px" },
                     { label: "ITEMS", align: "left", minWidth: "150px" },
                     {
@@ -6547,10 +6789,10 @@ export const PurchaseOrderView: React.FC = () => {
                   {isApiLoading && paginatedPurchases.length === 0 ? (
                     <tr>
                       <td
-                        colSpan={10}
+                        colSpan={multiFirmEnabled ? 11 : 10}
                         className="py-16 text-center text-slate-400 border border-slate-200 font-medium"
                       >
-                        <Loader2 className="w-8 h-8 mx-auto mb-2 text-[#33077C] animate-spin" />
+                        <Loader2 className="w-8 h-8 mx-auto mb-2 text-primary-text animate-spin" />
                         <p className="font-semibold text-slate-600 text-sm">
                           Loading purchase orders...
                         </p>
@@ -6562,7 +6804,7 @@ export const PurchaseOrderView: React.FC = () => {
                   ) : paginatedPurchases.length === 0 ? (
                     <tr>
                       <td
-                        colSpan={10}
+                        colSpan={multiFirmEnabled ? 11 : 10}
                         className="py-16 text-center text-slate-400 border border-slate-200 font-medium"
                       >
                         <ShoppingBag className="w-10 h-10 mx-auto mb-2 text-slate-300 stroke-[1.5]" />
@@ -6616,6 +6858,21 @@ export const PurchaseOrderView: React.FC = () => {
                             {po.purchaseBillManualNo || "—"}
                           </td>
 
+                          {/* 1c. Firm */}
+                          {multiFirmEnabled && (
+                            <td className="py-3.5 px-4 border-r border-slate-200 whitespace-nowrap align-middle">
+                              {po.firmName ? (
+                                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-purple-50 text-[#33077C] border border-purple-200 text-[11px] font-semibold">
+                                  {po.firmName}
+                                </span>
+                              ) : (
+                                <span className="text-xs text-slate-400">
+                                  —
+                                </span>
+                              )}
+                            </td>
+                          )}
+
                           {/* 2. Supplier */}
                           <td className="py-4 px-5 border border-slate-200">
                             <div className="font-bold text-slate-900 leading-snug">
@@ -6636,7 +6893,7 @@ export const PurchaseOrderView: React.FC = () => {
                               {po.items[0]?.quantity} qty)
                             </div>
                             {po.items.length > 1 && (
-                              <span className="text-[#33077C] text-[11px] font-bold mt-0.5 block">
+                              <span className="text-primary-text text-[11px] font-bold mt-0.5 block">
                                 +{po.items.length - 1} more item(s)
                               </span>
                             )}
@@ -6718,7 +6975,7 @@ export const PurchaseOrderView: React.FC = () => {
                                   : po.purchaseStatus === "Approved"
                                     ? "bg-blue-50/90 text-blue-700 border border-blue-300/80"
                                     : po.purchaseStatus === "Ordered"
-                                      ? "bg-purple-50/90 text-[#33077C] border border-[#33077C]/30"
+                                      ? "bg-purple-50/90 text-primary-text border border-primary/30"
                                       : po.purchaseStatus === "Pending"
                                         ? "bg-amber-50/90 text-amber-700 border border-amber-300/80"
                                         : po.purchaseStatus === "Cancelled"
@@ -6734,7 +6991,7 @@ export const PurchaseOrderView: React.FC = () => {
                                     : po.purchaseStatus === "Approved"
                                       ? "bg-blue-500"
                                       : po.purchaseStatus === "Ordered"
-                                        ? "bg-[#33077C]"
+                                        ? "bg-primary"
                                         : po.purchaseStatus === "Pending"
                                           ? "bg-amber-500"
                                           : po.purchaseStatus === "Cancelled"
@@ -6845,10 +7102,13 @@ export const PurchaseOrderView: React.FC = () => {
                                     (po.status as string)?.toLowerCase() ===
                                       "converted" ||
                                     // Fully paid bills cannot be converted to a return
-                                    (po.paymentStatus as string)?.toLowerCase() ===
-                                      "paid" ||
+                                    (
+                                      po.paymentStatus as string
+                                    )?.toLowerCase() === "paid" ||
                                     (Number(po.balance) <= 0 &&
-                                      Number(po.paidAmount ?? po.amountPaid ?? 0) > 0)
+                                      Number(
+                                        po.paidAmount ?? po.amountPaid ?? 0,
+                                      ) > 0)
                                   ) && {
                                     label: "Convert to Return",
                                     variant: "return",
@@ -6923,7 +7183,7 @@ export const PurchaseOrderView: React.FC = () => {
                     <span
                       className={`px-2.5 py-1 rounded-full text-xs font-bold ${
                         selectedPurchase.withGst !== false
-                          ? "bg-purple-100 text-[#33077C] border border-purple-200"
+                          ? "bg-purple-100 text-primary-text border border-purple-200"
                           : "bg-amber-100 text-amber-800 border border-amber-200"
                       }`}
                     >
@@ -6980,7 +7240,7 @@ export const PurchaseOrderView: React.FC = () => {
                               </td>
                               <td className="py-2.5 px-3 text-center">
                                 {it.batch ? (
-                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-purple-50 text-[#33077C] font-mono font-bold text-[10px] border border-purple-200">
+                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-purple-50 text-primary-text font-mono font-bold text-[10px] border border-purple-200">
                                     {it.batch}
                                   </span>
                                 ) : (
@@ -7217,7 +7477,7 @@ export const PurchaseOrderView: React.FC = () => {
                       setIsDetailModalOpen(false);
                       navigate("/sale-management/purchase/return");
                     }}
-                    className="h-10 px-4 rounded-lg border border-purple-200 hover:border-purple-300 text-xs sm:text-[13px] font-bold text-[#33077C] hover:bg-purple-50 transition-all cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap"
+                    className="h-10 px-4 rounded-lg border border-purple-200 hover:border-purple-300 text-xs sm:text-[13px] font-bold text-primary-text hover:bg-purple-50 transition-all cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap"
                   >
                     <RotateCcw className="w-4 h-4" />
                     <span>Create Purchase Return</span>
@@ -7232,7 +7492,7 @@ export const PurchaseOrderView: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => handlePrintPurchaseBill(selectedPurchase)}
-                    className="h-10 px-5 rounded-lg bg-[#33077C] hover:bg-[#26055d] text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap"
+                    className="h-10 px-5 rounded-lg bg-primary hover:bg-ink text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap"
                   >
                     <Printer className="w-4 h-4" />
                     <span>Print Bill</span>
@@ -7241,7 +7501,7 @@ export const PurchaseOrderView: React.FC = () => {
                     type="button"
                     disabled={isDownloadingBill}
                     onClick={() => handleDownloadPurchaseBill(selectedPurchase)}
-                    className="h-10 px-5 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50 whitespace-nowrap"
+                    className="h-10 px-5 rounded-lg bg-status-orange hover:bg-status-orange text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50 whitespace-nowrap"
                   >
                     {isDownloadingBill ? (
                       <Loader2 className="w-4 h-4 animate-spin" />

@@ -47,7 +47,7 @@ export const SalesDocumentSummaryPanel: React.FC<SalesDocumentSummaryPanelProps>
         <h2 className="text-sm font-bold text-slate-900 tracking-tight">
           Billing Summary
         </h2>
-        <span className="text-[11px] font-bold text-[#33077C] bg-purple-50 border border-purple-100 px-2.5 py-0.5 rounded-full">
+        <span className="text-[11px] font-bold text-primary-text bg-purple-50 border border-purple-100 px-2.5 py-0.5 rounded-full">
           {withGst
             ? gstType === "inter_state"
               ? "With GST • Inter-State (IGST)"
@@ -134,7 +134,7 @@ export const SalesDocumentSummaryPanel: React.FC<SalesDocumentSummaryPanelProps>
               type="checkbox"
               checked={enableRoundOff}
               onChange={(e) => onToggleRoundOff(e.target.checked)}
-              className="w-4 h-4 rounded text-[#33077C] focus:ring-[#33077C] border-slate-300 accent-[#33077C]"
+              className="w-4 h-4 rounded text-primary-text focus:ring-primary border-slate-300 accent-primary"
             />
             <span>Round Off</span>
           </label>
@@ -145,7 +145,7 @@ export const SalesDocumentSummaryPanel: React.FC<SalesDocumentSummaryPanelProps>
             value={roundOff ? roundOff : ""}
             placeholder="0.00"
             onChange={(e) => onManualRoundOffChange(Number(e.target.value))}
-            className="w-28 h-9 px-2.5 text-right bg-white disabled:bg-slate-50 border border-slate-200 focus:border-[#33077C] rounded-[6px] text-xs font-bold text-slate-800 outline-none"
+            className="w-28 h-9 px-2.5 text-right bg-white disabled:bg-slate-50 border border-slate-200 focus:border-primary rounded-[6px] text-xs font-bold text-slate-800 outline-none"
           />
         </div>
 

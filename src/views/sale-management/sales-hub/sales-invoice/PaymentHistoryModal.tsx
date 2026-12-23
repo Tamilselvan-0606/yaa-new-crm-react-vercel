@@ -53,7 +53,7 @@ export const PaymentHistoryModal: React.FC<PaymentHistoryModalProps> = ({
             <span className="text-[11px] font-bold text-purple-700 uppercase tracking-wider">
               Grand Total
             </span>
-            <div className="text-base sm:text-lg font-black text-[#33077C] mt-0.5">
+            <div className="text-base sm:text-lg font-black text-primary-text mt-0.5">
               ₹
               {sale.grandTotal.toLocaleString("en-IN", {
                 minimumFractionDigits: 2,
@@ -131,7 +131,7 @@ export const PaymentHistoryModal: React.FC<PaymentHistoryModalProps> = ({
           </div>
           <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
             <div
-              className="h-full bg-gradient-to-r from-[#33077C] to-emerald-500 rounded-full transition-all duration-500"
+              className="h-full bg-gradient-to-r from-primary to-emerald-500 rounded-full transition-all duration-500"
               style={{
                 width: `${sale.grandTotal > 0 ? Math.min(100, (sale.paidAmount / sale.grandTotal) * 100) : 100}%`,
               }}
@@ -215,7 +215,7 @@ export const PaymentHistoryModal: React.FC<PaymentHistoryModalProps> = ({
                           onClick={() => {
                             onViewPaymentDetails(rec);
                           }}
-                          className="px-2.5 py-1 bg-purple-50 hover:bg-purple-100 text-[#33077C] font-bold rounded-lg border border-purple-200 text-xs transition-all cursor-pointer shadow-2xs inline-flex items-center gap-1"
+                          className="px-2.5 py-1 bg-purple-50 hover:bg-purple-100 text-primary-text font-bold rounded-lg border border-purple-200 text-xs transition-all cursor-pointer shadow-2xs inline-flex items-center gap-1"
                         >
                           <Eye className="w-3 h-3" />
                           <span>View</span>
@@ -349,7 +349,7 @@ export const PaymentHistoryModal: React.FC<PaymentHistoryModalProps> = ({
                     onClose();
                     onRecordPayment(sale);
                   }}
-                  className="h-10 px-5 rounded-xl bg-[#33077C] hover:bg-[#4309A2] text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2"
+                  className="h-10 px-5 rounded-xl bg-primary hover:bg-primary text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2"
                 >
                   <CreditCard className="w-4 h-4" />
                   <span>Record New Payment</span>

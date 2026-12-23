@@ -64,7 +64,7 @@ export const QuickAssignInvoiceModal: React.FC<QuickAssignInvoiceModalProps> = (
         {/* Invoice Quick Summary Banner */}
         <div className="p-3.5 bg-purple-50/60 rounded-xl border border-purple-200/80 flex items-center justify-between">
           <div>
-            <span className="font-bold text-[#33077C] text-sm block">
+            <span className="font-bold text-primary-text text-sm block">
               {assignInvoiceTarget.customerName}
             </span>
             <span className="text-[11px] text-slate-500 font-medium">
@@ -73,7 +73,7 @@ export const QuickAssignInvoiceModal: React.FC<QuickAssignInvoiceModalProps> = (
               Due: ₹{assignInvoiceTarget.balance.toLocaleString("en-IN")}
             </span>
           </div>
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white text-[#33077C] border border-purple-200 font-bold text-xs shadow-2xs">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white text-primary-text border border-purple-200 font-bold text-xs shadow-2xs">
             {assignInvoiceTarget.paymentStatus}
           </span>
         </div>
@@ -137,7 +137,7 @@ export const QuickAssignInvoiceModal: React.FC<QuickAssignInvoiceModalProps> = (
           </button>
           <button
             type="submit"
-            className="h-10 px-5 rounded-xl bg-[#33077C] hover:bg-[#4309A2] text-white text-xs font-bold shadow-md hover:shadow-lg transition-all cursor-pointer flex items-center gap-1.5"
+            className="h-10 px-5 rounded-xl bg-primary hover:bg-primary text-white text-xs font-bold shadow-md hover:shadow-lg transition-all cursor-pointer flex items-center gap-1.5"
           >
             <Check className="w-4 h-4 stroke-[2.5]" />
             <span>Save Assignment</span>

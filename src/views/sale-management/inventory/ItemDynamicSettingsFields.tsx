@@ -102,8 +102,8 @@ export const ItemDynamicSettingsFields: React.FC<
       {showBatchCard && (
         <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-[#33077C]/10 text-[#33077C] flex items-center justify-center font-bold shrink-0">
-              <Tag className="w-4.5 h-4.5 text-[#33077C]" />
+            <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary-text flex items-center justify-center font-bold shrink-0">
+              <Tag className="w-4.5 h-4.5 text-primary-text" />
             </div>
             <div>
               <h4 className="text-xs sm:text-sm font-bold text-slate-900">
@@ -166,8 +166,8 @@ export const ItemDynamicSettingsFields: React.FC<
       {showManufacturingCard && (
         <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-[#33077C]/10 text-[#33077C] flex items-center justify-center font-bold shrink-0">
-              <Factory className="w-4.5 h-4.5 text-[#33077C]" />
+            <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary-text flex items-center justify-center font-bold shrink-0">
+              <Factory className="w-4.5 h-4.5 text-primary-text" />
             </div>
             <div>
               <h4 className="text-xs sm:text-sm font-bold text-slate-900">
@@ -212,8 +212,8 @@ export const ItemDynamicSettingsFields: React.FC<
       {customFields.length > 0 && (
         <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-[#33077C]/10 text-[#33077C] flex items-center justify-center font-bold shrink-0">
-              <Layers className="w-4.5 h-4.5 text-[#33077C]" />
+            <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary-text flex items-center justify-center font-bold shrink-0">
+              <Layers className="w-4.5 h-4.5 text-primary-text" />
             </div>
             <div>
               <h4 className="text-xs sm:text-sm font-bold text-slate-900">
@@ -234,7 +234,7 @@ export const ItemDynamicSettingsFields: React.FC<
                   <FormLabel required={Boolean(cf.required)}>
                     {cf.name}
                     {cf.showInPrint ? (
-                      <span className="ml-1.5 text-[10px] font-medium text-[#33077C]">
+                      <span className="ml-1.5 text-[10px] font-medium text-primary-text">
                         (Print)
                       </span>
                     ) : null}

@@ -188,15 +188,19 @@ export const parseOrganizationTypeNumber = (type: string | number | undefined): 
   if (typeof type === 'number') return type;
   if (!type) return 1;
   const lower = type.toString().trim().toLowerCase();
+  if (lower === '0' || lower === 'all' || lower === 'both') return 0;
   if (lower === '1' || lower === 'software' || lower === 'client management' || lower === 'client') return 1;
   if (lower === '2' || lower === 'retail' || lower === 'sales management' || lower === 'sale management' || lower === 'sales') return 2;
   return 1;
 };
 
 export const formatOrganizationTypeName = (type: string | number | undefined): string => {
-  if (type === 1 || type === '1' || type === 'Software' || type === 'Client Management') return 'Software';
-  if (type === 2 || type === '2' || type === 'Retail' || type === 'Sales Management' || type === 'Sale Management') return 'Retail';
-  return 'Software';
+  if (type === 0 || type === '0') return 'All';
+  const lower = (type ?? '').toString().trim().toLowerCase();
+  if (lower === 'all' || lower === 'both') return 'All';
+  if (lower === '1' || lower === 'software' || lower === 'client management' || lower === 'client') return 'Software';
+  if (lower === '2' || lower === 'retail' || lower === 'sales management' || lower === 'sale management' || lower === 'sales') return 'Retail';
+  return 'All';
 };
 
 /** City of a record: the API's city (name or object), falling back to the older `location` field. */
@@ -294,7 +298,7 @@ const matchesActiveSuite = (item: OrganizationItem, isSaleManagement: boolean): 
   if (code === 2) return isSaleManagement;
   const text = String(item.organizationType || '').toLowerCase();
   if (text.includes('all') || text.includes('both')) return true;
-  return isSaleManagement ? text.includes('sale') : !text.includes('sale');
+  return isSaleManagement ? (text.includes('sale') || text.includes('retail')) : (!text.includes('sale') && !text.includes('retail'));
 };
 
 /** Server-reported errors with these keys are shown under the matching input. */
@@ -836,7 +840,7 @@ export const OrganizationView: React.FC = () => {
     if (profileValues.stateId && profileValues.state !== current.state) patch.stateId = profileValues.stateId;
     if (profileValues.districtId && profileValues.district !== current.district) patch.districtId = profileValues.districtId;
     if (profileValues.cityId && profileValues.location !== current.location) patch.cityId = profileValues.cityId;
-    if (profileValues.subOrganizationSupport !== !!current.subOrganizationSupport) {
+    if (!isSubOrgMode && profileValues.subOrganizationSupport !== !!current.subOrganizationSupport) {
       patch.subOrganizationSupport = profileValues.subOrganizationSupport;
     }
     if (t(profileValues.password)) patch.password = t(profileValues.password); // only when a new password is entered
@@ -864,7 +868,7 @@ export const OrganizationView: React.FC = () => {
       logo: profileValues.logo || undefined,
       signature: profileValues.signature || undefined,
       signatureUrl: profileValues.signature || undefined,
-      subOrganizationSupport: profileValues.subOrganizationSupport,
+      ...(!isSubOrgMode ? { subOrganizationSupport: profileValues.subOrganizationSupport } : {}),
     };
   };
 
@@ -906,9 +910,10 @@ export const OrganizationView: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    // Only Organization / Sub Organization Name is required; other fields validate format when provided.
+    // The name is required, and the type too for an organization; other fields validate format when provided.
     const errors = validateFields([
       ['name', profileValues.name, [required(`${entityLabel} Name is required`)]],
+      ['organizationType', profileValues.organizationType, isSubOrgMode ? [] : [required('Organization Type is required')]],
       ['gstNumber', profileValues.gstNumber, [validGst]],
       ['panNumber', profileValues.panNumber, [validPan]],
       ['contactPerson', profileValues.contactPerson, [alphabetsOnly('Contact Person Name')]],
@@ -1035,7 +1040,7 @@ export const OrganizationView: React.FC = () => {
         rightSlot={
           <span className="text-xs font-semibold text-slate-500 pr-2">
             {isSubOrgMode ? 'Total Sub Organization' : 'Total Organization'} :{' '}
-            <span className="text-[#33077C] font-bold">{totalRecords}</span>
+            <span className="text-primary-text font-bold">{totalRecords}</span>
           </span>
         }
       />
@@ -1045,35 +1050,37 @@ export const OrganizationView: React.FC = () => {
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse border border-slate-200 min-w-[900px]">
             <thead>
-              <tr className="bg-[#33077C] text-[11px] sm:text-[12px] font-bold text-white tracking-wider uppercase">
-                <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white">{isSubOrgMode ? 'SUB ORGANIZATION & CODE' : 'ORGANIZATION & CODE'}</th>
-                <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white text-center">
+              <tr className="bg-primary text-[11px] sm:text-[12px] font-bold text-white tracking-wider uppercase">
+                <th className="py-4 px-5 border border-primary/30 bg-primary text-white">{isSubOrgMode ? 'SUB ORGANIZATION & CODE' : 'ORGANIZATION & CODE'}</th>
+                <th className="py-4 px-5 border border-primary/30 bg-primary text-white text-center">
                   {isSubOrgMode ? 'CONTACT PERSON' : 'ORGANIZATION TYPE'}
                 </th>
                 {isSubOrgMode && (
-                  <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white text-center">SUB ORGANIZATION TYPE</th>
+                  <th className="py-4 px-5 border border-primary/30 bg-primary text-white text-center">SUB ORGANIZATION TYPE</th>
                 )}
-                <th className="py-4 px-4 border border-[#33077C]/30 bg-[#33077C] text-white text-center">CONTACT INFO</th>
-                <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white">SUBSCRIPTION PLANS</th>
-                <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white">CITY</th>
-                <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white text-center">STATUS</th>
-                <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white">CREATED DATE</th>
-                <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white text-center">ACTION</th>
+                <th className="py-4 px-4 border border-primary/30 bg-primary text-white text-center">CONTACT INFO</th>
+                {!isSubOrgMode && (
+                  <th className="py-4 px-5 border border-primary/30 bg-primary text-white">SUBSCRIPTION PLANS</th>
+                )}
+                <th className="py-4 px-5 border border-primary/30 bg-primary text-white">CITY</th>
+                <th className="py-4 px-5 border border-primary/30 bg-primary text-white text-center">STATUS</th>
+                <th className="py-4 px-5 border border-primary/30 bg-primary text-white">CREATED DATE</th>
+                <th className="py-4 px-5 border border-primary/30 bg-primary text-white text-center">ACTION</th>
               </tr>
             </thead>
             <tbody className="text-sm">
               {isLoading ? (
                 <tr>
-                  <td colSpan={isSubOrgMode ? 9 : 8} className="py-20 text-center text-slate-500 border border-slate-200">
+                  <td colSpan={8} className="py-20 text-center text-slate-500 border border-slate-200">
                     <div className="flex flex-col items-center justify-center gap-2">
-                      <div className="w-6 h-6 border-2 border-[#33077C] border-t-transparent rounded-full animate-spin" />
+                      <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin" />
                       <span className="text-xs font-semibold text-slate-500">Loading organizations...</span>
                     </div>
                   </td>
                 </tr>
               ) : filteredOrgs.length === 0 ? (
                 <tr>
-                  <td colSpan={isSubOrgMode ? 9 : 8} className="py-16 text-center text-slate-400 border border-slate-200 font-medium">
+                  <td colSpan={8} className="py-16 text-center text-slate-400 border border-slate-200 font-medium">
                     No organizations found matching your search.
                   </td>
                 </tr>
@@ -1090,16 +1097,16 @@ export const OrganizationView: React.FC = () => {
                       <td className="py-4 px-5 border border-slate-200">
                         <div className="flex items-center gap-3.5">
                           {org.logo ? (
-                            <img src={org.logo} alt={org.name} className="w-10 h-10 rounded-full object-cover shrink-0 border-2 border-[#33077C] shadow-xs" />
+                            <img src={org.logo} alt={org.name} className="w-10 h-10 rounded-full object-cover shrink-0 border-2 border-primary shadow-xs" />
                           ) : (
-                            <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#2B3991] to-[#33077C] text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs border-2 border-[#33077C]">
+                            <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary to-primary text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs border-2 border-primary">
                               {initials}
                             </div>
                           )}
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5 flex-wrap">
                               <span className="font-bold text-slate-900 text-sm">{org.name}</span>
-                              <span className="text-xs font-semibold text-[#4309A2]">
+                              <span className="text-xs font-semibold text-primary-text">
                                 ({org.code})
                               </span>
                             </div>
@@ -1138,26 +1145,28 @@ export const OrganizationView: React.FC = () => {
                         />
                       </td>
 
-                      {/* 3. Subscription Plans */}
-                      <td className="py-4 px-5 border border-slate-200">
-                        <div className="flex items-center gap-2">
-                          {org.subscriptionPlan ? (
-                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-indigo-50 border border-indigo-200 text-[#33077C] font-bold text-xs shadow-2xs">
-                              <Layers className="w-3.5 h-3.5 text-[#33077C] shrink-0" />
-                              {org.subscriptionPlan}
-                            </span>
-                          ) : (
-                            <span className="text-slate-400 font-semibold text-xs">-</span>
-                          )}
-                        </div>
-                      </td>
+                      {/* 3. Subscription Plans (Organization table only) */}
+                      {!isSubOrgMode && (
+                        <td className="py-4 px-5 border border-slate-200">
+                          <div className="flex items-center gap-2">
+                            {org.subscriptionPlan ? (
+                              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-indigo-50 border border-indigo-200 text-primary-text font-bold text-xs shadow-2xs">
+                                <Layers className="w-3.5 h-3.5 text-primary-text shrink-0" />
+                                {org.subscriptionPlan}
+                              </span>
+                            ) : (
+                              <span className="text-slate-400 font-semibold text-xs">-</span>
+                            )}
+                          </div>
+                        </td>
+                      )}
 
                       {/* 4. City */}
                       <td className="py-4 px-5 border border-slate-200">
                         <div className="flex items-center gap-2 font-medium text-slate-900">
                           {org.location ? (
                             <>
-                              <MapPin className="w-4 h-4 text-[#4309A2] shrink-0" />
+                              <MapPin className="w-4 h-4 text-primary-text shrink-0" />
                               <span>{org.location}</span>
                             </>
                           ) : (
@@ -1187,7 +1196,7 @@ export const OrganizationView: React.FC = () => {
                           <button
                             type="button"
                             onClick={(e) => rowMenu.toggle(e, org.id)}
-                            className="w-8 h-8 rounded-xl flex items-center justify-center transition-all cursor-pointer bg-[#33077C] hover:bg-[#432eb5] text-white shadow-xs active:scale-95"
+                            className="w-8 h-8 rounded-xl flex items-center justify-center transition-all cursor-pointer bg-primary hover:bg-primary text-white shadow-xs active:scale-95"
                             title="More Actions"
                           >
                             <MoreVertical className="w-4 h-4 text-white" />
@@ -1253,7 +1262,7 @@ export const OrganizationView: React.FC = () => {
               }}
               className="w-full px-3 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50 flex items-center gap-3 transition-colors rounded-xl cursor-pointer"
             >
-              <div className="w-7 h-7 rounded-full bg-[#7C3AED] flex items-center justify-center text-white shrink-0 shadow-xs">
+              <div className="w-7 h-7 rounded-full bg-primary flex items-center justify-center text-white shrink-0 shadow-xs">
                 <Edit2 className="w-3.5 h-3.5 stroke-[2.5]" />
               </div>
               <span className="font-semibold text-slate-800 text-[13px]">Edit</span>
@@ -1269,7 +1278,7 @@ export const OrganizationView: React.FC = () => {
                 }}
                 className="w-full px-3 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50 flex items-center gap-3 transition-colors rounded-xl cursor-pointer"
               >
-                <div className="w-7 h-7 rounded-full bg-[#0ea5e9] flex items-center justify-center text-white shrink-0 shadow-xs">
+                <div className="w-7 h-7 rounded-full bg-info flex items-center justify-center text-white shrink-0 shadow-xs">
                   <Network className="w-3.5 h-3.5 stroke-[2.5]" />
                 </div>
                 <span className="font-semibold text-slate-800 text-[13px] whitespace-nowrap">Sub-Organizations</span>
@@ -1379,7 +1388,7 @@ export const OrganizationView: React.FC = () => {
                         ? formErrors.logo
                           ? 'border-2 border-red-500'
                           : 'border border-dashed border-slate-300'
-                        : 'border-2 border-[#33077C]'
+                        : 'border-2 border-primary'
                     } flex items-center justify-center overflow-hidden shrink-0 shadow-2xs`}
                   >
                     {profileValues.logo ? (
@@ -1395,7 +1404,7 @@ export const OrganizationView: React.FC = () => {
                       formErrors.logo ? 'border-red-500' : 'border-slate-200 hover:border-slate-300'
                     } transition-all cursor-pointer flex items-center justify-center gap-2 shadow-2xs`}
                   >
-                    <Upload className="w-3.5 h-3.5 text-[#33077C]" />
+                    <Upload className="w-3.5 h-3.5 text-primary-text" />
                     <span>{profileValues.logo ? 'Change' : 'Upload Logo'}</span>
                   </button>
                   {profileValues.logo && (
@@ -1428,6 +1437,7 @@ export const OrganizationView: React.FC = () => {
               <div>
                 <label className="text-xs sm:text-[13px] font-medium text-slate-500 block mb-1.5">
                   {entityLabel} Type
+                  {!isSubOrgMode && <span className="text-red-500 font-bold"> *</span>}
                 </label>
                 <CustomSelect
                   value={profileValues.organizationType}
@@ -1520,7 +1530,7 @@ export const OrganizationView: React.FC = () => {
                     className={`w-full h-11 pl-4 pr-10 bg-white rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none transition-all ${
                       formErrors.password
                         ? 'border border-red-500 focus:border-red-500 focus:ring-4 focus:ring-red-500/10'
-                        : 'border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10'
+                        : 'border border-slate-200 hover:border-slate-300 focus:border-primary focus:ring-4 focus:ring-primary/10'
                     }`}
                   />
                   <button
@@ -1535,33 +1545,35 @@ export const OrganizationView: React.FC = () => {
                 {formErrors.password && <p className="text-[11px] font-medium text-red-500 mt-1">{formErrors.password}</p>}
               </div>
 
-              {/* 11. Sub-Organization Support */}
-              <div>
-                <label className="text-xs sm:text-[13px] font-medium text-slate-500 block mb-1.5">
-                  Sub-Organization Support
-                </label>
-                <div className="h-11 px-3.5 bg-white border border-slate-200 rounded-xl flex items-center justify-between shadow-2xs hover:border-slate-300 transition-all">
-                  <span className="text-xs font-semibold text-slate-600">
-                    {profileValues.subOrganizationSupport ? 'Enabled' : 'Disabled'}
-                  </span>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={profileValues.subOrganizationSupport}
-                    onClick={() => updateProfileValues({ subOrganizationSupport: !profileValues.subOrganizationSupport })}
-                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                      profileValues.subOrganizationSupport ? 'bg-[#33077C]' : 'bg-slate-300'
-                    }`}
-                  >
-                    <span
-                      aria-hidden="true"
-                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${
-                        profileValues.subOrganizationSupport ? 'translate-x-5' : 'translate-x-0'
+              {/* 11. Sub-Organization Support (Organization only, hidden for Sub-Organization) */}
+              {!isSubOrgMode && (
+                <div>
+                  <label className="text-xs sm:text-[13px] font-medium text-slate-500 block mb-1.5">
+                    Sub-Organization Support
+                  </label>
+                  <div className="h-11 px-3.5 bg-white border border-slate-200 rounded-xl flex items-center justify-between shadow-2xs hover:border-slate-300 transition-all">
+                    <span className="text-xs font-semibold text-slate-600">
+                      {profileValues.subOrganizationSupport ? 'Enabled' : 'Disabled'}
+                    </span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={profileValues.subOrganizationSupport}
+                      onClick={() => updateProfileValues({ subOrganizationSupport: !profileValues.subOrganizationSupport })}
+                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                        profileValues.subOrganizationSupport ? 'bg-primary' : 'bg-slate-300'
                       }`}
-                    />
-                  </button>
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${
+                          profileValues.subOrganizationSupport ? 'translate-x-5' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                  </div>
                 </div>
-              </div>
+              )}
 
               {/* 12–15. Country, State, District, City */}
               <LocationFields
@@ -1635,7 +1647,7 @@ export const OrganizationView: React.FC = () => {
                   />
                   <div
                     className={`w-11 h-11 rounded-full bg-slate-100 ${
-                      !profileValues.signature ? 'border border-dashed border-slate-300' : 'border-2 border-[#33077C]'
+                      !profileValues.signature ? 'border border-dashed border-slate-300' : 'border-2 border-primary'
                     } flex items-center justify-center overflow-hidden shrink-0 shadow-2xs`}
                   >
                     {profileValues.signature ? (
@@ -1648,7 +1660,7 @@ export const OrganizationView: React.FC = () => {
                     htmlFor="org-signature-upload"
                     className="flex-1 h-11 px-3 bg-white hover:bg-slate-50 text-slate-700 font-semibold rounded-xl text-xs sm:text-[13px] border border-slate-200 hover:border-slate-300 transition-all cursor-pointer flex items-center justify-center gap-2 shadow-2xs"
                   >
-                    <Upload className="w-3.5 h-3.5 text-[#33077C]" />
+                    <Upload className="w-3.5 h-3.5 text-primary-text" />
                     <span>{profileValues.signature ? 'Change' : 'Upload Signature'}</span>
                   </label>
                   {profileValues.signature && (
@@ -1687,7 +1699,7 @@ export const OrganizationView: React.FC = () => {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="h-10 px-5 rounded-xl bg-[#33077C] hover:bg-[#4309A2] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center gap-2"
+                className="h-10 px-5 rounded-xl bg-primary hover:bg-primary disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center gap-2"
               >
                 {isSubmitting ? (
                   <>
@@ -1728,11 +1740,11 @@ export const OrganizationView: React.FC = () => {
             <div className="bg-white rounded-2xl border border-slate-200/90 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-2xs">
               <div className="flex items-center gap-4">
                 {viewingOrg.logo ? (
-                  <div className="w-14 h-14 rounded-full bg-white border-2 border-[#33077C] p-0.5 flex items-center justify-center overflow-hidden shrink-0 shadow-2xs">
+                  <div className="w-14 h-14 rounded-full bg-white border-2 border-primary p-0.5 flex items-center justify-center overflow-hidden shrink-0 shadow-2xs">
                     <img src={viewingOrg.logo} alt={viewingOrg.name} className="w-full h-full object-cover rounded-full" />
                   </div>
                 ) : (
-                  <div className="w-14 h-14 rounded-full bg-[#33077C] text-white flex items-center justify-center font-bold text-base shrink-0 shadow-xs">
+                  <div className="w-14 h-14 rounded-full bg-primary text-white flex items-center justify-center font-bold text-base shrink-0 shadow-xs">
                     {viewingOrg.name.substring(0, 2).toUpperCase()}
                   </div>
                 )}
@@ -1744,7 +1756,7 @@ export const OrganizationView: React.FC = () => {
                     </span>
                     {viewingOrg.organizationType && (
                       <span className={`text-xs font-bold px-2.5 py-0.5 rounded-md border ${viewingOrg.organizationType === 'Retail' || viewingOrg.organizationType === 'Sales Management'
-                        ? 'bg-purple-50 text-[#33077C] border-purple-200'
+                        ? 'bg-purple-50 text-primary-text border-purple-200'
                         : 'bg-indigo-50 text-indigo-700 border-indigo-200'
                         }`}>
                         {viewingOrg.organizationType}
@@ -1763,8 +1775,8 @@ export const OrganizationView: React.FC = () => {
               <div className="flex sm:flex-col items-start sm:items-end gap-2 shrink-0">
                 <StatusBadge status={viewingOrg.status} tones={ORGANIZATION_STATUS_TONES} />
 
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-white border border-slate-200 text-[#33077C] font-bold text-xs shadow-2xs">
-                  <Layers className="w-3.5 h-3.5 text-[#33077C]" />
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-white border border-slate-200 text-primary-text font-bold text-xs shadow-2xs">
+                  <Layers className="w-3.5 h-3.5 text-primary-text" />
                   <span>{viewingOrg.subscriptionPlan || '-'}</span>
                 </span>
               </div>
@@ -1775,7 +1787,7 @@ export const OrganizationView: React.FC = () => {
               {/* Left Column: Corporate & Registration Details */}
               <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs space-y-3.5">
                 <div className="flex items-center gap-2 pb-3 border-b border-slate-100 text-slate-900 font-bold text-sm">
-                  <div className="w-6 h-6 rounded-lg bg-indigo-50 text-[#33077C] flex items-center justify-center font-bold">
+                  <div className="w-6 h-6 rounded-lg bg-indigo-50 text-primary-text flex items-center justify-center font-bold">
                     <Building2 className="w-3.5 h-3.5" />
                   </div>
                   <span>Corporate & Registration Details</span>
@@ -1828,7 +1840,7 @@ export const OrganizationView: React.FC = () => {
               {/* Right Column: Contact & Address Details */}
               <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs space-y-3.5">
                 <div className="flex items-center gap-2 pb-3 border-b border-slate-100 text-slate-900 font-bold text-sm">
-                  <div className="w-6 h-6 rounded-lg bg-indigo-50 text-[#33077C] flex items-center justify-center font-bold">
+                  <div className="w-6 h-6 rounded-lg bg-indigo-50 text-primary-text flex items-center justify-center font-bold">
                     <Users className="w-3.5 h-3.5" />
                   </div>
                   <span>Contact & Address Details</span>
@@ -1878,15 +1890,15 @@ export const OrganizationView: React.FC = () => {
                     </div>
                   )}
 
-                  {/* Sub-Organization Support (Super Admin Only) */}
-                  {isSuperAdmin && (
+                  {/* Sub-Organization Support (Super Admin Only, Parent Organization view) */}
+                  {isSuperAdmin && !viewingSubOrg && (
                     <div className="flex items-center justify-between gap-4 pt-2.5 border-t border-slate-100">
                       <span className="text-slate-400 font-medium shrink-0">Sub-Org Support</span>
                       <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-xs font-bold border ${viewingOrg.subOrganizationSupport
-                        ? 'bg-purple-50 text-[#33077C] border-purple-200'
+                        ? 'bg-purple-50 text-primary-text border-purple-200'
                         : 'bg-slate-100 text-slate-600 border-slate-200'
                         }`}>
-                        <span className={`w-1.5 h-1.5 rounded-full ${viewingOrg.subOrganizationSupport ? 'bg-[#33077C]' : 'bg-slate-400'}`} />
+                        <span className={`w-1.5 h-1.5 rounded-full ${viewingOrg.subOrganizationSupport ? 'bg-primary' : 'bg-slate-400'}`} />
                         {viewingOrg.subOrganizationSupport ? 'Enabled' : 'Disabled'}
                       </span>
                     </div>
@@ -1912,7 +1924,7 @@ export const OrganizationView: React.FC = () => {
                   setViewingOrg(null);
                   handleOpenEditModal(orgToEdit);
                 }}
-                className="h-10 px-5 rounded-xl bg-[#33077C] hover:bg-[#4309A2] text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center gap-2"
+                className="h-10 px-5 rounded-xl bg-primary hover:bg-primary text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center gap-2"
               >
                 <Edit2 className="w-4 h-4" />
                 <span>Edit Organization</span>

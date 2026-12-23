@@ -155,7 +155,7 @@ export const AiProductImageAssist: React.FC<Props> = ({ image, productId, curren
             onClick={analyze}
             disabled={busy || !isDataUri}
             title={isDataUri ? 'Read the product details from this image' : 'Choose the image again to analyze it (a saved image cannot be analyzed)'}
-            className="w-full h-9 px-3 rounded-xl border border-[#33077C]/25 bg-[#33077C]/5 hover:bg-[#33077C]/10 text-[#33077C] text-xs font-bold flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+            className="w-full h-9 px-3 rounded-xl border border-primary/25 bg-primary/5 hover:bg-primary/10 text-primary-text text-xs font-bold flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >
             {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
             {busy ? 'Reading image…' : 'Extract Details with AI'}
@@ -171,9 +171,9 @@ export const AiProductImageAssist: React.FC<Props> = ({ image, productId, curren
       )}
 
       {result && (
-        <div className="mt-1 rounded-xl border border-[#33077C]/20 bg-white p-3 space-y-2.5 text-xs">
+        <div className="mt-1 rounded-xl border border-primary/20 bg-white p-3 space-y-2.5 text-xs">
           <div className="flex items-start justify-between gap-2">
-            <p className="font-bold text-[#33077C] flex items-center gap-1">
+            <p className="font-bold text-primary-text flex items-center gap-1">
               <Sparkles className="w-3.5 h-3.5" /> AI suggestions — please review
             </p>
             <button type="button" onClick={() => setResult(null)} className="text-slate-400 hover:text-rose-500 cursor-pointer" title="Dismiss">
@@ -239,7 +239,7 @@ export const AiProductImageAssist: React.FC<Props> = ({ image, productId, curren
               type="button"
               onClick={applyTicked}
               disabled={!rows.some(isApplicable)}
-              className="px-3 h-8 rounded-lg bg-[#33077C] text-white font-bold cursor-pointer disabled:opacity-50"
+              className="px-3 h-8 rounded-lg bg-primary text-white font-bold cursor-pointer disabled:opacity-50"
             >
               Apply selected
             </button>

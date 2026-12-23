@@ -1,5 +1,5 @@
 /**
- * Authoritative financial calculation utility for CRM.
+ * Authoritative financial calculation utility for ERP.
  * Provides unified, mathematically consistent calculation of:
  * - Customer outstanding balances (opening balance + unpaid invoices - credit notes - unallocated payments)
  * - Actual collected money (invoice payments + payment receipts; never creditLimit or openingBalance)

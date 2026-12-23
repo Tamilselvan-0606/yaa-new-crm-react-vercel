@@ -15,6 +15,9 @@ import {
   UpdatePurchaseReturnPayload,
 } from './purchaseReturnTypes';
 
+import { extractDocumentFirmFields } from './firmApi';
+import { applyFirmIdToPayload, resolveFilterFirmId } from '../../utils/purchaseFirm';
+
 export * from './purchaseReturnTypes';
 
 export const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -88,6 +91,7 @@ export const mapApiPurchaseReturnToUi = (
     returnStatus: (apiRet.returnStatus as PurchaseReturnStatus) || 'Requested',
     notes: apiRet.notes || '',
     organizationId: apiRet.organizationId,
+    ...extractDocumentFirmFields(apiRet),
     stockDeducted: apiRet.stockDeducted,
     createdAt: apiRet.createdAt || new Date().toISOString(),
     updatedAt: apiRet.updatedAt || new Date().toISOString(),
@@ -109,6 +113,7 @@ export const mapUiToCreatePayload = (
     refundStatus?: string;
     returnStatus?: string;
     notes?: string;
+    firmId?: string | null;
   },
   items: PurchaseReturnItem[]
 ): CreatePurchaseReturnPayload => {
@@ -152,6 +157,8 @@ export const mapUiToCreatePayload = (
     payload.purchaseId = data.purchaseId;
   }
 
+  applyFirmIdToPayload(payload, data.firmId);
+
   return payload;
 };
 
@@ -170,6 +177,7 @@ export const mapUiToUpdatePayload = (
   if (ret.refundStatus) payload.refundStatus = ret.refundStatus;
   if (ret.returnStatus) payload.returnStatus = ret.returnStatus;
   if (typeof ret.notes !== 'undefined') payload.notes = ret.notes?.trim() || '';
+  applyFirmIdToPayload(payload, ret.firmId);
 
   if (Array.isArray(ret.items)) {
     payload.items = ret.items.map((it) => ({
@@ -227,6 +235,8 @@ export const commercePurchaseReturnEndpoints = baseApi.injectEndpoints({
           if (params.organization_id) queryParams.organization_id = params.organization_id;
           if (params.sub_organization_id) queryParams.sub_organization_id = params.sub_organization_id;
           if (params.branch_id) queryParams.branch_id = params.branch_id;
+          const fId = resolveFilterFirmId(params.firmId || params.firm_id);
+          if (fId) queryParams.firmId = fId;
         }
         return {
           url: '/commerce/purchase-returns',
@@ -381,6 +391,8 @@ export const commercePurchaseReturnApi = {
       if (params.organization_id) queryParams.organization_id = params.organization_id;
       if (params.sub_organization_id) queryParams.sub_organization_id = params.sub_organization_id;
       if (params.branch_id) queryParams.branch_id = params.branch_id;
+      const fId = resolveFilterFirmId(params.firmId || params.firm_id);
+      if (fId) queryParams.firmId = fId;
     }
 
     const response = await baseClient.get<PurchaseReturnListResponse>(

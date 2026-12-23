@@ -33,6 +33,11 @@ export interface ApiPurchaseReturn {
   organizationId?: string;
   subOrganizationId?: string | null;
   branchId?: string | null;
+  firmId?: string | null;
+  firm_id?: string | null;
+  firmName?: string | null;
+  firm_name?: string | null;
+  firm?: Record<string, any> | null;
   stockDeducted?: boolean;
   createdAt: string;
   updatedAt: string;
@@ -65,6 +70,8 @@ export interface PurchaseReturnFilterParams {
   organization_id?: string;
   sub_organization_id?: string;
   branch_id?: string;
+  firmId?: string;
+  firm_id?: string;
   status?: string;
 }
 
@@ -122,6 +129,7 @@ export interface CreatePurchaseReturnPayload {
   refundStatus: string;
   returnStatus?: string;
   notes?: string;
+  firmId?: string | null;
   organization_id?: string;
   sub_organization_id?: string;
   branch_id?: string;
@@ -144,4 +152,5 @@ export interface UpdatePurchaseReturnPayload {
   refundStatus?: string;
   returnStatus?: string;
   notes?: string;
+  firmId?: string | null;
 }

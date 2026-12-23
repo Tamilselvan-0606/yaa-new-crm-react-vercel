@@ -322,6 +322,7 @@ export const CashInHandView: React.FC = () => {
       companyGstin: companyProfile.companyGstin,
       companyPhone: companyProfile.companyPhone,
       companyEmail: companyProfile.companyEmail,
+      companyLogo: companyProfile.logo || undefined,
       partyTitle: row.isAdjustment ? "Adjustment Particulars" : "Party / Particulars",
       partyName: row.partyName || row.title,
       extraMeta: [
@@ -449,7 +450,7 @@ export const CashInHandView: React.FC = () => {
 
   return (
     <div className="space-y-5">
-      <div className="bg-gradient-to-r from-[#33077C] to-[#500CC2] rounded-2xl p-5 text-white flex flex-wrap items-center justify-between gap-4 shadow-md">
+      <div className="bg-gradient-to-r from-primary to-primary rounded-2xl p-5 text-white flex flex-wrap items-center justify-between gap-4 shadow-md">
         <div className="flex items-center gap-3">
           <div className="w-11 h-11 rounded-xl bg-white/15 flex items-center justify-center border border-white/20">
             <Banknote className="w-5 h-5" />
@@ -509,7 +510,7 @@ export const CashInHandView: React.FC = () => {
           </div>
           <div
             className={`text-2xl font-black mt-1 ${
-              metrics.currentCash >= 0 ? "text-[#33077C]" : "text-rose-600"
+              metrics.currentCash >= 0 ? "text-primary-text" : "text-rose-600"
             }`}
           >
             ₹{" "}
@@ -563,7 +564,7 @@ export const CashInHandView: React.FC = () => {
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
         {isLoading ? (
           <div className="py-16 flex flex-col items-center justify-center gap-2 text-xs text-slate-500">
-            <Loader2 className="w-6 h-6 animate-spin text-[#33077C]" />
+            <Loader2 className="w-6 h-6 animate-spin text-primary-text" />
             <span>Calculating live Cash In-Hand ledger...</span>
           </div>
         ) : (
@@ -1055,7 +1056,7 @@ export const CashInHandView: React.FC = () => {
                 disabled={isReversing}
                 onChange={(e) => setReverseReason(e.target.value)}
                 placeholder="e.g. Entered wrong cash adjustment amount"
-                className="w-full h-10 px-3 rounded-xl border border-slate-200 focus:outline-none focus:border-[#33077C]"
+                className="w-full h-10 px-3 rounded-xl border border-slate-200 focus:outline-none focus:border-primary"
               />
             </div>
 

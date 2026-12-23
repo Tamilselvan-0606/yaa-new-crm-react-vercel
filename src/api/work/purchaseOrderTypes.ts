@@ -30,6 +30,11 @@ export interface ApiPurchaseOrder {
   organizationId?: string;
   subOrganizationId?: string | null;
   branchId?: string | null;
+  firmId?: string | null;
+  firm_id?: string | null;
+  firmName?: string | null;
+  firm_name?: string | null;
+  firm?: Record<string, any> | null;
   poNo: string;
   purchaseBillManualNo?: string | null;
   supplierId: string;
@@ -56,11 +61,17 @@ export interface ApiPurchaseOrder {
   /** Amount of the bill already paid, balance still due and the resulting payment status (from the API). */
   paidAmount?: number;
   balance?: number;
-  paymentStatus?: 'Paid' | 'Partial' | 'Unpaid' | string;
+  paymentStatus?: "Paid" | "Partial" | "Unpaid" | string;
   paymentType?: string | null;
   bankAccountId?: string | null;
   bankAccountName?: string | null;
-  status: 'Pending' | 'Approved' | 'Ordered' | 'Received' | 'Cancelled' | string;
+  status:
+    | "Pending"
+    | "Approved"
+    | "Ordered"
+    | "Received"
+    | "Cancelled"
+    | string;
   originalBillAmount?: number;
   totalPurchaseReturnAmount?: number;
   totalReturned?: number;
@@ -107,6 +118,8 @@ export interface PurchaseOrderFilterParams {
   organization_id?: string;
   sub_organization_id?: string;
   branch_id?: string;
+  firmId?: string;
+  firm_id?: string;
   pagination_required?: boolean | string;
 }
 
@@ -126,9 +139,11 @@ export interface CreatePurchaseOrderPayload {
   supplierId: string;
   expectedDeliveryDate?: string;
   discountAmount?: number;
+  shippingCharges?: number;
   paidAmount?: number;
   paymentType?: string;
   bankAccountId?: string | null;
+  firmId?: string | null;
   notes?: string;
   items: CreatePurchaseOrderItemPayload[];
 }
@@ -137,8 +152,10 @@ export interface UpdatePurchaseOrderPayload {
   purchaseBillManualNo?: string;
   expectedDeliveryDate?: string;
   discountAmount?: number;
+  shippingCharges?: number;
   paymentType?: string;
   bankAccountId?: string | null;
+  firmId?: string | null;
   notes?: string;
   items?: CreatePurchaseOrderItemPayload[];
 }
@@ -150,7 +167,13 @@ export interface PatchPurchaseOrderPayload {
 }
 
 export interface PatchPurchaseOrderStatusPayload {
-  status: 'Pending' | 'Approved' | 'Ordered' | 'Received' | 'Cancelled' | string;
+  status:
+    | "Pending"
+    | "Approved"
+    | "Ordered"
+    | "Received"
+    | "Cancelled"
+    | string;
 }
 
 export interface PurchaseOrderListResponse {
@@ -159,7 +182,17 @@ export interface PurchaseOrderListResponse {
   message: string;
   data: ApiPurchaseOrder[];
   pagination?: PurchaseOrderPagination;
-  summary?: { totalCount: number; totalAmount: number; todayCount: number; todayAmount: number; pendingPayments: number; paidCount: number; completedCount: number; totalPurchaseReturnAmount?: number; supplierCreditAmount?: number };
+  summary?: {
+    totalCount: number;
+    totalAmount: number;
+    todayCount: number;
+    todayAmount: number;
+    pendingPayments: number;
+    paidCount: number;
+    completedCount: number;
+    totalPurchaseReturnAmount?: number;
+    supplierCreditAmount?: number;
+  };
   meta?: {
     timestamp: string;
     requestId: string;

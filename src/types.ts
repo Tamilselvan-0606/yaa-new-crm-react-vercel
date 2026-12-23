@@ -12,6 +12,20 @@ export type Role =
   | 'SubOrgAdmin'
   | 'BranchAdmin';
 
+/** Modules the organization's subscription plan allows ('all') or restricts ('none'), from login and GET /auth/me. */
+export interface ModuleAccess {
+  planId?: string | null;
+  planCode?: string;
+  planName?: string;
+  /** Goes up by 1 whenever the organization's modules change. */
+  version?: number;
+  source?: 'plan' | 'legacy' | 'none';
+  organizationType?: 0 | 1 | 2;
+  /** Already combined with the organization type. */
+  modules?: Record<string, 'all' | 'none'>;
+  restrictedModules?: string[];
+}
+
 export interface User {
   id: string;
   name: string;
@@ -42,6 +56,10 @@ export interface User {
   organizationType?: number | string;
   organizationTypeName?: string;
   memberships?: any[];
+  /** null / missing: nothing is restricted. */
+  moduleAccess?: ModuleAccess | null;
+  /** true: the organization signed up and has not chosen a plan yet. */
+  planSelectionPending?: boolean;
 }
 
 export interface DocumentItem {
@@ -81,6 +99,8 @@ export interface ProductPlan {
   maxBranchLimit?: number | string;
   specs?: Record<string, any>;
   permissions?: Record<string, 'all' | 'none'>;
+  /** false: `permissions` are the plan code's default modules, nothing is saved on the plan yet. */
+  permissionsConfigured?: boolean;
 }
 
 export interface Product {

@@ -121,7 +121,7 @@ export const DocumentLineageBadges: React.FC<DocumentLineageBadgesProps> = ({
       path: `/sale-management/sales/proforma?search=${encodeURIComponent(pi)}`,
       isUpstream: currentRank > 1,
       isDownstream: currentRank < 1,
-      color: 'bg-purple-50 text-[#33077C] border-purple-200 hover:bg-purple-100',
+      color: 'bg-purple-50 text-primary-text border-purple-200 hover:bg-purple-100',
     });
   }
 

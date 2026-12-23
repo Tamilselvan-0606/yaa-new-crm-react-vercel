@@ -3,10 +3,11 @@ import ReactDOM from 'react-dom';
 import { useAnnouncementUnread } from '../../hooks/useAnnouncementUnread';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { useActiveOrgType } from '../../hooks/useActiveOrgType';
+import { useActiveOrgType, usePlanModules } from '../../hooks/useActiveOrgType';
 import { useMultiFirmEnabled } from '../../hooks/useMultiFirmEnabled';
 import { baseApi } from '../../api/baseApi';
 import { store } from '../../store/store';
+import { Segmented, Wordmark } from '../../ui/ui';
 import {
   LayoutDashboard,
   Boxes,
@@ -21,7 +22,6 @@ import {
   Megaphone,
   BarChart3,
   ChevronDown,
-  Menu,
   X,
   PlusCircle,
   Receipt,
@@ -555,7 +555,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         : clientManagementNavItems;
     }
 
-    // 3. Sub Organisation Admin (e.g. Yaa Creations / Company Admin): Company CRM, leads, quotes, invoices, tasks, inventory
+    // 3. Sub Organisation Admin (e.g. Yaa Creations / Company Admin): Company ERP, leads, quotes, invoices, tasks, inventory
     if (isSubOrgAdmin) {
       const items = isSaleManagement
         ? salesManagementNavItems
@@ -605,7 +605,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
       : clientManagementNavItems;
   };
 
-  const visibleItems = getRoleBasedItems();
+  const { isInPlan } = usePlanModules();
+  // Hide what the subscription plan restricts; a group disappears with its last page
+  const visibleItems = getRoleBasedItems().flatMap((item): NavItem[] => {
+    if (!item.children) return !item.path || isInPlan(item.path) ? [item] : [];
+    const children = item.children.filter((child) => !child.path || isInPlan(child.path));
+    return children.length > 0 ? [{ ...item, children }] : [];
+  });
 
   const isCurrentActive = (item: NavItem | SubNavItem): boolean => {
     if (item.children && item.children.length > 0) {
@@ -615,7 +621,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       return currentTab === item.id;
     }
     if (item.path === '/sale-management') {
-      return location.pathname === '/sale-management' || location.pathname === '/sale-management/dashboard';
+      return location.pathname === '/' || location.pathname === '/sale-management' || location.pathname === '/sale-management/dashboard';
     }
     if (item.path === '/') {
       return location.pathname === '/';
@@ -708,22 +714,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <button
               id={`sidebar-subgroup-${subItem.id}`}
               onClick={() => toggleGroup(subItem.id)}
-              className={`w-full text-left cursor-pointer flex items-center justify-between px-3 py-2 rounded-lg transition-all duration-150 ${active || isSubOpen
-                  ? 'bg-white/10 text-white font-bold shadow-xs'
-                  : 'text-white/80 hover:bg-white/5 hover:text-white font-semibold'
-                }`}
-              style={{
-                marginLeft: '12px',
-                width: 'calc(100% - 12px)',
-              }}
+              className={`sidebar-link sidebar-sublink sidebar-group-toggle w-full text-left cursor-pointer flex items-center justify-between ${active ? 'active' : ''} ${isSubOpen ? 'text-white' : ''}`}
             >
               <div className="flex items-center flex-1 min-w-0">
-                <div
-                  className={`w-6 h-6 rounded-md flex items-center justify-center shrink-0 transition-colors ${active || isSubOpen ? 'bg-white/20 text-white' : 'bg-white/5 text-white/70'
-                    }`}
-                >
-                  <SubIcon className="w-3.5 h-3.5" />
-                </div>
+                <SubIcon className={`w-4 h-4 shrink-0 ${active ? 'text-highlight' : 'text-accent-on-dark'}`} />
                 <span className="ml-2.5 flex-1 text-[13.5px] truncate tracking-wide">
                   {subItem.label}
                 </span>
@@ -735,13 +729,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </button>
 
             <div
-              className={`grid transition-all duration-200 ease-in-out ${isSubOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0 pointer-events-none'
+              className={`sidebar-group grid transition-all duration-300 ease-[cubic-bezier(0.33,1,0.68,1)] ${isSubOpen ? 'is-open grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0 pointer-events-none'
                 }`}
             >
               <div className="overflow-hidden">
-                <div
-                  className="space-y-0.5 pt-1 pb-1 my-0.5 ml-6 pl-2.5 border-l-2 border-white/15"
-                >
+                <div className="sidebar-branch">
                   {renderSubNav(subItem.children!, level + 1)}
                 </div>
               </div>
@@ -755,18 +747,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
           key={subItem.id}
           id={`sidebar-sublink-${subItem.id}`}
           onClick={() => handleNavClick(subItem)}
-          className={`sidebar-link sidebar-sublink w-full text-left cursor-pointer flex items-center py-2 px-2.5 rounded-lg transition-all ${active ? 'active font-bold text-white bg-white/15' : 'text-white/70 hover:text-white hover:bg-white/5'
-            }`}
+          aria-current={active ? 'page' : undefined}
+          className={`sidebar-link sidebar-sublink w-full text-left cursor-pointer flex items-center ${active ? 'active' : ''}`}
         >
           <div className="flex items-center w-full min-w-0">
             <SubIcon
-              className={`w-4 h-4 shrink-0 transition-colors mr-2.5 ${active ? 'text-white' : 'text-white/60'
-                }`}
+              className={`w-4 h-4 shrink-0 mr-2.5 ${active ? 'text-on-highlight' : 'text-accent-on-dark'}`}
             />
-            <span
-              className={`text-[13px] truncate leading-relaxed ${active ? 'font-bold text-white' : 'font-normal text-white/80'
-                }`}
-            >
+            <span className="truncate">
               {subItem.label}
             </span>
           </div>
@@ -781,84 +769,55 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {isOpen && onClose && (
         <div
           onClick={onClose}
-          className="fixed inset-0 bg-black/50 z-40 lg:hidden backdrop-blur-xs transition-opacity"
+          className="fixed inset-0 bg-overlay z-40 lg:hidden transition-opacity"
         />
       )}
 
       <aside
         id="main-sidebar"
-        style={{
-          backgroundColor: '#33077C',
-          color: '#FFFFFF',
-          borderColor: 'rgba(255, 255, 255, 0.12)',
-        }}
-        className={`fixed lg:static top-0 bottom-0 left-0 z-50 flex flex-col shrink-0 transition-[width,transform] duration-200 ease-in-out border-r select-none overflow-x-hidden print:hidden ${collapsed ? 'w-20' : 'w-72'
+        className={`on-ink bg-ink text-white fixed lg:static top-0 bottom-0 left-0 z-50 flex flex-col shrink-0 transition-[width,transform] duration-300 ease-[cubic-bezier(0.33,1,0.68,1)] select-none overflow-x-hidden print:hidden ${collapsed ? 'w-20' : 'w-[264px]'
           } ${isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
           }`}
       >
         {/* Brand Header */}
         <div
-          className={`${collapsed ? 'px-3 py-4 flex-col gap-2.5' : 'p-5 justify-between'} flex items-center border-b`}
-          style={{ borderColor: 'rgba(255, 255, 255, 0.12)' }}
+          className={`${collapsed ? 'px-3 py-4 flex-col gap-2.5' : 'px-5 py-[18px] justify-between'} flex items-center`}
         >
-          <div
-            className="flex items-center gap-3 cursor-pointer min-w-0"
-            onClick={() => visibleItems[0] && handleNavClick(visibleItems[0])}
-            onMouseEnter={(e) => showTip(e, { label: 'CoreCentral', subtitle: 'Enterprise Suite' })}
+          <button
+            type="button"
+            className="flex items-center gap-3 cursor-pointer min-w-0 text-left"
+            id="sidebar-collapse-toggle"
+            onClick={() => {
+              hideTip();
+              if (onToggleCollapse) onToggleCollapse();
+              else if (visibleItems[0]) handleNavClick(visibleItems[0]);
+            }}
+            onMouseEnter={(e) =>
+              showTip(e, onToggleCollapse
+                ? { label: collapsed ? 'Expand sidebar' : 'Collapse sidebar', subtitle: 'Click the logo to toggle the menu' }
+                : { label: 'YaaERP', subtitle: 'by YAA Creations' })
+            }
             onMouseLeave={hideTip}
+            aria-label={onToggleCollapse ? (collapsed ? 'Expand sidebar' : 'Collapse sidebar') : 'YaaERP home'}
           >
-            <div
-              style={{
-                backgroundColor: 'rgba(255, 255, 255, 0.15)',
-                color: '#FFFFFF',
-              }}
-              className="w-9 h-9 rounded-lg flex items-center justify-center font-bold text-base shadow-xs shrink-0 border border-white/20"
-            >
-              C
-            </div>
-            {!collapsed && (
-              <div className="flex flex-col min-w-0">
-                <span className="font-bold tracking-tight text-lg leading-tight text-white truncate">
-                  CoreCentral
-                </span>
-                <span className="text-[11px] font-semibold tracking-wider uppercase mt-0.5 text-white/70 truncate">
-                  Enterprise Suite
-                </span>
-              </div>
+            {collapsed ? (
+              <img src="/logo-icon.png" alt="" aria-hidden width={36} height={36} className="h-9 w-9 object-contain" />
+            ) : (
+              <span className="text-[24px] leading-[30px] text-white truncate">
+                <Wordmark />
+              </span>
             )}
-          </div>
+          </button>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            {onToggleCollapse && (
-              <button
-                type="button"
-                id="sidebar-collapse-toggle"
-                onClick={() => {
-                  hideTip();
-                  onToggleCollapse();
-                }}
-                onMouseEnter={(e) =>
-                  showTip(e, { label: 'Expand sidebar', subtitle: 'Show full navigation labels' })
-                }
-                onMouseLeave={hideTip}
-                onFocus={(e) =>
-                  showTip(e, { label: 'Expand sidebar', subtitle: 'Show full navigation labels' })
-                }
-                onBlur={hideTip}
-                title={collapsed ? undefined : 'Collapse sidebar'}
-                aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-                className="hidden lg:inline-flex items-center justify-center w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white/90 hover:text-white border border-white/15 transition-all cursor-pointer"
-              >
-                <Menu className="w-4.5 h-4.5" />
-              </button>
-            )}
-
             {onClose && (
               <button
+                type="button"
                 onClick={onClose}
-                className="lg:hidden p-1.5 text-white/70 hover:text-white rounded-md hover:bg-white/10 transition-colors"
+                aria-label="Close menu"
+                className="icon-btn icon-btn--glass lg:hidden"
               >
-                <X className="w-5 h-5" />
+                <X className="w-[18px] h-[18px]" aria-hidden />
               </button>
             )}
           </div>
@@ -866,45 +825,22 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         {/* Module Switcher for Organization Type 0 (ALL) - Hidden for Super Admin */}
         {!isSuperAdmin && orgCaps.isAll && !collapsed && (
-          <div className="px-3 pt-3 pb-2 border-b border-white/10">
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                id="switch-client-management-button"
-                onClick={() => handleSwitchOrgType('Client Management')}
-                className={`flex-1 py-2 px-2.5 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer flex items-center justify-center gap-1.5 ${
-                  activeOrgType === 'Client Management'
-                    ? 'bg-white text-[#33077C] shadow-sm font-extrabold'
-                    : 'bg-white/10 text-white/80 hover:text-white hover:bg-white/20 border border-white/15 font-semibold'
-                }`}
-              >
-                {activeOrgType === 'Client Management' && (
-                  <Check className="w-3.5 h-3.5 stroke-[3] text-[#33077C] shrink-0" />
-                )}
-                <span className="truncate">Client Mgmt</span>
-              </button>
-
-              <button
-                type="button"
-                id="switch-sales-management-button"
-                onClick={() => handleSwitchOrgType('Sales Management')}
-                className={`flex-1 py-2 px-2.5 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer flex items-center justify-center gap-1.5 ${
-                  activeOrgType === 'Sales Management'
-                    ? 'bg-white text-[#33077C] shadow-sm font-extrabold'
-                    : 'bg-white/10 text-white/80 hover:text-white hover:bg-white/20 border border-white/15 font-semibold'
-                }`}
-              >
-                {activeOrgType === 'Sales Management' && (
-                  <Check className="w-3.5 h-3.5 stroke-[3] text-[#33077C] shrink-0" />
-                )}
-                <span className="truncate">Sale Mgmt</span>
-              </button>
-            </div>
+          <div className="px-3 pb-3">
+            <Segmented
+              label="Workspace"
+              onInk
+              value={activeOrgType === 'Sales Management' ? 'Sales Management' : 'Client Management'}
+              onChange={(v) => handleSwitchOrgType(v)}
+              options={[
+                { label: 'Client Mgmt', value: 'Client Management' },
+                { label: 'Sale Mgmt', value: 'Sales Management' },
+              ]}
+            />
           </div>
         )}
 
         {!isSuperAdmin && orgCaps.isAll && collapsed && (
-          <div className="px-2 pt-2.5 pb-2 flex justify-center border-b border-white/10">
+          <div className="px-2 pb-2 flex justify-center">
             <button
               type="button"
               id="switch-module-collapsed-button"
@@ -926,7 +862,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 })
               }
               onBlur={hideTip}
-              className="w-10 h-10 rounded-xl bg-white text-[#33077C] hover:bg-slate-50 flex items-center justify-center transition-all cursor-pointer shadow-xs font-bold text-xs"
+              aria-label={`Switch workspace (now ${activeOrgType === 'Sales Management' ? 'Sale Management' : 'Client Management'})`}
+              className="icon-btn icon-btn--glass text-xs font-extrabold"
             >
               {activeOrgType === 'Sales Management' ? 'SM' : 'CM'}
             </button>
@@ -973,19 +910,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       })
                     }
                     onBlur={scheduleHideTip}
+                    aria-expanded={collapsed ? undefined : isGroupOpen}
                     className={`sidebar-link sidebar-group-toggle w-full text-left cursor-pointer flex items-center ${collapsed ? 'justify-center' : 'justify-between'} ${isGroupActive ? 'active' : ''
                       }`}
                   >
                     <div className={`flex items-center min-w-0 ${collapsed ? 'justify-center' : 'flex-1'}`}>
-                      <Icon
-                        className="w-5 h-5 shrink-0 transition-colors"
-                        style={{
-                          color: isGroupActive ? '#FFFFFF' : 'rgba(255, 255, 255, 0.75)',
-                        }}
-                      />
+                      <span className="sidebar-link__tile">
+                        <Icon className="w-[18px] h-[18px]" aria-hidden />
+                      </span>
                       {!collapsed && (
-                        <span className={`ml-3.5 flex-1 text-[15px] truncate leading-relaxed ${isGroupActive ? 'font-extrabold text-white' : 'font-medium text-white/80'
-                          }`}>
+                        <span className="ml-3 flex-1 truncate">
                           {item.label}
                         </span>
                       )}
@@ -993,8 +927,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
                     {!collapsed && (
                       <ChevronDown
-                        className={`w-4.5 h-4.5 text-white/70 transition-transform duration-200 shrink-0 ${isGroupOpen ? 'rotate-180' : ''
+                        className={`w-4 h-4 text-text-on-dark transition-transform duration-200 shrink-0 ${isGroupOpen ? 'rotate-180' : ''
                           }`}
+                        aria-hidden
                       />
                     )}
                   </button>
@@ -1002,11 +937,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   {/* Dropdown Children with smooth height & opacity transition */}
                   {!collapsed && (
                     <div
-                      className={`grid transition-all duration-200 ease-in-out ${isGroupOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0 pointer-events-none'
+                      className={`sidebar-group grid transition-all duration-300 ease-[cubic-bezier(0.33,1,0.68,1)] ${isGroupOpen ? 'is-open grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0 pointer-events-none'
                         }`}
                     >
                       <div className="overflow-hidden">
-                        <div className="space-y-0.5 pt-0.5 pb-0.5">
+                        <div className="sidebar-branch">
                           {renderSubNav(item.children, 1)}
                         </div>
                       </div>
@@ -1042,53 +977,34 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   })
                 }
                 onBlur={hideTip}
+                aria-current={active ? 'page' : undefined}
                 className={`sidebar-link w-full text-left cursor-pointer ${collapsed ? 'justify-center' : ''} ${active ? 'active' : ''
                   }`}
               >
-                <div className="relative inline-flex items-center justify-center shrink-0">
-                  <Icon
-                    className="w-5 h-5 shrink-0 transition-colors"
-                    style={{
-                      color: active ? '#FFFFFF' : 'rgba(255, 255, 255, 0.75)',
-                    }}
-                  />
+                <span className="sidebar-link__tile relative">
+                  <Icon className="w-[18px] h-[18px]" aria-hidden />
                   {collapsed && item.count !== undefined && item.count > 0 && (
-                    <span className="absolute -top-1.5 -right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center shadow-xs">
-                      {item.count > 99 ? '99+' : item.count}
+                    <span className="count-badge" aria-label={`${item.count} new`}>
+                      {item.count > 9 ? '9+' : item.count}
                     </span>
                   )}
-                </div>
+                </span>
 
                 {!collapsed && (
-                  <span className={`ml-3.5 flex-1 text-[15px] truncate leading-relaxed ${active ? 'font-extrabold text-white' : 'font-medium text-white/80'
-                    }`}>
+                  <span className="ml-3 flex-1 truncate">
                     {item.label}
                   </span>
                 )}
 
                 {!collapsed && item.badge && (
-                  <span
-                    className="text-[10px] font-mono px-1.5 py-0.5 rounded border"
-                    style={{
-                      backgroundColor: 'rgba(255, 255, 255, 0.15)',
-                      borderColor: 'rgba(255, 255, 255, 0.25)',
-                      color: '#FFFFFF',
-                    }}
-                  >
+                  <span className="text-[10px] font-bold uppercase tracking-[0.8px] px-1.5 py-0.5 rounded-[2px] border border-white/35 bg-white/15 text-white">
                     {item.badge}
                   </span>
                 )}
 
                 {!collapsed && item.count !== undefined && item.count > 0 && (
-                  <span
-                    style={{
-                      backgroundColor: 'var(--accent)',
-                      color: 'var(--accent-contrast)',
-                    }}
-                    className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${active ? '' : 'animate-pulse'
-                      }`}
-                  >
-                    {item.count}
+                  <span className="min-w-[19px] h-[19px] px-1 rounded-[10px] bg-highlight text-on-highlight text-[10.5px] leading-[19px] font-extrabold text-center tabular-nums">
+                    {item.count > 99 ? '99+' : item.count}
                   </span>
                 )}
               </button>
@@ -1097,13 +1013,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </nav>
 
         {/* User Profile Footer */}
-        <div
-          className="mt-auto border-t p-4"
-          style={{
-            borderColor: 'rgba(255, 255, 255, 0.12)',
-            backgroundColor: 'rgba(0, 0, 0, 0.2)',
-          }}
-        >
+        <div className="mt-auto p-4 bg-ink-raised">
           <div
             className={`flex items-center gap-3 ${collapsed ? 'justify-center cursor-default' : ''}`}
             onMouseEnter={(e) => {
@@ -1124,13 +1034,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             }}
             onMouseLeave={hideTip}
           >
-            <div
-              style={{
-                backgroundColor: 'rgba(255, 255, 255, 0.2)',
-                color: '#FFFFFF',
-              }}
-              className="w-9.5 h-9.5 rounded-full flex items-center justify-center font-bold text-xs shrink-0 shadow-xs ring-2 ring-white/20 border border-white/20"
-            >
+            <div className="tile tile--highlight" aria-hidden>
               {currentUser?.name
                 ? currentUser.name
                   .split(' ')
@@ -1176,19 +1080,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
               }}
               className="z-[9999] pl-[10px] hidden lg:block animate-in fade-in zoom-in-95 duration-100"
             >
-              <div className="relative bg-[#ece6f5] text-[#1E103C] border border-[#33077C]/20 rounded-xl py-2 shadow-xl shadow-purple-950/15 min-w-[220px] max-w-[260px] max-h-[calc(100vh-24px)] flex flex-col">
+              <div className="relative bg-card text-fg border border-line rounded-md py-2 min-w-[220px] max-w-[260px] max-h-[calc(100vh-24px)] flex flex-col">
                 {/* Left-pointing arrow */}
                 <span
                   aria-hidden="true"
                   style={{ top: `${hoveredTip.arrowTop ?? 20}px` }}
-                  className="absolute -left-1.5 -translate-y-1/2 w-2.5 h-2.5 bg-[#ece6f5] border-l border-b border-[#33077C]/20 rotate-45"
+                  className="absolute -left-1.5 -translate-y-1/2 w-2.5 h-2.5 bg-card border-l border-b border-line rotate-45"
                 />
                 {/* Group Header */}
-                <div className="px-3.5 pb-1.5 mb-1 border-b border-[#33077C]/15 flex items-center justify-between gap-2 shrink-0">
-                  <span className="text-xs font-extrabold tracking-wide text-[#33077C] uppercase">
+                <div className="px-3.5 pb-1.5 mb-1 border-b border-primary/15 flex items-center justify-between gap-2 shrink-0">
+                  <span className="text-xs font-extrabold tracking-wide text-primary-text uppercase">
                     {hoveredTip.label}
                   </span>
-                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-[#33077C]/10 text-[#33077C]">
+                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-primary/10 text-primary-text">
                     {hoveredTip.children.length}
                   </span>
                 </div>
@@ -1207,12 +1111,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         }}
                         className={`w-full text-left flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs transition-colors cursor-pointer ${
                           active
-                            ? 'bg-[#33077C] text-white font-bold shadow-xs'
-                            : 'text-[#1E103C] hover:bg-[#33077C]/10 hover:text-[#33077C] font-medium'
+                            ? 'bg-primary text-white font-bold shadow-xs'
+                            : 'text-fg hover:bg-primary/10 hover:text-primary-text font-medium'
                         }`}
                       >
                         <SubIcon
-                          className={`w-4 h-4 shrink-0 ${active ? 'text-white' : 'text-[#33077C]/80'}`}
+                          className={`w-4 h-4 shrink-0 ${active ? 'text-white' : 'text-primary-text/80'}`}
                         />
                         <span className="truncate flex-1">{sub.label}</span>
                       </button>
@@ -1232,18 +1136,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
               }}
               className="z-[9999] pointer-events-none hidden lg:block animate-in fade-in zoom-in-95 duration-100"
             >
-              <div className="relative bg-[#ece6f5] text-[#1E103C] border border-[#33077C]/20 rounded-xl px-3.5 py-2 shadow-xl shadow-purple-950/15 min-w-max">
+              <div className="relative bg-card text-fg border border-line rounded-md px-3.5 py-2 min-w-max">
                 {/* Left-pointing arrow */}
                 <span
                   aria-hidden="true"
-                  className="absolute -left-1.5 top-1/2 -translate-y-1/2 w-2.5 h-2.5 bg-[#ece6f5] border-l border-b border-[#33077C]/20 rotate-45"
+                  className="absolute -left-1.5 top-1/2 -translate-y-1/2 w-2.5 h-2.5 bg-card border-l border-b border-line rotate-45"
                 />
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold tracking-wide text-[#33077C] whitespace-nowrap">
+                  <span className="text-xs font-bold tracking-wide text-primary-text whitespace-nowrap">
                     {hoveredTip.label}
                   </span>
                   {hoveredTip.badge && (
-                    <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#33077C]/10 border border-[#33077C]/20 text-[#33077C]">
+                    <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-primary/10 border border-primary/20 text-primary-text">
                       {hoveredTip.badge}
                     </span>
                   )}
@@ -1254,7 +1158,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   )}
                 </div>
                 {hoveredTip.subtitle && (
-                  <p className="text-[10px] text-[#5B3A91] font-medium mt-0.5 whitespace-nowrap">
+                  <p className="text-[10px] text-fg-secondary font-medium mt-0.5 whitespace-nowrap">
                     {hoveredTip.subtitle}
                   </p>
                 )}

@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
+import { ManualDocNumberInput } from '../../components/common/ManualDocNumberInput';
 import {
   Building2,
   UsersRound,
@@ -1178,14 +1179,14 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
     <div className="space-y-6">
       {/* Top Full-Page Navigation Header when in Duplicate / Convert Mode */}
       {invoiceToDuplicate && !invoiceToEdit && (
-        <div className="bg-[#33077C] rounded-2xl shadow-md p-5 sm:p-6 flex items-center justify-between gap-4 text-white">
+        <div className="bg-primary rounded-2xl shadow-md p-5 sm:p-6 flex items-center justify-between gap-4 text-white">
           <div className="flex items-center gap-4">
             <button
               type="button"
               onClick={() => navigate(isProforma ? '/proforma/invoices' : '/sales/invoices')}
-              className="inline-flex items-center justify-center gap-2 h-10 px-4.5 bg-white text-[#33077C] hover:bg-slate-100 rounded-xl text-sm font-bold transition-all cursor-pointer shadow-sm hover:shadow-md hover:scale-[1.02] active:scale-[0.98]"
+              className="inline-flex items-center justify-center gap-2 h-10 px-4.5 bg-white text-primary-text hover:bg-slate-100 rounded-xl text-sm font-bold transition-all cursor-pointer shadow-sm hover:shadow-md hover:scale-[1.02] active:scale-[0.98]"
             >
-              <ArrowLeft className="w-4 h-4 text-[#33077C] stroke-[2.5]" />
+              <ArrowLeft className="w-4 h-4 text-primary-text stroke-[2.5]" />
               <span>Back</span>
             </button>
             <span className="text-white/30 text-lg">|</span>
@@ -1213,14 +1214,14 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
 
       {/* Top Full-Page Navigation Header when in Edit Mode */}
       {invoiceToEdit && (
-        <div className="bg-[#33077C] rounded-2xl shadow-md p-5 sm:p-6 flex items-center justify-between gap-4 text-white">
+        <div className="bg-primary rounded-2xl shadow-md p-5 sm:p-6 flex items-center justify-between gap-4 text-white">
           <div className="flex items-center gap-4">
             <button
               type="button"
               onClick={() => navigate(isProforma ? '/proforma/invoices' : '/sales/invoices')}
-              className="inline-flex items-center justify-center gap-2 h-10 px-4.5 bg-white text-[#33077C] hover:bg-slate-100 rounded-xl text-sm font-bold transition-all cursor-pointer shadow-sm hover:shadow-md hover:scale-[1.02] active:scale-[0.98]"
+              className="inline-flex items-center justify-center gap-2 h-10 px-4.5 bg-white text-primary-text hover:bg-slate-100 rounded-xl text-sm font-bold transition-all cursor-pointer shadow-sm hover:shadow-md hover:scale-[1.02] active:scale-[0.98]"
             >
-              <ArrowLeft className="w-4 h-4 text-[#33077C] stroke-[2.5]" />
+              <ArrowLeft className="w-4 h-4 text-primary-text stroke-[2.5]" />
               <span>Back</span>
             </button>
             <span className="text-white/30 text-lg">|</span>
@@ -1245,7 +1246,7 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
         {/* ===================================================================== */}
         <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs hover:shadow-md transition-all duration-300 overflow-hidden flex flex-col">
           {/* Card Header */}
-          <div className="px-7 py-4.5 bg-[#33077C] text-white flex flex-wrap sm:flex-nowrap items-center justify-between gap-3">
+          <div className="px-7 py-4.5 bg-primary text-white flex flex-wrap sm:flex-nowrap items-center justify-between gap-3">
             <div className="flex items-center gap-6">
               <h2 className="text-base font-bold text-white tracking-tight whitespace-nowrap">
                 Company Details
@@ -1343,7 +1344,7 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
                           <button
                             type="button"
                             onClick={() => companyLogoFileRef.current?.click()}
-                            className="px-3 py-1.5 text-xs font-bold text-[#33077C] bg-purple-50 hover:bg-purple-100 rounded-lg cursor-pointer"
+                            className="px-3 py-1.5 text-xs font-bold text-primary-text bg-purple-50 hover:bg-purple-100 rounded-lg cursor-pointer"
                           >
                             Change Logo
                           </button>
@@ -1357,7 +1358,7 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
                       type="text"
                       value={companyDetails.name}
                       onChange={(e) => setCompanyDetails({ ...companyDetails, name: e.target.value })}
-                      className="w-full mt-1.5 px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold outline-none focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10"
+                      className="w-full mt-1.5 px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
                     />
                   </div>
                   <div>
@@ -1366,7 +1367,7 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
                       type="text"
                       value={companyDetails.taxId}
                       onChange={(e) => setCompanyDetails({ ...companyDetails, taxId: e.target.value })}
-                      className="w-full mt-1.5 px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold outline-none focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10"
+                      className="w-full mt-1.5 px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
                     />
                   </div>
                   <div>
@@ -1375,7 +1376,7 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
                       type="text"
                       value={(companyDetails as any).pan || ''}
                       onChange={(e) => setCompanyDetails({ ...companyDetails, pan: e.target.value } as any)}
-                      className="w-full mt-1.5 px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold outline-none focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10"
+                      className="w-full mt-1.5 px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
                     />
                   </div>
                   <div>
@@ -1384,7 +1385,7 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
                       type="text"
                       value={companyDetails.address}
                       onChange={(e) => setCompanyDetails({ ...companyDetails, address: e.target.value })}
-                      className="w-full mt-1.5 px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold outline-none focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10"
+                      className="w-full mt-1.5 px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
                     />
                   </div>
                   <div>
@@ -1393,7 +1394,7 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
                       type="text"
                       value={companyDetails.phone}
                       onChange={(e) => setCompanyDetails({ ...companyDetails, phone: e.target.value })}
-                      className="w-full mt-1.5 px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold outline-none focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10"
+                      className="w-full mt-1.5 px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
                     />
                   </div>
                   <div>
@@ -1402,7 +1403,7 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
                       type="email"
                       value={companyDetails.email}
                       onChange={(e) => setCompanyDetails({ ...companyDetails, email: e.target.value })}
-                      className="w-full mt-1.5 px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold outline-none focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10"
+                      className="w-full mt-1.5 px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
                     />
                   </div>
 
@@ -1438,12 +1439,16 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
                   <label className="text-[12px] font-bold text-slate-800">
                     {isProforma ? 'Proforma Number' : 'Invoice Number'}
                   </label>
-                  <input
-                    type="text"
+                  <ManualDocNumberInput
+                    moduleKey={isProforma ? 'proforma' : 'invoice'}
+                    suite={isPlatformAdmin ? 'PLATFORM' : 'CLIENT_MANAGEMENT'}
+                    stripOrganizationHeader={isPlatformAdmin}
                     value={manualNumber}
-                    onChange={(e) => setManualNumber(sanitizeDocumentNumberInput(e.target.value))}
-                    placeholder={isProforma ? 'Enter proforma number' : 'Enter invoice number'}
-                    className="w-full max-w-[240px] h-8 px-2.5 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] focus:ring-2 focus:ring-[#4309A2]/10 rounded-lg text-xs font-semibold text-slate-800 outline-none transition-all shadow-2xs"
+                    onChange={setManualNumber}
+                    sanitizeSuffix={sanitizeDocumentNumberInput}
+                    placeholder="Enter number"
+                    size="sm"
+                    className="w-full max-w-[240px] h-8! shadow-2xs"
                   />
                 </div>
 
@@ -1455,7 +1460,7 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
                     type="date"
                     value={invoiceDate}
                     onChange={(e) => setInvoiceDate(e.target.value)}
-                    className="w-full max-w-[240px] h-8 px-2.5 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] focus:ring-2 focus:ring-[#4309A2]/10 rounded-lg text-xs font-semibold text-slate-800 outline-none transition-all shadow-2xs"
+                    className="w-full max-w-[240px] h-8 px-2.5 bg-white border border-slate-200 hover:border-slate-300 focus:border-primary focus:ring-2 focus:ring-primary/10 rounded-lg text-xs font-semibold text-slate-800 outline-none transition-all shadow-2xs"
                   />
                 </div>
 
@@ -1467,7 +1472,7 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
                     type="date"
                     value={createdDate}
                     onChange={(e) => setCreatedDate(e.target.value)}
-                    className="w-full max-w-[240px] h-8 px-2.5 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] focus:ring-2 focus:ring-[#4309A2]/10 rounded-lg text-xs font-semibold text-slate-800 outline-none transition-all shadow-2xs"
+                    className="w-full max-w-[240px] h-8 px-2.5 bg-white border border-slate-200 hover:border-slate-300 focus:border-primary focus:ring-2 focus:ring-primary/10 rounded-lg text-xs font-semibold text-slate-800 outline-none transition-all shadow-2xs"
                   />
                 </div>
 
@@ -1479,7 +1484,7 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
                     type="date"
                     value={dueDate}
                     onChange={(e) => setDueDate(e.target.value)}
-                    className="w-full max-w-[240px] h-8 px-2.5 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] focus:ring-2 focus:ring-[#4309A2]/10 rounded-lg text-xs font-semibold text-slate-800 outline-none transition-all shadow-2xs"
+                    className="w-full max-w-[240px] h-8 px-2.5 bg-white border border-slate-200 hover:border-slate-300 focus:border-primary focus:ring-2 focus:ring-primary/10 rounded-lg text-xs font-semibold text-slate-800 outline-none transition-all shadow-2xs"
                   />
                 </div>
 
@@ -1526,14 +1531,14 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
                       onChange={(e) => setNewFieldLabel(e.target.value)}
                       placeholder="Field Label"
                       autoFocus
-                      className="w-full h-11 px-4 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10 outline-none transition-all shadow-2xs"
+                      className="w-full h-11 px-4 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all shadow-2xs"
                     />
                     <input
                       type="text"
                       value={newFieldValue}
                       onChange={(e) => setNewFieldValue(e.target.value)}
                       placeholder="Value"
-                      className="w-full h-11 px-4 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10 outline-none transition-all shadow-2xs"
+                      className="w-full h-11 px-4 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all shadow-2xs"
                     />
                   </div>
                   <button
@@ -1558,7 +1563,7 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
         {/* ===================================================================== */}
         <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs hover:shadow-md transition-all duration-300 flex flex-col">
           {/* Card Header */}
-          <div className="px-7 py-4.5 bg-[#33077C] text-white flex items-center justify-between rounded-t-2xl">
+          <div className="px-7 py-4.5 bg-primary text-white flex items-center justify-between rounded-t-2xl">
             <div className="flex items-center gap-3.5">
               <h2 className="text-base font-bold text-white tracking-tight">
                 {isSuperAdmin && !isOrgSuperAdmin ? 'Bill To / Organization Details' : 'Bill To / Customer Details'}
@@ -1569,7 +1574,7 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
                 <button
                   type="button"
                   onClick={() => setIsAddClientModalOpen(true)}
-                  className="h-8 px-3.5 bg-white hover:bg-slate-50 text-[#33077C] border border-transparent rounded-xl text-xs font-bold shadow-xs hover:shadow transition-all duration-200 cursor-pointer select-none active:scale-[0.98] inline-flex items-center gap-1.5"
+                  className="h-8 px-3.5 bg-white hover:bg-slate-50 text-primary-text border border-transparent rounded-xl text-xs font-bold shadow-xs hover:shadow transition-all duration-200 cursor-pointer select-none active:scale-[0.98] inline-flex items-center gap-1.5"
                 >
                   <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
                   Add Client
@@ -1624,7 +1629,7 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
                     }}
                     placeholder={isSuperAdmin && !isOrgSuperAdmin ? "Search or select organization..." : "Search or select client / customer..."}
                     className={`w-full h-11 pl-11 pr-16 bg-white border rounded-xl text-sm font-semibold transition-all shadow-2xs outline-none ${isClientDropdownOpen
-                      ? 'border-[#4309A2] ring-4 ring-[#4309A2]/10 text-slate-900'
+                      ? 'border-primary ring-4 ring-primary/10 text-slate-900'
                       : 'border-slate-200 hover:border-slate-300 text-slate-800'
                       }`}
                   />
@@ -1632,10 +1637,10 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
                     <button
                       type="button"
                       onClick={() => setIsClientDropdownOpen(!isClientDropdownOpen)}
-                      className="p-1 text-slate-400 hover:text-[#4309A2] transition-colors cursor-pointer"
+                      className="p-1 text-slate-400 hover:text-primary-text transition-colors cursor-pointer"
                     >
                       <ChevronDown
-                        className={`w-4 h-4 transition-transform duration-200 ${isClientDropdownOpen ? 'rotate-180 text-[#4309A2]' : ''
+                        className={`w-4 h-4 transition-transform duration-200 ${isClientDropdownOpen ? 'rotate-180 text-primary-text' : ''
                           }`}
                       />
                     </button>
@@ -1666,7 +1671,7 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
                                 setIsClientDropdownOpen(false);
                               }}
                               className={`w-full text-left px-3.5 py-2.5 rounded-lg text-xs transition-all cursor-pointer flex items-center justify-between gap-3 ${isSelected
-                                ? 'bg-[#33077C]/10 text-[#33077C] font-bold'
+                                ? 'bg-primary/10 text-primary-text font-bold'
                                 : 'hover:bg-slate-50 text-slate-800 font-medium'
                                 }`}
                             >
@@ -1675,7 +1680,7 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
                                 {(cust as any).code ? ` (${(cust as any).code})` : ''}
                               </span>
                               {isSelected && (
-                                <Check className="w-4 h-4 text-[#33077C] stroke-[2.5] shrink-0" />
+                                <Check className="w-4 h-4 text-primary-text stroke-[2.5] shrink-0" />
                               )}
                             </button>
                           );
@@ -1754,21 +1759,21 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
                 <col className="w-[75px]" />
               </colgroup>
               <thead>
-                <tr className="bg-[#33077C] border-b border-[#33077C]/30 text-[11px] font-bold uppercase tracking-wider text-white">
-                  <th rowSpan={2} className="px-5 py-3 text-left border border-[#33077C]/30 bg-[#33077C] text-white align-middle">Projects</th>
-                  <th rowSpan={2} className="px-2 py-3 text-center border border-[#33077C]/30 bg-[#33077C] text-white align-middle">HSN Code</th>
-                  <th rowSpan={2} className="px-2 py-3 text-center border border-[#33077C]/30 bg-[#33077C] text-white align-middle">Qty</th>
-                  <th rowSpan={2} className="px-2 py-3 text-center border border-[#33077C]/30 bg-[#33077C] text-white align-middle">GST (%)</th>
-                  <th rowSpan={2} className="px-2 py-3 text-center border border-[#33077C]/30 bg-[#33077C] text-white align-middle">Price</th>
-                  <th colSpan={2} className="px-2 py-1.5 text-center border border-[#33077C]/30 bg-[#33077C] text-white">
+                <tr className="bg-primary border-b border-primary/30 text-[11px] font-bold uppercase tracking-wider text-white">
+                  <th rowSpan={2} className="px-5 py-3 text-left border border-primary/30 bg-primary text-white align-middle">Projects</th>
+                  <th rowSpan={2} className="px-2 py-3 text-center border border-primary/30 bg-primary text-white align-middle">HSN Code</th>
+                  <th rowSpan={2} className="px-2 py-3 text-center border border-primary/30 bg-primary text-white align-middle">Qty</th>
+                  <th rowSpan={2} className="px-2 py-3 text-center border border-primary/30 bg-primary text-white align-middle">GST (%)</th>
+                  <th rowSpan={2} className="px-2 py-3 text-center border border-primary/30 bg-primary text-white align-middle">Price</th>
+                  <th colSpan={2} className="px-2 py-1.5 text-center border border-primary/30 bg-primary text-white">
                     <span className="text-[11px] font-bold">DISCOUNT</span>
                   </th>
-                  <th rowSpan={2} className="px-2 py-3 text-center border border-[#33077C]/30 bg-[#33077C] text-white align-middle">Total</th>
-                  <th rowSpan={2} className="px-2 py-3 text-center border border-[#33077C]/30 bg-[#33077C] text-white align-middle">Action</th>
+                  <th rowSpan={2} className="px-2 py-3 text-center border border-primary/30 bg-primary text-white align-middle">Total</th>
+                  <th rowSpan={2} className="px-2 py-3 text-center border border-primary/30 bg-primary text-white align-middle">Action</th>
                 </tr>
-                <tr className="bg-[#33077C] text-[10px] font-bold text-purple-200 tracking-wider uppercase">
-                  <th className="py-1.5 px-1 text-center border border-[#33077C]/30 bg-[#33077C]">%</th>
-                  <th className="py-1.5 px-2 text-center border border-[#33077C]/30 bg-[#33077C]">AMOUNT</th>
+                <tr className="bg-primary text-[10px] font-bold text-purple-200 tracking-wider uppercase">
+                  <th className="py-1.5 px-1 text-center border border-primary/30 bg-primary">%</th>
+                  <th className="py-1.5 px-2 text-center border border-primary/30 bg-primary">AMOUNT</th>
                 </tr>
               </thead>
               <tbody className="text-sm">
@@ -1797,7 +1802,7 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
                               onChange={(e) => updateItem(item.id, 'name', e.target.value)}
                               placeholder="Enter item / service title"
                               maxLength={200}
-                              className="w-full h-10 px-3.5 bg-slate-50/70 hover:bg-white focus:bg-white border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] focus:ring-3 focus:ring-[#4309A2]/10 rounded-xl text-xs font-semibold text-slate-800 placeholder:font-normal placeholder:text-slate-400 outline-none transition-all shadow-2xs"
+                              className="w-full h-10 px-3.5 bg-slate-50/70 hover:bg-white focus:bg-white border border-slate-200 hover:border-slate-300 focus:border-primary focus:ring-3 focus:ring-primary/10 rounded-xl text-xs font-semibold text-slate-800 placeholder:font-normal placeholder:text-slate-400 outline-none transition-all shadow-2xs"
                             />
 
                             <input
@@ -1818,7 +1823,7 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
                             value={item.hsnCode || ''}
                             onChange={(e) => updateItem(item.id, 'hsnCode', sanitizeHsnCodeInput(e.target.value))}
                             placeholder="998314"
-                            className="w-full h-10 px-2 bg-slate-50/70 hover:bg-white focus:bg-white border border-slate-200 rounded-xl text-xs font-semibold text-center text-slate-800 focus:border-[#4309A2] focus:ring-3 focus:ring-[#4309A2]/10 outline-none shadow-2xs transition-all"
+                            className="w-full h-10 px-2 bg-slate-50/70 hover:bg-white focus:bg-white border border-slate-200 rounded-xl text-xs font-semibold text-center text-slate-800 focus:border-primary focus:ring-3 focus:ring-primary/10 outline-none shadow-2xs transition-all"
                           />
                         </td>
 
@@ -1830,7 +1835,7 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
                             value={item.qty}
                             onKeyDown={(e) => { if (e.key === '-' || e.key === 'e' || e.key === 'E') e.preventDefault(); }}
                             onChange={(e) => updateItem(item.id, 'qty', Math.max(1, parseInt(e.target.value) || 1))}
-                            className="w-full h-10 px-2 bg-slate-50/70 hover:bg-white focus:bg-white border border-slate-200 rounded-xl text-xs font-bold text-center text-slate-900 focus:border-[#4309A2] focus:ring-3 focus:ring-[#4309A2]/10 outline-none shadow-2xs transition-all"
+                            className="w-full h-10 px-2 bg-slate-50/70 hover:bg-white focus:bg-white border border-slate-200 rounded-xl text-xs font-bold text-center text-slate-900 focus:border-primary focus:ring-3 focus:ring-primary/10 outline-none shadow-2xs transition-all"
                           />
                         </td>
 
@@ -1843,7 +1848,7 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
                             value={item.taxPercent}
                             onKeyDown={(e) => { if (e.key === '-' || e.key === 'e' || e.key === 'E') e.preventDefault(); }}
                             onChange={(e) => updateItem(item.id, 'taxPercent', Math.max(0, parseFloat(e.target.value) || 0))}
-                            className="w-full h-10 px-2 bg-slate-50/70 hover:bg-white focus:bg-white border border-slate-200 rounded-xl text-xs font-semibold text-center text-slate-800 focus:border-[#4309A2] focus:ring-3 focus:ring-[#4309A2]/10 outline-none shadow-2xs transition-all"
+                            className="w-full h-10 px-2 bg-slate-50/70 hover:bg-white focus:bg-white border border-slate-200 rounded-xl text-xs font-semibold text-center text-slate-800 focus:border-primary focus:ring-3 focus:ring-primary/10 outline-none shadow-2xs transition-all"
                           />
                         </td>
 
@@ -1856,7 +1861,7 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
                             value={item.unitPrice}
                             onKeyDown={(e) => { if (e.key === '-' || e.key === 'e' || e.key === 'E') e.preventDefault(); }}
                             onChange={(e) => updateItem(item.id, 'unitPrice', Math.max(0, parseFloat(e.target.value) || 0))}
-                            className="w-full h-10 px-2 bg-slate-50/70 hover:bg-white focus:bg-white border border-slate-200 rounded-xl text-xs font-bold text-center text-slate-900 focus:border-[#4309A2] focus:ring-3 focus:ring-[#4309A2]/10 outline-none shadow-2xs transition-all"
+                            className="w-full h-10 px-2 bg-slate-50/70 hover:bg-white focus:bg-white border border-slate-200 rounded-xl text-xs font-bold text-center text-slate-900 focus:border-primary focus:ring-3 focus:ring-primary/10 outline-none shadow-2xs transition-all"
                           />
                         </td>
 
@@ -1871,7 +1876,7 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
                             value={item.discountPercent === 0 ? '' : (item.discountPercent ?? '')}
                             onKeyDown={(e) => { if (e.key === '-' || e.key === 'e' || e.key === 'E') e.preventDefault(); }}
                             onChange={(e) => updateItem(item.id, 'discountPercent', Number(e.target.value))}
-                            className="w-full h-10 px-1 bg-slate-50/70 hover:bg-white focus:bg-white border border-slate-200 rounded-xl text-xs font-semibold text-center text-slate-800 focus:border-[#4309A2] focus:ring-3 focus:ring-[#4309A2]/10 outline-none shadow-2xs transition-all"
+                            className="w-full h-10 px-1 bg-slate-50/70 hover:bg-white focus:bg-white border border-slate-200 rounded-xl text-xs font-semibold text-center text-slate-800 focus:border-primary focus:ring-3 focus:ring-primary/10 outline-none shadow-2xs transition-all"
                           />
                         </td>
 
@@ -1885,7 +1890,7 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
                             value={item.discount === 0 ? '' : (item.discount ?? '')}
                             onKeyDown={(e) => { if (e.key === '-' || e.key === 'e' || e.key === 'E') e.preventDefault(); }}
                             onChange={(e) => updateItem(item.id, 'discount', Number(e.target.value))}
-                            className="w-full h-10 px-2 bg-slate-50/70 hover:bg-white focus:bg-white border border-slate-200 rounded-xl text-xs font-semibold text-center text-slate-800 focus:border-[#4309A2] focus:ring-3 focus:ring-[#4309A2]/10 outline-none shadow-2xs transition-all"
+                            className="w-full h-10 px-2 bg-slate-50/70 hover:bg-white focus:bg-white border border-slate-200 rounded-xl text-xs font-semibold text-center text-slate-800 focus:border-primary focus:ring-3 focus:ring-primary/10 outline-none shadow-2xs transition-all"
                           />
                         </td>
 
@@ -1893,7 +1898,7 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
                         <td className="px-2 py-4 align-top border border-slate-200">
                           <div className="h-10 flex items-center justify-center">
                             <span className="inline-flex items-center justify-center px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-100/90 font-bold text-xs shadow-2xs font-sans min-w-[90px] text-center">
-                              ₹{lineTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                              ₹{lineTotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                             </span>
                           </div>
                         </td>
@@ -1925,7 +1930,7 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
             type="button"
             onClick={handleAddItem}
             style={{ borderRadius: '4px' }}
-            className="h-11 px-6 bg-[#33077C] hover:bg-[#4309A2] text-white !rounded-[4px] text-xs sm:text-sm font-bold flex items-center gap-2 transition-all shadow-md hover:shadow-lg active:scale-[0.98] cursor-pointer"
+            className="h-11 px-6 bg-primary hover:bg-primary text-white !rounded-[4px] text-xs sm:text-sm font-bold flex items-center gap-2 transition-all shadow-md hover:shadow-lg active:scale-[0.98] cursor-pointer"
           >
             <Plus className="w-4 h-4 stroke-[2.5]" />
             <span>Add Item</span>
@@ -1935,7 +1940,7 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
         {/* ========================================================================= */}
         {/* BILLING FOOTER: BANK PAYMENT DETAILS (LEFT) & INVOICE SUMMARY (RIGHT) */}
         {/* ========================================================================= */}
-        <div className="p-6 lg:p-8 bg-[#F8FAFC] border-t border-slate-100">
+        <div className="p-6 lg:p-8 bg-paper border-t border-slate-100">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             {/* ===================================================================== */}
             {/* LEFT: Bank Account Details field & Visible Details (7 cols) */}
@@ -2019,14 +2024,14 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
                   <div className="flex items-center justify-between text-slate-600 font-medium">
                     <span>Sub Total:</span>
                     <span className="font-bold text-slate-900 text-sm">
-                      ₹{subtotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                      ₹{subtotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </span>
                   </div>
 
                   <div className="flex items-center justify-between text-slate-600 font-medium">
                     <span>Discount:</span>
                     <span className={`font-bold text-sm ${totalDiscount > 0 ? 'text-rose-600' : 'text-slate-800'}`}>
-                      {totalDiscount > 0 ? `-₹${totalDiscount.toLocaleString(undefined, { minimumFractionDigits: 2 })}` : '₹0.00'}
+                      {totalDiscount > 0 ? `-₹${totalDiscount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '₹0.00'}
                     </span>
                   </div>
 
@@ -2036,15 +2041,15 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
                 <div className="pt-3 pb-2 border-t border-slate-100 space-y-2.5 text-sm">
                   <div className="flex items-center justify-between text-slate-600 font-medium">
                     <span>CGST:</span>
-                    <span className="font-bold text-slate-900">₹{cgstAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                    <span className="font-bold text-slate-900">₹{cgstAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                   </div>
                   <div className="flex items-center justify-between text-slate-600 font-medium">
                     <span>SGST:</span>
-                    <span className="font-bold text-slate-900">₹{sgstAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                    <span className="font-bold text-slate-900">₹{sgstAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                   </div>
                   <div className="flex items-center justify-between text-slate-700 font-bold pt-2 border-t border-dashed border-slate-200/80">
                     <span>Total GST:</span>
-                    <span className="font-bold text-slate-900">₹{taxTotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                    <span className="font-bold text-slate-900">₹{taxTotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                   </div>
                 </div>
 
@@ -2055,7 +2060,7 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
                     <span className="text-xs text-slate-500 font-medium">Net payable amount</span>
                   </div>
                   <span className="font-bold text-lg text-blue-600">
-                    ₹{grandTotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                    ₹{grandTotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </span>
                 </div>
 
@@ -2303,7 +2308,7 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
                       setIsSubmitting(false);
                     }
                   }}
-                  className="w-full h-12 bg-[#33077C] hover:bg-[#432eb5] text-white text-sm font-bold rounded-xl shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2"
+                  className="w-full h-12 bg-primary hover:bg-primary text-white text-sm font-bold rounded-xl shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2"
                 >
                   {isSubmitting ? (
                     <Loader2 className="w-4 h-4 animate-spin text-white" />
@@ -2328,11 +2333,11 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
       {/* MODAL: ASK TO ADD / EDIT PRODUCT DESCRIPTION */}
       {/* ========================================================================= */}
       {descriptionModalItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-150 overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-overlay backdrop-blur-xs animate-in fade-in duration-150 overflow-y-auto">
           <div className="bg-white rounded-xl sm:rounded-2xl border border-slate-100 shadow-2xl max-w-md w-full max-h-[92dvh] overflow-y-auto p-4 sm:p-6 space-y-4 my-auto">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-orange-50 text-[#4309A2] flex items-center justify-center border border-orange-100">
+                <div className="w-8 h-8 rounded-lg bg-orange-50 text-primary-text flex items-center justify-center border border-orange-100">
                   <FileText className="w-4 h-4" />
                 </div>
                 <h3 className="text-sm font-bold text-slate-900">Add Product Description</h3>
@@ -2356,7 +2361,7 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
               value={tempDescription}
               onChange={(e) => setTempDescription(e.target.value)}
               placeholder="Enter line item description or scope of service..."
-              className="w-full p-3.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10 outline-none resize-none transition-all"
+              className="w-full p-3.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none resize-none transition-all"
               autoFocus
             />
 
@@ -2371,7 +2376,7 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
               <button
                 type="button"
                 onClick={handleSaveDescription}
-                className="w-full sm:w-auto h-11 px-6 bg-[#33077C] hover:bg-[#432eb5] text-white text-sm font-bold rounded-xl shadow-md hover:shadow-lg cursor-pointer transition-all active:scale-[0.98] flex items-center justify-center gap-2"
+                className="w-full sm:w-auto h-11 px-6 bg-primary hover:bg-primary text-white text-sm font-bold rounded-xl shadow-md hover:shadow-lg cursor-pointer transition-all active:scale-[0.98] flex items-center justify-center gap-2"
               >
                 Save Description
               </button>
@@ -2384,11 +2389,11 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
       {/* MODAL: EXISTING SALE INVOICES LIST */}
       {/* ========================================================================= */}
       {isExistingInvoiceModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-slate-900/50 backdrop-blur-xs">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-overlay backdrop-blur-xs">
           <div className="bg-white rounded-xl sm:rounded-2xl border border-slate-100 shadow-2xl max-w-2xl w-full max-h-[92dvh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
             <div className="px-4 sm:px-7 py-4 sm:py-5 bg-white border-b border-slate-100 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2.5">
-                <Receipt className="w-5 h-5 text-[#4309A2]" />
+                <Receipt className="w-5 h-5 text-primary-text" />
                 <h3 className="text-base font-bold text-slate-900">Select Existing Sale Invoice</h3>
               </div>
               <button
@@ -2407,7 +2412,7 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
               <div className="divide-y divide-slate-100 border border-slate-100 rounded-2xl overflow-hidden max-h-80 overflow-y-auto">
                 {isLoadingExistingInvoices ? (
                   <div className="py-12 text-center text-slate-400">
-                    <Loader2 className="w-7 h-7 mx-auto mb-2 animate-spin text-[#33077C]" />
+                    <Loader2 className="w-7 h-7 mx-auto mb-2 animate-spin text-primary-text" />
                     <p className="text-xs font-semibold text-slate-600">Loading existing invoices...</p>
                   </div>
                 ) : existingInvoices.length === 0 ? (
@@ -2422,7 +2427,7 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
                     >
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-bold text-sm text-[#33077C]">{inv.invoiceNumber}</span>
+                          <span className="font-bold text-sm text-primary-text">{inv.invoiceNumber}</span>
                           <span
                             className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${inv.status === 'Paid'
                               ? 'bg-emerald-50 text-emerald-700'
@@ -2441,11 +2446,11 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
                       </div>
 
                       <div className="text-right flex items-center justify-between sm:justify-end gap-3 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
-                        <span className="font-black text-base text-slate-900">₹{inv.grandTotal?.toLocaleString()}</span>
+                        <span className="font-black text-base text-slate-900">₹{inv.grandTotal?.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                         <button
                           type="button"
                           onClick={() => handleSelectExistingInvoice(inv)}
-                          className="h-9 px-4 bg-[#33077C] hover:bg-[#432eb5] text-white text-xs font-bold rounded-xl shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer"
+                          className="h-9 px-4 bg-primary hover:bg-primary text-white text-xs font-bold rounded-xl shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer"
                         >
                           Load Sale
                         </button>
@@ -2472,12 +2477,12 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
       {/* MODAL: ADD NEW BANK ACCOUNT */}
       {/* ========================================================================= */}
       {isAddBankModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-150">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-overlay backdrop-blur-xs animate-in fade-in duration-150">
           <div className="bg-white rounded-xl sm:rounded-2xl shadow-2xl max-w-6xl w-full max-h-[92dvh] flex flex-col overflow-hidden">
             {/* Modal Header */}
             <div
               className="px-4 sm:px-6 py-3.5 sm:py-4.5 flex items-center justify-between text-white shrink-0 z-10 shadow-md"
-              style={{ background: '#33077C' }}
+              style={{ background: 'var(--primary)' }}
             >
               <div className="flex items-center gap-3">
                 <button
@@ -2511,7 +2516,7 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
                     className={`w-full h-11 px-3.5 bg-white border rounded-xl text-sm font-medium text-slate-800 outline-none transition-all shadow-2xs ${
                       bankErrors.bankName
                         ? 'border-rose-400 focus:border-rose-500 focus:ring-4 focus:ring-rose-500/10'
-                        : 'border-[#E2E8F0] focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10'
+                        : 'border-line focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10'
                     }`}
                   />
                   <FormError message={bankErrors.bankName} />
@@ -2531,7 +2536,7 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
                     className={`w-full h-11 px-3.5 bg-white border rounded-xl text-sm font-medium text-slate-800 outline-none transition-all shadow-2xs ${
                       bankErrors.accountName
                         ? 'border-rose-400 focus:border-rose-500 focus:ring-4 focus:ring-rose-500/10'
-                        : 'border-[#E2E8F0] focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10'
+                        : 'border-line focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10'
                     }`}
                   />
                   <FormError message={bankErrors.accountName} />
@@ -2554,7 +2559,7 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
                     className={`w-full h-11 px-3.5 bg-white border rounded-xl text-sm font-medium text-slate-800 outline-none transition-all shadow-2xs ${
                       bankErrors.accountNumber
                         ? 'border-rose-400 focus:border-rose-500 focus:ring-4 focus:ring-rose-500/10'
-                        : 'border-[#E2E8F0] focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10'
+                        : 'border-line focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10'
                     }`}
                   />
                   <FormError message={bankErrors.accountNumber} />
@@ -2576,7 +2581,7 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
                     className={`w-full h-11 px-3.5 bg-white border rounded-xl text-sm font-medium text-slate-800 outline-none transition-all shadow-2xs uppercase ${
                       bankErrors.ifscCode
                         ? 'border-rose-400 focus:border-rose-500 focus:ring-4 focus:ring-rose-500/10'
-                        : 'border-[#E2E8F0] focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10'
+                        : 'border-line focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10'
                     }`}
                   />
                   <FormError message={bankErrors.ifscCode} />
@@ -2595,7 +2600,7 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
                     className={`w-full h-11 px-3.5 bg-white border rounded-xl text-sm font-medium text-slate-800 outline-none transition-all shadow-2xs ${
                       bankErrors.accountType
                         ? 'border-rose-400 focus:border-rose-500 focus:ring-4 focus:ring-rose-500/10'
-                        : 'border-[#E2E8F0] focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10'
+                        : 'border-line focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10'
                     }`}
                   />
                   <FormError message={bankErrors.accountType} />
@@ -2614,7 +2619,7 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
                     className={`w-full h-11 px-3.5 bg-white border rounded-xl text-sm font-medium text-slate-800 outline-none transition-all shadow-2xs ${
                       bankErrors.branchName
                         ? 'border-rose-400 focus:border-rose-500 focus:ring-4 focus:ring-rose-500/10'
-                        : 'border-[#E2E8F0] focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10'
+                        : 'border-line focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10'
                     }`}
                   />
                   <FormError message={bankErrors.branchName} />
@@ -2633,7 +2638,7 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
                     className={`w-full h-11 px-3.5 bg-white border rounded-xl text-sm font-medium text-slate-800 outline-none transition-all shadow-2xs ${
                       bankErrors.upiId
                         ? 'border-rose-400 focus:border-rose-500 focus:ring-4 focus:ring-rose-500/10'
-                        : 'border-[#E2E8F0] focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10'
+                        : 'border-line focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10'
                     }`}
                   />
                   <FormError message={bankErrors.upiId} />
@@ -2652,7 +2657,7 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
                 <button
                   type="submit"
                   disabled={isSavingBank}
-                  className="w-full sm:w-auto h-10 px-5.5 bg-[#33077C] hover:bg-[#4309A2] text-white text-sm font-bold rounded-xl shadow-md hover:shadow-lg transition-all cursor-pointer flex items-center justify-center gap-2 active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed"
+                  className="w-full sm:w-auto h-10 px-5.5 bg-primary hover:bg-primary text-white text-sm font-bold rounded-xl shadow-md hover:shadow-lg transition-all cursor-pointer flex items-center justify-center gap-2 active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   <Check className="w-4 h-4 text-white stroke-[2.5]" />
                   <span>{isSavingBank ? 'Saving...' : 'Save Bank Account'}</span>
@@ -2667,11 +2672,11 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
       {/* MODAL: VIEW BANK ACCOUNT DETAILS */}
       {/* ========================================================================= */}
       {viewingBank && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-150">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-overlay backdrop-blur-xs animate-in fade-in duration-150">
           <div className="bg-white rounded-xl sm:rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden flex flex-col">
             <div
               className="px-4 sm:px-6 py-3.5 sm:py-4 flex items-center justify-between text-white shrink-0 shadow-md"
-              style={{ background: '#33077C' }}
+              style={{ background: 'var(--primary)' }}
             >
               <div className="flex items-center gap-3">
                 <button
@@ -2746,11 +2751,11 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
       {/* MODAL: ADD NEW PROJECT TO CLIENT */}
       {/* ========================================================================= */}
       {isAddClientProjectModalOpen && selectedCustomer && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-150 overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-overlay backdrop-blur-xs animate-in fade-in duration-150 overflow-y-auto">
           <div className="bg-white rounded-xl sm:rounded-2xl border border-slate-100 shadow-2xl max-w-lg w-full max-h-[92dvh] overflow-y-auto p-4 sm:p-6 space-y-4 my-auto">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-orange-50 text-[#4309A2] flex items-center justify-center border border-orange-100">
+                <div className="w-9 h-9 rounded-xl bg-orange-50 text-primary-text flex items-center justify-center border border-orange-100">
                   <FolderPlus className="w-4.5 h-4.5" />
                 </div>
                 <div>
@@ -2778,7 +2783,7 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
                   placeholder="e.g. Custom Mobile App Development, Retainer, etc."
                   value={newClientProject.name || ''}
                   onChange={(e) => setNewClientProject({ ...newClientProject, name: e.target.value })}
-                  className="w-full h-10 px-3.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-[#4309A2] text-xs font-semibold text-slate-900"
+                  className="w-full h-10 px-3.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-primary text-xs font-semibold text-slate-900"
                 />
               </div>
 
@@ -2791,7 +2796,7 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
                     placeholder="998313"
                     value={newClientProject.hsn || ''}
                     onChange={(e) => setNewClientProject({ ...newClientProject, hsn: sanitizeHsnCodeInput(e.target.value) })}
-                    className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-[#4309A2] text-xs font-semibold text-slate-900"
+                    className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-primary text-xs font-semibold text-slate-900"
                   />
                 </div>
                 <div>
@@ -2804,7 +2809,7 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
                     placeholder="999"
                     value={newClientProject.price || ''}
                     onChange={(e) => setNewClientProject({ ...newClientProject, price: parseFloat(e.target.value) || 0 })}
-                    className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-[#4309A2] text-xs font-bold text-slate-900 text-right"
+                    className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-primary text-xs font-bold text-slate-900 text-right"
                   />
                 </div>
                 <div>
@@ -2815,7 +2820,7 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
                     max="100"
                     value={newClientProject.taxPercent ?? 18}
                     onChange={(e) => setNewClientProject({ ...newClientProject, taxPercent: parseFloat(e.target.value) || 0 })}
-                    className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-[#4309A2] text-xs font-semibold text-slate-900 text-center"
+                    className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-primary text-xs font-semibold text-slate-900 text-center"
                   />
                 </div>
               </div>
@@ -2827,7 +2832,7 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
                   placeholder="e.g. Scope of deliverables, milestone details, or deliverables specification..."
                   value={newClientProject.description || ''}
                   onChange={(e) => setNewClientProject({ ...newClientProject, description: e.target.value })}
-                  className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-[#4309A2] text-xs text-slate-800 resize-none"
+                  className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-primary text-xs text-slate-800 resize-none"
                 />
               </div>
 
@@ -2841,7 +2846,7 @@ export const NewInvoiceView: React.FC<NewInvoiceViewProps> = ({ isProforma = fal
                 </button>
                 <button
                   type="submit"
-                  className="w-full sm:w-auto h-11 px-6 bg-[#33077C] hover:bg-[#432eb5] text-white font-bold rounded-xl cursor-pointer shadow-md hover:shadow-lg text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition-all"
+                  className="w-full sm:w-auto h-11 px-6 bg-primary hover:bg-primary text-white font-bold rounded-xl cursor-pointer shadow-md hover:shadow-lg text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition-all"
                 >
                   <Plus className="w-4 h-4" />
                   <span>Save & Select Project</span>

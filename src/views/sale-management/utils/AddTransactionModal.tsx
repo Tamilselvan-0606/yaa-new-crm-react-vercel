@@ -42,7 +42,7 @@ const SALE_OPTIONS: TxnOption[] = [
     sub: "Create tax or cash bill",
     path: "/sale-management/sales/sale",
     icon: ShoppingCart,
-    tone: "bg-purple-50 text-[#33077C] border-purple-200/80",
+    tone: "bg-purple-50 text-primary-text border-purple-200/80",
   },
   {
     label: "Payment-In",
@@ -115,7 +115,7 @@ const PURCHASE_OPTIONS: TxnOption[] = [
     sub: "Raise stock request",
     path: "/sale-management/purchase/request",
     icon: Package,
-    tone: "bg-purple-50 text-[#33077C] border-purple-200/80",
+    tone: "bg-purple-50 text-primary-text border-purple-200/80",
   },
 ];
 
@@ -164,7 +164,7 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
               key={opt.label}
               type="button"
               onClick={() => handlePick(opt)}
-              className="flex items-start gap-3 p-3 rounded-xl border border-slate-200/90 hover:border-[#33077C]/40 hover:bg-purple-50/40 bg-white text-left transition-all cursor-pointer group"
+              className="flex items-start gap-3 p-3 rounded-xl border border-slate-200/90 hover:border-primary/40 hover:bg-purple-50/40 bg-white text-left transition-all cursor-pointer group"
             >
               <div
                 className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${opt.tone}`}
@@ -172,7 +172,7 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
                 <Icon className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <div className="text-xs font-bold text-slate-900 group-hover:text-[#33077C] truncate">
+                <div className="text-xs font-bold text-slate-900 group-hover:text-primary-text truncate">
                   {opt.label}
                 </div>
                 <div className="text-[11px] text-slate-500 mt-0.5 line-clamp-1">

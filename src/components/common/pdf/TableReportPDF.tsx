@@ -15,12 +15,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 32,
     fontSize: 8,
     fontFamily: 'Helvetica',
-    color: '#334155',
+    color: '#494949',
     backgroundColor: '#FFFFFF',
   },
   header: {
     borderBottomWidth: 2,
-    borderBottomColor: '#33077C',
+    borderBottomColor: '#153A4C',
     paddingBottom: 10,
     marginBottom: 10,
     flexDirection: 'row',
@@ -33,12 +33,12 @@ const styles = StyleSheet.create({
   companyName: {
     fontSize: 14,
     fontFamily: 'Helvetica-Bold',
-    color: '#33077C',
+    color: '#153A4C',
     marginBottom: 2,
   },
   companyDetails: {
     fontSize: 7.5,
-    color: '#64748B',
+    color: '#666666',
   },
   reportMetaCol: {
     width: '38%',
@@ -47,20 +47,20 @@ const styles = StyleSheet.create({
   reportTitle: {
     fontSize: 12,
     fontFamily: 'Helvetica-Bold',
-    color: '#0F172A',
+    color: '#14242D',
     textTransform: 'uppercase',
     textAlign: 'right',
     marginBottom: 2,
   },
   reportSubtitle: {
     fontSize: 7.5,
-    color: '#64748B',
+    color: '#666666',
     textAlign: 'right',
     marginBottom: 2,
   },
   generatedDate: {
     fontSize: 7,
-    color: '#94A3B8',
+    color: '#666666',
     textAlign: 'right',
   },
 
@@ -72,9 +72,9 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   metricCard: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FAFAFA',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#DDDDDD',
     borderRadius: 4,
     padding: 6,
     minWidth: 100,
@@ -82,27 +82,27 @@ const styles = StyleSheet.create({
   metricLabel: {
     fontSize: 6.5,
     fontFamily: 'Helvetica-Bold',
-    color: '#64748B',
+    color: '#666666',
     textTransform: 'uppercase',
     marginBottom: 2,
   },
   metricValue: {
     fontSize: 9.5,
     fontFamily: 'Helvetica-Bold',
-    color: '#33077C',
+    color: '#153A4C',
   },
 
   // Table
   tableContainer: {
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#DDDDDD',
     borderRadius: 4,
     marginBottom: 10,
     overflow: 'hidden',
   },
   tableHeader: {
     flexDirection: 'row',
-    backgroundColor: '#33077C',
+    backgroundColor: '#153A4C',
     paddingVertical: 5,
     paddingHorizontal: 4,
     alignItems: 'center',
@@ -116,7 +116,7 @@ const styles = StyleSheet.create({
   tableRow: {
     flexDirection: 'row',
     borderTopWidth: 0.5,
-    borderTopColor: '#E2E8F0',
+    borderTopColor: '#DDDDDD',
     paddingVertical: 4,
     paddingHorizontal: 4,
     alignItems: 'center',
@@ -126,13 +126,13 @@ const styles = StyleSheet.create({
   },
   tableCell: {
     fontSize: 7,
-    color: '#334155',
+    color: '#494949',
   },
   summaryRow: {
     flexDirection: 'row',
-    backgroundColor: '#EEF2FF',
+    backgroundColor: '#E9EFF2',
     borderTopWidth: 1.5,
-    borderTopColor: '#33077C',
+    borderTopColor: '#153A4C',
     paddingVertical: 5,
     paddingHorizontal: 4,
     alignItems: 'center',
@@ -140,7 +140,7 @@ const styles = StyleSheet.create({
   summaryCell: {
     fontSize: 7.5,
     fontFamily: 'Helvetica-Bold',
-    color: '#33077C',
+    color: '#153A4C',
   },
 
   // Footer
@@ -152,10 +152,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     borderTopWidth: 0.5,
-    borderTopColor: '#E2E8F0',
+    borderTopColor: '#DDDDDD',
     paddingTop: 4,
     fontSize: 6.5,
-    color: '#94A3B8',
+    color: '#666666',
   },
 });
 

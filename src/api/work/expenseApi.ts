@@ -18,6 +18,10 @@ import {
   PatchExpenseCategoryPayload,
 } from './expenseTypes';
 
+import type { DocumentFirmDetails } from '../commerce/firmTypes';
+import { extractDocumentFirmFields } from '../commerce/firmApi';
+import { applyFirmIdToPayload, resolveFilterFirmId } from '../../utils/purchaseFirm';
+
 export * from './expenseTypes';
 
 export const UUID_REGEX =
@@ -58,6 +62,9 @@ export interface UiExpenseItem {
   supplierId?: string;
   supplierName?: string;
   branchId?: string | null;
+  firmId?: string | null;
+  firmName?: string | null;
+  firmDetails?: DocumentFirmDetails;
   title: string;
   payee: string;
   amount: number;
@@ -161,6 +168,7 @@ export const mapApiExpenseToUi = (apiExp: ApiExpense): UiExpenseItem => {
       (apiExp as any).documentUrl ||
       '',
     notes: apiExp.notes || '',
+    ...extractDocumentFirmFields(apiExp),
     status: 'Paid',
     createdAt: apiExp.createdAt || new Date().toISOString(),
     updatedAt: apiExp.updatedAt || apiExp.createdAt || new Date().toISOString(),
@@ -174,6 +182,7 @@ export const mapUiToCreateExpensePayload = (formData: {
   categoryId: string;
   supplierId?: string | null;
   branchId?: string | null;
+  firmId?: string | null;
   expenseDate: string;
   title: string;
   amount: number | string;
@@ -224,6 +233,8 @@ export const mapUiToCreateExpensePayload = (formData: {
     payload.receiptImage = formData.receiptImage;
   }
 
+  applyFirmIdToPayload(payload, formData.firmId);
+
   return payload;
 };
 
@@ -234,6 +245,7 @@ export const mapUiToUpdateExpensePayload = (formData: {
   categoryId?: string;
   supplierId?: string | null;
   branchId?: string | null;
+  firmId?: string | null;
   expenseDate?: string;
   title?: string;
   amount?: number | string;
@@ -313,6 +325,8 @@ export const mapUiToUpdateExpensePayload = (formData: {
     payload.receiptImage = formData.receiptImage || null;
   }
 
+  applyFirmIdToPayload(payload, formData.firmId);
+
   return payload;
 };
 
@@ -349,6 +363,8 @@ export const workExpenseEndpoints = baseApi.injectEndpoints({
           if (params.sortBy) queryParams.sortBy = params.sortBy;
           if (params.organization_id) queryParams.organization_id = params.organization_id;
           if (params.sub_organization_id) queryParams.sub_organization_id = params.sub_organization_id;
+          const fId = resolveFilterFirmId(params.firmId || params.firm_id);
+          if (fId) queryParams.firmId = fId;
         }
 
         return {
@@ -378,7 +394,7 @@ export const workExpenseEndpoints = baseApi.injectEndpoints({
       query: (payload) => {
         const cleanPayload: Record<string, any> = {};
         for (const [key, val] of Object.entries(payload)) {
-          if (val !== null && val !== undefined && val !== '') {
+          if (val !== undefined && val !== '' && (val !== null || key === 'firmId' || key === 'bankAccountId')) {
             cleanPayload[key] = val;
           }
         }
@@ -398,7 +414,7 @@ export const workExpenseEndpoints = baseApi.injectEndpoints({
       query: ({ id, payload }) => {
         const cleanPayload: Record<string, any> = {};
         for (const [key, val] of Object.entries(payload)) {
-          if (val !== null && val !== undefined && val !== '') {
+          if (val !== undefined && val !== '' && (val !== null || key === 'firmId' || key === 'bankAccountId')) {
             cleanPayload[key] = val;
           }
         }
@@ -424,7 +440,7 @@ export const workExpenseEndpoints = baseApi.injectEndpoints({
       query: ({ id, payload }) => {
         const cleanPayload: Record<string, any> = {};
         for (const [key, val] of Object.entries(payload)) {
-          if (val !== null && val !== undefined && val !== '') {
+          if (val !== undefined && val !== '' && (val !== null || key === 'firmId' || key === 'bankAccountId')) {
             cleanPayload[key] = val;
           }
         }
@@ -747,6 +763,8 @@ export const workExpenseApi = {
       if (params.sortBy) queryParams.sortBy = params.sortBy;
       if (params.organization_id) queryParams.organization_id = params.organization_id;
       if (params.sub_organization_id) queryParams.sub_organization_id = params.sub_organization_id;
+      const fId = resolveFilterFirmId(params.firmId || params.firm_id);
+      if (fId) queryParams.firmId = fId;
     }
 
     const response = await baseClient.get<ExpenseListResponse>('/work/expenses', {
@@ -799,6 +817,7 @@ export const workExpenseApi = {
     if (payload.receiptImage !== undefined && payload.receiptImage !== null && payload.receiptImage !== '') {
       cleanPayload.receiptImage = payload.receiptImage;
     }
+    applyFirmIdToPayload(cleanPayload, payload.firmId);
 
     const response = await baseClient.post<ExpenseSingleResponse>(
       '/work/expenses',
@@ -847,6 +866,7 @@ export const workExpenseApi = {
     if (payload.receiptImage !== undefined) {
       cleanPayload.receiptImage = payload.receiptImage || null;
     }
+    applyFirmIdToPayload(cleanPayload, payload.firmId);
 
     const response = await baseClient.put<ExpenseSingleResponse>(
       `/work/expenses/${id}`,
@@ -866,7 +886,7 @@ export const workExpenseApi = {
     const cleanPayload: Record<string, any> = {};
 
     for (const [key, val] of Object.entries(payload)) {
-      if (val !== null && val !== undefined && val !== '') {
+      if (val !== undefined && val !== '' && (val !== null || key === 'firmId' || key === 'bankAccountId')) {
         cleanPayload[key] = val;
       }
     }

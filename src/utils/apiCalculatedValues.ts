@@ -8,12 +8,47 @@
  * backend did not send so callers can fall back to a local derivation.
  */
 
-/** First argument that is a finite number (numeric strings accepted), else undefined. */
+/** Converts a number, numeric string, or serialized Decimal.js object ({ s, e, d }) to a finite number. */
+export const parseApiNumber = (c: unknown): number | undefined => {
+  if (c === null || c === undefined || c === "") return undefined;
+  if (typeof c === "number") return Number.isFinite(c) ? c : undefined;
+  if (
+    typeof c === "object" &&
+    "s" in c &&
+    "e" in c &&
+    Array.isArray((c as any).d)
+  ) {
+    const { s, e, d } = c as { s: number; e: number; d: number[] };
+    if (!Number.isFinite(s) || !Number.isFinite(e) || d.length === 0)
+      return undefined;
+    if (d.length === 1 && d[0] === 0) return 0;
+    const digits =
+      String(d[0]) +
+      d
+        .slice(1)
+        .map((w) => String(w).padStart(7, "0"))
+        .join("");
+    const splitAt = e + 1;
+    let numStr: string;
+    if (splitAt <= 0) {
+      numStr = `0.${"0".repeat(-splitAt)}${digits}`;
+    } else if (splitAt >= digits.length) {
+      numStr = `${digits}${"0".repeat(splitAt - digits.length)}`;
+    } else {
+      numStr = `${digits.slice(0, splitAt)}.${digits.slice(splitAt)}`;
+    }
+    const parsed = Number(s < 0 ? `-${numStr}` : numStr);
+    return Number.isFinite(parsed) ? parsed : undefined;
+  }
+  const n = Number(c);
+  return Number.isFinite(n) ? n : undefined;
+};
+
+/** First argument that is a finite number (numeric strings & Decimal objects accepted), else undefined. */
 export const pickNumber = (...candidates: unknown[]): number | undefined => {
   for (const c of candidates) {
-    if (c === null || c === undefined || c === '') continue;
-    const n = Number(c);
-    if (Number.isFinite(n)) return n;
+    const n = parseApiNumber(c);
+    if (n !== undefined) return n;
   }
   return undefined;
 };
@@ -36,7 +71,9 @@ export interface CalculatedLineValues {
 /** Backend line breakdown: { grossAmount, discountAmount, taxableAmount, taxAmount, cgst, sgst, igst, lineTotal }. */
 export const readCalculatedLine = (it: any): CalculatedLineValues => ({
   isWholesaleApplied:
-    typeof it?.isWholesaleApplied === 'boolean' ? it.isWholesaleApplied : undefined,
+    typeof it?.isWholesaleApplied === "boolean"
+      ? it.isWholesaleApplied
+      : undefined,
   grossAmount: pickNumber(it?.grossAmount, it?.gross),
   discountAmount: pickNumber(it?.discountAmount),
   taxableAmount: pickNumber(it?.taxableAmount, it?.taxable),
@@ -45,10 +82,11 @@ export const readCalculatedLine = (it: any): CalculatedLineValues => ({
   sgst: pickNumber(it?.sgst),
   igst: pickNumber(it?.igst),
   lineTotal: pickNumber(it?.lineTotal, it?.totalAmount, it?.total),
-  isTaxInclusive: typeof it?.isTaxInclusive === 'boolean' ? it.isTaxInclusive : undefined,
+  isTaxInclusive:
+    typeof it?.isTaxInclusive === "boolean" ? it.isTaxInclusive : undefined,
 });
 
-export type RoundMode = 'auto' | 'up' | 'down' | 'none';
+export type RoundMode = "auto" | "up" | "down" | "none";
 
 export interface CalculatedDocumentValues {
   totalQty?: number;
@@ -75,7 +113,10 @@ export interface CalculatedDocumentValues {
 
 /** Backend document totals (spec 5.5 / 10.2). `balanceDue` and `balanceAmount` are accepted aliases of `balance`. */
 export const readCalculatedTotals = (api: any): CalculatedDocumentValues => {
-  const mode = typeof api?.roundMode === 'string' ? api.roundMode.toLowerCase() : undefined;
+  const mode =
+    typeof api?.roundMode === "string"
+      ? api.roundMode.toLowerCase()
+      : undefined;
   return {
     totalQty: pickNumber(api?.totalQty),
     subtotal: pickNumber(api?.subtotal, api?.subTotal),
@@ -91,11 +132,15 @@ export const readCalculatedTotals = (api: any): CalculatedDocumentValues => {
     otherCharges: pickNumber(api?.otherCharges),
     unroundedTotal: pickNumber(api?.unroundedTotal),
     roundOff: pickNumber(api?.roundOff),
-    roundMode: mode === 'auto' || mode === 'up' || mode === 'down' || mode === 'none' ? mode : undefined,
+    roundMode:
+      mode === "auto" || mode === "up" || mode === "down" || mode === "none"
+        ? mode
+        : undefined,
     grandTotal: pickNumber(api?.grandTotal, api?.amount),
     paidAmount: pickNumber(api?.paidAmount),
     balance: pickNumber(api?.balanceDue, api?.balanceAmount, api?.balance),
-    paymentStatus: typeof api?.paymentStatus === 'string' ? api.paymentStatus : undefined,
+    paymentStatus:
+      typeof api?.paymentStatus === "string" ? api.paymentStatus : undefined,
   };
 };
 

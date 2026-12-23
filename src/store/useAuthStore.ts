@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { User, Role, ReminderItem } from '../types';
-import { api } from '../services/api';
+import { api, type PlanAccess } from '../services/api';
+import { MODULE_NOT_IN_PLAN_EVENT } from '../api/config';
 import { SESSION_EXPIRED_EVENT } from '../api/tokenRefresh';
 import { adminNotificationApi, mapNotificationToReminder, type AdminNotificationType } from '../api/platform/adminNotificationApi';
 import { isRelevantTo } from '../utils/notificationCategories';
@@ -24,6 +25,10 @@ interface AuthState {
   initAuth: () => Promise<void>;
   login: (email: string, password?: string) => Promise<boolean>;
   hydrateSessionFromAuthResponse: (data: any, toastMessage?: string) => Promise<boolean>;
+  /** Puts what the plan allows into the session, in place, without signing in again. */
+  applyPlanAccess: (access: PlanAccess) => void;
+  /** Reloads what the plan allows from GET /auth/me. */
+  refreshPlanAccess: () => Promise<void>;
   switchUser: (userId: string) => Promise<void>;
   logout: () => Promise<void>;
   refreshReminders: (type?: 'SALES' | 'CLIENT') => Promise<void>;
@@ -46,6 +51,10 @@ const reminderFetch: { key: string; at: number; promise: Promise<void> | null } 
   at: 0,
   promise: null,
 };
+
+// One page can get several refusals at once, and switching tabs fires often: ask the server at most every 10 seconds.
+const PLAN_ACCESS_MIN_INTERVAL_MS = 10_000;
+const planAccessFetch = { at: 0, running: false };
 
 const getRoleFlags = (role: Role | string | undefined) => {
   const normalized = (role || '').toString().toUpperCase();
@@ -209,6 +218,35 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     return false;
   },
 
+  applyPlanAccess: (access) => {
+    const user = get().currentUser;
+    if (!user) return;
+    const next = {
+      moduleAccess: access.moduleAccess === undefined ? user.moduleAccess : access.moduleAccess,
+      planSelectionPending: access.planSelectionPending ?? user.planSelectionPending,
+    };
+    const current = { moduleAccess: user.moduleAccess, planSelectionPending: user.planSelectionPending };
+    if (JSON.stringify(next) === JSON.stringify(current)) return; // unchanged: do not redraw the whole app
+    const updated = { ...user, ...next };
+    api.setUser(updated);
+    set({ currentUser: updated });
+  },
+
+  refreshPlanAccess: async () => {
+    const userId = get().currentUser?.id;
+    if (!userId || planAccessFetch.running || Date.now() - planAccessFetch.at < PLAN_ACCESS_MIN_INTERVAL_MS) return;
+    planAccessFetch.running = true;
+    try {
+      const access = await api.getPlanAccess();
+      if (get().currentUser?.id === userId) get().applyPlanAccess(access);
+    } catch (error) {
+      console.warn('Failed to reload the plan modules:', error);
+    } finally {
+      planAccessFetch.running = false;
+      planAccessFetch.at = Date.now();
+    }
+  },
+
   switchUser: async (userId: string) => {
     const user = get().users.find((u) => u.id === userId);
     if (!user) {
@@ -345,5 +383,14 @@ if (typeof window !== 'undefined') {
     toast.error('Session expired', {
       description: 'Please sign in again.',
     });
+  });
+}
+
+// The super admin can edit the plan, or confirm a payment, while the user is signed in.
+if (typeof window !== 'undefined') {
+  const reload = () => void useAuthStore.getState().refreshPlanAccess();
+  window.addEventListener(MODULE_NOT_IN_PLAN_EVENT, reload);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') reload();
   });
 }

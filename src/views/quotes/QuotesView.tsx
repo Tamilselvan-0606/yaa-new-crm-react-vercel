@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { ManualDocNumberInput } from '../../components/common/ManualDocNumberInput';
 import { readCalculatedTotals, pickNumber, definedOnly } from '../../utils/apiCalculatedValues';
 import { GmailIcon } from '../../utils/shareUtils';
 import { useNavigate, useLocation, useParams } from 'react-router-dom';
@@ -1848,8 +1849,8 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
       dot = 'bg-rose-500';
       label = 'Declined';
     } else if (s === 'CONVERTED') {
-      pill = 'bg-purple-50 text-[#33077C] border-purple-300';
-      dot = 'bg-[#33077C]';
+      pill = 'bg-purple-50 text-primary-text border-purple-300';
+      dot = 'bg-primary';
       label = 'Converted';
     }
 
@@ -1920,14 +1921,14 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
     return (
       <div className="space-y-6 print:space-y-4">
         {/* Top Full-Page Navigation & Actions Bar (Hidden on Print) */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[#33077C] px-6 py-4 rounded-2xl shadow-md text-white print:hidden">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-primary px-6 py-4 rounded-2xl shadow-md text-white print:hidden">
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => setSelectedQuote(null)}
-              className="inline-flex items-center justify-center gap-2 h-10 px-4.5 bg-white text-[#33077C] hover:bg-slate-100 rounded-xl text-sm font-bold transition-all cursor-pointer shadow-sm hover:shadow-md hover:scale-[1.02] active:scale-[0.98]"
+              className="inline-flex items-center justify-center gap-2 h-10 px-4.5 bg-white text-primary-text hover:bg-slate-100 rounded-xl text-sm font-bold transition-all cursor-pointer shadow-sm hover:shadow-md hover:scale-[1.02] active:scale-[0.98]"
             >
-              <ArrowLeft className="w-4 h-4 text-[#33077C] stroke-[2.5]" />
+              <ArrowLeft className="w-4 h-4 text-primary-text stroke-[2.5]" />
               <span>Back</span>
             </button>
           </div>
@@ -1939,9 +1940,9 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
                   <button
                     type="button"
                     onClick={() => handleSendQuoteViaWhatsApp(activeQuote)}
-                    className="inline-flex items-center justify-center gap-2 h-10 px-4.5 text-[#33077C] hover:bg-slate-100 text-sm font-bold transition-all cursor-pointer"
+                    className="inline-flex items-center justify-center gap-2 h-10 px-4.5 text-primary-text hover:bg-slate-100 text-sm font-bold transition-all cursor-pointer"
                   >
-                    <Send className="w-4 h-4 text-[#33077C]" />
+                    <Send className="w-4 h-4 text-primary-text" />
                     <span>Send</span>
                   </button>
 
@@ -1951,7 +1952,7 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
                     type="button"
                     onClick={() => setIsPreviewSendMenuOpen(!isPreviewSendMenuOpen)}
                     className={`h-10 px-2.5 flex items-center justify-center transition-colors cursor-pointer ${
-                      isPreviewSendMenuOpen ? 'bg-slate-100 text-[#33077C]' : 'text-[#33077C] hover:bg-slate-100'
+                      isPreviewSendMenuOpen ? 'bg-slate-100 text-primary-text' : 'text-primary-text hover:bg-slate-100'
                     }`}
                     title="Send options (Gmail & WhatsApp)"
                   >
@@ -2003,16 +2004,16 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
               type="button"
               disabled={isGeneratingPdf}
               onClick={handlePrintQuotePdf}
-              className="inline-flex items-center justify-center gap-2 h-10 px-5 bg-white text-[#33077C] hover:bg-slate-100 rounded-xl text-sm font-bold transition-all cursor-pointer shadow-sm hover:shadow-md hover:scale-[1.02] active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed"
+              className="inline-flex items-center justify-center gap-2 h-10 px-5 bg-white text-primary-text hover:bg-slate-100 rounded-xl text-sm font-bold transition-all cursor-pointer shadow-sm hover:shadow-md hover:scale-[1.02] active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {isGeneratingPdf ? (
                 <>
-                  <Loader2 className="w-4 h-4 animate-spin text-[#33077C]" />
+                  <Loader2 className="w-4 h-4 animate-spin text-primary-text" />
                   <span>Generating PDF...</span>
                 </>
               ) : (
                 <>
-                  <Printer className="w-4 h-4 text-[#33077C]" />
+                  <Printer className="w-4 h-4 text-primary-text" />
                   <span>Print {singularTerm}</span>
                 </>
               )}
@@ -2072,7 +2073,7 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-10 pt-1 break-inside-avoid">
             {/* Left: Billing From (Seller) */}
             <div className="space-y-2.5 text-xs sm:text-sm">
-              <h3 className="text-base font-bold text-[#33077C] pb-1.5 border-b border-slate-100">
+              <h3 className="text-base font-bold text-primary-text pb-1.5 border-b border-slate-100">
                 Billing From:
               </h3>
               <div className="space-y-1.5">
@@ -2123,7 +2124,7 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
 
             {/* Right: Bill To (Client) */}
             <div className="space-y-2.5 text-xs sm:text-sm">
-              <h3 className="text-base font-bold text-[#33077C] pb-1.5 border-b border-slate-100">
+              <h3 className="text-base font-bold text-primary-text pb-1.5 border-b border-slate-100">
                 Billing To:
               </h3>
               <div className="space-y-1.5">
@@ -2175,14 +2176,14 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
 
           {/* 5. Service Details / Line Items Table */}
           <div className="space-y-3 pt-2 break-inside-avoid">
-            <h3 className="text-base font-bold text-[#33077C]">
+            <h3 className="text-base font-bold text-primary-text">
               Service Details:
             </h3>
 
             <div className="overflow-x-auto print:overflow-visible">
               <table className="w-full text-left text-xs sm:text-sm border-collapse">
                 <thead>
-                  <tr className="bg-[#2B3991] text-white text-xs font-bold uppercase tracking-wider">
+                  <tr className="bg-primary text-white text-xs font-bold uppercase tracking-wider">
                     <th className="border border-white/30 px-2.5 sm:px-3 py-3 text-center w-10">#</th>
                     <th className="border border-white/30 px-3 py-3">Item</th>
                     <th className="border border-white/30 px-2 sm:px-2.5 py-3 text-center">GST</th>
@@ -2309,14 +2310,14 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
     return (
       <div className="space-y-6 animate-in fade-in duration-150">
         {/* Top Full-Page Navigation Header */}
-        <div className="bg-[#33077C] rounded-2xl shadow-md p-5 sm:p-6 flex items-center justify-between gap-4 text-white">
+        <div className="bg-primary rounded-2xl shadow-md p-5 sm:p-6 flex items-center justify-between gap-4 text-white">
           <div className="flex items-center gap-4">
             <button
               type="button"
               onClick={handleCloseCreate}
-              className="inline-flex items-center justify-center gap-2 h-10 px-4.5 bg-white text-[#33077C] hover:bg-slate-100 rounded-xl text-sm font-bold transition-all cursor-pointer shadow-sm hover:shadow-md hover:scale-[1.02] active:scale-[0.98]"
+              className="inline-flex items-center justify-center gap-2 h-10 px-4.5 bg-white text-primary-text hover:bg-slate-100 rounded-xl text-sm font-bold transition-all cursor-pointer shadow-sm hover:shadow-md hover:scale-[1.02] active:scale-[0.98]"
             >
-              <ArrowLeft className="w-4 h-4 text-[#33077C] stroke-[2.5]" />
+              <ArrowLeft className="w-4 h-4 text-primary-text stroke-[2.5]" />
               <span>Back</span>
             </button>
             <span className="text-white/30 text-lg">|</span>
@@ -2351,7 +2352,7 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
               {/* ===================================================================== */}
               <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs hover:shadow-md transition-all duration-300 overflow-hidden flex flex-col">
                 {/* Card Header */}
-                <div className="px-7 py-4.5 bg-[#33077C] text-white flex flex-wrap sm:flex-nowrap items-center justify-between gap-3">
+                <div className="px-7 py-4.5 bg-primary text-white flex flex-wrap sm:flex-nowrap items-center justify-between gap-3">
                   <div className="flex items-center gap-6">
                     <h2 className="text-base font-bold text-white tracking-tight whitespace-nowrap">
                       Company Details
@@ -2439,7 +2440,7 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
                             <button
                               type="button"
                               onClick={() => companyLogoInputRef.current?.click()}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#33077C] hover:bg-[#4309A2] text-white text-xs font-semibold rounded-lg shadow-xs hover:shadow transition-all cursor-pointer select-none active:scale-[0.98]"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-primary hover:bg-primary text-white text-xs font-semibold rounded-lg shadow-xs hover:shadow transition-all cursor-pointer select-none active:scale-[0.98]"
                             >
                               <Upload className="w-3.5 h-3.5" />
                               <span>Change Logo</span>
@@ -2461,7 +2462,7 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
                             type="text"
                             value={quotationFromCompany}
                             onChange={(e) => setQuotationFromCompany(e.target.value)}
-                            className="w-full mt-1.5 px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold outline-none focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10"
+                            className="w-full mt-1.5 px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
                           />
                         </div>
                         <div>
@@ -2470,7 +2471,7 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
                             type="text"
                             value={quotationFromGst}
                             onChange={(e) => setQuotationFromGst(e.target.value)}
-                            className="w-full mt-1.5 px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold outline-none focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10"
+                            className="w-full mt-1.5 px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
                           />
                         </div>
                         <div>
@@ -2479,7 +2480,7 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
                             type="text"
                             value={quotationFromPan}
                             onChange={(e) => setQuotationFromPan(e.target.value)}
-                            className="w-full mt-1.5 px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold outline-none focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10"
+                            className="w-full mt-1.5 px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
                           />
                         </div>
                         <div>
@@ -2488,7 +2489,7 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
                             type="text"
                             value={quotationFromAddress}
                             onChange={(e) => setQuotationFromAddress(e.target.value)}
-                            className="w-full mt-1.5 px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold outline-none focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10"
+                            className="w-full mt-1.5 px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
                           />
                         </div>
                         <div>
@@ -2497,7 +2498,7 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
                             type="text"
                             value={quotationFromPhone}
                             onChange={(e) => setQuotationFromPhone(e.target.value)}
-                            className="w-full mt-1.5 px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold outline-none focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10"
+                            className="w-full mt-1.5 px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
                           />
                         </div>
                         <div>
@@ -2506,7 +2507,7 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
                             type="email"
                             value={quotationFromEmail}
                             onChange={(e) => setQuotationFromEmail(e.target.value)}
-                            className="w-full mt-1.5 px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold outline-none focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10"
+                            className="w-full mt-1.5 px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
                           />
                         </div>
 
@@ -2538,12 +2539,16 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
 
                       <div className="grid grid-cols-[140px_1fr] gap-3 items-center">
                         <label className="text-[12px] font-bold text-slate-800">Quotation Number</label>
-                        <input
-                          type="text"
+                        <ManualDocNumberInput
+                          moduleKey="quotation"
+                          suite={isSuperAdmin && !isOrgSuperAdmin ? 'PLATFORM' : 'CLIENT_MANAGEMENT'}
+                          stripOrganizationHeader={isSuperAdmin && !isOrgSuperAdmin}
                           value={quotationManualNumber}
-                          onChange={(e) => setQuotationManualNumber(sanitizeDocumentNumberInput(e.target.value))}
-                          placeholder="Enter quotation number"
-                          className="w-full max-w-[240px] h-8 px-2.5 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] focus:ring-2 focus:ring-[#4309A2]/10 rounded-lg text-xs font-semibold text-slate-800 outline-none transition-all shadow-2xs"
+                          onChange={setQuotationManualNumber}
+                          sanitizeSuffix={sanitizeDocumentNumberInput}
+                          placeholder="Enter number"
+                          size="sm"
+                          className="w-full max-w-[240px] h-8! shadow-2xs"
                         />
                       </div>
 
@@ -2555,7 +2560,7 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
                           type="date"
                           value={ddmmyyyyToIso(estimateDate)}
                           onChange={(e) => setEstimateDate(isoToDdmmyyyy(e.target.value))}
-                          className="w-full max-w-[240px] h-8 px-2.5 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] focus:ring-2 focus:ring-[#4309A2]/10 rounded-lg text-xs font-semibold text-slate-800 outline-none transition-all shadow-2xs"
+                          className="w-full max-w-[240px] h-8 px-2.5 bg-white border border-slate-200 hover:border-slate-300 focus:border-primary focus:ring-2 focus:ring-primary/10 rounded-lg text-xs font-semibold text-slate-800 outline-none transition-all shadow-2xs"
                         />
                       </div>
 
@@ -2567,7 +2572,7 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
                           type="date"
                           value={ddmmyyyyToIso(createdDate)}
                           onChange={(e) => setCreatedDate(isoToDdmmyyyy(e.target.value))}
-                          className="w-full max-w-[240px] h-8 px-2.5 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] focus:ring-2 focus:ring-[#4309A2]/10 rounded-lg text-xs font-semibold text-slate-800 outline-none transition-all shadow-2xs"
+                          className="w-full max-w-[240px] h-8 px-2.5 bg-white border border-slate-200 hover:border-slate-300 focus:border-primary focus:ring-2 focus:ring-primary/10 rounded-lg text-xs font-semibold text-slate-800 outline-none transition-all shadow-2xs"
                         />
                       </div>
 
@@ -2579,7 +2584,7 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
                           type="date"
                           value={ddmmyyyyToIso(expiryDate)}
                           onChange={(e) => setExpiryDate(isoToDdmmyyyy(e.target.value))}
-                          className="w-full max-w-[240px] h-8 px-2.5 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] focus:ring-2 focus:ring-[#4309A2]/10 rounded-lg text-xs font-semibold text-slate-800 outline-none transition-all shadow-2xs"
+                          className="w-full max-w-[240px] h-8 px-2.5 bg-white border border-slate-200 hover:border-slate-300 focus:border-primary focus:ring-2 focus:ring-primary/10 rounded-lg text-xs font-semibold text-slate-800 outline-none transition-all shadow-2xs"
                         />
                       </div>
 
@@ -2621,14 +2626,14 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
                             onChange={(e) => setNewFieldLabel(e.target.value)}
                             placeholder="Field Label"
                             autoFocus
-                            className="w-full h-11 px-4 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10 outline-none transition-all shadow-2xs"
+                            className="w-full h-11 px-4 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all shadow-2xs"
                           />
                           <input
                             type="text"
                             value={newFieldValue}
                             onChange={(e) => setNewFieldValue(e.target.value)}
                             placeholder="Value"
-                            className="w-full h-11 px-4 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10 outline-none transition-all shadow-2xs"
+                            className="w-full h-11 px-4 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all shadow-2xs"
                           />
                         </div>
                         <button
@@ -2653,7 +2658,7 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
               {/* ===================================================================== */}
               <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs hover:shadow-md transition-all duration-300 flex flex-col">
                 {/* Card Header */}
-                <div className="px-4 sm:px-7 py-4 sm:py-4.5 bg-[#33077C] text-white flex items-center justify-between gap-2 rounded-t-2xl">
+                <div className="px-4 sm:px-7 py-4 sm:py-4.5 bg-primary text-white flex items-center justify-between gap-2 rounded-t-2xl">
                   <div className="flex items-center gap-3.5">
                     <h2 className="text-base font-bold text-white tracking-tight">
                       {isSuperAdmin && !isOrgSuperAdmin ? 'Bill To / Organization Details' : 'Bill To / Customer Details'}
@@ -2664,7 +2669,7 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
                       <button
                         type="button"
                         onClick={() => setIsAddClientModalOpen(true)}
-                        className="h-8 px-3.5 bg-white hover:bg-slate-50 text-[#33077C] border border-transparent rounded-xl text-xs font-bold shadow-xs hover:shadow transition-all duration-200 cursor-pointer select-none active:scale-[0.98] inline-flex items-center gap-1.5"
+                        className="h-8 px-3.5 bg-white hover:bg-slate-50 text-primary-text border border-transparent rounded-xl text-xs font-bold shadow-xs hover:shadow transition-all duration-200 cursor-pointer select-none active:scale-[0.98] inline-flex items-center gap-1.5"
                       >
                         <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
                         Add Client
@@ -2737,7 +2742,7 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
                           }}
                           placeholder={isSuperAdmin && !isOrgSuperAdmin ? "Search or select organization..." : "Search or select client / customer..."}
                           className={`w-full h-11 pl-11 pr-16 bg-white border rounded-xl text-sm font-semibold transition-all shadow-2xs outline-none ${isCompanyProductDropdownOpen
-                            ? 'border-[#4309A2] ring-4 ring-[#4309A2]/10 text-slate-900'
+                            ? 'border-primary ring-4 ring-primary/10 text-slate-900'
                             : 'border-slate-200 hover:border-slate-300 text-slate-800'
                             }`}
                         />
@@ -2745,10 +2750,10 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
                           <button
                             type="button"
                             onClick={() => setIsCompanyProductDropdownOpen(!isCompanyProductDropdownOpen)}
-                            className="p-1 text-slate-400 hover:text-[#4309A2] transition-colors cursor-pointer"
+                            className="p-1 text-slate-400 hover:text-primary-text transition-colors cursor-pointer"
                           >
                             <ChevronDown
-                              className={`w-4 h-4 transition-transform duration-200 ${isCompanyProductDropdownOpen ? 'rotate-180 text-[#4309A2]' : ''
+                              className={`w-4 h-4 transition-transform duration-200 ${isCompanyProductDropdownOpen ? 'rotate-180 text-primary-text' : ''
                                 }`}
                             />
                           </button>
@@ -2790,7 +2795,7 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
                                       setIsCompanyProductDropdownOpen(false);
                                     }}
                                     className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs transition-all cursor-pointer flex items-center justify-between gap-3 ${isSelected
-                                      ? 'bg-[#33077C]/10 text-[#33077C] font-bold'
+                                      ? 'bg-primary/10 text-primary-text font-bold'
                                       : 'hover:bg-slate-50 text-slate-800 font-medium'
                                       }`}
                                   >
@@ -2800,7 +2805,7 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
                                         {client.code ? ` (${client.code})` : ''}
                                       </div>
                                     </div>
-                                    {isSelected && <Check className="w-4 h-4 text-[#33077C] stroke-[2.5] shrink-0" />}
+                                    {isSelected && <Check className="w-4 h-4 text-primary-text stroke-[2.5] shrink-0" />}
                                   </button>
                                 );
                               });
@@ -2849,8 +2854,8 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
                     </div>
                   ) : (
                     <div className="p-8 border-2 border-dashed border-slate-200 rounded-2xl bg-slate-50/40 text-center space-y-3 flex-1 flex flex-col items-center justify-center">
-                      <div className="w-12 h-12 rounded-2xl bg-purple-50 text-[#33077C] flex items-center justify-center mx-auto border border-purple-100 shadow-2xs">
-                        <UsersRound className="w-6 h-6 text-[#4309A2]" />
+                      <div className="w-12 h-12 rounded-2xl bg-purple-50 text-primary-text flex items-center justify-center mx-auto border border-purple-100 shadow-2xs">
+                        <UsersRound className="w-6 h-6 text-primary-text" />
                       </div>
                       <div>
                         <h4 className="text-sm font-bold text-slate-800">No Client Selected Yet</h4>
@@ -2885,20 +2890,20 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
                       <col className="w-[75px]" />
                     </colgroup>
                     <thead>
-                      <tr className="bg-[#33077C] text-[11px] font-bold text-white tracking-wider uppercase">
-                        <th rowSpan={2} className="py-3 px-5 text-left border border-[#33077C]/40 bg-[#33077C] text-white align-middle">PROJECTS</th>
-                        <th rowSpan={2} className="py-3 px-2 text-center border border-[#33077C]/40 bg-[#33077C] text-white align-middle">QTY</th>
-                        <th rowSpan={2} className="py-3 px-2 text-center border border-[#33077C]/40 bg-[#33077C] text-white align-middle">GST (%)</th>
-                        <th rowSpan={2} className="py-3 px-2 text-center border border-[#33077C]/40 bg-[#33077C] text-white align-middle">PRICE</th>
-                        <th colSpan={2} className="py-1.5 px-2 text-center border border-[#33077C]/40 bg-[#33077C] text-white">
+                      <tr className="bg-primary text-[11px] font-bold text-white tracking-wider uppercase">
+                        <th rowSpan={2} className="py-3 px-5 text-left border border-primary/40 bg-primary text-white align-middle">PROJECTS</th>
+                        <th rowSpan={2} className="py-3 px-2 text-center border border-primary/40 bg-primary text-white align-middle">QTY</th>
+                        <th rowSpan={2} className="py-3 px-2 text-center border border-primary/40 bg-primary text-white align-middle">GST (%)</th>
+                        <th rowSpan={2} className="py-3 px-2 text-center border border-primary/40 bg-primary text-white align-middle">PRICE</th>
+                        <th colSpan={2} className="py-1.5 px-2 text-center border border-primary/40 bg-primary text-white">
                           <span className="text-[11px] font-bold">DISCOUNT</span>
                         </th>
-                        <th rowSpan={2} className="py-3 px-2 text-center border border-[#33077C]/40 bg-[#33077C] text-white align-middle">TOTAL</th>
-                        <th rowSpan={2} className="py-3 px-2 text-center border border-[#33077C]/40 bg-[#33077C] text-white align-middle">ACTION</th>
+                        <th rowSpan={2} className="py-3 px-2 text-center border border-primary/40 bg-primary text-white align-middle">TOTAL</th>
+                        <th rowSpan={2} className="py-3 px-2 text-center border border-primary/40 bg-primary text-white align-middle">ACTION</th>
                       </tr>
-                      <tr className="bg-[#33077C] text-[10px] font-bold text-purple-200 tracking-wider uppercase">
-                        <th className="py-1.5 px-1 text-center border border-[#33077C]/40 bg-[#33077C]">%</th>
-                        <th className="py-1.5 px-2 text-center border border-[#33077C]/40 bg-[#33077C]">AMOUNT</th>
+                      <tr className="bg-primary text-[10px] font-bold text-purple-200 tracking-wider uppercase">
+                        <th className="py-1.5 px-1 text-center border border-primary/40 bg-primary">%</th>
+                        <th className="py-1.5 px-2 text-center border border-primary/40 bg-primary">AMOUNT</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200 text-sm">
@@ -2925,7 +2930,7 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
                                   maxLength={200}
                                   value={item.description}
                                   onChange={(e) => handleItemChange(item.id, 'description', e.target.value)}
-                                  className="w-full h-10 px-3.5 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] focus:ring-3 focus:ring-[#4309A2]/10 rounded text-xs font-semibold text-slate-800 placeholder:font-normal placeholder:text-slate-400 outline-none transition-all shadow-2xs"
+                                  className="w-full h-10 px-3.5 bg-white border border-slate-200 hover:border-slate-300 focus:border-primary focus:ring-3 focus:ring-primary/10 rounded text-xs font-semibold text-slate-800 placeholder:font-normal placeholder:text-slate-400 outline-none transition-all shadow-2xs"
                                 />
                                 <input
                                   type="text"
@@ -2945,7 +2950,7 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
                                 step="any"
                                 value={item.quantity}
                                 onChange={(e) => handleItemChange(item.id, 'quantity', Number(e.target.value))}
-                                className="w-full h-10 px-2 bg-slate-50/70 hover:bg-white focus:bg-white border border-slate-200 rounded-xl text-xs font-bold text-center text-slate-900 focus:border-[#4309A2] focus:ring-3 focus:ring-[#4309A2]/10 outline-none shadow-2xs transition-all"
+                                className="w-full h-10 px-2 bg-slate-50/70 hover:bg-white focus:bg-white border border-slate-200 rounded-xl text-xs font-bold text-center text-slate-900 focus:border-primary focus:ring-3 focus:ring-primary/10 outline-none shadow-2xs transition-all"
                               />
                             </td>
 
@@ -2959,7 +2964,7 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
                                 placeholder="0"
                                 value={item.taxPercent || 0}
                                 onChange={(e) => handleItemChange(item.id, 'taxPercent', Number(e.target.value))}
-                                className="w-full h-10 px-2 bg-slate-50/70 hover:bg-white focus:bg-white border border-slate-200 rounded-xl text-xs font-semibold text-center text-slate-800 focus:border-[#4309A2] focus:ring-3 focus:ring-[#4309A2]/10 outline-none shadow-2xs transition-all"
+                                className="w-full h-10 px-2 bg-slate-50/70 hover:bg-white focus:bg-white border border-slate-200 rounded-xl text-xs font-semibold text-center text-slate-800 focus:border-primary focus:ring-3 focus:ring-primary/10 outline-none shadow-2xs transition-all"
                               />
                             </td>
 
@@ -2972,7 +2977,7 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
                                 value={item.unitPrice}
                                 onKeyDown={(e) => { if (e.key === '-' || e.key === 'e' || e.key === 'E') e.preventDefault(); }}
                                 onChange={(e) => handleItemChange(item.id, 'unitPrice', Number(e.target.value))}
-                                className="w-full h-10 px-2 bg-slate-50/70 hover:bg-white focus:bg-white border border-slate-200 rounded-xl text-xs font-bold text-center text-slate-900 focus:border-[#4309A2] focus:ring-3 focus:ring-[#4309A2]/10 outline-none shadow-2xs transition-all"
+                                className="w-full h-10 px-2 bg-slate-50/70 hover:bg-white focus:bg-white border border-slate-200 rounded-xl text-xs font-bold text-center text-slate-900 focus:border-primary focus:ring-3 focus:ring-primary/10 outline-none shadow-2xs transition-all"
                               />
                             </td>
 
@@ -2986,7 +2991,7 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
                                 placeholder="0"
                                 value={item.discountPercent === 0 ? '' : (item.discountPercent ?? '')}
                                 onChange={(e) => handleItemChange(item.id, 'discountPercent', Number(e.target.value))}
-                                className="w-full h-10 px-1 bg-slate-50/70 hover:bg-white focus:bg-white border border-slate-200 rounded-xl text-xs font-semibold text-center text-slate-800 focus:border-[#4309A2] focus:ring-3 focus:ring-[#4309A2]/10 outline-none shadow-2xs transition-all"
+                                className="w-full h-10 px-1 bg-slate-50/70 hover:bg-white focus:bg-white border border-slate-200 rounded-xl text-xs font-semibold text-center text-slate-800 focus:border-primary focus:ring-3 focus:ring-primary/10 outline-none shadow-2xs transition-all"
                               />
                             </td>
 
@@ -2999,7 +3004,7 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
                                 placeholder="0.00"
                                 value={item.discount === 0 ? '' : (item.discount ?? '')}
                                 onChange={(e) => handleItemChange(item.id, 'discount', Number(e.target.value))}
-                                className="w-full h-10 px-2 bg-slate-50/70 hover:bg-white focus:bg-white border border-slate-200 rounded-xl text-xs font-semibold text-center text-slate-800 focus:border-[#4309A2] focus:ring-3 focus:ring-[#4309A2]/10 outline-none shadow-2xs transition-all"
+                                className="w-full h-10 px-2 bg-slate-50/70 hover:bg-white focus:bg-white border border-slate-200 rounded-xl text-xs font-semibold text-center text-slate-800 focus:border-primary focus:ring-3 focus:ring-primary/10 outline-none shadow-2xs transition-all"
                               />
                             </td>
 
@@ -3007,7 +3012,7 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
                             <td className="px-2 py-4 align-top border border-slate-200">
                               <div className="h-10 flex items-center justify-center">
                                 <span className="inline-flex items-center justify-center px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-100/90 font-bold text-xs shadow-2xs font-sans min-w-[90px] text-center">
-                                  ₹{item.total.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                  ₹{item.total.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                 </span>
                               </div>
                             </td>
@@ -3039,7 +3044,7 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
                   type="button"
                   onClick={handleAddItem}
                   style={{ borderRadius: '4px' }}
-                  className="h-11 px-6 bg-[#33077C] hover:bg-[#4309A2] text-white !rounded-[4px] text-xs sm:text-sm font-bold flex items-center gap-2 transition-all shadow-md hover:shadow-lg active:scale-[0.98] cursor-pointer"
+                  className="h-11 px-6 bg-primary hover:bg-primary text-white !rounded-[4px] text-xs sm:text-sm font-bold flex items-center gap-2 transition-all shadow-md hover:shadow-lg active:scale-[0.98] cursor-pointer"
                 >
                   <Plus className="w-4 h-4 stroke-[2.5]" />
                   <span>Add Item</span>
@@ -3063,7 +3068,7 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
                     <span className="font-semibold text-slate-900">₹{totalTax.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                   </div>
 
-                  <div className="flex justify-between items-center px-5 py-3.5 bg-[#33077C] text-white font-bold">
+                  <div className="flex justify-between items-center px-5 py-3.5 bg-primary text-white font-bold">
                     <span className="text-xs sm:text-sm uppercase tracking-wider">Total</span>
                     <span className="text-sm sm:text-base tracking-wide">₹{grandTotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                   </div>
@@ -3084,7 +3089,7 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
                     placeholder="e.g. Looking forward for your business."
                     value={newNotes}
                     onChange={(e) => setNewNotes(e.target.value)}
-                    className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10 transition-all"
+                    className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all"
                   />
                 </div>
               </div>
@@ -3103,7 +3108,7 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="h-10 px-5.5 bg-[#33077C] hover:bg-[#4309A2] text-white text-sm font-bold rounded-xl shadow-md hover:shadow-lg transition-all cursor-pointer flex items-center gap-2 active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed"
+                className="h-10 px-5.5 bg-primary hover:bg-primary text-white text-sm font-bold rounded-xl shadow-md hover:shadow-lg transition-all cursor-pointer flex items-center gap-2 active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 {isSubmitting ? (
                   <>
@@ -3178,7 +3183,7 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
               options={[
                 { label: 'Status : All', value: 'ALL' },
                 { label: 'Draft', value: 'DRAFT', dotColor: '#94a3b8' },
-                { label: 'Sent', value: 'SENT', dotColor: '#33077C' },
+                { label: 'Sent', value: 'SENT', dotColor: 'var(--primary)' },
                 { label: 'Accepted', value: 'ACCEPTED', dotColor: '#10b981' },
                 { label: 'Expired', value: 'EXPIRED', dotColor: '#f59e0b' },
                 { label: 'Declined', value: 'DECLINED', dotColor: '#f43f5e' },
@@ -3194,14 +3199,14 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
               type="button"
               onClick={fetchQuotes}
               disabled={isLoadingQuotes}
-              className="p-1.5 text-slate-400 hover:text-[#33077C] rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
+              className="p-1.5 text-slate-400 hover:text-primary-text rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
               title="Refresh Quotes"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${isLoadingQuotes ? 'animate-spin text-[#33077C]' : ''}`} />
+              <RefreshCw className={`w-3.5 h-3.5 ${isLoadingQuotes ? 'animate-spin text-primary-text' : ''}`} />
             </button>
             <span className="text-xs font-semibold text-slate-500">
               Total {pluralTerm} :{' '}
-              <span className="text-[#33077C] font-bold">{totalRecords}</span>
+              <span className="text-primary-text font-bold">{totalRecords}</span>
             </span>
           </div>
         }
@@ -3212,22 +3217,22 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse border border-slate-200">
             <thead>
-              <tr className="bg-[#33077C] text-[12px] font-bold text-white tracking-wider uppercase">
-                    <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white">{singularTerm.toUpperCase()} ID</th>
-                    <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white">{singularTerm.toUpperCase()} NUMBER</th>
-                    <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white">{isPlatformAdmin ? 'ORGANIZATION' : 'CLIENT / CUSTOMER'}</th>
-                    <th className="py-4 px-4 border border-[#33077C]/30 bg-[#33077C] text-white text-center">CREATED DATE</th>
-                    <th className="py-4 px-4 border border-[#33077C]/30 bg-[#33077C] text-white text-center">EXPIRY DATE</th>
-                    <th className="py-4 px-4 border border-[#33077C]/30 bg-[#33077C] text-white text-center">STATUS</th>
-                    <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white text-right">AMOUNT</th>
-                    <th className="py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white text-center">ACTION</th>
+              <tr className="bg-primary text-[12px] font-bold text-white tracking-wider uppercase">
+                    <th className="py-4 px-5 border border-primary/30 bg-primary text-white">{singularTerm.toUpperCase()} ID</th>
+                    <th className="py-4 px-5 border border-primary/30 bg-primary text-white">{singularTerm.toUpperCase()} NUMBER</th>
+                    <th className="py-4 px-5 border border-primary/30 bg-primary text-white">{isPlatformAdmin ? 'ORGANIZATION' : 'CLIENT / CUSTOMER'}</th>
+                    <th className="py-4 px-4 border border-primary/30 bg-primary text-white text-center">CREATED DATE</th>
+                    <th className="py-4 px-4 border border-primary/30 bg-primary text-white text-center">EXPIRY DATE</th>
+                    <th className="py-4 px-4 border border-primary/30 bg-primary text-white text-center">STATUS</th>
+                    <th className="py-4 px-5 border border-primary/30 bg-primary text-white text-right">AMOUNT</th>
+                    <th className="py-4 px-5 border border-primary/30 bg-primary text-white text-center">ACTION</th>
               </tr>
             </thead>
             <tbody className="text-sm">
               {isLoadingQuotes ? (
                 <tr>
                   <td colSpan={8} className="py-16 text-center text-slate-400 border border-slate-200">
-                    <Loader2 className="w-8 h-8 animate-spin mx-auto mb-2 text-[#33077C]" />
+                    <Loader2 className="w-8 h-8 animate-spin mx-auto mb-2 text-primary-text" />
                     <p className="font-bold text-slate-700 text-sm">Loading {lowerPluralTerm}...</p>
                   </td>
                 </tr>
@@ -3265,7 +3270,7 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
                             <div>
                               <button
                                 onClick={() => setSelectedQuote(quote)}
-                                className="font-bold text-slate-900 hover:text-[#4309A2] text-sm transition-colors cursor-pointer text-left block"
+                                className="font-bold text-slate-900 hover:text-primary-text text-sm transition-colors cursor-pointer text-left block"
                               >
                                 {quote.estimateNumber}
                               </button>
@@ -3351,7 +3356,7 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
                                 setOpenActionMenuId(quote.id);
                               }
                             }}
-                            className="action-dropdown-btn w-8 h-8 rounded-xl bg-[#33077C] hover:bg-[#4309A2] text-white flex items-center justify-center cursor-pointer transition-all active:scale-95 shadow-xs"
+                            className="action-dropdown-btn w-8 h-8 rounded-xl bg-primary hover:bg-primary text-white flex items-center justify-center cursor-pointer transition-all active:scale-95 shadow-xs"
                             title="Actions"
                           >
                             <MoreVertical className="w-4 h-4 text-white" />
@@ -3476,7 +3481,7 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
                     }}
                     className="flex-1 flex items-center gap-3 px-2.5 py-2.5 text-slate-800 cursor-pointer"
                   >
-                    <div className="w-7 h-7 rounded-full bg-[#0EA5E9] text-white flex items-center justify-center shrink-0 shadow-xs">
+                    <div className="w-7 h-7 rounded-full bg-info text-white flex items-center justify-center shrink-0 shadow-xs">
                       <Send className="w-3.5 h-3.5 stroke-[2.5]" />
                     </div>
                     <span className="font-semibold text-slate-800 text-[13px]">Send</span>
@@ -3490,7 +3495,7 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
                     }}
                     className={`p-1.5 mr-1.5 rounded-lg transition-all cursor-pointer ${
                       openSendMenuId === targetQuote.id
-                        ? 'bg-[#33077C] text-white'
+                        ? 'bg-primary text-white'
                         : 'text-slate-400 hover:text-slate-700 hover:bg-slate-200/60'
                     }`}
                     title="Send options (Gmail & WhatsApp)"
@@ -3600,7 +3605,7 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
                   : 'text-slate-700 hover:bg-slate-50 cursor-pointer'
                   }`}
               >
-                <span className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 shadow-sm ${isAlreadyConverted ? 'bg-slate-300 text-white' : 'bg-[#6366F1] text-white'
+                <span className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 shadow-sm ${isAlreadyConverted ? 'bg-slate-300 text-white' : 'bg-primary text-white'
                   }`}>
                   <FileText className="w-3.5 h-3.5 stroke-[2.2]" />
                 </span>
@@ -3617,11 +3622,11 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
                   <button
                     type="button"
                     onClick={() => setIsActionStatusSubmenuOpen(!isActionStatusSubmenuOpen)}
-                    className={`w-full flex items-center justify-between px-2.5 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer group whitespace-nowrap ${isActionStatusSubmenuOpen ? 'bg-indigo-50/70 text-[#33077C]' : 'text-slate-700 hover:bg-slate-50'
+                    className={`w-full flex items-center justify-between px-2.5 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer group whitespace-nowrap ${isActionStatusSubmenuOpen ? 'bg-indigo-50/70 text-primary-text' : 'text-slate-700 hover:bg-slate-50'
                       }`}
                   >
                     <div className="flex items-center gap-3 whitespace-nowrap">
-                      <span className="w-7 h-7 rounded-full bg-[#33077C] text-white flex items-center justify-center shrink-0 shadow-sm">
+                      <span className="w-7 h-7 rounded-full bg-primary text-white flex items-center justify-center shrink-0 shadow-sm">
                         <CheckCircle2 className="w-3.5 h-3.5 stroke-[2.2]" />
                       </span>
                       <span className="group-hover:text-slate-900 transition-colors text-[13px] whitespace-nowrap">Set Status</span>
@@ -3639,7 +3644,7 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
                       {(
                         [
                           { value: 'DRAFT', label: 'Draft', color: '#94a3b8' },
-                          { value: 'SENT', label: 'Send', color: '#33077C' },
+                          { value: 'SENT', label: 'Send', color: 'var(--primary)' },
                           { value: 'ACCEPTED', label: 'Approved', color: '#10b981' },
                           { value: 'DECLINED', label: 'Cancelled', color: '#f43f5e' },
                         ] as const
@@ -3666,7 +3671,7 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
                             />
                             <span className="flex-1 font-bold text-[13px]">{opt.label}</span>
                             {isActive && (
-                              <Check className="w-4 h-4 shrink-0 text-[#33077C] stroke-[2.5]" />
+                              <Check className="w-4 h-4 shrink-0 text-primary-text stroke-[2.5]" />
                             )}
                           </button>
                         );
@@ -3693,7 +3698,7 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
               }}
               className="w-full flex items-center gap-3 px-2.5 py-2.5 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer group"
             >
-              <span className="w-7 h-7 rounded-full bg-[#EF4444] text-white flex items-center justify-center shrink-0 shadow-sm">
+              <span className="w-7 h-7 rounded-full bg-danger text-white flex items-center justify-center shrink-0 shadow-sm">
                 <Trash2 className="w-3.5 h-3.5 stroke-[2.2]" />
               </span>
               <span className="text-rose-600 font-bold text-[13px]">Delete</span>
@@ -3721,7 +3726,7 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
             {(
               [
                 { value: 'DRAFT', label: 'Draft', color: '#94a3b8' },
-                { value: 'SENT', label: 'Sent', color: '#33077C' },
+                { value: 'SENT', label: 'Sent', color: 'var(--primary)' },
                 { value: 'ACCEPTED', label: 'Accepted', color: '#10b981' },
                 { value: 'EXPIRED', label: 'Expired', color: '#f59e0b' },
                 { value: 'DECLINED', label: 'Declined', color: '#f43f5e' },
@@ -3734,7 +3739,7 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
                   type="button"
                   onClick={() => handleStatusChange(targetQuote.id, opt.value)}
                   className={`w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold transition-colors text-left cursor-pointer ${isActive
-                    ? 'bg-indigo-50 text-[#33077C]'
+                    ? 'bg-indigo-50 text-primary-text'
                     : 'text-slate-600 hover:bg-slate-50 hover:text-slate-800'
                     }`}
                 >
@@ -3744,7 +3749,7 @@ export const QuotesView: React.FC<QuotesViewProps> = ({ initialCreateOpen = fals
                   />
                   <span className="flex-1">{opt.label}</span>
                   {isActive && (
-                    <Check className="w-3.5 h-3.5 shrink-0 text-[#33077C] stroke-[2.5]" />
+                    <Check className="w-3.5 h-3.5 shrink-0 text-primary-text stroke-[2.5]" />
                   )}
                 </button>
               );

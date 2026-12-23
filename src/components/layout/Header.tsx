@@ -31,6 +31,9 @@ import { normalizeSuite, readSuiteMap } from '../../utils/branchSuite';
 import { subOrganizationApi, branchApi, clientProductApi, getStoredOrganizationId, commerceInvoiceApi } from '../../api';
 import { useActiveOrgType } from '../../hooks/useActiveOrgType';
 import { formatDateTimeAmPm } from '../../api/platform/adminNotificationApi';
+import { IconButton, PipelineLines, Segmented } from '../../ui/ui';
+import { Dialog } from '../../ui/dialog';
+import { useTheme } from '../../theme/ThemeContext';
 
 // Helper to safely extract a normalized string from primitive or object values (e.g. organizationType)
 const normalizeTypeString = (val: any): string => {
@@ -156,6 +159,7 @@ export const Header: React.FC<HeaderProps> = ({
     logout,
     showToast,
   } = useAuth();
+  const { preference: themePreference, setPreference: setThemePreference } = useTheme();
 
   const location = useLocation();
   const navigate = useNavigate();
@@ -790,7 +794,7 @@ export const Header: React.FC<HeaderProps> = ({
       <button
         type="button"
         onClick={handleApplyFilters}
-        className="inline-flex items-center gap-1.5 h-8 sm:h-9 px-2.5 md:px-3 bg-[#33077C] hover:bg-[#4309A2] text-white text-xs font-semibold rounded-lg transition-colors cursor-pointer"
+        className="inline-flex items-center gap-1.5 h-8 sm:h-9 px-2.5 md:px-3 bg-highlight text-on-highlight text-xs font-bold rounded-sm transition-transform active:scale-[0.97] cursor-pointer"
         title="Apply the selected sub-organization, branch and product"
         aria-label="Apply filters"
       >
@@ -800,7 +804,7 @@ export const Header: React.FC<HeaderProps> = ({
       <button
         type="button"
         onClick={handleResetFilters}
-        className="inline-flex items-center gap-1.5 h-8 sm:h-9 px-2.5 md:px-3 bg-white hover:bg-slate-50 border border-slate-200 text-slate-600 text-xs font-semibold rounded-lg transition-colors cursor-pointer"
+        className="inline-flex items-center gap-1.5 h-8 sm:h-9 px-2.5 md:px-3 bg-white/15 hover:bg-white/20 border border-white/35 text-white text-xs font-semibold rounded-sm transition-colors cursor-pointer"
         title="Reset to All"
         aria-label="Reset filters"
       >
@@ -1023,7 +1027,7 @@ export const Header: React.FC<HeaderProps> = ({
     switch (type) {
       case 'Lead Follow-up':
       case 'Overdue Follow-up':
-        return <Clock className="w-4 h-4 text-[#4309A2]" />;
+        return <Clock className="w-4 h-4 text-primary-text" />;
       case 'Task Deadline':
         return <CheckCircle2 className="w-4 h-4 text-purple-600" />;
       case 'Payment Due':
@@ -1039,23 +1043,28 @@ export const Header: React.FC<HeaderProps> = ({
   return (
     <header
       id="app-header"
-      className="h-16 bg-white border-b border-[#E2E8F0] flex items-center justify-between px-2.5 sm:px-6 lg:px-8 shrink-0 z-20 sticky top-0 print:hidden gap-1.5 sm:gap-2"
+      className="on-ink relative h-[68px] bg-ink text-white flex items-center justify-between px-[var(--page-x)] shrink-0 z-20 sticky top-0 print:hidden gap-1.5 sm:gap-2"
     >
+      {/* Overflow stays visible so the dropdowns below can hang out of the header; the lines clip themselves. */}
+      <div className="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden>
+        <PipelineLines />
+      </div>
+
       {/* Left: Mobile Toggle */}
-      <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 shrink">
+      <div className="relative flex items-center gap-1.5 sm:gap-3 min-w-0 shrink">
         {onToggleSidebar && (
-          <button
+          <IconButton
+            icon={Menu}
+            label="Open menu"
+            variant="glass"
             onClick={onToggleSidebar}
-            className="lg:hidden p-1.5 -ml-1 text-slate-600 hover:text-slate-900 rounded-lg hover:bg-slate-100 transition-colors shrink-0"
-            title="Toggle Menu"
-          >
-            <Menu className="w-5 h-5" />
-          </button>
+            className="lg:hidden"
+          />
         )}
       </div>
 
       {/* Right: Organization Selector, Branch Selector, Notification Bell & User Avatar */}
-      <div className="flex items-center gap-1 sm:gap-2 lg:gap-3 shrink-0 justify-end min-w-0">
+      <div className="relative flex items-center gap-1 sm:gap-2 lg:gap-3 shrink-0 justify-end min-w-0">
 
         {/* Organisation Admin Header Filters: Sub-Org Dropdown, Branch Dropdown, Products Dropdown (Client only) */}
         {isOrgSuperAdmin || isOrgAdmin ? (
@@ -1066,21 +1075,21 @@ export const Header: React.FC<HeaderProps> = ({
                 id="suborg-selector-button"
                 type="button"
                 onClick={() => setIsSubOrgDropdownOpen(!isSubOrgDropdownOpen)}
-                className="inline-flex items-center gap-0.5 sm:gap-1.5 h-8 sm:h-10 px-1.5 sm:px-3 bg-transparent hover:bg-slate-100/70 active:scale-[0.98] transition-all duration-150 cursor-pointer select-none text-xs sm:text-[13px] font-semibold text-slate-700 rounded-xl"
+                className="inline-flex items-center gap-0.5 sm:gap-1.5 h-8 sm:h-10 px-1.5 sm:px-3 bg-transparent hover:bg-white/10 text-white rounded-sm active:scale-[0.98] transition-all duration-150 cursor-pointer select-none text-xs sm:text-[13px] font-semibold text-slate-700 rounded-xl"
                 title="Select Sub-Organization"
               >
                 <span className="whitespace-nowrap truncate max-w-[55px] xs:max-w-[75px] sm:max-w-[130px] xl:max-w-none">
-                  <span className="hidden xl:inline text-slate-500 font-normal">Sub Org: </span>
-                  <span className="text-slate-700 font-semibold">{selectedSubOrg}</span>
+                  <span className="hidden xl:inline text-text-on-dark font-normal">Sub Org: </span>
+                  <span className="text-white font-semibold">{selectedSubOrg}</span>
                 </span>
                 <ChevronDown
-                  className={`w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform duration-150 ${isSubOrgDropdownOpen ? 'rotate-180 text-slate-600' : ''}`}
+                  className={`w-3.5 h-3.5 text-text-on-dark shrink-0 transition-transform duration-150 ${isSubOrgDropdownOpen ? 'rotate-180 text-white' : ''}`}
                 />
               </button>
 
               {isSubOrgDropdownOpen && (
                 <div
-                  className="absolute top-full mt-1.5 left-0 sm:left-auto sm:right-0 min-w-[190px] max-w-[calc(100vw-1.5rem)] bg-white shadow-xl border border-slate-200 p-1 z-50 overflow-hidden space-y-0.5 rounded-xl max-h-72 overflow-y-auto"
+                  className="absolute top-full mt-1.5 left-0 sm:left-auto sm:right-0 min-w-[190px] max-w-[calc(100vw-1.5rem)] text-fg bg-card border border-line p-1 z-50 overflow-hidden space-y-0.5 rounded-xl max-h-72 overflow-y-auto"
                 >
                   {subOrgOptions.map((sub) => {
                     const isActive =
@@ -1092,13 +1101,13 @@ export const Header: React.FC<HeaderProps> = ({
                         type="button"
                         onClick={() => handleSelectSubOrg(sub.name)}
                         className={`w-full flex items-center justify-between gap-2.5 px-3 py-2 text-xs font-semibold transition-colors text-left cursor-pointer rounded-lg ${isActive
-                          ? 'bg-[#33077C]/10 text-[#33077C]'
+                          ? 'bg-primary/10 text-primary-text'
                           : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                           }`}
                       >
                         <span className="truncate">{sub.name}</span>
                         {isActive && (
-                          <Check className="w-3.5 h-3.5 text-[#33077C] shrink-0 stroke-[2.5]" />
+                          <Check className="w-3.5 h-3.5 text-primary-text shrink-0 stroke-[2.5]" />
                         )}
                       </button>
                     );
@@ -1113,21 +1122,21 @@ export const Header: React.FC<HeaderProps> = ({
                 id="branch-selector-button"
                 type="button"
                 onClick={() => setIsBranchDropdownOpen(!isBranchDropdownOpen)}
-                className="inline-flex items-center gap-0.5 sm:gap-1.5 h-8 sm:h-10 px-1.5 sm:px-3 bg-transparent hover:bg-slate-100/70 active:scale-[0.98] transition-all duration-150 cursor-pointer select-none text-xs sm:text-[13px] font-semibold text-slate-700 rounded-xl"
+                className="inline-flex items-center gap-0.5 sm:gap-1.5 h-8 sm:h-10 px-1.5 sm:px-3 bg-transparent hover:bg-white/10 text-white rounded-sm active:scale-[0.98] transition-all duration-150 cursor-pointer select-none text-xs sm:text-[13px] font-semibold text-slate-700 rounded-xl"
                 title="Switch Branch"
               >
                 <span className="whitespace-nowrap truncate max-w-[50px] xs:max-w-[70px] sm:max-w-[100px] xl:max-w-none">
-                  <span className="hidden xl:inline text-slate-500 font-normal">Branch: </span>
-                  <span className="text-slate-700 font-semibold">{selectedBranch}</span>
+                  <span className="hidden xl:inline text-text-on-dark font-normal">Branch: </span>
+                  <span className="text-white font-semibold">{selectedBranch}</span>
                 </span>
                 <ChevronDown
-                  className={`w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform duration-150 ${isBranchDropdownOpen ? 'rotate-180 text-slate-600' : ''}`}
+                  className={`w-3.5 h-3.5 text-text-on-dark shrink-0 transition-transform duration-150 ${isBranchDropdownOpen ? 'rotate-180 text-white' : ''}`}
                 />
               </button>
 
               {isBranchDropdownOpen && (
                 <div
-                  className="absolute top-full mt-1.5 left-0 sm:left-auto sm:right-0 min-w-[170px] max-w-[calc(100vw-1.5rem)] bg-white shadow-xl border border-slate-200 p-1 z-50 overflow-hidden space-y-0.5 rounded-xl max-h-72 overflow-y-auto"
+                  className="absolute top-full mt-1.5 left-0 sm:left-auto sm:right-0 min-w-[170px] max-w-[calc(100vw-1.5rem)] text-fg bg-card border border-line p-1 z-50 overflow-hidden space-y-0.5 rounded-xl max-h-72 overflow-y-auto"
                 >
                   {branchOptions.map((b) => {
                     const isActive =
@@ -1140,13 +1149,13 @@ export const Header: React.FC<HeaderProps> = ({
                         type="button"
                         onClick={() => handleSelectBranch(b.name)}
                         className={`w-full flex items-center justify-between gap-2.5 px-3 py-2 text-xs font-semibold transition-colors text-left cursor-pointer rounded-lg ${isActive
-                          ? 'bg-[#33077C]/10 text-[#33077C]'
+                          ? 'bg-primary/10 text-primary-text'
                           : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                           }`}
                       >
                         <span className="truncate">{b.name}</span>
                         {isActive && (
-                          <Check className="w-3.5 h-3.5 text-[#33077C] shrink-0 stroke-[2.5]" />
+                          <Check className="w-3.5 h-3.5 text-primary-text shrink-0 stroke-[2.5]" />
                         )}
                       </button>
                     );
@@ -1162,21 +1171,21 @@ export const Header: React.FC<HeaderProps> = ({
                   id="product-selector-button"
                   type="button"
                   onClick={() => setIsProductDropdownOpen(!isProductDropdownOpen)}
-                  className="inline-flex items-center gap-1.5 h-9 sm:h-10 px-2.5 sm:px-3 bg-transparent hover:bg-slate-100/70 active:scale-[0.98] transition-all duration-150 cursor-pointer select-none text-xs sm:text-[13px] font-semibold text-slate-700 rounded-xl"
+                  className="inline-flex items-center gap-1.5 h-9 sm:h-10 px-2.5 sm:px-3 bg-transparent hover:bg-white/10 text-white rounded-sm active:scale-[0.98] transition-all duration-150 cursor-pointer select-none text-xs sm:text-[13px] font-semibold text-slate-700 rounded-xl"
                   title="Select Products"
                 >
                   <span className="whitespace-nowrap truncate max-w-[90px] xl:max-w-none">
-                    <span className="hidden xl:inline text-slate-500 font-normal">Products: </span>
-                    <span className="text-slate-700 font-semibold">{selectedProduct}</span>
+                    <span className="hidden xl:inline text-text-on-dark font-normal">Products: </span>
+                    <span className="text-white font-semibold">{selectedProduct}</span>
                   </span>
                   <ChevronDown
-                    className={`w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform duration-150 ${isProductDropdownOpen ? 'rotate-180 text-slate-600' : ''}`}
+                    className={`w-3.5 h-3.5 text-text-on-dark shrink-0 transition-transform duration-150 ${isProductDropdownOpen ? 'rotate-180 text-white' : ''}`}
                   />
                 </button>
 
                 {isProductDropdownOpen && (
                   <div
-                    className="absolute top-full mt-1.5 left-0 sm:left-auto sm:right-0 min-w-[170px] max-w-[calc(100vw-1.5rem)] bg-white shadow-xl border border-slate-200 p-1 z-50 overflow-hidden space-y-0.5 rounded-xl max-h-72 overflow-y-auto"
+                    className="absolute top-full mt-1.5 left-0 sm:left-auto sm:right-0 min-w-[170px] max-w-[calc(100vw-1.5rem)] text-fg bg-card border border-line p-1 z-50 overflow-hidden space-y-0.5 rounded-xl max-h-72 overflow-y-auto"
                   >
                     {productOptions.map((prod) => {
                       const isActive =
@@ -1188,13 +1197,13 @@ export const Header: React.FC<HeaderProps> = ({
                           type="button"
                           onClick={() => handleSelectProduct(prod.name)}
                           className={`w-full flex items-center justify-between gap-2.5 px-3 py-2 text-xs font-semibold transition-colors text-left cursor-pointer rounded-lg ${isActive
-                            ? 'bg-[#33077C]/10 text-[#33077C]'
+                            ? 'bg-primary/10 text-primary-text'
                             : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                             }`}
                         >
                           <span className="truncate">{prod.name}</span>
                           {isActive && (
-                            <Check className="w-3.5 h-3.5 text-[#33077C] shrink-0 stroke-[2.5]" />
+                            <Check className="w-3.5 h-3.5 text-primary-text shrink-0 stroke-[2.5]" />
                           )}
                         </button>
                       );
@@ -1215,21 +1224,21 @@ export const Header: React.FC<HeaderProps> = ({
                   id="branch-selector-button"
                   type="button"
                   onClick={() => setIsBranchDropdownOpen(!isBranchDropdownOpen)}
-                  className="inline-flex items-center gap-1 sm:gap-1.5 h-9 sm:h-10 px-2 sm:px-3 bg-transparent hover:bg-slate-100/70 active:scale-[0.98] transition-all duration-150 cursor-pointer select-none text-xs sm:text-[13px] font-semibold text-slate-700 rounded-xl"
+                  className="inline-flex items-center gap-1 sm:gap-1.5 h-9 sm:h-10 px-2 sm:px-3 bg-transparent hover:bg-white/10 text-white rounded-sm active:scale-[0.98] transition-all duration-150 cursor-pointer select-none text-xs sm:text-[13px] font-semibold text-slate-700 rounded-xl"
                   title="Switch Branch"
                 >
                   <span className="whitespace-nowrap truncate max-w-[80px] sm:max-w-[150px] xl:max-w-none">
-                    <span className="hidden md:inline text-slate-500 font-normal">Select Branch: </span>
-                    <span className="text-slate-700 font-semibold">{selectedBranch}</span>
+                    <span className="hidden md:inline text-text-on-dark font-normal">Select Branch: </span>
+                    <span className="text-white font-semibold">{selectedBranch}</span>
                   </span>
                   <ChevronDown
-                    className={`w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform duration-150 ${isBranchDropdownOpen ? 'rotate-180 text-slate-600' : ''}`}
+                    className={`w-3.5 h-3.5 text-text-on-dark shrink-0 transition-transform duration-150 ${isBranchDropdownOpen ? 'rotate-180 text-white' : ''}`}
                   />
                 </button>
 
                 {isBranchDropdownOpen && (
                   <div
-                    className="absolute top-full mt-1.5 right-0 min-w-[170px] max-w-[calc(100vw-1.5rem)] max-h-72 overflow-y-auto bg-white shadow-xl border border-slate-200 p-1 z-50 overflow-hidden space-y-0.5 rounded-xl"
+                    className="absolute top-full mt-1.5 right-0 min-w-[170px] max-w-[calc(100vw-1.5rem)] max-h-72 overflow-y-auto text-fg bg-card border border-line p-1 z-50 overflow-hidden space-y-0.5 rounded-xl"
                   >
                     {branchOptions.map((b) => {
                       const isActive =
@@ -1242,13 +1251,13 @@ export const Header: React.FC<HeaderProps> = ({
                           type="button"
                           onClick={() => handleSelectBranch(b.name)}
                           className={`w-full flex items-center justify-between gap-2.5 px-3 py-2 text-xs font-semibold transition-colors text-left cursor-pointer rounded-lg ${isActive
-                            ? 'bg-[#33077C]/10 text-[#33077C]'
+                            ? 'bg-primary/10 text-primary-text'
                             : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                             }`}
                         >
                           <span className="truncate">{b.name}</span>
                           {isActive && (
-                            <Check className="w-3.5 h-3.5 text-[#33077C] shrink-0 stroke-[2.5]" />
+                            <Check className="w-3.5 h-3.5 text-primary-text shrink-0 stroke-[2.5]" />
                           )}
                         </button>
                       );
@@ -1265,21 +1274,21 @@ export const Header: React.FC<HeaderProps> = ({
                   id="product-selector-button"
                   type="button"
                   onClick={() => setIsProductDropdownOpen(!isProductDropdownOpen)}
-                  className="inline-flex items-center gap-1 sm:gap-1.5 h-9 sm:h-10 px-2 sm:px-3 bg-transparent hover:bg-slate-100/70 active:scale-[0.98] transition-all duration-150 cursor-pointer select-none text-xs sm:text-[13px] font-semibold text-slate-700 rounded-xl"
+                  className="inline-flex items-center gap-1 sm:gap-1.5 h-9 sm:h-10 px-2 sm:px-3 bg-transparent hover:bg-white/10 text-white rounded-sm active:scale-[0.98] transition-all duration-150 cursor-pointer select-none text-xs sm:text-[13px] font-semibold text-slate-700 rounded-xl"
                   title="Select Product"
                 >
                   <span className="whitespace-nowrap truncate max-w-[85px] sm:max-w-[150px] xl:max-w-none">
-                    <span className="hidden md:inline text-slate-500 font-normal">Product: </span>
-                    <span className="text-slate-700 font-semibold">{selectedProduct}</span>
+                    <span className="hidden md:inline text-text-on-dark font-normal">Product: </span>
+                    <span className="text-white font-semibold">{selectedProduct}</span>
                   </span>
                   <ChevronDown
-                    className={`w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform duration-150 ${isProductDropdownOpen ? 'rotate-180 text-slate-600' : ''}`}
+                    className={`w-3.5 h-3.5 text-text-on-dark shrink-0 transition-transform duration-150 ${isProductDropdownOpen ? 'rotate-180 text-white' : ''}`}
                   />
                 </button>
 
                 {isProductDropdownOpen && (
                   <div
-                    className="absolute top-full mt-1.5 right-0 min-w-[170px] max-w-[calc(100vw-1.5rem)] max-h-72 overflow-y-auto bg-white shadow-xl border border-slate-200 p-1 z-50 overflow-hidden space-y-0.5 rounded-xl"
+                    className="absolute top-full mt-1.5 right-0 min-w-[170px] max-w-[calc(100vw-1.5rem)] max-h-72 overflow-y-auto text-fg bg-card border border-line p-1 z-50 overflow-hidden space-y-0.5 rounded-xl"
                   >
                     {productOptions.map((prod) => {
                       const isActive =
@@ -1291,13 +1300,13 @@ export const Header: React.FC<HeaderProps> = ({
                           type="button"
                           onClick={() => handleSelectProduct(prod.name)}
                           className={`w-full flex items-center justify-between gap-2.5 px-3 py-2 text-xs font-semibold transition-colors text-left cursor-pointer rounded-xs ${isActive
-                            ? 'bg-[#33077C]/10 text-[#33077C]'
+                            ? 'bg-primary/10 text-primary-text'
                             : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                             }`}
                         >
                           <span className="truncate">{prod.name}</span>
                           {isActive && (
-                            <Check className="w-3.5 h-3.5 text-[#33077C] shrink-0 stroke-[2.5]" />
+                            <Check className="w-3.5 h-3.5 text-primary-text shrink-0 stroke-[2.5]" />
                           )}
                         </button>
                       );
@@ -1321,23 +1330,28 @@ export const Header: React.FC<HeaderProps> = ({
               }
               setIsNotificationsOpen(!isNotificationsOpen);
             }}
-            className="relative p-2 rounded-full text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer flex items-center justify-center"
+            className="icon-btn icon-btn--glass"
             title="Notifications & Reminders"
+            aria-label={unreadRemindersCount > 0 ? `Notifications, ${unreadRemindersCount} new` : 'Notifications'}
+            aria-expanded={isNotificationsOpen}
           >
-            <Bell className="w-5 h-5" strokeWidth={1.8} />
+            <Bell className="w-[18px] h-[18px]" aria-hidden />
             {unreadRemindersCount > 0 && (
-              <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 bg-[#00A859] rounded-full ring-2 ring-white" />
+              <span className="count-badge" aria-hidden>
+                {unreadRemindersCount > 9 ? '9+' : unreadRemindersCount}
+              </span>
             )}
           </button>
 
           {isNotificationsOpen && (
-            <div className="fixed sm:absolute left-3 right-3 sm:left-auto sm:right-0 top-16 sm:top-full sm:mt-2 w-auto sm:w-96 max-w-[calc(100vw-1.5rem)] bg-white rounded-xl shadow-xl border border-[#E2E8F0] overflow-hidden z-50">
-              <div className="flex items-center justify-between px-4 py-3 bg-[#33077C] text-white">
-                <div className="flex items-center gap-2">
-                  <Bell className="w-4 h-4 text-purple-200" />
+            <div className="text-fg fixed sm:absolute left-3 right-3 sm:left-auto sm:right-0 top-[72px] sm:top-full sm:mt-2 w-auto sm:w-96 max-w-[calc(100vw-1.5rem)] bg-card rounded-md border border-line overflow-hidden z-50">
+              <div className="on-ink relative overflow-hidden flex items-center justify-between px-4 py-3 bg-ink text-white">
+                <PipelineLines />
+                <div className="relative flex items-center gap-2">
+                  <Bell className="w-4 h-4 text-highlight" aria-hidden />
                   <h4 className="text-xs font-bold uppercase tracking-wider">Notifications</h4>
                 </div>
-                <span className="text-[10px] font-semibold bg-white/15 px-2 py-0.5 rounded">
+                <span className="relative text-[10px] font-semibold bg-white/15 px-2 py-0.5 rounded">
                   {unreadRemindersCount} Active
                 </span>
               </div>
@@ -1349,7 +1363,7 @@ export const Header: React.FC<HeaderProps> = ({
                   onClick={() => setNotifTab('app')}
                   className={`flex-1 py-1.5 rounded-t-lg text-[11px] font-bold cursor-pointer ${
                     notifTab === 'app'
-                      ? 'bg-white text-[#33077C] border border-b-0 border-slate-200'
+                      ? 'bg-white text-primary-text border border-b-0 border-slate-200'
                       : 'text-slate-500 hover:text-slate-800'
                   }`}
                 >
@@ -1376,7 +1390,7 @@ export const Header: React.FC<HeaderProps> = ({
                   }}
                   className={`flex-1 py-1.5 rounded-t-lg text-[11px] font-bold cursor-pointer ${
                     notifTab === 'transactions'
-                      ? 'bg-white text-[#33077C] border border-b-0 border-slate-200'
+                      ? 'bg-white text-primary-text border border-b-0 border-slate-200'
                       : 'text-slate-500 hover:text-slate-800'
                   }`}
                 >
@@ -1406,7 +1420,7 @@ export const Header: React.FC<HeaderProps> = ({
                             {tx.no} • {(tx.date || '').slice(0, 10)}
                           </div>
                         </div>
-                        <div className="font-extrabold text-[#33077C]">
+                        <div className="font-extrabold text-primary-text">
                           ₹{tx.amount.toLocaleString('en-IN')}
                         </div>
                       </div>
@@ -1423,7 +1437,7 @@ export const Header: React.FC<HeaderProps> = ({
                     .map((rem) => (
                       <div
                         key={rem.id}
-                        className={`p-3.5 flex items-start gap-3 hover:bg-[#F5F7FA] transition-colors ${!rem.isRead ? 'bg-amber-50/30' : ''
+                        className={`p-3.5 flex items-start gap-3 hover:bg-page transition-colors ${!rem.isRead ? 'bg-amber-50/30' : ''
                           }`}
                       >
                         <div className="p-2 rounded-md bg-slate-100 shrink-0">
@@ -1438,7 +1452,7 @@ export const Header: React.FC<HeaderProps> = ({
                             </span>
                             <button
                               onClick={() => markReminderCompleted(rem.id)}
-                              className="text-[10px] font-semibold text-[#4309A2] hover:underline flex items-center gap-1 cursor-pointer"
+                              className="text-[10px] font-semibold text-primary-text hover:underline flex items-center gap-1 cursor-pointer"
                             >
                               <CheckCircle2 className="w-3 h-3" /> Mark as read
                             </button>
@@ -1449,14 +1463,14 @@ export const Header: React.FC<HeaderProps> = ({
                 )}
               </div>
 
-              <div className="p-2.5 bg-slate-50 border-t border-[#E2E8F0] text-center">
+              <div className="p-2.5 bg-slate-50 border-t border-line text-center">
                 <button
                   onClick={() => {
                     setIsNotificationsOpen(false);
                     if (onSelectTab) onSelectTab('reminders');
                     navigate('/reminders');
                   }}
-                  className="text-xs font-semibold text-[#33077C] hover:text-[#4309A2] transition-colors cursor-pointer"
+                  className="text-xs font-semibold text-primary-text hover:text-primary-text transition-colors cursor-pointer"
                 >
                   View All Reminders & Schedule -&gt;
                 </button>
@@ -1470,8 +1484,10 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             id="user-profile-switcher-btn"
             onClick={() => setIsUserSwitcherOpen(!isUserSwitcherOpen)}
-            className="w-10 h-10 rounded-full bg-[#00A859] text-white flex items-center justify-center font-bold text-xs hover:opacity-90 transition-opacity cursor-pointer shadow-xs"
-            title={`${currentUser?.name || 'User'} (${role}) - Click to switch perspective`}
+            className="icon-btn icon-btn--glass text-[13px] font-extrabold tracking-[0.4px]"
+            title={`${currentUser?.name || 'User'} (${role})`}
+            aria-label="Account menu"
+            aria-expanded={isUserSwitcherOpen}
           >
             {currentUser?.name
               ? currentUser.name
@@ -1484,10 +1500,10 @@ export const Header: React.FC<HeaderProps> = ({
           </button>
 
           {isUserSwitcherOpen && (
-            <div className="fixed sm:absolute right-3 sm:right-0 top-16 sm:top-full sm:mt-2 w-68 max-w-[calc(100vw-1.5rem)] max-h-[calc(100dvh-4.75rem)] overflow-y-auto bg-white rounded-2xl shadow-xl border border-[#E2E8F0] z-50 p-2">
+            <div className="text-fg fixed sm:absolute right-3 sm:right-0 top-[72px] sm:top-full sm:mt-2 w-72 max-w-[calc(100vw-1.5rem)] max-h-[calc(100dvh-5rem)] overflow-y-auto bg-card rounded-md border border-line z-50 p-2">
               {/* User Summary Header */}
               <div className="px-3.5 py-3 border-b border-slate-100 flex items-center gap-3">
-                <div className="w-11 h-11 rounded-full bg-[#00A859] text-white flex items-center justify-center font-bold text-sm shrink-0 shadow-xs">
+                <div className="tile tile--highlight" aria-hidden>
                   {currentUser?.name
                     ? currentUser.name
                       .split(' ')
@@ -1517,7 +1533,7 @@ export const Header: React.FC<HeaderProps> = ({
                         if (onSelectTab) onSelectTab('settings');
                         navigate('/settings?tab=account');
                       }}
-                      className="w-full flex items-center gap-3 px-3.5 py-2.5 text-sm font-semibold text-slate-800 hover:text-slate-900 hover:bg-slate-50 rounded-xl transition-colors cursor-pointer text-left"
+                      className="w-full flex items-center gap-3 px-3.5 py-2.5 text-sm font-semibold text-slate-800 hover:text-slate-900 hover:bg-tint rounded-sm transition-colors cursor-pointer text-left"
                     >
                       <User className="w-4.5 h-4.5 text-slate-600" strokeWidth={1.8} />
                       <span>Account</span>
@@ -1529,7 +1545,7 @@ export const Header: React.FC<HeaderProps> = ({
                         if (onSelectTab) onSelectTab('settings');
                         navigate('/settings');
                       }}
-                      className="w-full flex items-center gap-3 px-3.5 py-2.5 text-sm font-semibold text-slate-800 hover:text-slate-900 hover:bg-slate-50 rounded-xl transition-colors cursor-pointer text-left"
+                      className="w-full flex items-center gap-3 px-3.5 py-2.5 text-sm font-semibold text-slate-800 hover:text-slate-900 hover:bg-tint rounded-sm transition-colors cursor-pointer text-left"
                     >
                       <Settings className="w-4.5 h-4.5 text-slate-600" strokeWidth={1.8} />
                       <span>Settings</span>
@@ -1543,7 +1559,7 @@ export const Header: React.FC<HeaderProps> = ({
                         if (onSelectTab) onSelectTab('settings');
                         navigate('/settings?tab=account');
                       }}
-                      className="w-full flex items-center gap-3 px-3.5 py-2.5 text-sm font-semibold text-slate-800 hover:text-slate-900 hover:bg-slate-50 rounded-xl transition-colors cursor-pointer text-left"
+                      className="w-full flex items-center gap-3 px-3.5 py-2.5 text-sm font-semibold text-slate-800 hover:text-slate-900 hover:bg-tint rounded-sm transition-colors cursor-pointer text-left"
                     >
                       <User className="w-4.5 h-4.5 text-slate-600" strokeWidth={1.8} />
                       <span>Account</span>
@@ -1555,7 +1571,7 @@ export const Header: React.FC<HeaderProps> = ({
                         if (onSelectTab) onSelectTab('settings');
                         navigate('/settings');
                       }}
-                      className="w-full flex items-center gap-3 px-3.5 py-2.5 text-sm font-semibold text-slate-800 hover:text-slate-900 hover:bg-slate-50 rounded-xl transition-colors cursor-pointer text-left"
+                      className="w-full flex items-center gap-3 px-3.5 py-2.5 text-sm font-semibold text-slate-800 hover:text-slate-900 hover:bg-tint rounded-sm transition-colors cursor-pointer text-left"
                     >
                       <Settings className="w-4.5 h-4.5 text-slate-600" strokeWidth={1.8} />
                       <span>Settings</span>
@@ -1564,16 +1580,40 @@ export const Header: React.FC<HeaderProps> = ({
                 )}
               </div>
 
+              {/* Appearance */}
+              <div className="px-3.5 pt-2 pb-3 border-t border-slate-100">
+                <p className="t-label mb-2">Appearance</p>
+                <Segmented
+                  label="Appearance"
+                  value={themePreference}
+                  onChange={setThemePreference}
+                  options={[
+                    { label: 'System', value: 'system' },
+                    { label: 'Light', value: 'light' },
+                    { label: 'Dark', value: 'dark' },
+                  ]}
+                />
+              </div>
+
               {/* Logout Button */}
               <div className="pt-1.5 border-t border-slate-100">
                 <button
-                  onClick={async () => {
+                  onClick={() => {
                     setIsUserSwitcherOpen(false);
-                    // logout() already shows the "Logged out" toast; do not add a second one here.
-                    await logout();
-                    navigate('/login', { replace: true });
+                    Dialog.alert('Sign out?', 'You will need to sign in again to use YaaERP on this device.', [
+                      { text: 'Cancel', style: 'cancel' },
+                      {
+                        text: 'Sign out',
+                        style: 'destructive',
+                        onPress: async () => {
+                          // logout() already shows the "Logged out" toast; do not add a second one here.
+                          await logout();
+                          navigate('/login', { replace: true });
+                        },
+                      },
+                    ]);
                   }}
-                  className="w-full flex items-center gap-3 px-3.5 py-2.5 text-sm font-semibold text-rose-600 hover:text-rose-700 hover:bg-rose-50/80 rounded-xl transition-colors cursor-pointer text-left"
+                  className="w-full flex items-center gap-3 px-3.5 py-2.5 text-sm font-semibold text-rose-600 hover:text-rose-700 hover:bg-danger-tint rounded-sm transition-colors cursor-pointer text-left"
                 >
                   <LogOut className="w-4.5 h-4.5 text-rose-500" strokeWidth={1.8} />
                   <span>Logout</span>

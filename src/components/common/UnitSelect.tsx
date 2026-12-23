@@ -194,7 +194,7 @@ const UnitSelect: React.FC<UnitSelectProps> = ({ value, onChange, className }) =
           setIsOpen((o) => !o);
         }}
         className={`w-full h-8 px-2 flex items-center justify-between gap-1 bg-transparent hover:bg-slate-50 border rounded-lg text-xs font-semibold uppercase transition-colors cursor-pointer ${
-          isOpen ? "border-[#33077C] bg-white" : "border-transparent"
+          isOpen ? "border-primary bg-white" : "border-transparent"
         } ${hasValue ? "text-slate-700" : "text-slate-400"} ${className || ""}`}
       >
         <span className="truncate flex-1 text-center">{displayLabel || "Unit"}</span>
@@ -216,7 +216,7 @@ const UnitSelect: React.FC<UnitSelectProps> = ({ value, onChange, className }) =
             }}
             className="bg-white rounded-2xl shadow-2xl border border-slate-200 p-2.5 normal-case"
           >
-            <div className="flex items-center w-full h-9 px-3 mb-2 bg-white border border-slate-200 rounded-full focus-within:border-[#33077C] focus-within:ring-2 focus-within:ring-[#33077C]/10 transition-all">
+            <div className="flex items-center w-full h-9 px-3 mb-2 bg-white border border-slate-200 rounded-full focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/10 transition-all">
               <Search className="w-3.5 h-3.5 text-slate-400 shrink-0 mr-2" />
               <input
                 ref={searchRef}
@@ -243,7 +243,7 @@ const UnitSelect: React.FC<UnitSelectProps> = ({ value, onChange, className }) =
                 setIsOpen(false);
                 setAddOpen(true);
               }}
-              className="w-full px-3 py-2 text-left text-xs font-bold text-[#33077C] hover:bg-[#33077C]/10 rounded-xl flex items-center gap-2 transition-colors cursor-pointer mb-1"
+              className="w-full px-3 py-2 text-left text-xs font-bold text-primary-text hover:bg-primary/10 rounded-xl flex items-center gap-2 transition-colors cursor-pointer mb-1"
             >
               <Plus className="w-4 h-4 stroke-[2.5]" />
               <span>Add New Unit</span>
@@ -266,14 +266,14 @@ const UnitSelect: React.FC<UnitSelectProps> = ({ value, onChange, className }) =
                       }}
                       className={`w-full px-3 py-2 rounded-xl text-left text-xs font-medium flex items-center gap-2.5 cursor-pointer transition-colors ${
                         isSel
-                          ? "bg-[#33077C]/10 text-[#33077C] font-bold"
+                          ? "bg-primary/10 text-primary-text font-bold"
                           : "text-slate-700 hover:bg-slate-50"
                       }`}
                     >
                       <div
                         className={`w-4 h-4 rounded-[4px] border flex items-center justify-center shrink-0 ${
                           isSel
-                            ? "border-[#33077C] bg-[#33077C] text-white"
+                            ? "border-primary bg-primary text-white"
                             : "border-slate-400 bg-white"
                         }`}
                       >
@@ -310,7 +310,7 @@ const UnitSelect: React.FC<UnitSelectProps> = ({ value, onChange, className }) =
                     value={newName}
                     onChange={(e) => setNewName(e.target.value)}
                     placeholder="e.g. Dozen"
-                    className={`w-full h-10 px-3 rounded-xl border text-sm outline-none focus:border-[#4309A2] ${
+                    className={`w-full h-10 px-3 rounded-xl border text-sm outline-none focus:border-primary ${
                       attempted && !newName.trim() ? "border-rose-400" : "border-slate-200"
                     }`}
                   />
@@ -324,7 +324,7 @@ const UnitSelect: React.FC<UnitSelectProps> = ({ value, onChange, className }) =
                     value={newCode}
                     onChange={(e) => setNewCode(e.target.value)}
                     placeholder="e.g. Dz"
-                    className={`w-full h-10 px-3 rounded-xl border text-sm outline-none focus:border-[#4309A2] ${
+                    className={`w-full h-10 px-3 rounded-xl border text-sm outline-none focus:border-primary ${
                       attempted && !newCode.trim() ? "border-rose-400" : "border-slate-200"
                     }`}
                   />
@@ -345,7 +345,7 @@ const UnitSelect: React.FC<UnitSelectProps> = ({ value, onChange, className }) =
                   type="button"
                   disabled={creating}
                   onClick={handleCreate}
-                  className="h-9 px-4 rounded-xl bg-[#33077C] text-white text-xs font-bold hover:bg-[#4309A2] disabled:opacity-60"
+                  className="h-9 px-4 rounded-xl bg-primary text-white text-xs font-bold hover:bg-primary disabled:opacity-60"
                 >
                   {creating ? "Saving..." : "Save"}
                 </button>

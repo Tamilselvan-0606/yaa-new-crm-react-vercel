@@ -130,6 +130,31 @@ export const mapApiFirmToFirmItem = (apiFirm: ApiFirm): FirmItem => {
   };
 };
 
+const FIRM_BUSINESS_KEYS = [
+  'gstin',
+  'email',
+  'logo_url',
+  'signature_url',
+  'business_address',
+  'pincode',
+  'state',
+  'business_description',
+  'business_type',
+  'business_category',
+] as const;
+
+/** Business-profile fields to send with a firm create/update (only the ones provided; '' is sent as null). */
+const pickFirmBusinessFields = (
+  payload: Partial<CreateFirmPayload & UpdateFirmPayload>,
+): Record<string, string | null> => {
+  const out: Record<string, string | null> = {};
+  for (const key of FIRM_BUSINESS_KEYS) {
+    const value = payload[key];
+    if (value !== undefined) out[key] = value === '' ? null : value;
+  }
+  return out;
+};
+
 export const firmApi = {
   /**
    * GET /firms - List firms with search, filters and pagination
@@ -189,6 +214,7 @@ export const firmApi = {
       sub_organization_id: payload.sub_organization_id || null,
       branch_id: payload.branch_id || null,
       status: payload.status || 'Active',
+      ...pickFirmBusinessFields(payload),
     };
     const response = await baseClient.post<FirmSingleResponse>('/firms', body);
     return response.data;
@@ -204,6 +230,7 @@ export const firmApi = {
     if (payload.sub_organization_id !== undefined) body.sub_organization_id = payload.sub_organization_id || null;
     if (payload.branch_id !== undefined) body.branch_id = payload.branch_id || null;
     if (payload.status !== undefined) body.status = payload.status;
+    Object.assign(body, pickFirmBusinessFields(payload));
 
     const response = await baseClient.put<FirmSingleResponse>(`/firms/${id}`, body);
     return response.data;
@@ -219,6 +246,7 @@ export const firmApi = {
     if (payload.sub_organization_id !== undefined) body.sub_organization_id = payload.sub_organization_id || null;
     if (payload.branch_id !== undefined) body.branch_id = payload.branch_id || null;
     if (payload.status !== undefined) body.status = payload.status;
+    Object.assign(body, pickFirmBusinessFields(payload));
 
     const response = await baseClient.patch<FirmSingleResponse>(`/firms/${id}`, body);
     return response.data;
@@ -302,6 +330,7 @@ export const firmEndpoints = baseApi.injectEndpoints({
           sub_organization_id: payload.sub_organization_id || null,
           branch_id: payload.branch_id || null,
           status: payload.status || 'Active',
+          ...pickFirmBusinessFields(payload),
         },
       }),
       invalidatesTags: [{ type: 'Firm', id: 'LIST' }, 'Dashboard'],
@@ -318,6 +347,7 @@ export const firmEndpoints = baseApi.injectEndpoints({
         if (payload.sub_organization_id !== undefined) body.sub_organization_id = payload.sub_organization_id || null;
         if (payload.branch_id !== undefined) body.branch_id = payload.branch_id || null;
         if (payload.status !== undefined) body.status = payload.status;
+        Object.assign(body, pickFirmBusinessFields(payload));
         return { url: `/firms/${id}`, method: 'PUT', body };
       },
       invalidatesTags: (_result, _error, { id }) => [

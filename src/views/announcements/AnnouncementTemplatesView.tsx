@@ -186,7 +186,7 @@ export const AnnouncementTemplatesView: React.FC = () => {
     }
   };
 
-  const headCell = 'py-4 px-5 border border-[#33077C]/30 bg-[#33077C] text-white';
+  const headCell = 'py-4 px-5 border border-primary/30 bg-primary text-white';
 
   return (
     <div className="space-y-6 pb-12 font-sans">
@@ -244,7 +244,7 @@ export const AnnouncementTemplatesView: React.FC = () => {
         rightSlot={
           <div className="flex items-center gap-3 pr-1">
             <span className="text-xs font-semibold text-slate-500">
-              Total Templates : <span className="text-[#33077C] font-bold">{filtered.length}</span>
+              Total Templates : <span className="text-primary-text font-bold">{filtered.length}</span>
             </span>
           </div>
         }
@@ -254,7 +254,7 @@ export const AnnouncementTemplatesView: React.FC = () => {
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse border border-slate-200 min-w-[900px]">
             <thead>
-              <tr className="bg-[#33077C] text-[11px] sm:text-[12px] font-bold text-white tracking-wider uppercase">
+              <tr className="bg-primary text-[11px] sm:text-[12px] font-bold text-white tracking-wider uppercase">
                 <th className={headCell}>TEMPLATE</th>
                 <th className={`${headCell} text-center`}>TYPE</th>
                 <th className={`${headCell} text-center`}>STATUS</th>
@@ -267,7 +267,7 @@ export const AnnouncementTemplatesView: React.FC = () => {
                 <tr>
                   <td colSpan={5} className="py-16 text-center text-slate-400 border border-slate-200 font-medium">
                     <div className="flex flex-col items-center justify-center gap-2">
-                      <div className="w-7 h-7 border-2 border-purple-200 border-t-[#33077C] rounded-full animate-spin" />
+                      <div className="w-7 h-7 border-2 border-purple-200 border-t-primary rounded-full animate-spin" />
                       <span className="text-xs text-slate-500">Loading templates...</span>
                     </div>
                   </td>
@@ -291,7 +291,7 @@ export const AnnouncementTemplatesView: React.FC = () => {
                     <td className="py-4 px-5 border border-slate-200 text-center">
                       <span
                         className={`inline-flex px-2.5 py-1 rounded-full border text-[11px] font-bold ${
-                          t.isSystem ? 'bg-indigo-50 text-[#33077C] border-indigo-100' : 'bg-slate-50 text-slate-600 border-slate-200'
+                          t.isSystem ? 'bg-indigo-50 text-primary-text border-indigo-100' : 'bg-slate-50 text-slate-600 border-slate-200'
                         }`}
                       >
                         {t.isSystem ? 'System' : 'Custom'}
@@ -307,7 +307,7 @@ export const AnnouncementTemplatesView: React.FC = () => {
                           type="button"
                           onClick={() => setPreviewing(t)}
                           title="Preview"
-                          className="w-8 h-8 rounded-lg bg-indigo-50 text-[#33077C] hover:bg-indigo-100 flex items-center justify-center cursor-pointer transition-colors"
+                          className="w-8 h-8 rounded-lg bg-indigo-50 text-primary-text hover:bg-indigo-100 flex items-center justify-center cursor-pointer transition-colors"
                         >
                           <Eye className="w-4 h-4" />
                         </button>

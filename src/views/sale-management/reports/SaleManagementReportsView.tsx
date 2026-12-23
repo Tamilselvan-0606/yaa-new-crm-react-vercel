@@ -2540,29 +2540,29 @@ export const SaleManagementReportsView: React.FC = () => {
         <head>
           <title>${currentReportData.title}</title>
           <meta charset="utf-8" />
-          <style>
-            * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+          <style>@import url('https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap');
+            * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Archivo', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
             body {
               padding: 32px;
-              color: #1e293b;
+              color: #14242D;
               background: #fff;
               line-height: 1.5;
               font-size: 13px;
               -webkit-print-color-adjust: exact;
               print-color-adjust: exact;
             }
-            .header { display: flex; justify-content: space-between; border-bottom: 2px solid #33077C; padding-bottom: 16px; margin-bottom: 20px; }
-            .brand-name { font-size: 22px; font-weight: 800; color: #33077C; }
-            .doc-title { font-size: 18px; font-weight: 800; color: #0f172a; text-align: right; text-transform: uppercase; letter-spacing: 0.5px; }
-            .badge { display: inline-block; padding: 3px 10px; border-radius: 9999px; font-size: 11px; font-weight: 700; background: #FEF3C7; color: #B45309; }
+            .header { display: flex; justify-content: space-between; border-bottom: 2px solid #153A4C; padding-bottom: 16px; margin-bottom: 20px; }
+            .brand-name { font-size: 22px; font-weight: 800; color: #153A4C; }
+            .doc-title { font-size: 18px; font-weight: 800; color: #14242D; text-align: right; text-transform: uppercase; letter-spacing: 0.5px; }
+            .badge { display: inline-block; padding: 3px 10px; border-radius: 9999px; font-size: 11px; font-weight: 700; background: #F7EDD8; color: #8A5100; }
             .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 20px; }
-            .meta-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 16px; }
-            .meta-title { font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; margin-bottom: 6px; }
-            .meta-text { font-size: 13px; font-weight: 600; color: #0f172a; }
+            .meta-box { background: #FAFAFA; border: 1px solid #DDDDDD; border-radius: 6px; padding: 12px 16px; }
+            .meta-title { font-size: 11px; font-weight: 700; color: #666666; text-transform: uppercase; margin-bottom: 6px; }
+            .meta-text { font-size: 13px; font-weight: 600; color: #14242D; }
             table { width: 100%; border-collapse: collapse; margin-bottom: 20px; font-size: 12px; }
-            th { background: #33077C !important; color: #fff !important; font-size: 11px; font-weight: 700; text-transform: uppercase; text-align: left; padding: 10px 12px; border: 1px solid #33077C; }
-            td { padding: 9px 12px; border: 1px solid #e2e8f0; font-size: 12px; }
-            tbody tr:nth-child(even) { background-color: #f8fafc; }
+            th { background: #153A4C !important; color: #fff !important; font-size: 11px; font-weight: 700; text-transform: uppercase; text-align: left; padding: 10px 12px; border: 1px solid #153A4C; }
+            td { padding: 9px 12px; border: 1px solid #DDDDDD; font-size: 12px; }
+            tbody tr:nth-child(even) { background-color: #FAFAFA; }
             .text-right { text-align: right; }
             .text-center { text-align: center; }
             .font-bold { font-weight: 700; }
@@ -2570,10 +2570,10 @@ export const SaleManagementReportsView: React.FC = () => {
             .total-section { display: flex; justify-content: flex-end; margin-bottom: 24px; }
             .total-table { width: 340px; }
             .total-table td { border: none; padding: 4px 8px; }
-            .grand-total { font-size: 14px; font-weight: 800; color: #33077C; border-top: 2px solid #33077C !important; padding-top: 8px !important; }
-            .terms-box { border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 16px; background: #fafafa; margin-bottom: 30px; }
-            .footer { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 40px; padding-top: 20px; border-top: 1px dashed #cbd5e1; }
-            .sign-box { text-align: center; width: 180px; border-top: 1px solid #64748b; padding-top: 6px; font-weight: 700; font-size: 12px; }
+            .grand-total { font-size: 14px; font-weight: 800; color: #153A4C; border-top: 2px solid #153A4C !important; padding-top: 8px !important; }
+            .terms-box { border: 1px solid #DDDDDD; border-radius: 6px; padding: 12px 16px; background: #fafafa; margin-bottom: 30px; }
+            .footer { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 40px; padding-top: 20px; border-top: 1px dashed #DDDDDD; }
+            .sign-box { text-align: center; width: 180px; border-top: 1px solid #666666; padding-top: 6px; font-weight: 700; font-size: 12px; }
             @media print {
               body { padding: 0; }
               @page {
@@ -2673,7 +2673,7 @@ export const SaleManagementReportsView: React.FC = () => {
       <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-xl bg-[#33077C]/10 text-[#33077C] flex items-center justify-center font-bold">
+            <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary-text flex items-center justify-center font-bold">
               <BarChart3 className="w-5 h-5" />
             </div>
             <div>
@@ -2694,7 +2694,7 @@ export const SaleManagementReportsView: React.FC = () => {
             onClick={handleExportCSV}
             className="h-10 px-4 rounded-xl border border-slate-200 hover:border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-[13px] font-bold shadow-2xs transition-all cursor-pointer flex items-center gap-2"
           >
-            <Download className="w-4 h-4 text-[#33077C]" />
+            <Download className="w-4 h-4 text-primary-text" />
             <span>Export CSV</span>
           </button>
           <button
@@ -2713,7 +2713,7 @@ export const SaleManagementReportsView: React.FC = () => {
           <button
             type="button"
             onClick={() => setIsPreviewOpen(true)}
-            className="h-10 px-5 rounded-xl bg-[#33077C] hover:bg-[#4309A2] text-white text-xs sm:text-[13px] font-bold shadow-md shadow-[#33077C]/20 hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center gap-2"
+            className="h-10 px-5 rounded-xl bg-primary hover:bg-primary text-white text-xs sm:text-[13px] font-bold shadow-md shadow-primary/20 hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center gap-2"
           >
             <Printer className="w-4 h-4 text-white" />
             <span>Preview &amp; Print</span>
@@ -2724,7 +2724,7 @@ export const SaleManagementReportsView: React.FC = () => {
       {/* 2. Top Summary KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Total Sales */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs hover:border-[#33077C]/30 transition-all">
+        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs hover:border-primary/30 transition-all">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Total Sales (Revenue)</span>
             <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
@@ -2740,7 +2740,7 @@ export const SaleManagementReportsView: React.FC = () => {
         </div>
 
         {/* Sales Due (Receivables) */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs hover:border-[#33077C]/30 transition-all">
+        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs hover:border-primary/30 transition-all">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Sales Outstanding Due</span>
             <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
@@ -2754,7 +2754,7 @@ export const SaleManagementReportsView: React.FC = () => {
         </div>
 
         {/* Total Purchases */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs hover:border-[#33077C]/30 transition-all">
+        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs hover:border-primary/30 transition-all">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Total Purchases</span>
             <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
@@ -2770,15 +2770,15 @@ export const SaleManagementReportsView: React.FC = () => {
         </div>
 
         {/* Stock Valuation */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs hover:border-[#33077C]/30 transition-all">
+        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs hover:border-primary/30 transition-all">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Total Stock Valuation</span>
-            <div className="w-8 h-8 rounded-lg bg-purple-50 text-[#33077C] flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-purple-50 text-primary-text flex items-center justify-center">
               <Package className="w-4 h-4" />
             </div>
           </div>
           <div className="mt-3">
-            <p className="text-2xl font-black text-[#33077C]">₹{totalStockVal.toLocaleString('en-IN')}</p>
+            <p className="text-2xl font-black text-primary-text">₹{totalStockVal.toLocaleString('en-IN')}</p>
             <p className="text-xs font-semibold text-slate-500 mt-1">
               <span>{stocks.length} SKU items in warehouse</span>
             </p>
@@ -2792,7 +2792,7 @@ export const SaleManagementReportsView: React.FC = () => {
         <div className="lg:col-span-3 bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
           <div className="p-4 bg-slate-50/80 border-b border-slate-200">
             <h2 className="text-xs font-black text-slate-700 uppercase tracking-wider flex items-center gap-2">
-              <Layers className="w-3.5 h-3.5 text-[#33077C]" />
+              <Layers className="w-3.5 h-3.5 text-primary-text" />
               <span>Report Categories</span>
             </h2>
           </div>
@@ -2816,7 +2816,7 @@ export const SaleManagementReportsView: React.FC = () => {
                           onClick={() => setActiveReport(item.id)}
                           className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center justify-between group cursor-pointer ${
                             isActive
-                              ? 'bg-[#33077C] text-white font-bold shadow-xs'
+                              ? 'bg-primary text-white font-bold shadow-xs'
                               : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
                           }`}
                         >
@@ -2842,9 +2842,9 @@ export const SaleManagementReportsView: React.FC = () => {
           <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
               <div>
-                <h2 className="text-lg font-bold text-[#33077C] flex items-center gap-2">
+                <h2 className="text-lg font-bold text-primary-text flex items-center gap-2">
                   <span>{currentReportMeta.label}</span>
-                  <span className="px-2.5 py-0.5 rounded-md text-[10px] font-bold bg-purple-50 text-[#33077C] border border-purple-200 uppercase">
+                  <span className="px-2.5 py-0.5 rounded-md text-[10px] font-bold bg-purple-50 text-primary-text border border-purple-200 uppercase">
                     {currentReportMeta.category}
                   </span>
                 </h2>
@@ -2862,7 +2862,7 @@ export const SaleManagementReportsView: React.FC = () => {
                     onClick={() => setTimeRange(r)}
                     className={`px-2.5 py-1 text-xs font-bold rounded-lg transition-colors capitalize cursor-pointer ${
                       timeRange === r
-                        ? 'bg-[#33077C] text-white shadow-2xs'
+                        ? 'bg-primary text-white shadow-2xs'
                         : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
                     }`}
                   >
@@ -2898,7 +2898,7 @@ export const SaleManagementReportsView: React.FC = () => {
                   placeholder="Search by Bill #, Customer / Supplier name..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full h-9.5 pl-9 pr-4 text-xs sm:text-sm font-medium bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-[#33077C] transition-all"
+                  className="w-full h-9.5 pl-9 pr-4 text-xs sm:text-sm font-medium bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-primary transition-all"
                 />
               </div>
 
@@ -2908,7 +2908,7 @@ export const SaleManagementReportsView: React.FC = () => {
                 <select
                   value={selectedPartyFilter}
                   onChange={(e) => setSelectedPartyFilter(e.target.value)}
-                  className="h-9.5 px-3 text-xs font-medium border border-slate-300 rounded-xl bg-white focus:outline-[#33077C] cursor-pointer"
+                  className="h-9.5 px-3 text-xs font-medium border border-slate-300 rounded-xl bg-white focus:outline-primary cursor-pointer"
                 >
                   <option value="ALL">All Parties</option>
                   <optgroup label="Customers">
@@ -3013,7 +3013,7 @@ export const SaleManagementReportsView: React.FC = () => {
                           {currentReportData.summary.map((sumItem, sIdx) => (
                             <div key={sIdx} className="flex items-center gap-1.5">
                               <span className="text-slate-500 font-semibold">{sumItem.label}:</span>
-                              <span className="font-extrabold text-[#33077C]">{sumItem.value}</span>
+                              <span className="font-extrabold text-primary-text">{sumItem.value}</span>
                             </div>
                           ))}
                         </div>
@@ -3043,9 +3043,9 @@ export const SaleManagementReportsView: React.FC = () => {
             className="p-6 sm:p-10 bg-white border border-slate-200/90 rounded-xl shadow-xs font-sans text-slate-800"
           >
             {/* Header: Brand Name & Doc Title */}
-            <div className="header flex justify-between border-b-2 border-[#33077C] pb-4 mb-5">
+            <div className="header flex justify-between border-b-2 border-primary pb-4 mb-5">
               <div>
-                <div className="brand-name text-[22px] font-extrabold text-[#33077C] tracking-tight">
+                <div className="brand-name text-[22px] font-extrabold text-primary-text tracking-tight">
                   {companyProfile.companyName}
                 </div>
                 <div className="text-xs text-slate-500 mt-0.5">{companyProfile.companySubtitle}</div>
@@ -3059,7 +3059,7 @@ export const SaleManagementReportsView: React.FC = () => {
                   Report Category: <strong className="text-slate-800">{activeCategoryLabel}</strong>
                 </div>
                 <div className="mt-1.5">
-                  <span className="badge inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#FEF3C7] text-[#B45309]">
+                  <span className="badge inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#F7EDD8] text-[#8A5100]">
                     OFFICIAL REPORT
                   </span>
                 </div>
@@ -3068,7 +3068,7 @@ export const SaleManagementReportsView: React.FC = () => {
 
             {/* Grid-2 Metadata Cards */}
             <div className="grid-2 grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 mb-5">
-              <div className="meta-box bg-[#f8fafc] border border-[#e2e8f0] rounded-lg p-3 sm:px-4 sm:py-3">
+              <div className="meta-box bg-paper border border-line rounded-lg p-3 sm:px-4 sm:py-3">
                 <div className="meta-title text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">
                   Scope / Party Details
                 </div>
@@ -3080,7 +3080,7 @@ export const SaleManagementReportsView: React.FC = () => {
                   Total Records: <span className="font-medium text-slate-700">{currentReportData.rows.length} entries</span>
                 </div>
               </div>
-              <div className="meta-box bg-[#f8fafc] border border-[#e2e8f0] rounded-lg p-3 sm:px-4 sm:py-3">
+              <div className="meta-box bg-paper border border-line rounded-lg p-3 sm:px-4 sm:py-3">
                 <div className="meta-title text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">
                   Timeline &amp; Period
                 </div>
@@ -3109,7 +3109,7 @@ export const SaleManagementReportsView: React.FC = () => {
                     {currentReportData.columns.map((col, cIdx) => (
                       <th
                         key={cIdx}
-                        className={`bg-[#33077C] text-white font-bold uppercase tracking-wider text-[11px] py-2.5 px-3 border border-[#33077C] ${
+                        className={`bg-primary text-white font-bold uppercase tracking-wider text-[11px] py-2.5 px-3 border border-primary ${
                           col.align === 'right'
                             ? 'text-right'
                             : col.align === 'center'
@@ -3136,7 +3136,7 @@ export const SaleManagementReportsView: React.FC = () => {
                     currentReportData.rows.map((row, rIdx) => (
                       <tr
                         key={row.id || rIdx}
-                        className={rIdx % 2 === 1 ? 'bg-[#f8fafc]' : 'bg-white hover:bg-purple-50/20'}
+                        className={rIdx % 2 === 1 ? 'bg-paper' : 'bg-white hover:bg-purple-50/20'}
                       >
                         {row.cells.map((cellVal, cellIdx) => {
                           const col: ReportColumn = currentReportData.columns[cellIdx] || { label: '', align: 'left' };
@@ -3173,11 +3173,11 @@ export const SaleManagementReportsView: React.FC = () => {
                       const isLast = sIdx === currentReportData.summary.length - 1;
                       if (isLast) {
                         return (
-                          <tr key={sIdx} className="grand-total border-t-2 border-[#33077C]">
-                            <td className="grand-total py-2 text-slate-800 font-extrabold text-sm text-[#33077C]">
+                          <tr key={sIdx} className="grand-total border-t-2 border-primary">
+                            <td className="grand-total py-2 text-slate-800 font-extrabold text-sm text-primary-text">
                               {sumItem.label}:
                             </td>
-                            <td className="grand-total py-2 text-right font-extrabold text-sm text-[#33077C]">
+                            <td className="grand-total py-2 text-right font-extrabold text-sm text-primary-text">
                               {sumItem.value}
                             </td>
                           </tr>
@@ -3196,12 +3196,12 @@ export const SaleManagementReportsView: React.FC = () => {
             )}
 
             {/* Terms / Report Notes Box */}
-            <div className="terms-box border border-slate-200 rounded-lg p-3 sm:px-4 sm:py-3 bg-[#fafafa] mb-6">
+            <div className="terms-box border border-slate-200 rounded-lg p-3 sm:px-4 sm:py-3 bg-paper mb-6">
               <div className="text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">
                 Report Notes &amp; Audit Trail
               </div>
               <div className="text-[11.5px] text-slate-500 leading-relaxed">
-                This report is dynamically generated from YAA CRM real-time records. Discrepancies should be reported to the audit and accounts department within 7 business days.
+                This report is dynamically generated from YAA ERP real-time records. Discrepancies should be reported to the audit and accounts department within 7 business days.
               </div>
             </div>
 
@@ -3209,7 +3209,7 @@ export const SaleManagementReportsView: React.FC = () => {
             <div className="footer flex justify-between items-end pt-5 border-t border-dashed border-slate-300">
               <div>
                 <div className="text-[11px] text-slate-400">
-                  Generated from YAA CRM • Confidential &amp; Proprietary Document
+                  Generated from YAA ERP • Confidential &amp; Proprietary Document
                 </div>
               </div>
               <div className="sign-box text-center w-44 border-t border-slate-500 pt-1.5 font-bold text-xs text-slate-700">
@@ -3223,14 +3223,14 @@ export const SaleManagementReportsView: React.FC = () => {
             <button
               type="button"
               onClick={handlePrintDocument}
-              className="h-9 px-4.5 rounded-full border border-purple-200 hover:border-purple-400 bg-white hover:bg-purple-50/60 text-[#33077C] text-xs font-semibold transition-all cursor-pointer shadow-2xs"
+              className="h-9 px-4.5 rounded-full border border-purple-200 hover:border-purple-400 bg-white hover:bg-purple-50/60 text-primary-text text-xs font-semibold transition-all cursor-pointer shadow-2xs"
             >
               Open PDF
             </button>
             <button
               type="button"
               onClick={handlePrintDocument}
-              className="h-9 px-4.5 rounded-full border border-purple-200 hover:border-purple-400 bg-white hover:bg-purple-50/60 text-[#33077C] text-xs font-semibold transition-all cursor-pointer shadow-2xs flex items-center gap-1.5"
+              className="h-9 px-4.5 rounded-full border border-purple-200 hover:border-purple-400 bg-white hover:bg-purple-50/60 text-primary-text text-xs font-semibold transition-all cursor-pointer shadow-2xs flex items-center gap-1.5"
             >
               <Printer className="w-3.5 h-3.5" />
               <span>Print</span>
@@ -3251,7 +3251,7 @@ export const SaleManagementReportsView: React.FC = () => {
             <button
               type="button"
               onClick={() => toast.success('Report PDF dispatched via email!')}
-              className="h-9 px-4.5 rounded-full border border-purple-200 hover:border-purple-400 bg-white hover:bg-purple-50/60 text-[#33077C] text-xs font-semibold transition-all cursor-pointer shadow-2xs flex items-center gap-1.5"
+              className="h-9 px-4.5 rounded-full border border-purple-200 hover:border-purple-400 bg-white hover:bg-purple-50/60 text-primary-text text-xs font-semibold transition-all cursor-pointer shadow-2xs flex items-center gap-1.5"
             >
               <Mail className="w-3.5 h-3.5" />
               <span>Email PDF</span>
@@ -3259,7 +3259,7 @@ export const SaleManagementReportsView: React.FC = () => {
             <button
               type="button"
               onClick={() => setIsPreviewOpen(false)}
-              className="h-9 px-6 rounded-full bg-[#33077C] hover:bg-[#4309A2] text-white text-xs font-bold transition-all shadow-sm active:scale-[0.98] cursor-pointer"
+              className="h-9 px-6 rounded-full bg-primary hover:bg-primary text-white text-xs font-bold transition-all shadow-sm active:scale-[0.98] cursor-pointer"
             >
               Close
             </button>

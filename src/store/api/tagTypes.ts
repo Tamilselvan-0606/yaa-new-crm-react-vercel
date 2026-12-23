@@ -51,7 +51,7 @@ export const TAG_TYPES = [
 export type TagType = (typeof TAG_TYPES)[number];
 
 /**
- * Client Management / platform / CRM tags. Kept separate from the Sale Management tags on purpose: a platform
+ * Client Management / platform / ERP tags. Kept separate from the Sale Management tags on purpose: a platform
  * quote, proforma, invoice, dashboard, customer or product is a DIFFERENT entity from the Sale Management one, and
  * sharing a name made a Sale Management change refresh Client Management queries and vice versa.
  */

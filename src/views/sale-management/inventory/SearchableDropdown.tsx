@@ -21,6 +21,7 @@ interface SearchableDropdownProps {
   addNewButtonLabel?: string;
   onAddNew?: () => void;
   allowClear?: boolean;
+  clearTriggerOnly?: boolean;
   clearLabel?: string;
   emptyMessage?: string;
   disabled?: boolean;
@@ -43,6 +44,7 @@ export const SearchableDropdown: React.FC<SearchableDropdownProps> = ({
   addNewButtonLabel,
   onAddNew,
   allowClear = false,
+  clearTriggerOnly = false,
   clearLabel,
   emptyMessage,
   disabled = false,
@@ -133,7 +135,7 @@ export const SearchableDropdown: React.FC<SearchableDropdownProps> = ({
           disabled ? "opacity-60 cursor-not-allowed bg-slate-50" : ""
         } ${
           isOpen
-            ? "border-[#4309A2] ring-4 ring-[#4309A2]/10"
+            ? "border-primary ring-4 ring-primary/10"
             : error
             ? "border-rose-400 ring-2 ring-rose-100"
             : value
@@ -143,18 +145,33 @@ export const SearchableDropdown: React.FC<SearchableDropdownProps> = ({
       >
         <span
           className={`text-xs sm:text-[13px] font-medium truncate ${
-            value ? "text-slate-900 font-semibold" : "text-slate-400"
+            selectedOption ? "text-slate-900 font-semibold" : "text-slate-400"
           }`}
         >
           {selectedOption
             ? selectedOption.label
             : placeholder || (label ? `Select ${label}` : "Select Option")}
         </span>
-        <ChevronDown
-          className={`w-4 h-4 text-slate-400 transition-transform ${
-            isOpen ? "rotate-180 text-[#33077C]" : ""
-          }`}
-        />
+        <div className="flex items-center gap-1.5 shrink-0 ml-2">
+          {allowClear && selectedOption && !disabled && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onChange("");
+              }}
+              className="p-0.5 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+              title="Clear selection"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+          <ChevronDown
+            className={`w-4 h-4 text-slate-400 transition-transform ${
+              isOpen ? "rotate-180 text-primary-text" : ""
+            }`}
+          />
+        </div>
       </div>
 
       {isOpen && menuPos && createPortal(
@@ -165,7 +182,7 @@ export const SearchableDropdown: React.FC<SearchableDropdownProps> = ({
         >
           {/* Search Bar matching Customer Dropdown */}
           <div className="relative mb-2">
-            <div className="flex items-center w-full h-9 px-3 bg-slate-50 border border-slate-200 rounded-xl focus-within:border-[#33077C] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#33077C]/10 transition-all">
+            <div className="flex items-center w-full h-9 px-3 bg-slate-50 border border-slate-200 rounded-xl focus-within:border-primary focus-within:bg-white focus-within:ring-2 focus-within:ring-primary/10 transition-all">
               <Search className="w-3.5 h-3.5 text-slate-400 shrink-0 mr-2" />
               <input
                 ref={searchInputRef}
@@ -198,7 +215,7 @@ export const SearchableDropdown: React.FC<SearchableDropdownProps> = ({
                   setIsOpen(false);
                   onAddNew();
                 }}
-                className="w-full py-1.5 px-2.5 rounded-xl bg-purple-50 hover:bg-purple-100/80 text-[#33077C] font-bold text-xs flex items-center justify-center gap-1.5 transition-colors border border-purple-200/80 cursor-pointer"
+                className="w-full py-1.5 px-2.5 rounded-xl bg-purple-50 hover:bg-purple-100/80 text-primary-text font-bold text-xs flex items-center justify-center gap-1.5 transition-colors border border-purple-200/80 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
                 <span>{addNewButtonLabel}</span>
@@ -208,7 +225,7 @@ export const SearchableDropdown: React.FC<SearchableDropdownProps> = ({
 
           {/* Options List matching Customer Dropdown */}
           <div className="max-h-56 overflow-y-auto p-1 space-y-0.5 divide-y divide-slate-100/60 custom-scrollbar">
-            {allowClear && (
+            {allowClear && !clearTriggerOnly && (
               <div
                 onClick={() => {
                   onChange("");
@@ -216,14 +233,14 @@ export const SearchableDropdown: React.FC<SearchableDropdownProps> = ({
                 }}
                 className={`w-full px-2.5 py-2 rounded-xl flex items-center justify-between text-xs transition-colors cursor-pointer ${
                   !value
-                    ? "bg-purple-50 text-[#33077C] font-bold"
+                    ? "bg-purple-50 text-primary-text font-bold"
                     : "hover:bg-slate-50 text-slate-600"
                 }`}
               >
                 <span className="text-slate-400 italic">
                   {clearLabel || "None / Clear"}
                 </span>
-                {!value && <Check className="w-4 h-4 text-[#33077C]" />}
+                {!value && <Check className="w-4 h-4 text-primary-text" />}
               </div>
             )}
 
@@ -240,7 +257,7 @@ export const SearchableDropdown: React.FC<SearchableDropdownProps> = ({
                       setIsOpen(false);
                       onAddNew();
                     }}
-                    className="mt-2 inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-[#33077C] text-white text-[11px] font-bold hover:bg-[#4309A2] transition-colors cursor-pointer"
+                    className="mt-2 inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-primary text-white text-[11px] font-bold hover:bg-primary transition-colors cursor-pointer"
                   >
                     <Plus className="w-3 h-3" />
                     <span>Add "{searchQuery.trim()}"</span>
@@ -259,7 +276,7 @@ export const SearchableDropdown: React.FC<SearchableDropdownProps> = ({
                     }}
                     className={`w-full px-2.5 py-2 rounded-xl flex items-center justify-between gap-3 text-xs transition-colors cursor-pointer text-left ${
                       isSelected
-                        ? "bg-purple-50 text-[#33077C] font-bold"
+                        ? "bg-purple-50 text-primary-text font-bold"
                         : "hover:bg-slate-50 text-slate-700"
                     }`}
                   >
@@ -279,7 +296,7 @@ export const SearchableDropdown: React.FC<SearchableDropdownProps> = ({
                       )}
                     </div>
                     {isSelected && (
-                      <Check className="w-4 h-4 text-[#33077C] shrink-0" />
+                      <Check className="w-4 h-4 text-primary-text shrink-0" />
                     )}
                   </div>
                 );
@@ -296,7 +313,7 @@ export const SearchableDropdown: React.FC<SearchableDropdownProps> = ({
                   setIsOpen(false);
                   footerAction.onClick();
                 }}
-                className="text-[11px] font-bold text-[#33077C] hover:underline cursor-pointer"
+                className="text-[11px] font-bold text-primary-text hover:underline cursor-pointer"
               >
                 {footerAction.label}
               </button>

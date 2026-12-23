@@ -1,13 +1,16 @@
-/** Brand palette shared by every dashboard. */
+/**
+ * Chart palette shared by every dashboard, built from the design tokens so it follows
+ * light and dark mode. Current or main series use the brand colour, past or minor ones go muted.
+ */
 export const BRAND = {
-  dark: '#33077C',
-  main: '#4309A2',
-  mid: '#7C4DDB',
-  soft: '#A78BEA',
-  pale: '#CDBDF2',
-  tint: '#EDE7F9',
-  success: '#4CAF50',
-  warning: '#FF9800',
-  danger: '#F44336',
-  muted: '#9E9E9E',
+  dark: 'var(--primary)',
+  main: 'var(--accent-on-dark)',
+  mid: 'var(--highlight)',
+  soft: 'var(--chart-muted)',
+  pale: 'var(--tint-strong)',
+  tint: 'var(--tint)',
+  success: 'var(--success)',
+  warning: 'var(--warning)',
+  danger: 'var(--danger)',
+  muted: 'var(--text-muted)',
 };

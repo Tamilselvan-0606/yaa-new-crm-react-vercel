@@ -44,7 +44,7 @@ export const DeleteConfirmationModal: React.FC<DeleteConfirmationModalProps> = (
 
   return (
     <div
-      className="fixed inset-0 z-[10000] flex items-center justify-center p-3 sm:p-4 bg-slate-950/60 backdrop-blur-xs animate-in fade-in duration-150 overflow-y-auto"
+      className="fixed inset-0 z-[10000] flex items-center justify-center p-3 sm:p-4 bg-overlay backdrop-blur-xs animate-in fade-in duration-150 overflow-y-auto"
       onClick={() => {
         if (!isLoading) onClose();
       }}
@@ -56,7 +56,7 @@ export const DeleteConfirmationModal: React.FC<DeleteConfirmationModalProps> = (
         {/* Error Alert if Deletion Failed */}
         {error && (
           <div className="mb-4 flex items-start gap-2.5 p-3.5 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 text-left animate-shake">
-            <AlertTriangle className="w-4 h-4 text-[#F51F4F] shrink-0 mt-0.5" />
+            <AlertTriangle className="w-4 h-4 text-danger shrink-0 mt-0.5" />
             <div className="text-xs min-w-0 break-words">
               <span className="font-bold">Deletion Failed: </span>
               <span>{error}</span>
@@ -66,7 +66,7 @@ export const DeleteConfirmationModal: React.FC<DeleteConfirmationModalProps> = (
 
         {/* Top Centered Circular Icon Badge */}
         <div className="mx-auto mb-5 w-16 h-16 rounded-full flex items-center justify-center">
-          <div className="w-16 h-16 rounded-full bg-rose-50 text-[#F51F4F] flex items-center justify-center">
+          <div className="w-16 h-16 rounded-full bg-rose-50 text-danger flex items-center justify-center">
             <Trash2 className="w-8 h-8 stroke-[2]" />
           </div>
         </div>
@@ -102,7 +102,7 @@ export const DeleteConfirmationModal: React.FC<DeleteConfirmationModalProps> = (
             type="button"
             disabled={isLoading}
             onClick={onConfirm}
-            className="w-full sm:flex-1 h-11 px-5 rounded-xl bg-[#F51F4F] hover:bg-[#d91440] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all cursor-pointer flex items-center justify-center gap-2"
+            className="w-full sm:flex-1 h-11 px-5 rounded-xl bg-danger hover:bg-danger active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all cursor-pointer flex items-center justify-center gap-2"
           >
             {isLoading ? (
               <>

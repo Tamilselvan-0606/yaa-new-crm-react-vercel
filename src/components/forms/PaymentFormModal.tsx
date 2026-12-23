@@ -130,7 +130,7 @@ export const PaymentFormModal: React.FC<PaymentFormModalProps> = ({
               className={`w-full px-3 py-2 text-xs border rounded-md outline-none transition-colors ${
                 errors.customerName
                   ? "border-red-500"
-                  : "border-[#E2E8F0] focus:border-[#33077C]"
+                  : "border-line focus:border-primary"
               }`}
             />
             {errors.customerName && (
@@ -152,7 +152,7 @@ export const PaymentFormModal: React.FC<PaymentFormModalProps> = ({
               className={`w-full px-3 py-2 text-xs border rounded-md outline-none transition-colors ${
                 errors.amount
                   ? "border-red-500"
-                  : "border-[#E2E8F0] focus:border-[#33077C]"
+                  : "border-line focus:border-primary"
               }`}
             />
             {errors.amount && (
@@ -170,7 +170,7 @@ export const PaymentFormModal: React.FC<PaymentFormModalProps> = ({
             </label>
             <select
               {...register("productOrService")}
-              className="w-full px-3 py-2 text-xs border border-[#E2E8F0] rounded-md outline-none focus:border-[#33077C] bg-white"
+              className="w-full px-3 py-2 text-xs border border-line rounded-md outline-none focus:border-primary bg-white"
             >
               {products.length > 0 ? (
                 products.map((prod) => (
@@ -192,7 +192,7 @@ export const PaymentFormModal: React.FC<PaymentFormModalProps> = ({
               {...register("plan")}
               type="text"
               placeholder="e.g. Enterprise Tier"
-              className="w-full px-3 py-2 text-xs border border-[#E2E8F0] rounded-md outline-none focus:border-[#33077C]"
+              className="w-full px-3 py-2 text-xs border border-line rounded-md outline-none focus:border-primary"
             />
           </div>
         </div>
@@ -204,7 +204,7 @@ export const PaymentFormModal: React.FC<PaymentFormModalProps> = ({
             </label>
             <select
               {...register("paymentMethod")}
-              className="w-full px-3 py-2 text-xs border border-[#E2E8F0] rounded-md outline-none focus:border-[#33077C] bg-white"
+              className="w-full px-3 py-2 text-xs border border-line rounded-md outline-none focus:border-primary bg-white"
             >
               <option value="Stripe">Stripe</option>
               <option value="Bank Wire">Bank Wire</option>
@@ -220,7 +220,7 @@ export const PaymentFormModal: React.FC<PaymentFormModalProps> = ({
             </label>
             <select
               {...register("status")}
-              className="w-full px-3 py-2 text-xs border border-[#E2E8F0] rounded-md outline-none focus:border-[#33077C] bg-white"
+              className="w-full px-3 py-2 text-xs border border-line rounded-md outline-none focus:border-primary bg-white"
             >
               <option value="Paid">Paid</option>
               <option value="Pending">Pending</option>
@@ -255,22 +255,22 @@ export const PaymentFormModal: React.FC<PaymentFormModalProps> = ({
             {...register("notes")}
             rows={2}
             placeholder="Invoice ID, transaction confirmation, or billing details..."
-            className="w-full px-3 py-2 text-xs border border-[#E2E8F0] rounded-md outline-none focus:border-[#33077C]"
+            className="w-full px-3 py-2 text-xs border border-line rounded-md outline-none focus:border-primary"
           />
         </div>
 
-        <div className="pt-4 border-t border-[#E2E8F0] flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 sm:gap-3">
+        <div className="pt-4 border-t border-line flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 sm:gap-3">
           <button
             type="button"
             onClick={onClose}
-            className="w-full sm:w-auto h-11 px-5 border border-[#E2E8F0] text-slate-700 rounded-xl text-sm font-bold hover:bg-slate-50 transition-all cursor-pointer flex items-center justify-center"
+            className="w-full sm:w-auto h-11 px-5 border border-line text-slate-700 rounded-xl text-sm font-bold hover:bg-slate-50 transition-all cursor-pointer flex items-center justify-center"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={isSubmitting || isSubmittingPayment}
-            className="w-full sm:w-auto h-11 px-6 bg-[#4309A2] hover:bg-[#e67e00] text-white rounded-xl text-sm font-bold transition-all shadow-md shadow-orange-500/20 hover:scale-[1.02] active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
+            className="w-full sm:w-auto h-11 px-6 bg-primary hover:bg-warning text-white rounded-xl text-sm font-bold transition-all shadow-md shadow-orange-500/20 hover:scale-[1.02] active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
           >
             <span>
               {isSubmitting || isSubmittingPayment

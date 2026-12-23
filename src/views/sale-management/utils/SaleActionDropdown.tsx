@@ -124,14 +124,14 @@ function getVariantConfig(variant: ActionVariant, customIcon?: ReactNode) {
   switch (variant) {
     case 'edit':
       return {
-        bg: 'bg-[#3B82F6]',
+        bg: 'bg-info',
         icon: customIcon || <Pencil {...iconProps} />,
         isDanger: false,
       };
     case 'view':
     case 'preview':
       return {
-        bg: 'bg-[#33077C]',
+        bg: 'bg-primary',
         icon: customIcon || <Eye {...iconProps} />,
         isDanger: false,
       };
@@ -139,64 +139,64 @@ function getVariantConfig(variant: ActionVariant, customIcon?: ReactNode) {
     case 'resume':
     case 'approve':
       return {
-        bg: 'bg-[#10B981]',
+        bg: 'bg-success',
         icon: customIcon || <CheckCircle2 {...iconProps} />,
         isDanger: false,
       };
     case 'deactivate':
       return {
-        bg: 'bg-[#64748B]',
+        bg: 'bg-surface-muted',
         icon: customIcon || <Ban {...iconProps} />,
         isDanger: false,
       };
     case 'suspend':
       return {
-        bg: 'bg-[#F59E0B]',
+        bg: 'bg-warning',
         icon: customIcon || <PauseCircle {...iconProps} />,
         isDanger: false,
       };
     case 'delete':
       return {
-        bg: 'bg-[#F51F4F]',
+        bg: 'bg-danger',
         icon: customIcon || <Trash2 {...iconProps} />,
         isDanger: true,
       };
     case 'cancel':
     case 'reject':
       return {
-        bg: 'bg-[#EF4444]',
+        bg: 'bg-danger',
         icon: customIcon || <XCircle {...iconProps} />,
         isDanger: true,
       };
     case 'challan':
       return {
-        bg: 'bg-[#6366F1]',
+        bg: 'bg-primary',
         icon: customIcon || <Truck {...iconProps} />,
         isDanger: false,
       };
     case 'invoice':
       return {
-        bg: 'bg-[#8B5CF6]',
+        bg: 'bg-primary',
         icon: customIcon || <FileText {...iconProps} />,
         isDanger: false,
       };
     case 'sale':
     case 'order':
       return {
-        bg: 'bg-[#0EA5E9]',
+        bg: 'bg-info',
         icon: customIcon || <ShoppingBag {...iconProps} />,
         isDanger: false,
       };
     case 'convert':
       return {
-        bg: 'bg-[#7C3AED]',
+        bg: 'bg-primary',
         icon: customIcon || <ArrowRightLeft {...iconProps} />,
         isDanger: false,
       };
     case 'duplicate':
     case 'copy':
       return {
-        bg: 'bg-[#0284C7]',
+        bg: 'bg-info',
         icon: customIcon || <Copy {...iconProps} />,
         isDanger: false,
       };
@@ -220,50 +220,50 @@ function getVariantConfig(variant: ActionVariant, customIcon?: ReactNode) {
       };
     case 'batches':
       return {
-        bg: 'bg-[#A855F7]',
+        bg: 'bg-primary',
         icon: customIcon || <Boxes {...iconProps} />,
         isDanger: false,
       };
     case 'payment':
       return {
-        bg: 'bg-[#059669]',
+        bg: 'bg-success',
         icon: customIcon || <IndianRupee {...iconProps} />,
         isDanger: false,
       };
     case 'download':
       return {
-        bg: 'bg-[#EA580C]',
+        bg: 'bg-status-orange',
         icon: customIcon || <Download {...iconProps} />,
         isDanger: false,
       };
     case 'return':
       return {
-        bg: 'bg-[#F97316]',
+        bg: 'bg-status-orange',
         icon: customIcon || <RotateCcw {...iconProps} />,
         isDanger: false,
       };
     case 'send':
       return {
-        bg: 'bg-[#2563EB]',
+        bg: 'bg-info',
         icon: customIcon || <Send {...iconProps} />,
         isDanger: false,
       };
     case 'print':
       return {
-        bg: 'bg-[#475569]',
+        bg: 'bg-ink-raised',
         icon: customIcon || <Printer {...iconProps} />,
         isDanger: false,
       };
     case 'share':
       return {
-        bg: 'bg-[#0284C7]',
+        bg: 'bg-info',
         icon: customIcon || <Share2 {...iconProps} />,
         isDanger: false,
       };
     case 'custom':
     default:
       return {
-        bg: 'bg-[#6366F1]',
+        bg: 'bg-primary',
         icon: customIcon || <Eye {...iconProps} />,
         isDanger: false,
       };
@@ -396,7 +396,7 @@ export const SaleActionDropdown: React.FC<SaleActionDropdownProps> = ({
         type="button"
         title={title}
         onClick={handleToggle}
-        className={`w-8 h-8 shrink-0 rounded-lg bg-[#33077C] hover:bg-[#432fb3] flex items-center justify-center text-white shadow-xs transition-all hover:scale-105 active:scale-95 mx-auto cursor-pointer focus:outline-hidden ${className}`}
+        className={`w-8 h-8 shrink-0 rounded-lg bg-primary hover:bg-primary flex items-center justify-center text-white shadow-xs transition-all hover:scale-105 active:scale-95 mx-auto cursor-pointer focus:outline-hidden ${className}`}
       >
         <MoreVertical className="w-4 h-4 fill-white text-white" />
       </button>
@@ -444,7 +444,7 @@ export const SaleActionDropdown: React.FC<SaleActionDropdownProps> = ({
                     }}
                     className={`w-full px-3 py-2 text-left text-[13px] font-bold rounded-xl flex items-center gap-3 cursor-pointer transition-colors ${
                       isDanger
-                        ? 'text-[#E11D48] hover:bg-rose-50/70'
+                        ? 'text-danger hover:bg-rose-50/70'
                         : 'text-slate-800 hover:bg-slate-50'
                     } ${item.textColor ? item.textColor : ''} ${
                       item.disabled ? 'opacity-50 cursor-not-allowed pointer-events-none' : ''

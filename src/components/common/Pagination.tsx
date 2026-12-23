@@ -66,9 +66,9 @@ export const Pagination: React.FC<PaginationProps> = ({
 
   const navBtnBase =
     'w-6 h-6 rounded border text-[11px] font-semibold transition-colors flex items-center justify-center';
-  const navBtnActive = 'bg-[#33077C] border-[#33077C] text-white shadow-xs font-bold';
+  const navBtnActive = 'bg-primary border-primary text-white shadow-xs font-bold';
   const navBtnDefault =
-    'border-slate-200 bg-white text-slate-500 hover:border-[#33077C] hover:text-[#33077C]';
+    'border-slate-200 bg-white text-slate-500 hover:border-primary hover:text-primary-text';
   const navBtnDisabled =
     'border-slate-100 bg-white text-slate-300 cursor-not-allowed opacity-60';
 
@@ -106,7 +106,7 @@ export const Pagination: React.FC<PaginationProps> = ({
                   }}
                   className={`w-full text-center px-2 py-1.5 text-xs font-semibold transition-colors ${
                     n === pageSize
-                      ? 'bg-purple-50 text-[#33077C] font-bold'
+                      ? 'bg-purple-50 text-primary-text font-bold'
                       : 'text-slate-600 hover:bg-slate-50'
                   }`}
                 >

@@ -1,5 +1,6 @@
 import { PhoneField } from "../../../components/common/PhoneField";
 import { alphabetsOnly, lettersOnly } from "../../../utils/fieldValidators";
+import { nameFromGstin, streetAddressFromGstin } from "../../../api/commerce/gstinApi";
 import {
   LocationFields,
   LocationMeta,
@@ -23,6 +24,8 @@ import {
   FORM_INPUT_ERROR_CLS,
   FORM_SELECT_CLS,
   FORM_TEXTAREA_CLS,
+  GstinField,
+  useGstinCheck,
 } from "../utils/formUtils";
 import { SalesRepSearchableSelect } from "./SalesRepSearchableSelect";
 import {
@@ -177,6 +180,41 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
     clearErrors,
   ]);
 
+  // GSTIN verification: fills the form from the GST records, as the Firm form does.
+  const gst = useGstinCheck(String(isOpen), (details, location) => {
+    const fill = (field: keyof CustomerFormData, value?: string | null) => {
+      if (value) setValue(field, value, { shouldDirty: true, shouldValidate: true });
+    };
+    fill("gstNumber", details.gstin);
+    fill("panNumber", details.pan);
+    if (!watch("company")?.trim()) fill("company", nameFromGstin(details));
+    const street = streetAddressFromGstin(details);
+    fill("address", street);
+    fill("billingAddress", street);
+    if (watch("sameAsBilling")) fill("shippingAddress", street);
+    fill("pincode", details.pincode);
+
+    // Same place as before: keep it, together with the city already chosen.
+    if (
+      location &&
+      (location.state !== watch("state") ||
+        location.district !== locationDistrict)
+    ) {
+      setLocationIds({
+        countryId: location.countryId,
+        stateId: location.stateId,
+        districtId: location.districtId,
+        cityId: "",
+      });
+      fill("country", location.country);
+      // Set even when empty: a state that is not in the list must not leave the old one behind.
+      setValue("state", location.state, { shouldDirty: true, shouldValidate: !!location.state });
+      setLocationDistrict(location.district);
+      setDistrictError(undefined);
+      setValue("city", "", { shouldDirty: true });
+    }
+  });
+
   // Guards: never run two rep loads at once, and do not re-fetch on every open once loaded.
   const isFetchingRepsRef = useRef(false);
   const hasLoadedRepsRef = useRef(false);
@@ -228,6 +266,8 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
     } else {
       clearErrors();
       setDistrictError(undefined);
+      setLocationDistrict("");
+      setLocationIds({});
     }
   }, [isOpen, reset, clearErrors]);
 
@@ -273,6 +313,7 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
 
   const onSubmit = (data: CustomerFormData) =>
     runOnce(async () => {
+      if (gst.blocksSave(data.gstNumber)) return;
       // Re-check every rule here (not only through field rules) so nothing invalid reaches the API.
       const submitErrors: Array<[keyof CustomerFormData, string | null]> = [
         [
@@ -287,18 +328,8 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
         ],
         ["email", checkEmail(data.email, true)],
         ["pincode", checkPincode(data.pincode, true)],
-        [
-          "gstNumber",
-          String(data.gstNumber ?? "").trim()
-            ? checkGstin(data.gstNumber)
-            : "Please enter the GST number.",
-        ],
-        [
-          "panNumber",
-          String(data.panNumber ?? "").trim()
-            ? checkPan(data.panNumber)
-            : "Please enter the PAN number.",
-        ],
+        ["gstNumber", checkGstin(data.gstNumber)],
+        ["panNumber", checkPan(data.panNumber)],
         [
           "creditLimit",
           checkMoney(data.creditLimit, "credit limit", {
@@ -519,13 +550,13 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
       hideCloseButton={true}
       onBack={onClose}
     >
-      <form onSubmit={handleSubmit(onSubmit, onInvalid)} noValidate>
+      <form onSubmit={handleSubmit(onSubmit, onInvalid)} noValidate autoComplete="off">
         <div className="space-y-5 sm:space-y-6 p-0.5 sm:p-2 text-xs animate-in fade-in duration-150">
           {/* Section 1: Basic Details */}
           <div>
             <div className="flex items-center gap-2 mb-3 pb-2 border-b border-purple-100">
-              <span className="px-2.5 py-1 rounded-lg bg-purple-50 text-[#33077C] font-bold text-xs flex items-center gap-1.5 border border-purple-200">
-                <User className="w-3.5 h-3.5 text-[#4309A2]" />
+              <span className="px-2.5 py-1 rounded-lg bg-purple-50 text-primary-text font-bold text-xs flex items-center gap-1.5 border border-purple-200">
+                <User className="w-3.5 h-3.5 text-primary-text" />
                 1. Basic Information
               </span>
             </div>
@@ -686,24 +717,132 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
             </div>
           </div>
 
-          {/* Section 2: Address & Location */}
+          {/* Section 2: Billing & Tax Info */}
           <div>
             <div className="flex items-center gap-2 mb-3 pb-2 border-b border-purple-100">
-              <span className="px-2.5 py-1 rounded-lg bg-purple-50 text-[#33077C] font-bold text-xs flex items-center gap-1.5 border border-purple-200">
-                <MapPin className="w-3.5 h-3.5 text-[#4309A2]" />
-                2. Address & Location
+              <span className="px-2.5 py-1 rounded-lg bg-purple-50 text-primary-text font-bold text-xs flex items-center gap-1.5 border border-purple-200">
+                <FileText className="w-3.5 h-3.5 text-primary-text" />
+                2. Tax & Invoicing Addresses
               </span>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-1">
-              <div className="sm:col-span-2 lg:col-span-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pt-1">
+              <Controller
+                name="gstNumber"
+                control={control}
+                rules={{ validate: (val) => checkGstin(val) || true }}
+                render={({ field }) => (
+                  <GstinField
+                    label="GSTIN (GST Number)"
+                    name="gstNumber"
+                    value={field.value || ""}
+                    error={errors.gstNumber?.message as string | undefined}
+                    onChange={field.onChange}
+                    gst={gst}
+                  />
+                )}
+              />
+
+              <div>
+                <FormLabel>PAN Number</FormLabel>
+                <input
+                  type="text"
+                  maxLength={10}
+                  {...register("panNumber", {
+                    validate: (val) => checkPan(val) || true,
+                  })}
+                  onInput={(e) => {
+                    e.currentTarget.value = e.currentTarget.value.toUpperCase();
+                  }}
+                  placeholder="e.g. ABCDE1234F"
+                  className={`${errors.panNumber ? FORM_INPUT_ERROR_CLS : FORM_INPUT_CLS} font-mono uppercase`}
+                />
+                {errors.panNumber && (
+                  <p className="flex items-center gap-1 text-[11px] font-medium text-rose-500 mt-1">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                    <span>{errors.panNumber.message}</span>
+                  </p>
+                )}
+              </div>
+
+              <div className="sm:col-span-2 lg:col-span-1">
+                <FormLabel>Billing Address</FormLabel>
+                <textarea
+                  rows={1}
+                  {...register("billingAddress")}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setValue("billingAddress", val);
+                    if (watchSameAsBilling) {
+                      setValue("shippingAddress", val);
+                    }
+                  }}
+                  autoComplete="off"
+                  placeholder="Complete billing address for GST invoices..."
+                  className={`${FORM_TEXTAREA_CLS} h-11 !py-2.5`}
+                />
+              </div>
+
+              <div className="sm:col-span-2 lg:col-span-3 flex items-center gap-2 py-1">
+                <input
+                  type="checkbox"
+                  id="addCustModalSameAsBilling"
+                  {...register("sameAsBilling")}
+                  onChange={(e) => {
+                    const isChecked = e.target.checked;
+                    setValue("sameAsBilling", isChecked);
+                    if (isChecked) {
+                      setValue(
+                        "shippingAddress",
+                        watch("billingAddress") || watch("address") || "",
+                      );
+                    }
+                  }}
+                  className="w-4 h-4 rounded text-primary-text focus:ring-primary border-slate-300 cursor-pointer"
+                />
+                <label
+                  htmlFor="addCustModalSameAsBilling"
+                  className="text-xs sm:text-[13px] font-semibold text-slate-700 cursor-pointer"
+                >
+                  Shipping address is identical to Billing address
+                </label>
+              </div>
+
+              {!watchSameAsBilling && (
+                <div className="sm:col-span-2 lg:col-span-3">
+                  <FormLabel>Shipping / Delivery Address</FormLabel>
+                  <textarea
+                    rows={2}
+                    {...register("shippingAddress")}
+                    autoComplete="off"
+                    placeholder="Delivery warehouse or location address..."
+                    className={FORM_TEXTAREA_CLS}
+                  />
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Section 3: Address & Location */}
+          <div>
+            <div className="flex items-center gap-2 mb-3 pb-2 border-b border-purple-100">
+              <span className="px-2.5 py-1 rounded-lg bg-purple-50 text-primary-text font-bold text-xs flex items-center gap-1.5 border border-purple-200">
+                <MapPin className="w-3.5 h-3.5 text-primary-text" />
+                3. Address & Location
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pt-1">
+              <div className="sm:col-span-2 lg:col-span-3">
                 <FormLabel>Address</FormLabel>
                 <textarea
                   rows={3}
                   {...register("address")}
                   onChange={(e) => {
                     const val = e.target.value;
+                    // Billing comes first in the form: keep one the user typed there.
+                    const billing = watch("billingAddress") || "";
+                    const followsAddress = !billing || billing === (watch("address") || "");
                     setValue("address", val);
-                    if (watchSameAsBilling) {
+                    if (watchSameAsBilling && followsAddress) {
                       setValue("billingAddress", val);
                       setValue("shippingAddress", val);
                     }
@@ -790,126 +929,15 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
             </div>
           </div>
 
-          {/* Section 3: Billing & Tax Info */}
-          <div>
-            <div className="flex items-center gap-2 mb-3 pb-2 border-b border-purple-100">
-              <span className="px-2.5 py-1 rounded-lg bg-purple-50 text-[#33077C] font-bold text-xs flex items-center gap-1.5 border border-purple-200">
-                <FileText className="w-3.5 h-3.5 text-[#4309A2]" />
-                3. Tax & Invoicing Addresses
-              </span>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
-              <div>
-                <FormLabel required>GSTIN (GST Number)</FormLabel>
-                <input
-                  type="text"
-                  maxLength={15}
-                  {...register("gstNumber", {
-                    validate: (val) => checkGstin(val) || true,
-                  })}
-                  onInput={(e) => {
-                    e.currentTarget.value = e.currentTarget.value.toUpperCase();
-                  }}
-                  placeholder="e.g. 33AABCZ9876K1Z2"
-                  className={`${errors.gstNumber ? FORM_INPUT_ERROR_CLS : FORM_INPUT_CLS} font-mono uppercase`}
-                />
-                {errors.gstNumber && (
-                  <p className="flex items-center gap-1 text-[11px] font-medium text-rose-500 mt-1">
-                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                    <span>{errors.gstNumber.message}</span>
-                  </p>
-                )}
-              </div>
-
-              <div>
-                <FormLabel required>PAN Number</FormLabel>
-                <input
-                  type="text"
-                  maxLength={10}
-                  {...register("panNumber", {
-                    validate: (val) => checkPan(val) || true,
-                  })}
-                  onInput={(e) => {
-                    e.currentTarget.value = e.currentTarget.value.toUpperCase();
-                  }}
-                  placeholder="e.g. ABCDE1234F"
-                  className={`${errors.panNumber ? FORM_INPUT_ERROR_CLS : FORM_INPUT_CLS} font-mono uppercase`}
-                />
-                {errors.panNumber && (
-                  <p className="flex items-center gap-1 text-[11px] font-medium text-rose-500 mt-1">
-                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                    <span>{errors.panNumber.message}</span>
-                  </p>
-                )}
-              </div>
-
-              <div className="sm:col-span-2">
-                <FormLabel>Billing Address</FormLabel>
-                <textarea
-                  rows={2}
-                  {...register("billingAddress")}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setValue("billingAddress", val);
-                    if (watchSameAsBilling) {
-                      setValue("shippingAddress", val);
-                    }
-                  }}
-                  autoComplete="off"
-                  placeholder="Complete billing address for GST invoices..."
-                  className={FORM_TEXTAREA_CLS}
-                />
-              </div>
-
-              <div className="sm:col-span-2 flex items-center gap-2 py-1">
-                <input
-                  type="checkbox"
-                  id="addCustModalSameAsBilling"
-                  {...register("sameAsBilling")}
-                  onChange={(e) => {
-                    const isChecked = e.target.checked;
-                    setValue("sameAsBilling", isChecked);
-                    if (isChecked) {
-                      setValue(
-                        "shippingAddress",
-                        watch("billingAddress") || watch("address") || "",
-                      );
-                    }
-                  }}
-                  className="w-4 h-4 rounded text-[#33077C] focus:ring-[#4309A2] border-slate-300 cursor-pointer"
-                />
-                <label
-                  htmlFor="addCustModalSameAsBilling"
-                  className="text-xs sm:text-[13px] font-semibold text-slate-700 cursor-pointer"
-                >
-                  Shipping address is identical to Billing address
-                </label>
-              </div>
-
-              {!watchSameAsBilling && (
-                <div className="sm:col-span-2">
-                  <FormLabel>Shipping / Delivery Address</FormLabel>
-                  <textarea
-                    rows={2}
-                    {...register("shippingAddress")}
-                    autoComplete="off"
-                    placeholder="Delivery warehouse or location address..."
-                    className={FORM_TEXTAREA_CLS}
-                  />
-                </div>
-              )}
-            </div>
-          </div>
-
           {/* Section 4: Credit & Payment Due Period */}
           <div>
             <div className="flex items-center gap-2 mb-3 pb-2 border-b border-purple-100">
-              <span className="px-2.5 py-1 rounded-lg bg-purple-50 text-[#33077C] font-bold text-xs flex items-center gap-1.5 border border-purple-200">
-                <CreditCard className="w-3.5 h-3.5 text-[#4309A2]" />
+              <span className="px-2.5 py-1 rounded-lg bg-purple-50 text-primary-text font-bold text-xs flex items-center gap-1.5 border border-purple-200">
+                <CreditCard className="w-3.5 h-3.5 text-primary-text" />
                 4. Credit Limit & Payment Due Period
               </span>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-1">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pt-1">
               <div>
                 <FormLabel>Credit Limit (₹)</FormLabel>
                 <input
@@ -1034,7 +1062,7 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
           <button
             type="submit"
             disabled={isSubmitting}
-            className="h-10 px-5 rounded-xl bg-[#33077C] hover:bg-[#4309A2] disabled:opacity-60 text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2"
+            className="h-10 px-5 rounded-xl bg-primary hover:bg-primary disabled:opacity-60 text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2"
           >
             {isSubmitting ? (
               <Loader2 className="w-4 h-4 animate-spin text-white" />

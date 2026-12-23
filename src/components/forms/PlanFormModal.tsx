@@ -7,6 +7,7 @@ import { PlanSchema, PlanFormData } from '../../validations';
 import { CustomSelect } from '../common/CustomSelect';
 import { FormError } from '../common/FormError';
 import { Modal } from '../common/Modal';
+import { Segmented } from '../../ui/ui';
 import {
   Plus,
   Check,
@@ -19,7 +20,6 @@ import {
   FileText,
   FileSpreadsheet,
   Receipt,
-  CheckSquare,
   CreditCard,
   Repeat,
   Bell,
@@ -29,6 +29,19 @@ import {
   Package,
   ShoppingCart,
   Truck,
+  Sparkles,
+  Building,
+  Landmark,
+  Megaphone,
+  Tag,
+  FolderTree,
+  Warehouse,
+  FilePlus,
+  ArrowDownLeft,
+  UserCheck,
+  RotateCcw,
+  IndianRupee,
+  Banknote,
 } from 'lucide-react';
 
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
@@ -40,6 +53,15 @@ const GST_RATE_OPTIONS = [
   { value: '0', label: '0% (Tax Exempt)' },
 ];
 
+/** Cycles the platform APIs accept (subscription plans and organization subscriptions); a year is "Annually" there. */
+export const PLATFORM_BILLING_CYCLE_OPTIONS = [
+  { value: 'Monthly', label: 'Monthly' },
+  { value: 'Quarterly', label: 'Quarterly' },
+  { value: 'Annually', label: 'Yearly' },
+  { value: 'One-Time', label: 'One-Time' },
+];
+
+/** Cycles for the plans of an organization's own products. */
 const BILLING_CYCLE_OPTIONS = [
   'Monthly',
   'Quarterly',
@@ -60,117 +82,240 @@ const PLAN_STATUS_OPTIONS = [
   'Inactive',
 ];
 
+/** Software = Client Management, Retail = Sale Management (as in the organization and branch types). */
+type ModuleSuite = 'Software' | 'Retail';
+
+const MODULE_SUITE_OPTIONS: { value: ModuleSuite; label: string }[] = [
+  { value: 'Software', label: 'Software' },
+  { value: 'Retail', label: 'Retail' },
+];
+
 export interface AppPermissionModule {
   id: string;
   name: string;
+  description: string;
+  /** Tabs that list the module. A module in both has one saved permission, shared by the two tabs. */
+  suites: ModuleSuite[];
   icon: React.ComponentType<{ className?: string }>;
   iconColor: string;
+  /** Pages inside the module, each with its own permission. */
+  subModules?: Pick<AppPermissionModule, 'id' | 'name' | 'description' | 'icon'>[];
 }
 
 export const APPLICATION_MODULES: AppPermissionModule[] = [
   {
     id: 'dashboard',
     name: 'Dashboard',
+    description: 'Overview of key numbers and recent activity',
+    suites: ['Software', 'Retail'],
     icon: LayoutDashboard,
-    iconColor: '#33077C',
+    iconColor: 'var(--primary)',
+  },
+  {
+    id: 'ai_copilot',
+    name: 'AI Copilot',
+    description: 'AI assistant for questions about the business',
+    suites: ['Software', 'Retail'],
+    icon: Sparkles,
+    iconColor: '#7c3aed',
   },
   {
     id: 'organizations',
     name: 'Organizations & Sub-Orgs',
+    description: 'Manage the organization and its sub-organizations',
+    suites: ['Software', 'Retail'],
     icon: Building2,
     iconColor: '#2563eb',
   },
   {
     id: 'branches',
     name: 'Branches',
+    description: 'Add and manage business branches',
+    suites: ['Software', 'Retail'],
     icon: GitBranch,
     iconColor: '#059669',
   },
   {
+    id: 'sm_firms',
+    name: 'Firms',
+    description: 'Manage multiple firms under one business',
+    suites: ['Retail'],
+    icon: Building,
+    iconColor: '#4f46e5',
+  },
+  {
     id: 'products',
     name: 'products',
+    description: 'Products and services offered to clients',
+    suites: ['Software'],
     icon: Boxes,
     iconColor: '#d97706',
   },
   {
     id: 'leads',
     name: 'Clients & Leads',
+    description: 'Track leads and manage client details',
+    suites: ['Software'],
     icon: UsersRound,
     iconColor: '#7c3aed',
   },
   {
     id: 'quotes',
     name: 'Quotations',
+    description: 'Create and send quotations to clients',
+    suites: ['Software'],
     icon: FileText,
     iconColor: '#0891b2',
   },
   {
     id: 'proforma',
     name: 'Proforma Invoices',
+    description: 'Create proforma invoices before final billing',
+    suites: ['Software'],
     icon: FileSpreadsheet,
     iconColor: '#4f46e5',
   },
   {
     id: 'invoices',
     name: 'Invoices',
+    description: 'Create invoices and track their status',
+    suites: ['Software'],
     icon: Receipt,
     iconColor: '#16a34a',
   },
   {
-    id: 'work_mgmt',
-    name: 'Work Management',
-    icon: CheckSquare,
-    iconColor: '#ea580c',
-  },
-  {
     id: 'payments',
     name: 'Payments',
+    description: 'Record and track client payments',
+    suites: ['Software'],
     icon: CreditCard,
     iconColor: '#0284c7',
   },
   {
     id: 'subscriptions',
     name: 'subscription plans',
+    description: 'Manage plans and client subscriptions',
+    suites: ['Software'],
     icon: Repeat,
     iconColor: '#9333ea',
   },
   {
-    id: 'reminders',
-    name: 'Notifications',
-    icon: Bell,
-    iconColor: '#e11d48',
-  },
-  {
-    id: 'reports',
-    name: 'CRM Reports',
-    icon: BarChart3,
-    iconColor: '#0d9488',
-  },
-  {
     id: 'sm_inventory',
     name: 'Inventory',
+    description: 'Products, categories and stock levels',
+    suites: ['Retail'],
     icon: Package,
     iconColor: '#0891b2',
-  },
-  {
-    id: 'sm_sales_hub',
-    name: 'Sales Hub',
-    icon: ShoppingCart,
-    iconColor: '#ca8a04',
+    subModules: [
+      { id: 'sm_inventory_category', name: 'Category', description: 'Group products into categories', icon: Tag },
+      { id: 'sm_inventory_subcategory', name: 'Subcategory', description: 'Smaller groups inside each category', icon: FolderTree },
+      { id: 'sm_inventory_products', name: 'Products', description: 'Add and manage products and prices', icon: Boxes },
+      { id: 'sm_inventory_stocks', name: 'Stocks', description: 'View and update stock levels', icon: Warehouse },
+    ],
   },
   {
     id: 'sm_purchase',
     name: 'Purchase',
+    description: 'Suppliers, purchase bills, returns and expenses',
+    suites: ['Retail'],
     icon: Truck,
     iconColor: '#ea580c',
+    subModules: [
+      { id: 'sm_purchase_supplier', name: 'Supplier', description: 'Manage supplier details', icon: UsersRound },
+      { id: 'sm_purchase_request', name: 'Purchase Request', description: 'Request items to be purchased', icon: FilePlus },
+      { id: 'sm_purchase_bills', name: 'Purchase Bills', description: 'Record bills from suppliers', icon: ShoppingBag },
+      { id: 'sm_purchase_return', name: 'Purchase Return', description: 'Return purchased items to suppliers', icon: ArrowDownLeft },
+      { id: 'sm_purchase_payment_out', name: 'Payment Out', description: 'Record payments made to suppliers', icon: CreditCard },
+      { id: 'sm_purchase_expense', name: 'Expense', description: 'Track business expenses', icon: Receipt },
+    ],
+  },
+  {
+    id: 'sm_sales_hub',
+    name: 'Sales Hub',
+    description: 'Customers, sales orders, invoices and collections',
+    suites: ['Retail'],
+    icon: ShoppingCart,
+    iconColor: '#ca8a04',
+    subModules: [
+      { id: 'sm_sales_hub_customer', name: 'Customer', description: 'Manage customer details', icon: UsersRound },
+      { id: 'sm_sales_hub_sales_representative', name: 'Sales Representative', description: 'Manage the sales team', icon: UserCheck },
+      { id: 'sm_sales_hub_quotation', name: 'Estimate / Quotation', description: 'Create estimates and quotations for customers', icon: FileSpreadsheet },
+      { id: 'sm_sales_hub_proforma', name: 'Proforma Invoice', description: 'Create proforma invoices before final billing', icon: FileText },
+      { id: 'sm_sales_hub_sales_order', name: 'Sales Order', description: 'Record and track customer orders', icon: ShoppingBag },
+      { id: 'sm_sales_hub_delivery_challan', name: 'Delivery Challan', description: 'Create challans for goods sent out', icon: Truck },
+      { id: 'sm_sales_hub_sales_invoice', name: 'Sales Invoice', description: 'Create and manage sales invoices', icon: ShoppingCart },
+      { id: 'sm_sales_hub_payment_in', name: 'Payment-In', description: 'Record payments received from customers', icon: CreditCard },
+      { id: 'sm_sales_hub_sales_return', name: 'Sales Return', description: 'Record items returned by customers', icon: RotateCcw },
+      { id: 'sm_sales_hub_collections', name: 'Collections', description: 'Follow up and collect pending payments', icon: IndianRupee },
+    ],
+  },
+  {
+    id: 'sm_cash_bank',
+    name: 'Cash & Bank',
+    description: 'Bank accounts and cash in hand',
+    suites: ['Retail'],
+    icon: Landmark,
+    iconColor: '#0284c7',
+    subModules: [
+      { id: 'sm_cash_bank_accounts', name: 'Bank Accounts', description: 'Manage bank accounts and balances', icon: Landmark },
+      { id: 'sm_cash_bank_cash', name: 'Cash In-Hand', description: 'Track cash in hand', icon: Banknote },
+    ],
+  },
+  {
+    id: 'sm_reports',
+    name: 'Sale Report',
+    description: 'Reports on sales, purchases and stock',
+    suites: ['Retail'],
+    icon: BarChart3,
+    iconColor: '#0d9488',
+  },
+  {
+    id: 'reminders',
+    name: 'Notifications',
+    description: 'Reminders and alerts for users',
+    suites: ['Software', 'Retail'],
+    icon: Bell,
+    iconColor: '#e11d48',
+  },
+  {
+    id: 'announcements',
+    name: 'Announcements',
+    description: 'Send and read announcements',
+    suites: ['Software', 'Retail'],
+    icon: Megaphone,
+    iconColor: '#db2777',
+  },
+  {
+    id: 'reports',
+    name: 'Reports',
+    description: 'Analytics on clients, invoices and payments',
+    suites: ['Software'],
+    icon: BarChart3,
+    iconColor: '#0d9488',
   },
   {
     id: 'settings',
     name: 'System Settings',
+    description: 'Account, roles and system preferences',
+    suites: ['Software', 'Retail'],
     icon: Settings,
     iconColor: '#475569',
   },
 ];
+
+type ModulePermissions = Record<string, 'all' | 'none'>;
+
+/** Every module and submodule: the saved value, else the parent's (plans saved before submodules existed), else 'all'. */
+const buildModulePermissions = (saved?: ModulePermissions): ModulePermissions => {
+  const next: ModulePermissions = {};
+  APPLICATION_MODULES.forEach((mod) => {
+    next[mod.id] = saved?.[mod.id] || 'all';
+    mod.subModules?.forEach((sub) => {
+      next[sub.id] = saved?.[sub.id] || next[mod.id];
+    });
+  });
+  return next;
+};
 
 interface PlanFormModalProps {
   isOpen: boolean;
@@ -183,7 +328,7 @@ interface PlanFormModalProps {
 }
 
 const inputClass =
-  'w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10 transition-all';
+  'w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all';
 const labelClass = 'text-xs sm:text-[13px] font-medium text-slate-500 block mb-1.5';
 
 export const PlanFormModal: React.FC<PlanFormModalProps> = ({
@@ -208,14 +353,10 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
   const [newFeature, setNewFeature] = useState('');
   const [specs, setSpecs] = useState<Record<string, any>>({});
 
+  const [permissionSuite, setPermissionSuite] = useState<ModuleSuite>('Software');
+
   // Module Permissions state: key is module id, value is 'all' or 'none'
-  const [modulePermissions, setModulePermissions] = useState<Record<string, 'all' | 'none'>>(() => {
-    const init: Record<string, 'all' | 'none'> = {};
-    APPLICATION_MODULES.forEach((mod) => {
-      init[mod.id] = 'all';
-    });
-    return init;
-  });
+  const [modulePermissions, setModulePermissions] = useState<ModulePermissions>(() => buildModulePermissions());
 
   const {
     register,
@@ -249,7 +390,7 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
 
   // Auto calculate GST and Total Price
   const numericPrice = Number(price) || 0;
-  const hasPrice = price !== undefined && price !== null && !isNaN(Number(price)) && Number(price) > 0;
+  const hasPrice = price !== undefined && price !== null && String(price) !== '' && Number(price) >= 0;
   const numericGst = gstRate !== undefined && gstRate !== '' ? Number(gstRate) : 0;
   const gstAmount = Math.round((numericPrice * numericGst) / 100);
   const totalPriceWithGst = numericPrice + gstAmount;
@@ -296,6 +437,7 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
   };
 
   useEffect(() => {
+    setPermissionSuite('Software');
     if (initialPlan) {
       const isCustom = !['Basic', 'Standard', 'Premium', 'Enterprise'].includes(initialPlan.name || '');
       setIsCustomPlanSelected(isCustom);
@@ -322,16 +464,9 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
       setSpecs(initialPlan.specs || {});
 
       // Restore module permissions from initialPlan if present
-      const loadedPerms: Record<string, 'all' | 'none'> = {};
-      const planPerms = (initialPlan as any).permissions || (initialPlan.specs as any)?.modulePermissions;
-      APPLICATION_MODULES.forEach((mod) => {
-        if (planPerms && planPerms[mod.id]) {
-          loadedPerms[mod.id] = planPerms[mod.id];
-        } else {
-          loadedPerms[mod.id] = 'all';
-        }
-      });
-      setModulePermissions(loadedPerms);
+      setModulePermissions(
+        buildModulePermissions((initialPlan as any).permissions || (initialPlan.specs as any)?.modulePermissions)
+      );
     } else {
       setIsCustomPlanSelected(false);
       setCustomPlanName('');
@@ -356,11 +491,7 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
         setSpecs(getInitialProductSpecs(effectiveProdId));
       }
 
-      const defaultPerms: Record<string, 'all' | 'none'> = {};
-      APPLICATION_MODULES.forEach((mod) => {
-        defaultPerms[mod.id] = 'all';
-      });
-      setModulePermissions(defaultPerms);
+      setModulePermissions(buildModulePermissions());
     }
   }, [initialPlan, isOpen, initialProductId, reset]);
 
@@ -402,32 +533,46 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
     setFeatures(features.filter((_, i) => i !== index));
   };
 
-  // Master check state for All Access and No Access
-  const allModulesHaveAllAccess = APPLICATION_MODULES.every((m) => modulePermissions[m.id] === 'all');
-  const allModulesHaveNoAccess = APPLICATION_MODULES.every((m) => modulePermissions[m.id] === 'none');
-
-  const handleToggleGlobalAllAccess = (checked: boolean) => {
-    const next: Record<string, 'all' | 'none'> = {};
-    APPLICATION_MODULES.forEach((m) => {
-      next[m.id] = checked ? 'all' : 'none';
+  /** A module's setting also applies to its submodules. */
+  const handleSetModuleAccess = (mod: AppPermissionModule, access: 'all' | 'none') => {
+    setModulePermissions((prev) => {
+      const next = { ...prev, [mod.id]: access };
+      mod.subModules?.forEach((sub) => {
+        next[sub.id] = access;
+      });
+      return next;
     });
-    setModulePermissions(next);
   };
 
-  const handleToggleGlobalNoAccess = (checked: boolean) => {
-    const next: Record<string, 'all' | 'none'> = {};
-    APPLICATION_MODULES.forEach((m) => {
-      next[m.id] = checked ? 'none' : 'all';
+  /** A module stays open while any of its submodules is. */
+  const handleSetSubModuleAccess = (mod: AppPermissionModule, subId: string, access: 'all' | 'none') => {
+    setModulePermissions((prev) => {
+      const next = { ...prev, [subId]: access };
+      next[mod.id] = mod.subModules?.some((sub) => next[sub.id] === 'all') ? 'all' : 'none';
+      return next;
     });
-    setModulePermissions(next);
   };
 
-  const handleSetModuleAccess = (moduleId: string, access: 'all' | 'none') => {
-    setModulePermissions((prev) => ({
-      ...prev,
-      [moduleId]: access,
-    }));
-  };
+  // One table row per module, followed by one per submodule.
+  const permissionRows = APPLICATION_MODULES.filter((mod) => mod.suites.includes(permissionSuite)).flatMap((mod) => {
+    const parts = mod.subModules?.map((sub) => modulePermissions[sub.id]) ?? [modulePermissions[mod.id]];
+    return [
+      {
+        mod,
+        sub: undefined,
+        isAll: parts.every((value) => value === 'all'),
+        isNone: parts.every((value) => value === 'none'),
+        setAccess: (access: 'all' | 'none') => handleSetModuleAccess(mod, access),
+      },
+      ...(mod.subModules ?? []).map((sub) => ({
+        mod,
+        sub,
+        isAll: modulePermissions[sub.id] === 'all',
+        isNone: modulePermissions[sub.id] === 'none',
+        setAccess: (access: 'all' | 'none') => handleSetSubModuleAccess(mod, sub.id, access),
+      })),
+    ];
+  });
 
   const [submitError, setSubmitError] = useState<string | null>(null);
 
@@ -441,7 +586,8 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
       setSubmitError('GST Rate is required');
       return;
     }
-    const finalPlanName = isCustomPlanSelected ? customPlanName.trim() : (data.name || '').trim();
+    // Every name input writes to the form's `name`; `customPlanName` only remembers what was typed under "Custom Plan".
+    const finalPlanName = (data.name || '').trim();
     if (!finalPlanName) {
       setSubmitError('Plan Name is required');
       return;
@@ -500,7 +646,7 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
               onClick={() => handleSpecChange(item.key, !isChecked)}
               className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
                 isChecked
-                  ? 'bg-[#33077C] text-white shadow-xs'
+                  ? 'bg-primary text-white shadow-xs'
                   : 'bg-white text-slate-700 border border-slate-200 hover:border-slate-300'
               }`}
             >
@@ -532,7 +678,7 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
         <button
           type="button"
           onClick={() => handleAddFeature()}
-          className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-[#33077C] hover:bg-[#33077C]/10 rounded-lg transition-colors cursor-pointer"
+          className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-primary-text hover:bg-primary/10 rounded-lg transition-colors cursor-pointer"
           title="Add feature"
         >
           <Plus className="w-5 h-5 stroke-[2.5]" />
@@ -547,7 +693,7 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
         {features.map((feat, index) => (
           <span
             key={index}
-            className="inline-flex items-center gap-2 px-3.5 py-2 bg-[#33077C] text-white text-xs font-semibold rounded-xl shadow-xs group"
+            className="inline-flex items-center gap-2 px-3.5 py-2 bg-primary text-white text-xs font-semibold rounded-xl shadow-xs group"
           >
             <Check className="w-3.5 h-3.5 stroke-[3] text-white shrink-0" />
             <span>{feat}</span>
@@ -602,7 +748,7 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
                   className={`w-full h-11 px-4 bg-white rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none transition-all ${
                     errors.name
                       ? 'border border-red-500 focus:border-red-500 focus:ring-4 focus:ring-red-500/10'
-                      : 'border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10'
+                      : 'border border-slate-200 hover:border-slate-300 focus:border-primary focus:ring-4 focus:ring-primary/10'
                   }`}
                 />
                 {errors.name?.message && (
@@ -626,7 +772,7 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
                     className={`w-full h-11 pl-8 pr-4 bg-white rounded-xl text-xs sm:text-[13px] font-semibold text-slate-900 outline-none transition-all ${
                       errors.price
                         ? 'border border-red-500 focus:border-red-500 focus:ring-4 focus:ring-red-500/10'
-                        : 'border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10'
+                        : 'border border-slate-200 hover:border-slate-300 focus:border-primary focus:ring-4 focus:ring-primary/10'
                     }`}
                   />
                 </div>
@@ -668,9 +814,9 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
                     type="text"
                     readOnly
                     tabIndex={-1}
-                    value={hasPrice ? `${currency}${totalPriceWithGst.toLocaleString()}` : ''}
+                    value={hasPrice ? `${currency}${totalPriceWithGst.toLocaleString('en-IN')}` : ''}
                     placeholder=""
-                    className="w-full h-11 px-4 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-[13px] font-bold text-[#33077C] cursor-default select-none pr-28 outline-none"
+                    className="w-full h-11 px-4 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-[13px] font-bold text-primary-text cursor-default select-none pr-28 outline-none"
                     style={{ borderRadius: '0.75rem' }}
                   />
                   {hasPrice && gstRate !== '' && (
@@ -692,7 +838,7 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
                     <CustomSelect
                       value={field.value}
                       onChange={(val) => field.onChange(val as any)}
-                      options={BILLING_CYCLE_OPTIONS}
+                      options={PLATFORM_BILLING_CYCLE_OPTIONS}
                       placeholder="Select Billing Cycle"
                       activeColor="brand"
                       error={!!errors.billingCycle}
@@ -756,84 +902,107 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
 
             {/* Module Permissions Section - Exact Reference Image 2 Design */}
             <div className="pt-6 sm:pt-8 border-t border-slate-100">
-              <div className="mb-5">
-                <h3 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight">Module Permissions</h3>
-                <p className="text-xs text-slate-500 mt-1">
-                  Configure access permissions for each module. Users with "All Access" can use all features, while "No Access" restricts module usage.
-                </p>
+              <div className="mb-5 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                <div>
+                  <h3 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight">Module Permissions</h3>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Configure access permissions for each module. Users with "All Access" can use all features, while "No Access" restricts module usage.
+                  </p>
+                  {initialPlan?.permissionsConfigured === false && (
+                    <p className="text-xs font-semibold text-amber-700 mt-1">
+                      No modules are saved for this plan yet. These are its default modules; save the plan to keep them.
+                    </p>
+                  )}
+                </div>
+                <div className="w-full sm:w-64 shrink-0 [&>.segmented]:bg-tint">
+                  <Segmented
+                    label="Module type"
+                    options={MODULE_SUITE_OPTIONS}
+                    value={permissionSuite}
+                    onChange={setPermissionSuite}
+                  />
+                </div>
               </div>
 
               <div className="rounded-2xl border border-slate-200 overflow-hidden bg-white shadow-xs">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs border-collapse border border-slate-200">
                     <thead>
-                      <tr className="bg-[#33077C] text-white text-[11px] sm:text-[12px] font-bold uppercase tracking-wider">
-                        <th className="py-3.5 px-5 border border-[#33077C]/30 bg-[#33077C] text-white font-extrabold">MODULE</th>
-                        <th className="py-3.5 px-4 text-center border border-[#33077C]/30 bg-[#33077C] text-white font-extrabold">ALL ACCESS</th>
-                        <th className="py-3.5 px-4 text-center border border-[#33077C]/30 bg-[#33077C] text-white font-extrabold">NO ACCESS</th>
-                        <th className="py-3.5 px-5 text-center border border-[#33077C]/30 bg-[#33077C] text-white font-extrabold">STATUS</th>
+                      <tr className="bg-primary text-white text-[11px] sm:text-[12px] font-bold uppercase tracking-wider">
+                        <th className="py-3.5 px-5 border border-primary/30 bg-primary text-white font-extrabold">MODULE</th>
+                        <th className="py-3.5 px-4 text-center border border-primary/30 bg-primary text-white font-extrabold">ALL ACCESS</th>
+                        <th className="py-3.5 px-4 text-center border border-primary/30 bg-primary text-white font-extrabold">NO ACCESS</th>
+                        <th className="py-3.5 px-5 text-center border border-primary/30 bg-primary text-white font-extrabold">STATUS</th>
                       </tr>
                     </thead>
                     <tbody className="text-slate-700">
-                      {APPLICATION_MODULES.map((mod) => {
-                        const Icon = mod.icon;
-                        const isAll = modulePermissions[mod.id] === 'all';
-                        const isNone = modulePermissions[mod.id] === 'none';
+                      {permissionRows.map(({ mod, sub, isAll, isNone, setAccess }) => {
+                        const { icon: Icon, name, description } = sub ?? mod;
+                        const rowName = sub ? `${mod.name}: ${sub.name}` : mod.name;
 
                         return (
                           <tr
-                            key={mod.id}
+                            key={sub?.id ?? mod.id}
                             className={`transition-colors hover:bg-slate-50/80 ${
                               isAll ? 'bg-white' : 'bg-slate-50/40'
                             }`}
                           >
-                            {/* Module Name with Icon */}
-                            <td className="py-3.5 px-5 border border-slate-200">
+                            {/* Icon, name and description; submodules are indented and smaller */}
+                            <td className={`${sub ? 'py-2.5 pl-10 sm:pl-17 pr-5' : 'py-3.5 px-5'} border border-slate-200`}>
                               <div className="flex items-center gap-3">
                                 <div
-                                  className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 shadow-2xs"
+                                  className={`${sub ? 'w-8 h-8' : 'w-9 h-9'} rounded-xl flex items-center justify-center shrink-0 shadow-2xs`}
                                   style={{
-                                    backgroundColor: `${mod.iconColor}15`,
+                                    backgroundColor: `color-mix(in srgb, ${mod.iconColor} 8%, transparent)`,
                                     color: mod.iconColor,
                                   }}
                                 >
-                                  <Icon className="w-4.5 h-4.5" />
+                                  <Icon className={sub ? 'w-4 h-4' : 'w-4.5 h-4.5'} />
                                 </div>
-                                <span className="font-bold text-slate-800 text-xs sm:text-[13px] tracking-tight">
-                                  {mod.name}
+                                <span className={`${sub ? 'font-semibold' : 'font-bold'} text-slate-800 text-xs sm:text-[13px] tracking-tight`}>
+                                  {name}
+                                  <span className="block mt-0.5 text-[11px] font-medium text-slate-500">
+                                    {description}
+                                  </span>
                                 </span>
                               </div>
                             </td>
 
                             {/* ALL ACCESS Checkbox */}
-                            <td className="py-3.5 px-4 text-center border border-slate-200">
+                            <td className={`${sub ? 'py-2.5' : 'py-3.5'} px-4 text-center border border-slate-200`}>
                               <label className="inline-flex items-center justify-center cursor-pointer p-1">
                                 <input
                                   type="checkbox"
+                                  aria-label={`${rowName}: all access`}
                                   checked={isAll}
-                                  onChange={() => handleSetModuleAccess(mod.id, 'all')}
+                                  onChange={() => setAccess('all')}
                                   className="w-4.5 h-4.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500/20 accent-emerald-600 cursor-pointer"
                                 />
                               </label>
                             </td>
 
                             {/* NO ACCESS Checkbox (Red/Rose color when checked) */}
-                            <td className="py-3.5 px-4 text-center border border-slate-200">
+                            <td className={`${sub ? 'py-2.5' : 'py-3.5'} px-4 text-center border border-slate-200`}>
                               <label className="inline-flex items-center justify-center cursor-pointer p-1">
                                 <input
                                   type="checkbox"
+                                  aria-label={`${rowName}: no access`}
                                   checked={isNone}
-                                  onChange={() => handleSetModuleAccess(mod.id, 'none')}
+                                  onChange={() => setAccess('none')}
                                   className="w-4.5 h-4.5 rounded border-slate-300 text-rose-600 focus:ring-rose-500/20 accent-rose-600 cursor-pointer"
                                 />
                               </label>
                             </td>
 
                             {/* Status Badge */}
-                            <td className="py-3.5 px-5 text-center border border-slate-200">
+                            <td className={`${sub ? 'py-2.5' : 'py-3.5'} px-5 text-center border border-slate-200`}>
                               {isAll ? (
                                 <span className="inline-flex items-center justify-center px-3 py-1 rounded-full text-[11px] font-bold border border-emerald-200 bg-emerald-50 text-emerald-700 shadow-2xs">
                                   All Access
+                                </span>
+                              ) : !isNone ? (
+                                <span className="inline-flex items-center justify-center px-3 py-1 rounded-full text-[11px] font-bold border border-amber-200 bg-amber-50 text-amber-700 shadow-2xs">
+                                  Partial Access
                                 </span>
                               ) : (
                                 <span className="inline-flex items-center justify-center px-3 py-1 rounded-full text-[11px] font-bold border border-rose-200 bg-rose-50 text-rose-700 shadow-2xs">
@@ -933,7 +1102,7 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
                       ? 'bg-slate-100/70 border border-slate-200 text-slate-400 cursor-not-allowed select-none'
                       : errors.name
                       ? 'bg-white border border-red-500 focus:border-red-500 focus:ring-4 focus:ring-red-500/10 text-slate-700'
-                      : 'bg-white border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10 text-slate-700'
+                      : 'bg-white border border-slate-200 hover:border-slate-300 focus:border-primary focus:ring-4 focus:ring-primary/10 text-slate-700'
                   }`}
                 />
               </div>
@@ -949,7 +1118,7 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
                   className={`w-full h-11 px-4 bg-white rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none transition-all ${
                     errors.price
                       ? 'border border-red-500 focus:border-red-500 focus:ring-4 focus:ring-red-500/10'
-                      : 'border border-slate-200 hover:border-slate-300 focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10'
+                      : 'border border-slate-200 hover:border-slate-300 focus:border-primary focus:ring-4 focus:ring-primary/10'
                   }`}
                 />
                 {errors.price?.message && (
@@ -1044,7 +1213,7 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
                       <button
                         type="button"
                         onClick={() => handleAddFeature()}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-[#33077C] hover:bg-[#33077C]/10 rounded-lg transition-colors cursor-pointer"
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-primary-text hover:bg-primary/10 rounded-lg transition-colors cursor-pointer"
                         title="Add feature"
                       >
                         <Plus className="w-5 h-5 stroke-[2.5]" />
@@ -1060,7 +1229,7 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
                 {features.map((feat, index) => (
                   <span
                     key={index}
-                    className="inline-flex items-center gap-2 px-3.5 py-2 bg-[#33077C] text-white text-xs font-semibold rounded-xl shadow-xs group"
+                    className="inline-flex items-center gap-2 px-3.5 py-2 bg-primary text-white text-xs font-semibold rounded-xl shadow-xs group"
                   >
                     <Check className="w-3.5 h-3.5 stroke-[3] text-white shrink-0" />
                     <span>{feat}</span>
@@ -1313,7 +1482,7 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
           <button
             type="submit"
             disabled={isSubmitting}
-            className="w-full sm:w-auto h-10 px-5 rounded-xl bg-[#33077C] hover:bg-[#4309A2] text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
+            className="w-full sm:w-auto h-10 px-5 rounded-xl bg-primary hover:bg-primary text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
           >
             {isSubmitting ? (
               <span>Saving...</span>

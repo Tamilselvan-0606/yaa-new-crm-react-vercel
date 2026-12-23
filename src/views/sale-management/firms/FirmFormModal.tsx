@@ -1,5 +1,7 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
+  AlertTriangle,
+  BadgeCheck,
   Check,
   ImagePlus,
   Info,
@@ -8,6 +10,15 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import {
+  gstinApi,
+  GstinDetails,
+  GstinLookupError,
+  isValidGstinFormat,
+  normalizeGstin,
+  streetAddressFromGstin,
+  toGstinLookupError,
+} from '../../../api/commerce/gstinApi';
 import { Modal } from '../../../components/common/Modal';
 import { Button } from '../../../components/common/Button';
 import { CustomSelect } from '../../../components/common/CustomSelect';
@@ -145,6 +156,27 @@ const STATE_OPTIONS = [
 
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024; // 2MB
 
+type GstCheck =
+  | { phase: 'idle' }
+  | { phase: 'loading' }
+  | { phase: 'verified'; details: GstinDetails }
+  | { phase: 'error'; gstin: string; error: GstinLookupError };
+
+/** Matches the taxpayer's state to the State dropdown (by name, then by the GST state code). */
+const resolveStateOption = (details: GstinDetails): string => {
+  const byName = INDIAN_STATES.find(
+    (s) => s.toLowerCase() === String(details.state || '').trim().toLowerCase(),
+  );
+  if (byName) return byName;
+  return (details.stateCode && GST_STATE_CODE_MAP[details.stateCode]) || '';
+};
+
+/** "2025-11-17" -> "17/11/2025". */
+const formatIsoDate = (iso?: string | null): string => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || '');
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : iso || '';
+};
+
 interface FirmFormModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -166,10 +198,10 @@ interface FirmFormModalProps {
 }
 
 const INPUT_CLS =
-  'w-full h-10 px-3 rounded-lg border border-slate-200 bg-white text-[13px] font-medium text-slate-900 placeholder:text-slate-400 hover:border-slate-300 focus:outline-none focus:border-[#33077C] focus:ring-3 focus:ring-[#33077C]/10 transition-all';
+  'w-full h-10 px-3 rounded-lg border border-slate-200 bg-white text-[13px] font-medium text-slate-900 placeholder:text-slate-400 hover:border-slate-300 focus:outline-none focus:border-primary focus:ring-3 focus:ring-primary/10 transition-all';
 
 /**
- * Add / Edit Firm modal aligned with the reference layout and YAA CRM purple theme.
+ * Add / Edit Firm modal aligned with the reference layout and YAA ERP purple theme.
  */
 export const FirmFormModal: React.FC<FirmFormModalProps> = ({
   isOpen,
@@ -188,6 +220,75 @@ export const FirmFormModal: React.FC<FirmFormModalProps> = ({
   const [activeTab, setActiveTab] = useState<'business' | 'organization'>('business');
   const logoInputRef = useRef<HTMLInputElement>(null);
   const signatureInputRef = useRef<HTMLInputElement>(null);
+
+  // GSTIN verification (GET /commerce/gstin/{gstin}) that auto-fills the business details.
+  const [gstCheck, setGstCheck] = useState<GstCheck>({ phase: 'idle' });
+  const gstRequestRef = useRef(0);
+
+  // A fresh form / another firm starts with no verification result.
+  useEffect(() => {
+    gstRequestRef.current += 1;
+    setGstCheck({ phase: 'idle' });
+  }, [isOpen, editingFirm?.id]);
+
+  const verifyGstin = async (rawGstin: string, refresh = false) => {
+    const gstin = normalizeGstin(rawGstin);
+    if (!isValidGstinFormat(gstin)) return;
+    const requestId = ++gstRequestRef.current;
+    setGstCheck({ phase: 'loading' });
+    try {
+      const details = await gstinApi.lookup(gstin, refresh);
+      if (requestId !== gstRequestRef.current) return; // the GSTIN was edited meanwhile
+      setGstCheck({ phase: 'verified', details });
+
+      // Fill the details held by the GST records. Firm name is only filled when still empty.
+      onUpdateField('gstin', details.gstin || gstin);
+      if (!formData.name.trim()) {
+        const name = details.tradeName || details.legalName || details.displayName;
+        if (name) onUpdateField('name', name);
+      }
+      const street = streetAddressFromGstin(details);
+      if (street) onUpdateField('businessAddress', street);
+      const state = resolveStateOption(details);
+      if (state) onUpdateField('state', state);
+      if (details.pincode) onUpdateField('pincode', details.pincode);
+      if (!details.isActive) {
+        toast.warning(`This GSTIN is ${details.status || 'not active'} in the GST records.`);
+      }
+    } catch (err) {
+      if (requestId !== gstRequestRef.current) return;
+      setGstCheck({ phase: 'error', gstin, error: toGstinLookupError(err) });
+    }
+  };
+
+  const handleGstinChange = (value: string) => {
+    const next = normalizeGstin(value).slice(0, 15);
+    onUpdateField('gstin', next);
+    // Any edit invalidates the previous result; a complete GSTIN is verified straight away.
+    gstRequestRef.current += 1;
+    setGstCheck({ phase: 'idle' });
+    if (next.length === 15 && isValidGstinFormat(next)) {
+      void verifyGstin(next);
+    }
+  };
+
+  const handleFormSubmit = (e: React.FormEvent) => {
+    if (gstCheck.phase === 'loading') {
+      e.preventDefault();
+      toast.info('Verifying the GST number, please wait a moment.');
+      return;
+    }
+    if (
+      gstCheck.phase === 'error' &&
+      gstCheck.error.isInvalid &&
+      gstCheck.gstin === normalizeGstin(formData.gstin)
+    ) {
+      e.preventDefault();
+      toast.error(gstCheck.error.message);
+      return;
+    }
+    onSubmit(e);
+  };
 
   const handleImageUpload = (
     e: React.ChangeEvent<HTMLInputElement>,
@@ -232,11 +333,11 @@ export const FirmFormModal: React.FC<FirmFormModalProps> = ({
     >
       <form
         noValidate
-        onSubmit={onSubmit}
+        onSubmit={handleFormSubmit}
         className="space-y-5 p-1 sm:p-2 animate-in fade-in duration-150 font-sans"
       >
         {fetchingDetails && (
-          <div className="flex items-center gap-2 p-3 bg-purple-50 text-[#33077C] text-xs font-medium rounded-xl border border-purple-100">
+          <div className="flex items-center gap-2 p-3 bg-purple-50 text-primary-text text-xs font-medium rounded-xl border border-purple-100">
             <RefreshCw className="w-3.5 h-3.5 animate-spin" />
             Loading latest firm details from server...
           </div>
@@ -258,7 +359,7 @@ export const FirmFormModal: React.FC<FirmFormModalProps> = ({
                 onChange={(e) => handleImageUpload(e, 'logoUrl', 'Firm Logo')}
               />
               <div
-                className={`w-11 h-11 rounded-full bg-slate-100 ${!formData.logoUrl ? 'border border-dashed border-slate-300' : 'border-2 border-[#33077C]'} flex items-center justify-center overflow-hidden shrink-0 shadow-2xs`}
+                className={`w-11 h-11 rounded-full bg-slate-100 ${!formData.logoUrl ? 'border border-dashed border-slate-300' : 'border-2 border-primary'} flex items-center justify-center overflow-hidden shrink-0 shadow-2xs`}
               >
                 {formData.logoUrl ? (
                   <img
@@ -275,7 +376,7 @@ export const FirmFormModal: React.FC<FirmFormModalProps> = ({
                 onClick={() => logoInputRef.current?.click()}
                 className="flex-1 h-11 px-3 bg-white hover:bg-slate-50 text-slate-700 font-semibold rounded-xl text-xs sm:text-[13px] border border-slate-200 hover:border-slate-300 transition-all cursor-pointer flex items-center justify-center gap-2 shadow-2xs"
               >
-                <ImagePlus className="w-3.5 h-3.5 text-[#33077C]" />
+                <ImagePlus className="w-3.5 h-3.5 text-primary-text" />
                 <span>{formData.logoUrl ? 'Change' : 'Upload Logo'}</span>
               </button>
               {formData.logoUrl && (
@@ -410,7 +511,7 @@ export const FirmFormModal: React.FC<FirmFormModalProps> = ({
               value={formData.name}
               onChange={(e) => onUpdateField('name', e.target.value)}
               placeholder="Enter firm name"
-              className={`w-full h-11 px-3.5 bg-white border ${formErrors.name ? 'border-rose-400 focus:ring-2 focus:ring-rose-500/15' : 'border-slate-200 hover:border-slate-300 focus:border-[#33077C] focus:ring-2 focus:ring-[#33077C]/15'} rounded-xl text-xs sm:text-[13px] text-slate-800 placeholder:text-slate-400 focus:outline-none transition-all`}
+              className={`w-full h-11 px-3.5 bg-white border ${formErrors.name ? 'border-rose-400 focus:ring-2 focus:ring-rose-500/15' : 'border-slate-200 hover:border-slate-300 focus:border-primary focus:ring-2 focus:ring-primary/15'} rounded-xl text-xs sm:text-[13px] text-slate-800 placeholder:text-slate-400 focus:outline-none transition-all`}
             />
             {formErrors.name && (
               <p className="text-[11px] font-medium text-rose-500 mt-1">{formErrors.name}</p>
@@ -434,7 +535,7 @@ export const FirmFormModal: React.FC<FirmFormModalProps> = ({
               value={formData.mobileNumber}
               onChange={(e) => onUpdateField('mobileNumber', e.target.value)}
               placeholder="e.g. 9876543210"
-              className={`w-full h-11 px-3.5 bg-white border ${formErrors.mobileNumber ? 'border-rose-400 focus:ring-2 focus:ring-rose-500/15' : 'border-slate-200 hover:border-slate-300 focus:border-[#33077C] focus:ring-2 focus:ring-[#33077C]/15'} rounded-xl text-xs sm:text-[13px] text-slate-800 placeholder:text-slate-400 focus:outline-none transition-all`}
+              className={`w-full h-11 px-3.5 bg-white border ${formErrors.mobileNumber ? 'border-rose-400 focus:ring-2 focus:ring-rose-500/15' : 'border-slate-200 hover:border-slate-300 focus:border-primary focus:ring-2 focus:ring-primary/15'} rounded-xl text-xs sm:text-[13px] text-slate-800 placeholder:text-slate-400 focus:outline-none transition-all`}
             />
             {formErrors.mobileNumber && (
               <p className="text-[11px] font-medium text-rose-500 mt-1">{formErrors.mobileNumber}</p>
@@ -446,15 +547,54 @@ export const FirmFormModal: React.FC<FirmFormModalProps> = ({
             <label className="text-xs sm:text-[13px] font-medium text-slate-500 block mb-1.5">
               GST Number
             </label>
-            <input
-              type="text"
-              value={formData.gstin}
-              onChange={(e) => onUpdateField('gstin', e.target.value.toUpperCase())}
-              placeholder="E.G. 33AAAAA0000A1Z5"
-              className={`w-full h-11 px-3.5 bg-white border ${formErrors.gstin ? 'border-rose-400 focus:ring-2 focus:ring-rose-500/15' : 'border-slate-200 hover:border-slate-300 focus:border-[#33077C] focus:ring-2 focus:ring-[#33077C]/15'} rounded-xl text-xs sm:text-[13px] text-slate-800 placeholder:text-slate-400 focus:outline-none transition-all uppercase`}
-            />
+            <div className="relative">
+              <input
+                type="text"
+                value={formData.gstin}
+                maxLength={15}
+                onChange={(e) => handleGstinChange(e.target.value)}
+                placeholder="E.G. 33AAAAA0000A1Z5"
+                className={`w-full h-11 pl-3.5 pr-[88px] bg-white border ${formErrors.gstin || (gstCheck.phase === 'error' && gstCheck.error.isInvalid) ? 'border-rose-400 focus:ring-2 focus:ring-rose-500/15' : gstCheck.phase === 'verified' ? 'border-emerald-400 focus:ring-2 focus:ring-emerald-500/15' : 'border-slate-200 hover:border-slate-300 focus:border-primary focus:ring-2 focus:ring-primary/15'} rounded-xl text-xs sm:text-[13px] text-slate-800 placeholder:text-slate-400 focus:outline-none transition-all uppercase`}
+              />
+              <button
+                type="button"
+                onClick={() => void verifyGstin(formData.gstin, gstCheck.phase === 'verified')}
+                disabled={gstCheck.phase === 'loading' || !isValidGstinFormat(formData.gstin)}
+                title="Verify GSTIN and auto-fill the business details"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 h-8 px-3 rounded-lg text-[12px] font-semibold text-primary-text bg-purple-50 hover:bg-purple-100 border border-purple-100 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5"
+              >
+                {gstCheck.phase === 'loading' ? (
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <BadgeCheck className="w-3.5 h-3.5" />
+                )}
+                <span>{gstCheck.phase === 'loading' ? 'Checking' : 'Verify'}</span>
+              </button>
+            </div>
             {formErrors.gstin && (
               <p className="text-[11px] font-medium text-rose-500 mt-1">{formErrors.gstin}</p>
+            )}
+            {gstCheck.phase === 'verified' && (
+              <p
+                className={`text-[11px] font-semibold mt-1 flex items-center gap-1 ${gstCheck.details.isActive ? 'text-emerald-600' : 'text-amber-600'}`}
+              >
+                {gstCheck.details.isActive ? (
+                  <BadgeCheck className="w-3.5 h-3.5" />
+                ) : (
+                  <AlertTriangle className="w-3.5 h-3.5" />
+                )}
+                {gstCheck.details.isActive
+                  ? 'GSTIN verified. Details filled from GST records.'
+                  : `GSTIN found, but its status is ${gstCheck.details.status || 'not active'}.`}
+              </p>
+            )}
+            {gstCheck.phase === 'error' && (
+              <p
+                className={`text-[11px] font-medium mt-1 flex items-start gap-1 ${gstCheck.error.isInvalid ? 'text-rose-500' : 'text-amber-600'}`}
+              >
+                <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px" />
+                <span>{gstCheck.error.message}</span>
+              </p>
             )}
           </div>
 
@@ -477,7 +617,74 @@ export const FirmFormModal: React.FC<FirmFormModalProps> = ({
             />
           </div>
 
-          {/* 9. Address (Full Width) */}
+          {/* 9. Email (optional) */}
+          <div>
+            <label className="text-xs sm:text-[13px] font-medium text-slate-500 block mb-1.5">
+              Email
+            </label>
+            <input
+              type="email"
+              value={formData.email}
+              onChange={(e) => onUpdateField('email', e.target.value)}
+              placeholder="e.g. accounts@yourfirm.com"
+              className={`w-full h-11 px-3.5 bg-white border ${formErrors.email ? 'border-rose-400 focus:ring-2 focus:ring-rose-500/15' : 'border-slate-200 hover:border-slate-300 focus:border-primary focus:ring-2 focus:ring-primary/15'} rounded-xl text-xs sm:text-[13px] text-slate-800 placeholder:text-slate-400 focus:outline-none transition-all`}
+            />
+            {formErrors.email && (
+              <p className="text-[11px] font-medium text-rose-500 mt-1">{formErrors.email}</p>
+            )}
+          </div>
+
+          {/* 10. Authorized Signature (optional, printed above "Authorized Signatory" on bills) */}
+          <div className="md:col-span-3">
+            <label className="text-xs sm:text-[13px] font-medium text-slate-500 block mb-1.5">
+              Authorized Signature
+            </label>
+            <div className="flex items-center gap-2.5 md:max-w-[calc((100%-2rem)/3)]">
+              <input
+                ref={signatureInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                className="hidden"
+                onChange={(e) => handleImageUpload(e, 'signatureUrl', 'Signature')}
+              />
+              <div
+                className={`w-20 h-11 rounded-lg bg-white ${!formData.signatureUrl ? 'border border-dashed border-slate-300' : 'border border-slate-200'} flex items-center justify-center overflow-hidden shrink-0 shadow-2xs`}
+              >
+                {formData.signatureUrl ? (
+                  <img
+                    src={formData.signatureUrl}
+                    alt="Authorized Signature"
+                    className="w-full h-full object-contain"
+                  />
+                ) : (
+                  <PenTool className="w-5 h-5 text-slate-400" />
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => signatureInputRef.current?.click()}
+                className="flex-1 h-11 px-3 bg-white hover:bg-slate-50 text-slate-700 font-semibold rounded-xl text-xs sm:text-[13px] border border-slate-200 hover:border-slate-300 transition-all cursor-pointer flex items-center justify-center gap-2 shadow-2xs"
+              >
+                <PenTool className="w-3.5 h-3.5 text-primary-text" />
+                <span>{formData.signatureUrl ? 'Change' : 'Upload Signature'}</span>
+              </button>
+              {formData.signatureUrl && (
+                <button
+                  type="button"
+                  onClick={() => onUpdateField('signatureUrl', '')}
+                  title="Remove signature"
+                  className="h-11 px-2.5 text-rose-500 hover:text-rose-600 hover:bg-rose-50 border border-rose-100 rounded-xl text-xs font-semibold transition-all cursor-pointer flex items-center justify-center shrink-0"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+            <p className="text-[11px] text-slate-400 mt-1">
+              PNG, JPG or WebP up to 2 MB. A transparent PNG on a plain background looks best on bills.
+            </p>
+          </div>
+
+          {/* 11. Address (Full Width) */}
           <div className="md:col-span-3">
             <label className="text-xs sm:text-[13px] font-medium text-slate-500 block mb-1.5">
               Address
@@ -487,9 +694,47 @@ export const FirmFormModal: React.FC<FirmFormModalProps> = ({
               value={formData.businessAddress}
               onChange={(e) => onUpdateField('businessAddress', e.target.value)}
               placeholder="Enter complete address"
-              className="w-full p-3.5 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#33077C] focus:ring-2 focus:ring-[#33077C]/15 rounded-xl text-xs sm:text-[13px] text-slate-800 placeholder:text-slate-400 focus:outline-none transition-all resize-none"
+              className="w-full p-3.5 bg-white border border-slate-200 hover:border-slate-300 focus:border-primary focus:ring-2 focus:ring-primary/15 rounded-xl text-xs sm:text-[13px] text-slate-800 placeholder:text-slate-400 focus:outline-none transition-all resize-none"
             />
+            {(formData.state || formData.pincode) && (
+              <p className="text-[11px] text-slate-500 mt-1">
+                {[formData.state, formData.pincode].filter(Boolean).join(' — ')}
+              </p>
+            )}
           </div>
+
+          {/* 10. GST record details (shown after a successful verification) */}
+          {gstCheck.phase === 'verified' && (
+            <div className="md:col-span-3 rounded-xl border border-emerald-200 bg-emerald-50/60 p-3.5">
+              <div className="flex items-center gap-1.5 text-[12px] font-bold text-emerald-700 mb-2">
+                <BadgeCheck className="w-4 h-4" />
+                GST registration details
+              </div>
+              <dl className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-x-4 gap-y-2 text-[12px]">
+                {[
+                  ['Legal name', gstCheck.details.legalName],
+                  ['Trade name', gstCheck.details.tradeName],
+                  ['Status', gstCheck.details.status],
+                  ['Constitution', gstCheck.details.constitution],
+                  ['Taxpayer type', gstCheck.details.taxpayerType],
+                  ['Registered on', formatIsoDate(gstCheck.details.registrationDate)],
+                  ['PAN', gstCheck.details.pan],
+                  ['District', gstCheck.details.district],
+                  [
+                    'Nature of business',
+                    (gstCheck.details.natureOfBusiness || []).join(', '),
+                  ],
+                ]
+                  .filter(([, value]) => Boolean(value))
+                  .map(([label, value]) => (
+                    <div key={label} className="min-w-0">
+                      <dt className="text-slate-500">{label}</dt>
+                      <dd className="font-semibold text-slate-800 break-words">{value}</dd>
+                    </div>
+                  ))}
+              </dl>
+            </div>
+          )}
         </div>
 
         {/* Footer Buttons */}

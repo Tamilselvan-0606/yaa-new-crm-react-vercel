@@ -180,7 +180,7 @@ export const formatInvoiceShare = (sale: any): SharePayload => {
 
   return {
     title: `Invoice ${invoiceNo}`,
-    subject: `Invoice #${invoiceNo} from YAA CRM`,
+    subject: `Invoice #${invoiceNo} from YAA ERP`,
     body: emailBody,
     recipientEmail: email,
     recipientPhone: phone,
@@ -198,10 +198,10 @@ export const formatCategoryShare = (cat: any): SharePayload => {
     `Category Name: ${name}\n` +
     `Subcategories: ${subCount}\n` +
     `Status: ${status}\n\n` +
-    `Shared via YAA CRM.`;
+    `Shared via YAA ERP.`;
 
   const whatsAppText =
-    `*YAA CRM - Product Category*\n` +
+    `*YAA ERP - Product Category*\n` +
     `--------------------------------\n` +
     `*Category:* ${name}\n` +
     `*Subcategories:* ${subCount}\n` +
@@ -225,10 +225,10 @@ export const formatSubcategoryShare = (sub: any): SharePayload => {
     `Category: ${category}\n` +
     `Subcategory: ${subcategory}\n` +
     `Status: ${status}\n\n` +
-    `Shared via YAA CRM.`;
+    `Shared via YAA ERP.`;
 
   const whatsAppText =
-    `*YAA CRM - Product Subcategory*\n` +
+    `*YAA ERP - Product Subcategory*\n` +
     `--------------------------------\n` +
     `*Category:* ${category}\n` +
     `*Subcategory:* ${subcategory}\n` +
@@ -259,10 +259,10 @@ export const formatProductShare = (prod: any): SharePayload => {
     `Sale Price: ₹${price}\n` +
     `Current Stock: ${stock} ${unit}\n` +
     `Status: ${status}\n\n` +
-    `Shared via YAA CRM.`;
+    `Shared via YAA ERP.`;
 
   const whatsAppText =
-    `*YAA CRM - Product Information*\n` +
+    `*YAA ERP - Product Information*\n` +
     `--------------------------------\n` +
     `*Product:* ${name}\n` +
     `*Code:* ${code}\n` +
@@ -295,10 +295,10 @@ export const formatStockShare = (st: any): SharePayload => {
     `Unit Cost: ₹${cost}\n` +
     `Selling Price: ₹${price}\n` +
     `Location: ${loc}\n\n` +
-    `Shared via YAA CRM.`;
+    `Shared via YAA ERP.`;
 
   const whatsAppText =
-    `*YAA CRM - Inventory Stock*\n` +
+    `*YAA ERP - Inventory Stock*\n` +
     `--------------------------------\n` +
     `*Item:* ${name} (${code})\n` +
     `*In-Stock:* ${stock} ${unit}\n` +
@@ -330,10 +330,10 @@ export const formatCustomerShare = (cust: any): SharePayload => {
     `Email: ${email}\n` +
     `Outstanding Balance: ₹${balance}\n` +
     `City/Address: ${city}\n\n` +
-    `Shared via YAA CRM.`;
+    `Shared via YAA ERP.`;
 
   const whatsAppText =
-    `*YAA CRM - Customer Profile*\n` +
+    `*YAA ERP - Customer Profile*\n` +
     `--------------------------------\n` +
     `*Customer:* ${name}\n` +
     `*Code:* ${code}\n` +
@@ -367,10 +367,10 @@ export const formatSupplierShare = (sup: any): SharePayload => {
     `Phone: ${phone}\n` +
     `Email: ${email}\n` +
     `Address: ${address}\n\n` +
-    `Shared via YAA CRM.`;
+    `Shared via YAA ERP.`;
 
   const whatsAppText =
-    `*YAA CRM - Supplier Profile*\n` +
+    `*YAA ERP - Supplier Profile*\n` +
     `--------------------------------\n` +
     `*Supplier:* ${name}\n` +
     `*Code:* ${code}\n` +
@@ -410,7 +410,7 @@ export const formatPaymentInShare = (pay: any): SharePayload => {
     `Best regards,\nYAA Accounts Team`;
 
   const whatsAppText =
-    `*YAA CRM - PAYMENT RECEIPT*\n` +
+    `*YAA ERP - PAYMENT RECEIPT*\n` +
     `--------------------------------\n` +
     `*Receipt #:* ${refNo}\n` +
     `*Customer:* ${customer}\n` +
@@ -421,7 +421,7 @@ export const formatPaymentInShare = (pay: any): SharePayload => {
 
   return {
     title: `Payment Receipt ${refNo}`,
-    subject: `Payment Receipt #${refNo} from YAA CRM`,
+    subject: `Payment Receipt #${refNo} from YAA ERP`,
     body: emailBody,
     recipientEmail: email,
     recipientPhone: phone,
@@ -450,7 +450,7 @@ export const formatSalesReturnShare = (tx: any): SharePayload => {
     `\nBest regards,\nYAA Sales Team`;
 
   const whatsAppText =
-    `*YAA CRM - SALES RETURN*\n` +
+    `*YAA ERP - SALES RETURN*\n` +
     `--------------------------------\n` +
     `*Sales Return Ref:* ${refNo}\n` +
     `*Customer:* ${customer}\n` +
@@ -460,7 +460,7 @@ export const formatSalesReturnShare = (tx: any): SharePayload => {
 
   return {
     title: `Sales Return ${refNo}`,
-    subject: `Sales Return #${refNo} from YAA CRM`,
+    subject: `Sales Return #${refNo} from YAA ERP`,
     body: emailBody,
     recipientEmail: email,
     recipientPhone: phone,
@@ -488,10 +488,10 @@ export const formatPurchaseOrderShare = (po: any): SharePayload => {
     `Total Amount: ₹${total}\n` +
     `Payment Status: ${payStatus}\n` +
     `Order Status: ${status}\n\n` +
-    `Shared via YAA CRM.`;
+    `Shared via YAA ERP.`;
 
   const whatsAppText =
-    `*YAA CRM - PURCHASE BILL*\n` +
+    `*YAA ERP - PURCHASE BILL*\n` +
     `--------------------------------\n` +
     `*Bill #:* ${purchaseNo}\n` +
     `*Supplier:* ${supplierName}\n` +
@@ -528,10 +528,10 @@ export const formatPurchaseRequestShare = (req: any): SharePayload => {
     `Priority: ${priority}\n` +
     `Status: ${status}\n\n` +
     (itemsText ? `Items:\n${itemsText}\n\n` : '') +
-    `Shared via YAA CRM.`;
+    `Shared via YAA ERP.`;
 
   const whatsAppText =
-    `*YAA CRM - PURCHASE REQUEST*\n` +
+    `*YAA ERP - PURCHASE REQUEST*\n` +
     `--------------------------------\n` +
     `*Request #:* ${requestNo}\n` +
     `*Requested By:* ${requestedBy}\n` +
@@ -568,10 +568,10 @@ export const formatPurchaseReturnShare = (pret: any): SharePayload => {
     (date ? `Return Date: ${date}\n` : '') +
     `Return Amount: ₹${total}\n` +
     `Status: ${status}\n\n` +
-    `Shared via YAA CRM.`;
+    `Shared via YAA ERP.`;
 
   const whatsAppText =
-    `*YAA CRM - PURCHASE RETURN*\n` +
+    `*YAA ERP - PURCHASE RETURN*\n` +
     `--------------------------------\n` +
     `*Return #:* ${returnNo}\n` +
     `*Original Bill:* ${purchaseNo}\n` +
@@ -612,10 +612,10 @@ export const formatPaymentOutShare = (po: any): SharePayload => {
     `Payment Mode: ${mode}\n` +
     `Reference: ${ref}\n` +
     `Status: ${status}\n\n` +
-    `Shared via YAA CRM.`;
+    `Shared via YAA ERP.`;
 
   const whatsAppText =
-    `*YAA CRM - PAYMENT VOUCHER*\n` +
+    `*YAA ERP - PAYMENT VOUCHER*\n` +
     `--------------------------------\n` +
     `*Voucher #:* ${paymentNo}\n` +
     `*Supplier:* ${supplierName}\n` +
@@ -657,10 +657,10 @@ export const formatExpenseShare = (exp: any): SharePayload => {
     `Total Amount: ₹${amt}\n` +
     `Payment Mode: ${mode}\n` +
     `Status: ${status}\n\n` +
-    `Shared via YAA CRM.`;
+    `Shared via YAA ERP.`;
 
   const whatsAppText =
-    `*YAA CRM - EXPENSE VOUCHER*\n` +
+    `*YAA ERP - EXPENSE VOUCHER*\n` +
     `--------------------------------\n` +
     `*Expense #:* ${expenseNo}\n` +
     `*Title:* ${title}\n` +
@@ -699,10 +699,10 @@ export const formatSaleOrderShare = (so: any): SharePayload => {
     (due ? `Due Date: ${due}\n` : '') +
     `Total Amount: ₹${total}\n` +
     `Status: ${status}\n\n` +
-    `Shared via YAA CRM.`;
+    `Shared via YAA ERP.`;
 
   const whatsAppText =
-    `*YAA CRM - SALE ORDER*\n` +
+    `*YAA ERP - SALE ORDER*\n` +
     `--------------------------------\n` +
     `*Order #:* ${orderNo}\n` +
     `*Customer:* ${customer}\n` +
@@ -739,10 +739,10 @@ export const formatDeliveryChallanShare = (dc: any): SharePayload => {
     (date ? `Challan Date: ${date}\n` : '') +
     `Total Value: ₹${total}\n` +
     `Status: ${status}\n\n` +
-    `Shared via YAA CRM.`;
+    `Shared via YAA ERP.`;
 
   const whatsAppText =
-    `*YAA CRM - DELIVERY CHALLAN*\n` +
+    `*YAA ERP - DELIVERY CHALLAN*\n` +
     `--------------------------------\n` +
     `*Challan #:* ${challanNo}\n` +
     `*Customer:* ${customer}\n` +
@@ -780,10 +780,10 @@ export const formatEstimateQuotationShare = (eq: any): SharePayload => {
     (validUntil ? `Valid Until: ${validUntil}\n` : '') +
     `Estimated Amount: ₹${total}\n` +
     `Status: ${status}\n\n` +
-    `Shared via YAA CRM.`;
+    `Shared via YAA ERP.`;
 
   const whatsAppText =
-    `*YAA CRM - ESTIMATE / QUOTATION*\n` +
+    `*YAA ERP - ESTIMATE / QUOTATION*\n` +
     `--------------------------------\n` +
     `*Quotation #:* ${quoteNo}\n` +
     `*Customer:* ${customer}\n` +
@@ -820,10 +820,10 @@ export const formatProformaInvoiceShare = (pi: any): SharePayload => {
     (date ? `Date: ${date}\n` : '') +
     `Grand Total: ₹${total}\n` +
     `Status: ${status}\n\n` +
-    `Shared via YAA CRM.`;
+    `Shared via YAA ERP.`;
 
   const whatsAppText =
-    `*YAA CRM - PROFORMA INVOICE*\n` +
+    `*YAA ERP - PROFORMA INVOICE*\n` +
     `--------------------------------\n` +
     `*Proforma #:* ${piNo}\n` +
     `*Customer:* ${customer}\n` +
@@ -868,10 +868,10 @@ export const formatSalesRepShare = (rep: any): SharePayload => {
     `Assigned Invoices: ${invoicesCount}\n` +
     `Total Collected: ₹${collected}\n` +
     `Total Outstanding: ₹${outstanding}\n\n` +
-    `Shared via YAA CRM.`;
+    `Shared via YAA ERP.`;
 
   const whatsAppText =
-    `*YAA CRM - Sales Representative Profile*\n` +
+    `*YAA ERP - Sales Representative Profile*\n` +
     `--------------------------------\n` +
     `*Name:* ${name}\n` +
     (designation ? `*Designation:* ${designation}\n` : '') +
@@ -925,7 +925,7 @@ const SendIcon: React.FC = () => (
     height="18"
     fill="currentColor"
     aria-hidden="true"
-    className="text-[#33077C] group-hover:text-[#4309A2]"
+    className="text-primary-text group-hover:text-primary-text"
   >
     <path d="M2.01 21 23 12 2.01 3 2 10l15 2-15 2z" />
   </svg>
@@ -936,7 +936,7 @@ export const DocumentSharePopover: React.FC<ShareDropdownProps> = ({
   activeShareId,
   setActiveShareId,
   getShareData,
-  buttonClassName = 'w-8 h-8 shrink-0 rounded-lg border border-purple-200/90 bg-purple-50/70 hover:bg-purple-100 text-[#33077C] hover:text-[#4309A2] flex items-center justify-center shadow-2xs transition-all hover:scale-105 active:scale-95 cursor-pointer',
+  buttonClassName = 'w-8 h-8 shrink-0 rounded-lg border border-purple-200/90 bg-purple-50/70 hover:bg-purple-100 text-primary-text hover:text-primary-text flex items-center justify-center shadow-2xs transition-all hover:scale-105 active:scale-95 cursor-pointer',
   icon,
   title = 'Share',
 }) => {

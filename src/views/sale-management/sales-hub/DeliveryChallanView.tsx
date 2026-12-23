@@ -2646,6 +2646,8 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
       companyGstin: docProfile.companyGstin || undefined,
       companyPhone: docProfile.companyPhone || undefined,
       companyEmail: docProfile.companyEmail || undefined,
+      companyLogo: docProfile.logo || undefined,
+      companySignature: docProfile.signature || undefined,
       partyTitle: "Consignee / Customer",
       partyName: item.partyName,
       partyCompany: item.customerCompany,
@@ -2829,7 +2831,7 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
     exportTableToExcel({
       filename: `Delivery_Challans_Report_${new Date().toISOString().split("T")[0]}`,
       sheetName: "Delivery Challans",
-      title: "YAA CREATIONS CRM - DELIVERY CHALLAN REPORT",
+      title: "YAA CREATIONS ERP - DELIVERY CHALLAN REPORT",
       subtitle: `Filter: ${appliedPeriod} | Total Records: ${rows.length} | Generated: ${new Date().toLocaleDateString("en-GB")}`,
       columns: [
         {
@@ -3098,7 +3100,7 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
   if (viewMode === "form") {
     return (
       <div className="min-h-screen bg-slate-50/70 pb-20 -m-3 sm:-m-6 p-3 sm:p-6 flex flex-col font-sans animate-in fade-in duration-150">
-        {/* 1. TOP TABS BAR (CRM THEME) */}
+        {/* 1. TOP TABS BAR (ERP THEME) */}
         <div className="flex items-center justify-between border-b border-slate-200/90 pb-2 mb-4">
           <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
             {tabs.map((tab) => {
@@ -3109,11 +3111,11 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
                   onClick={() => setActiveTabId(tab.id)}
                   className={`flex items-center gap-2 px-4 py-2 rounded-t-xl text-xs sm:text-[13px] font-bold cursor-pointer transition-all border-t border-x ${
                     isActive
-                      ? "bg-white text-[#33077C] border-slate-200 shadow-2xs"
+                      ? "bg-white text-primary-text border-slate-200 shadow-2xs"
                       : "bg-slate-200/70 text-slate-600 border-transparent hover:bg-slate-200"
                   }`}
                 >
-                  <Truck className="w-3.5 h-3.5 text-[#33077C]" />
+                  <Truck className="w-3.5 h-3.5 text-primary-text" />
                   <span>{tab.title}</span>
                   {tabs.length > 1 && (
                     <button
@@ -3130,7 +3132,7 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
             <button
               type="button"
               onClick={handleAddNewTab}
-              className="w-7 h-7 rounded-full bg-[#33077C] hover:bg-[#4309A2] text-white flex items-center justify-center shadow-xs transition-transform active:scale-95 cursor-pointer ml-1"
+              className="w-7 h-7 rounded-full bg-primary hover:bg-primary text-white flex items-center justify-center shadow-xs transition-transform active:scale-95 cursor-pointer ml-1"
               title="Add New Delivery Challan Tab"
             >
               <Plus className="w-4 h-4 stroke-[3]" />
@@ -3141,7 +3143,7 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
         {/* 2. FORM HEADER / TITLE */}
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#33077C]/10 text-[#33077C] flex items-center justify-center font-bold shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary-text flex items-center justify-center font-bold shrink-0">
               <Truck className="w-5 h-5 stroke-[2.2]" />
             </div>
             <div>
@@ -3151,7 +3153,7 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
                 </h1>
                 {activeTab.editingChallan && (
                   <div className="flex items-center gap-1.5">
-                    <span className="font-extrabold text-[#33077C] font-mono text-xs sm:text-[13px] bg-purple-50 px-2 py-0.5 rounded-md border border-purple-200/80 shadow-2xs">
+                    <span className="font-extrabold text-primary-text font-mono text-xs sm:text-[13px] bg-purple-50 px-2 py-0.5 rounded-md border border-purple-200/80 shadow-2xs">
                       {activeTab.editingChallan.challanNo}
                     </span>
                   </div>
@@ -3168,7 +3170,7 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
           <button
             type="button"
             onClick={() => navigate('/settings?tab=transaction')}
-            className="p-2 text-slate-500 hover:text-[#33077C] hover:bg-purple-50 rounded-xl transition-all cursor-pointer active:scale-95 shrink-0"
+            className="p-2 text-slate-500 hover:text-primary-text hover:bg-purple-50 rounded-xl transition-all cursor-pointer active:scale-95 shrink-0"
             title="Transaction Settings"
           >
             <Settings className="w-5 h-5 stroke-[2]" />
@@ -3283,7 +3285,7 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
                       </div>
                       {activeTab.formData.customerPhone && (
                         <div className="text-[11px] text-slate-500 flex items-center gap-1.5">
-                          <Phone className="w-3 h-3 text-[#33077C]" />
+                          <Phone className="w-3 h-3 text-primary-text" />
                           <span>{activeTab.formData.customerPhone}</span>
                         </div>
                       )}
@@ -3343,7 +3345,7 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
                   <span className="font-bold text-slate-700 w-24 sm:w-auto text-right">
                     Challan S.No.
                   </span>
-                  <div className="w-40 sm:w-48 h-9 px-3 bg-purple-50/70 border border-purple-200/90 rounded-lg flex items-center justify-between text-xs sm:text-[13px] font-extrabold text-[#33077C] font-mono shadow-2xs">
+                  <div className="w-40 sm:w-48 h-9 px-3 bg-purple-50/70 border border-purple-200/90 rounded-lg flex items-center justify-between text-xs sm:text-[13px] font-extrabold text-primary-text font-mono shadow-2xs">
                     <span>
                       {activeTab.editingChallan
                         ? activeTab.editingChallan.challanNo ||
@@ -3416,7 +3418,7 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
                           gstType: determineGstType(e.target.value),
                         }))
                       }
-                      className="w-40 sm:w-48 h-9 px-3 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#33077C] rounded-lg text-xs font-semibold text-slate-800 outline-none cursor-pointer transition-colors"
+                      className="w-40 sm:w-48 h-9 px-3 bg-white border border-slate-200 hover:border-slate-300 focus:border-primary rounded-lg text-xs font-semibold text-slate-800 outline-none cursor-pointer transition-colors"
                     >
                       {STATE_OPTIONS.map((st) => (
                         <option key={st} value={st}>
@@ -3492,8 +3494,8 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
                     onClick={() => setShowTermsSection(!showTermsSection)}
                     className={`px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-2 transition-all cursor-pointer ${
                       showTermsSection
-                        ? "bg-purple-50 text-[#33077C] border-purple-300 ring-2 ring-purple-100"
-                        : "bg-white text-slate-600 hover:text-[#33077C] hover:bg-purple-50/50 border-slate-200"
+                        ? "bg-purple-50 text-primary-text border-purple-300 ring-2 ring-purple-100"
+                        : "bg-white text-slate-600 hover:text-primary-text hover:bg-purple-50/50 border-slate-200"
                     }`}
                   >
                     <AlignLeft className="w-3.5 h-3.5" />
@@ -3507,8 +3509,8 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
                     }
                     className={`px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-2 transition-all cursor-pointer ${
                       showDescriptionSection
-                        ? "bg-purple-50 text-[#33077C] border-purple-300 ring-2 ring-purple-100"
-                        : "bg-white text-slate-600 hover:text-[#33077C] hover:bg-purple-50/50 border-slate-200"
+                        ? "bg-purple-50 text-primary-text border-purple-300 ring-2 ring-purple-100"
+                        : "bg-white text-slate-600 hover:text-primary-text hover:bg-purple-50/50 border-slate-200"
                     }`}
                   >
                     <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
@@ -3522,8 +3524,8 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
                     }
                     className={`px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-2 transition-all cursor-pointer ${
                       showTransportSection
-                        ? "bg-purple-50 text-[#33077C] border-purple-300 ring-2 ring-purple-100"
-                        : "bg-white text-slate-600 hover:text-[#33077C] hover:bg-purple-50/50 border-slate-200"
+                        ? "bg-purple-50 text-primary-text border-purple-300 ring-2 ring-purple-100"
+                        : "bg-white text-slate-600 hover:text-primary-text hover:bg-purple-50/50 border-slate-200"
                     }`}
                   >
                     <Truck className="w-3.5 h-3.5" />
@@ -3535,8 +3537,8 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
                     onClick={() => setShowImageSection(!showImageSection)}
                     className={`px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-2 transition-all cursor-pointer ${
                       showImageSection
-                        ? "bg-purple-50 text-[#33077C] border-purple-300 ring-2 ring-purple-100"
-                        : "bg-white text-slate-600 hover:text-[#33077C] hover:bg-purple-50/50 border-slate-200"
+                        ? "bg-purple-50 text-primary-text border-purple-300 ring-2 ring-purple-100"
+                        : "bg-white text-slate-600 hover:text-primary-text hover:bg-purple-50/50 border-slate-200"
                     }`}
                   >
                     <ImageIcon className="w-3.5 h-3.5" />
@@ -3548,8 +3550,8 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
                     onClick={() => setShowDocumentSection(!showDocumentSection)}
                     className={`px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-2 transition-all cursor-pointer ${
                       showDocumentSection
-                        ? "bg-purple-50 text-[#33077C] border-purple-300 ring-2 ring-purple-100"
-                        : "bg-white text-slate-600 hover:text-[#33077C] hover:bg-purple-50/50 border-slate-200"
+                        ? "bg-purple-50 text-primary-text border-purple-300 ring-2 ring-purple-100"
+                        : "bg-white text-slate-600 hover:text-primary-text hover:bg-purple-50/50 border-slate-200"
                     }`}
                   >
                     <Paperclip className="w-3.5 h-3.5" />
@@ -3573,7 +3575,7 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
                         }))
                       }
                       placeholder="Enter delivery challan terms and conditions..."
-                      className="w-full p-2.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-800 outline-none focus:border-[#33077C]"
+                      className="w-full p-2.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-800 outline-none focus:border-primary"
                     />
                   </div>
                 )}
@@ -3593,7 +3595,7 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
                         }))
                       }
                       placeholder="Add dispatch instructions, site contact, or unloading remarks..."
-                      className="w-full p-2.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-800 outline-none focus:border-[#33077C]"
+                      className="w-full p-2.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-800 outline-none focus:border-primary"
                     />
                   </div>
                 )}
@@ -3618,7 +3620,7 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
                               vehicleNo: e.target.value,
                             }))
                           }
-                          className="w-full h-8 px-2.5 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-800 outline-none focus:border-[#33077C]"
+                          className="w-full h-8 px-2.5 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-800 outline-none focus:border-primary"
                         />
                       </div>
                       <div>
@@ -3635,7 +3637,7 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
                               driverName: e.target.value,
                             }))
                           }
-                          className="w-full h-8 px-2.5 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-800 outline-none focus:border-[#33077C]"
+                          className="w-full h-8 px-2.5 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-800 outline-none focus:border-primary"
                         />
                       </div>
                       <div>
@@ -3652,7 +3654,7 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
                               driverPhone: e.target.value,
                             }))
                           }
-                          className="w-full h-8 px-2.5 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-800 outline-none focus:border-[#33077C]"
+                          className="w-full h-8 px-2.5 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-800 outline-none focus:border-primary"
                         />
                       </div>
                     </div>
@@ -3673,8 +3675,8 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
                       Attach Document / PDF
                     </label>
                     <div className="flex items-center gap-3">
-                      <label className="px-3 py-1.5 bg-white border border-slate-200 hover:border-[#33077C] rounded-lg font-semibold text-slate-700 cursor-pointer flex items-center gap-1.5 transition-colors">
-                        <FileUp className="w-3.5 h-3.5 text-[#33077C]" />
+                      <label className="px-3 py-1.5 bg-white border border-slate-200 hover:border-primary rounded-lg font-semibold text-slate-700 cursor-pointer flex items-center gap-1.5 transition-colors">
+                        <FileUp className="w-3.5 h-3.5 text-primary-text" />
                         <span>Choose Document</span>
                         <input
                           type="file"
@@ -3724,7 +3726,7 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
               </div>
             </div>
 
-            {/* 6. BOTTOM ACTION FOOTER (CRM THEME) */}
+            {/* 6. BOTTOM ACTION FOOTER (ERP THEME) */}
             <div className="flex items-center justify-end gap-3 pt-6 mt-8 border-t border-slate-200">
               <div className="flex items-center gap-3">
                 {/* Cancel / Back Button */}
@@ -3737,7 +3739,7 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
                   Cancel
                 </Button>
 
-                {/* Save Button (CRM Primary Theme #33077C) */}
+                {/* Save Button (ERP Primary Theme #33077C) */}
                 <Button
                   variant="primary"
                   size="md"
@@ -3802,7 +3804,7 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
       {/* 1. Top Header Card */}
       <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-[220px] flex-1">
-          <div className="w-8 h-8 rounded-lg bg-[#33077C]/10 text-[#33077C] flex items-center justify-center font-bold shrink-0">
+          <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary-text flex items-center justify-center font-bold shrink-0">
             <Truck className="w-4 h-4" />
           </div>
           <div>
@@ -3810,9 +3812,6 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
               <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
                 Delivery Challan
               </h1>
-              <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-purple-50 text-[#33077C] border border-purple-200">
-                {totalApiRecords || challans.length} total
-              </span>
             </div>
             <p className="text-xs sm:text-sm text-slate-500 font-medium mt-1">
               Manage delivery challans, goods dispatched, vehicle info, and
@@ -3847,7 +3846,7 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
             size="md"
             icon={<Plus className="w-4 h-4 text-white stroke-[2.5]" />}
             onClick={handleOpenCreateForm}
-            className="bg-[#33077C] hover:bg-[#280563] text-white shadow-sm hover:shadow transition-all"
+            className="bg-primary hover:bg-ink text-white shadow-sm hover:shadow transition-all"
           >
             Add Delivery Challan
           </Button>
@@ -3872,7 +3871,7 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
               {cardMetrics.totalCount} challans recorded
             </div>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-purple-50 text-[#33077C] flex items-center justify-center font-bold shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-purple-50 text-primary-text flex items-center justify-center font-bold shrink-0">
             <Truck className="w-5 h-5" />
           </div>
         </div>
@@ -4008,7 +4007,7 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
             </Button>
             <span className="text-xs font-semibold text-slate-500 shrink-0">
               Total Challans :{" "}
-              <span className="text-[#33077C] font-bold">
+              <span className="text-primary-text font-bold">
                 {totalApiRecords || filteredChallans.length}
               </span>
             </span>
@@ -4020,14 +4019,14 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
         {isApiLoading ? (
           <div className="py-20 flex flex-col items-center justify-center space-y-3">
-            <Loader2 className="w-8 h-8 text-[#33077C] animate-spin" />
+            <Loader2 className="w-8 h-8 text-primary-text animate-spin" />
             <p className="text-xs font-semibold text-slate-500">
               Loading delivery challans from Commerce server...
             </p>
           </div>
         ) : filteredChallans.length === 0 ? (
           <div className="py-20 px-4 flex flex-col items-center justify-center text-center space-y-4">
-            <div className="w-20 h-20 rounded-3xl bg-purple-50/80 border border-purple-100 flex items-center justify-center text-[#33077C] shadow-xs">
+            <div className="w-20 h-20 rounded-3xl bg-purple-50/80 border border-purple-100 flex items-center justify-center text-primary-text shadow-xs">
               <Truck className="w-10 h-10 stroke-[1.5]" />
             </div>
             <div>
@@ -4041,7 +4040,7 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
             <button
               type="button"
               onClick={handleOpenCreateForm}
-              className="h-10 px-6 rounded-xl bg-[#33077C] hover:bg-[#4309A2] text-white text-xs sm:text-sm font-bold shadow-md shadow-[#33077C]/20 hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center gap-2"
+              className="h-10 px-6 rounded-xl bg-primary hover:bg-primary text-white text-xs sm:text-sm font-bold shadow-md shadow-primary/20 hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center gap-2"
             >
               <Plus className="w-4 h-4 stroke-[2.5]" />
               <span>Add Delivery Challan</span>
@@ -4138,7 +4137,7 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
                             {item.partyName}
                           </span>
                           {resolvedCustomerCode && (
-                            <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-purple-50 text-[#33077C] border border-purple-200/80">
+                            <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-purple-50 text-primary-text border border-purple-200/80">
                               {resolvedCustomerCode}
                             </span>
                           )}
@@ -4146,7 +4145,7 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
                         {item.customerPhone && (
                           <div>
                             <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-800 text-[11px] font-semibold font-mono tracking-tight">
-                              <Phone className="w-3 h-3 text-[#33077C] shrink-0" />
+                              <Phone className="w-3 h-3 text-primary-text shrink-0" />
                               {item.customerPhone}
                             </span>
                           </div>
@@ -4268,7 +4267,7 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
                                       setDropdownPos(null);
                                     }
                                   }}
-                                  className="text-xs sm:text-[13px] font-semibold text-[#2563EB] hover:text-[#1D4ED8] bg-transparent hover:bg-blue-50/60 flex items-center justify-center gap-1 px-1.5 py-1 rounded transition-colors cursor-pointer select-none disabled:opacity-40"
+                                  className="text-xs sm:text-[13px] font-semibold text-info hover:text-info bg-transparent hover:bg-blue-50/60 flex items-center justify-center gap-1 px-1.5 py-1 rounded transition-colors cursor-pointer select-none disabled:opacity-40"
                                   title="Convert to next sales stage"
                                 >
                                   <span>Convert</span>
@@ -4294,7 +4293,7 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
                                           setConvertDropdownPos(null);
                                           handleConvertExistingToSale(item);
                                         }}
-                                        className="w-full text-left px-3 py-2 text-[13px] font-bold text-slate-700 hover:bg-purple-50 hover:text-[#33077C] transition-colors cursor-pointer flex items-center gap-3"
+                                        className="w-full text-left px-3 py-2 text-[13px] font-bold text-slate-700 hover:bg-purple-50 hover:text-primary-text transition-colors cursor-pointer flex items-center gap-3"
                                       >
                                         <ActionIconBadge variant="invoice" />
                                         <span>Convert to Sale Invoice</span>
@@ -4409,7 +4408,7 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
                 ).profile;
                 return (
                   <div>
-                    <h2 className="text-2xl font-black text-[#33077C]">
+                    <h2 className="text-2xl font-black text-primary-text">
                       {previewProfile.companyName}
                     </h2>
                     <p className="text-xs text-slate-500 mt-1">
@@ -4423,7 +4422,7 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
                 );
               })()}
               <div className="text-right">
-                <span className="inline-block px-3 py-1 rounded-lg bg-purple-100 text-[#33077C] font-black text-xs uppercase tracking-wider mb-2">
+                <span className="inline-block px-3 py-1 rounded-lg bg-purple-100 text-primary-text font-black text-xs uppercase tracking-wider mb-2">
                   DELIVERY CHALLAN
                 </span>
                 <p className="text-sm font-bold text-slate-900">
@@ -4489,7 +4488,7 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
 
             <div className="overflow-x-auto rounded-xl border border-slate-200">
               <table className="w-full min-w-[560px] text-xs text-left">
-                <thead className="bg-[#33077C] text-white font-bold uppercase text-[11px] tracking-wider">
+                <thead className="bg-primary text-white font-bold uppercase text-[11px] tracking-wider">
                   <tr>
                     <th className="p-2.5 text-white">#</th>
                     <th className="p-2.5 text-white">Item &amp; Description</th>
@@ -4516,10 +4515,10 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
                             </span>
                           )}
                       </td>
-                      <td className="p-2.5 text-center font-mono font-bold text-[#33077C]">
+                      <td className="p-2.5 text-center font-mono font-bold text-primary-text">
                         {it.batch || "—"}
                       </td>
-                      <td className="p-2.5 text-center font-bold text-[#33077C]">
+                      <td className="p-2.5 text-center font-bold text-primary-text">
                         {it.quantity} {it.unit || ""}
                       </td>
                       <td className="p-2.5 text-right">
@@ -4599,7 +4598,7 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
                       </span>
                     </div>
                   )}
-                <div className="flex justify-between text-sm font-black text-[#33077C] pt-2 border-t border-slate-200">
+                <div className="flex justify-between text-sm font-black text-primary-text pt-2 border-t border-slate-200">
                   <span>Total Value:</span>
                   <span>
                     ₹
@@ -4648,7 +4647,7 @@ export const DeliveryChallanView: React.FC<DeliveryChallanViewProps> = ({
                 type="button"
                 disabled={isDownloadingPdf}
                 onClick={() => handleDownloadChallan(previewChallan)}
-                className="h-10 px-5 rounded-xl bg-[#33077C] hover:bg-[#4309A2] text-white text-xs font-bold flex items-center gap-2 shadow-md cursor-pointer whitespace-nowrap justify-center"
+                className="h-10 px-5 rounded-xl bg-primary hover:bg-primary text-white text-xs font-bold flex items-center gap-2 shadow-md cursor-pointer whitespace-nowrap justify-center"
               >
                 <Download className="w-4 h-4" />
                 <span>Download Challan</span>

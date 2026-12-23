@@ -1,5 +1,13 @@
 import { baseClient, baseApi } from '../baseApi';
-import { withCalculatedLine, readCalculatedTotals, readDocumentExtras } from '../../utils/apiCalculatedValues';
+import {
+  withCalculatedLine,
+  readCalculatedTotals,
+  readDocumentExtras,
+  pickNumber,
+} from '../../utils/apiCalculatedValues';
+import { extractDocumentFirmFields } from '../commerce/firmApi';
+import { applyFirmIdToPayload, resolveFilterFirmId } from '../../utils/purchaseFirm';
+import { normalizeWorkPaymentType, withBankLabelNote } from '../../utils/apiPaymentType';
 import {
   PurchaseOrder,
   PurchaseProductItem,
@@ -46,11 +54,13 @@ export const mapApiItemToUiProductItem = (
   it: ApiPurchaseOrderItem,
   idx: number = 0
 ): PurchaseProductItem => {
-  const qty = Number(it.quantity ?? 1);
-  const cost = Number(it.unitCost ?? 0);
-  const taxPct = Number(it.taxPercent ?? 0);
+  const qty = pickNumber(it.quantity) ?? 1;
+  const cost = pickNumber(it.unitCost) ?? 0;
+  // GST % exactly as the API returns it for the line (no frontend defaults or derivation).
+  const taxPct = pickNumber(it.taxPercent) ?? 0;
   const calculatedTax = (qty * cost * taxPct) / 100;
-  const total = Number(it.totalAmount ?? (qty * cost + (it.taxAmount ?? calculatedTax)));
+  const apiTaxAmt = pickNumber(it.taxAmount);
+  const total = pickNumber(it.totalAmount, it.lineTotal) ?? (qty * cost + (apiTaxAmt ?? calculatedTax));
 
   return withCalculatedLine({
     id: `po_item_${idx}_${Date.now()}`,
@@ -60,16 +70,16 @@ export const mapApiItemToUiProductItem = (
     expDate: (it as any).expDate || undefined,
     mfgDate: (it as any).mfgDate || undefined,
     quantity: qty,
-    freeQuantity: Number((it as any).freeQuantity || 0),
+    freeQuantity: pickNumber((it as any).freeQuantity) ?? 0,
     unit: (it as any).unit || 'NONE',
     packingUnit: (it as any).packingUnit,
     purchasePrice: cost,
-    salePrice: (it as any).salePrice ? Number((it as any).salePrice) : undefined,
-    discountPercent: Number((it as any).discountPercent || 0),
-    discountAmount: Number((it as any).discountAmount || 0),
+    salePrice: pickNumber((it as any).salePrice),
+    discountPercent: pickNumber((it as any).discountPercent) ?? 0,
+    discountAmount: pickNumber((it as any).discountAmount) ?? 0,
     taxPercent: taxPct,
     total: Math.round(total * 100) / 100,
-    taxAmount: Number(it.taxAmount ?? calculatedTax),
+    taxAmount: apiTaxAmt ?? calculatedTax,
   }, it);
 };
 
@@ -84,24 +94,21 @@ export const mapApiPurchaseOrderToUi = (
     : [];
 
   const calc = readCalculatedTotals(apiPo);
-  const subTotal = Number(apiPo.subTotal ?? calc.subtotal ?? 0);
-  const taxAmount = Number(calc.totalTax ?? 0);
-  const discountAmount = Number(apiPo.totalDiscount ?? apiPo.discountAmount ?? 0);
+  const subTotal = pickNumber(apiPo.subTotal, (apiPo as any).subtotal, calc.subtotal) ?? 0;
+  const taxAmount = pickNumber(calc.totalTax, apiPo.totalTax, apiPo.taxAmount) ?? 0;
+  const discountAmount = pickNumber(apiPo.totalDiscount, apiPo.discountAmount, calc.totalDiscount) ?? 0;
 
   // Return and net calculations
-  const originalBill = Number(
-    apiPo.originalBillAmount ??
-    apiPo.grandTotal ??
-    (subTotal + taxAmount - discountAmount)
-  );
-  const totalReturnAmount = Number(apiPo.totalPurchaseReturnAmount ?? apiPo.totalReturned ?? 0);
-  const netPayable = Number(
-    apiPo.netPayableAmount ??
-    apiPo.netPayable ??
-    Math.max(0, originalBill - totalReturnAmount)
-  );
+  const originalBill =
+    pickNumber(apiPo.originalBillAmount, apiPo.grandTotal) ??
+    (subTotal + taxAmount - discountAmount);
+  const totalReturnAmount = pickNumber(apiPo.totalPurchaseReturnAmount, apiPo.totalReturned) ?? 0;
+  const netPayable =
+    pickNumber(apiPo.netPayableAmount, apiPo.netPayable) ??
+    Math.max(0, originalBill - totalReturnAmount);
   // When purchase returns exist, reduce the purchase bill amount to the net payable amount
-  const effectiveGrandTotal = totalReturnAmount > 0 ? netPayable : Number(apiPo.grandTotal ?? originalBill);
+  const effectiveGrandTotal =
+    totalReturnAmount > 0 ? netPayable : (pickNumber(apiPo.grandTotal) ?? originalBill);
 
   // Determine status & payment status
   const normalizedStatus = (apiPo.status as PurchaseStatus) || 'Pending';
@@ -112,30 +119,23 @@ export const mapApiPurchaseOrderToUi = (
   const existingPaymentTerms = (apiPo as any).paymentTerms || 'Net 30 Days';
 
   // The API tracks what was paid
-  const apiPaid =
-    apiPo.totalPaidAmount !== undefined && apiPo.totalPaidAmount !== null
-      ? Number(apiPo.totalPaidAmount)
-      : apiPo.totalPaid !== undefined && apiPo.totalPaid !== null
-      ? Number(apiPo.totalPaid)
-      : apiPo.paidAmount !== undefined && apiPo.paidAmount !== null
-      ? Number(apiPo.paidAmount)
-      : undefined;
+  const apiPaid = pickNumber(apiPo.totalPaidAmount, apiPo.totalPaid, apiPo.paidAmount);
 
   const paidAmount = apiPaid ?? existingPaid;
 
-  const supplierCredit = Number(
-    apiPo.supplierCreditAmount ??
-    apiPo.supplierCredit ??
-    apiPo.supplierCreditGeneratedAmount ??
-    (paidAmount > effectiveGrandTotal ? paidAmount - effectiveGrandTotal : 0)
-  );
+  const supplierCredit =
+    pickNumber(
+      apiPo.supplierCreditAmount,
+      apiPo.supplierCredit,
+      apiPo.supplierCreditGeneratedAmount,
+    ) ?? (paidAmount > effectiveGrandTotal ? paidAmount - effectiveGrandTotal : 0);
 
-  const balance = Number(
-    apiPo.outstandingBalance ??
-    apiPo.outstandingAmount ??
-    apiPo.balance ??
-    Math.max(0, effectiveGrandTotal - paidAmount)
-  );
+  const balance =
+    pickNumber(
+      apiPo.outstandingBalance,
+      apiPo.outstandingAmount,
+      apiPo.balance,
+    ) ?? Math.max(0, effectiveGrandTotal - paidAmount);
 
   const rawPaymentStatus = apiPo.paymentStatus;
   const paymentStatus: PurchasePaymentStatus =
@@ -153,9 +153,25 @@ export const mapApiPurchaseOrderToUi = (
     ? apiPo.createdAt.split('T')[0]
     : new Date().toISOString().split('T')[0];
 
-  const dueDateStr = apiPo.expectedDeliveryDate
-    ? apiPo.expectedDeliveryDate.split('T')[0]
+  const rawDueOrDelivery = (apiPo as any).dueDate || apiPo.expectedDeliveryDate;
+  const dueDateStr = rawDueOrDelivery
+    ? String(rawDueOrDelivery).split('T')[0]
     : new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0];
+
+  const cgstVal = pickNumber(calc.cgst, apiPo.cgst);
+  const sgstVal = pickNumber(calc.sgst, apiPo.sgst);
+  const igstVal = pickNumber(calc.igst, apiPo.igst);
+  const shippingVal =
+    pickNumber(
+      calc.shippingCharges,
+      apiPo.shippingCharges,
+      (apiPo as any).shipping,
+      (apiPo as any).shippingCharge,
+      (apiPo as any).freightCharges,
+      (apiPo as any).freight,
+    ) ?? 0;
+  const otherChargesVal = pickNumber(calc.otherCharges, apiPo.otherCharges) ?? 0;
+  const roundOffVal = pickNumber(calc.roundOff, apiPo.roundOff);
 
   return {
     id: apiPo.id,
@@ -177,16 +193,18 @@ export const mapApiPurchaseOrderToUi = (
     discountAmount: discountAmount,
     tax: taxAmount,
     taxAmount: taxAmount,
-    withGst: taxAmount > 0,
+    // From the API: its own `withGst` flag when sent, otherwise the bill's tax total from the API.
+    withGst:
+      typeof (apiPo as any).withGst === 'boolean' ? (apiPo as any).withGst : taxAmount > 0,
     // Backend CGST/SGST/IGST split; the intra-state half/half is only a fallback for older responses.
-    gstType: (apiPo as any).gstType || (calc.igst ? 'inter_state' : 'intra_state'),
-    cgst: calc.cgst ?? Math.round((taxAmount / 2) * 100) / 100,
-    sgst: calc.sgst ?? Math.round((taxAmount / 2) * 100) / 100,
-    igst: calc.igst ?? 0,
-    shipping: calc.shippingCharges ?? 0,
-    otherCharges: calc.otherCharges ?? 0,
+    gstType: (apiPo as any).gstType || (igstVal ? 'inter_state' : 'intra_state'),
+    cgst: cgstVal ?? Math.round((taxAmount / 2) * 100) / 100,
+    sgst: sgstVal ?? Math.round((taxAmount / 2) * 100) / 100,
+    igst: igstVal ?? 0,
+    shipping: shippingVal,
+    otherCharges: otherChargesVal,
     ...readDocumentExtras(apiPo),
-    roundOff: calc.roundOff,
+    roundOff: roundOffVal,
     grandTotal: effectiveGrandTotal,
     originalBillAmount: originalBill,
     totalPurchaseReturnAmount: totalReturnAmount,
@@ -200,7 +218,7 @@ export const mapApiPurchaseOrderToUi = (
     outstandingBalance: balance,
     supplierCreditAmount: supplierCredit,
     supplierCredit: supplierCredit,
-    remainingSupplierCredit: Number(apiPo.remainingSupplierCredit ?? supplierCredit),
+    remainingSupplierCredit: pickNumber(apiPo.remainingSupplierCredit) ?? supplierCredit,
     refundStatus: apiPo.refundStatus || (supplierCredit > 0 ? 'Pending' : undefined),
     paymentMethod: existingPaymentMethod,
     bankAccountId: apiPo.bankAccountId ?? null,
@@ -213,11 +231,15 @@ export const mapApiPurchaseOrderToUi = (
     notes: apiPo.notes || '',
     createdBy: apiPo.createdBy,
     organizationId: apiPo.organizationId,
+    ...extractDocumentFirmFields(apiPo),
     supplier: apiPo.supplier,
     createdAt: apiPo.createdAt || new Date().toISOString(),
     updatedAt: apiPo.updatedAt || new Date().toISOString(),
   };
 };
+
+/** The API only accepts a fixed set of payment types; a chosen bank account name (e.g. "SBI Salem") is a Bank Transfer. */
+const toApiPaymentType = (value: string): string => normalizeWorkPaymentType(value).paymentType;
 
 /**
  * Maps UI form data into payload for POST /work/purchase-orders
@@ -230,9 +252,12 @@ export const mapUiToCreatePurchaseOrderPayload = (
     expectedDeliveryDate?: string;
     discount?: number;
     discountAmount?: number;
+    shipping?: number;
+    shippingCharges?: number;
     paidAmount?: number;
     paymentType?: string;
     bankAccountId?: string | null;
+    firmId?: string | null;
     notes?: string;
   },
   items: PurchaseProductItem[]
@@ -252,12 +277,17 @@ export const mapUiToCreatePurchaseOrderPayload = (
   const rawDeliveryDate = formData.expectedDeliveryDate || formData.dueDate;
   const deliveryDate = rawDeliveryDate ? rawDeliveryDate.split('T')[0] : undefined;
   const discountAmount = formData.discountAmount !== undefined ? formData.discountAmount : (formData.discount || 0);
+  const shippingCharges = formData.shippingCharges !== undefined ? formData.shippingCharges : formData.shipping;
 
   const payload: CreatePurchaseOrderPayload = {
     supplierId: ensureValidUuid(formData.supplierId),
     discountAmount: Math.max(0, Number(discountAmount) || 0),
     items: lineItems,
   };
+
+  if (shippingCharges !== undefined) {
+    payload.shippingCharges = Math.max(0, Number(shippingCharges) || 0);
+  }
 
   if (deliveryDate) {
     payload.expectedDeliveryDate = deliveryDate;
@@ -272,7 +302,7 @@ export const mapUiToCreatePurchaseOrderPayload = (
   }
 
   if (formData.paymentType && formData.paymentType.trim()) {
-    payload.paymentType = formData.paymentType.trim();
+    payload.paymentType = toApiPaymentType(formData.paymentType);
   }
 
   if (formData.bankAccountId !== undefined) {
@@ -283,10 +313,16 @@ export const mapUiToCreatePurchaseOrderPayload = (
     }
   }
 
-  const trimmedNotes = formData.notes?.trim();
+  const trimmedNotes = withBankLabelNote(
+    formData.notes,
+    formData.paymentType ? normalizeWorkPaymentType(formData.paymentType).bankAccountLabel : undefined,
+    !!payload.bankAccountId,
+  );
   if (trimmedNotes) {
     payload.notes = trimmedNotes;
   }
+
+  applyFirmIdToPayload(payload, formData.firmId);
 
   return payload;
 };
@@ -301,8 +337,11 @@ export const mapUiToUpdatePurchaseOrderPayload = (
     expectedDeliveryDate?: string;
     discount?: number;
     discountAmount?: number;
+    shipping?: number;
+    shippingCharges?: number;
     paymentType?: string;
     bankAccountId?: string | null;
+    firmId?: string | null;
     notes?: string;
   },
   items: PurchaseProductItem[]
@@ -322,18 +361,23 @@ export const mapUiToUpdatePurchaseOrderPayload = (
   const rawDeliveryDate = formData.expectedDeliveryDate || formData.dueDate;
   const deliveryDate = rawDeliveryDate ? rawDeliveryDate.split('T')[0] : undefined;
   const discountAmount = formData.discountAmount !== undefined ? formData.discountAmount : (formData.discount || 0);
+  const shippingCharges = formData.shippingCharges !== undefined ? formData.shippingCharges : formData.shipping;
 
   const payload: UpdatePurchaseOrderPayload = {
     discountAmount: Math.max(0, Number(discountAmount) || 0),
     items: lineItems,
   };
 
+  if (shippingCharges !== undefined) {
+    payload.shippingCharges = Math.max(0, Number(shippingCharges) || 0);
+  }
+
   if (deliveryDate) {
     payload.expectedDeliveryDate = deliveryDate;
   }
 
   if (formData.paymentType && formData.paymentType.trim()) {
-    payload.paymentType = formData.paymentType.trim();
+    payload.paymentType = toApiPaymentType(formData.paymentType);
   }
 
   if (formData.bankAccountId !== undefined) {
@@ -344,10 +388,16 @@ export const mapUiToUpdatePurchaseOrderPayload = (
     }
   }
 
-  const trimmedNotes = formData.notes?.trim();
+  const trimmedNotes = withBankLabelNote(
+    formData.notes,
+    formData.paymentType ? normalizeWorkPaymentType(formData.paymentType).bankAccountLabel : undefined,
+    !!payload.bankAccountId,
+  );
   if (trimmedNotes) {
     payload.notes = trimmedNotes;
   }
+
+  applyFirmIdToPayload(payload, formData.firmId);
 
   return payload;
 };
@@ -381,6 +431,8 @@ export const workPurchaseOrderEndpoints = baseApi.injectEndpoints({
           if (params.organization_id) queryParams.organization_id = params.organization_id;
           if (params.sub_organization_id) queryParams.sub_organization_id = params.sub_organization_id;
           if (params.branch_id) queryParams.branch_id = params.branch_id;
+          const fId = resolveFilterFirmId(params.firmId || params.firm_id);
+          if (fId) queryParams.firmId = fId;
         }
 
         return {
@@ -423,7 +475,7 @@ export const workPurchaseOrderEndpoints = baseApi.injectEndpoints({
       query: (payload) => {
         const cleanPayload: Record<string, any> = {};
         for (const [key, val] of Object.entries(payload)) {
-          if (val !== null && val !== undefined) {
+          if (val !== undefined && (val !== null || key === 'firmId' || key === 'bankAccountId')) {
             cleanPayload[key] = val;
           }
         }
@@ -454,7 +506,7 @@ export const workPurchaseOrderEndpoints = baseApi.injectEndpoints({
       query: ({ id, payload }) => {
         const cleanPayload: Record<string, any> = {};
         for (const [key, val] of Object.entries(payload)) {
-          if (val !== null && val !== undefined) {
+          if (val !== undefined && (val !== null || key === 'firmId' || key === 'bankAccountId')) {
             cleanPayload[key] = val;
           }
         }
@@ -488,7 +540,7 @@ export const workPurchaseOrderEndpoints = baseApi.injectEndpoints({
       query: ({ id, payload }) => {
         const cleanPayload: Record<string, any> = {};
         for (const [key, val] of Object.entries(payload)) {
-          if (val !== null && val !== undefined) {
+          if (val !== undefined && (val !== null || key === 'firmId' || key === 'bankAccountId')) {
             cleanPayload[key] = val;
           }
         }
@@ -607,6 +659,8 @@ export const workPurchaseOrderApi = {
       if (params.organization_id) queryParams.organization_id = params.organization_id;
       if (params.sub_organization_id) queryParams.sub_organization_id = params.sub_organization_id;
       if (params.branch_id) queryParams.branch_id = params.branch_id;
+      const fId = resolveFilterFirmId(params.firmId || params.firm_id);
+      if (fId) queryParams.firmId = fId;
     }
 
     const response = await baseClient.get<PurchaseOrderListResponse>(
@@ -638,7 +692,7 @@ export const workPurchaseOrderApi = {
   ): Promise<PurchaseOrderSingleResponse> => {
     const cleanPayload: Record<string, any> = {};
     for (const [key, val] of Object.entries(payload)) {
-      if (val !== null && val !== undefined) {
+      if (val !== undefined && (val !== null || key === 'firmId' || key === 'bankAccountId')) {
         cleanPayload[key] = val;
       }
     }
@@ -661,7 +715,7 @@ export const workPurchaseOrderApi = {
   ): Promise<PurchaseOrderSingleResponse> => {
     const cleanPayload: Record<string, any> = {};
     for (const [key, val] of Object.entries(payload)) {
-      if (val !== null && val !== undefined) {
+      if (val !== undefined && (val !== null || key === 'firmId' || key === 'bankAccountId')) {
         cleanPayload[key] = val;
       }
     }
@@ -682,7 +736,7 @@ export const workPurchaseOrderApi = {
   ): Promise<PurchaseOrderSingleResponse> => {
     const cleanPayload: Record<string, any> = {};
     for (const [key, val] of Object.entries(payload)) {
-      if (val !== null && val !== undefined) {
+      if (val !== undefined && (val !== null || key === 'firmId' || key === 'bankAccountId')) {
         cleanPayload[key] = val;
       }
     }

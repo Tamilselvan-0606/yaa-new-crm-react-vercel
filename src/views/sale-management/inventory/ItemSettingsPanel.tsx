@@ -118,7 +118,7 @@ export const ItemSettingsPanel: React.FC<ItemSettingsPanelProps> = ({
                   setField(key, nextVal as ItemSettingsConfig[typeof key]);
                 }
               }}
-              className="w-4 h-4 rounded border-slate-300 text-[#33077C] focus:ring-[#33077C] shrink-0 disabled:opacity-50"
+              className="w-4 h-4 rounded border-slate-300 text-primary-text focus:ring-primary shrink-0 disabled:opacity-50"
             />
             <span className="text-xs sm:text-[13px] font-medium text-slate-700">
               {label}
@@ -172,7 +172,7 @@ export const ItemSettingsPanel: React.FC<ItemSettingsPanelProps> = ({
                   e.target.checked as ItemSettingsConfig[typeof enabledKey],
                 )
               }
-              className="w-4 h-4 rounded border-slate-300 text-[#33077C] focus:ring-[#33077C] shrink-0"
+              className="w-4 h-4 rounded border-slate-300 text-primary-text focus:ring-primary shrink-0"
             />
             <span className="text-xs sm:text-[13px] font-medium text-slate-700 whitespace-nowrap inline-flex items-center gap-1.5">
               {title}
@@ -203,7 +203,7 @@ export const ItemSettingsPanel: React.FC<ItemSettingsPanelProps> = ({
               className={`w-22 sm:w-24 text-xs font-medium px-2.5 py-1 border rounded-lg text-slate-800 bg-white disabled:bg-slate-50 disabled:text-slate-400 outline-none focus:ring-1 ${
                 labelErr
                   ? "border-rose-400 focus:ring-rose-500"
-                  : "border-slate-200 focus:ring-[#33077C]"
+                  : "border-slate-200 focus:ring-primary"
               }`}
             />
           </div>
@@ -439,7 +439,7 @@ export const ItemSettingsPanel: React.FC<ItemSettingsPanelProps> = ({
                     onChange={(e) =>
                       setField("expDateFormat", e.target.value as ExpDateFormat)
                     }
-                    className="text-xs font-medium px-2 py-1 border border-slate-200 rounded-lg bg-white text-slate-700 disabled:bg-slate-50 disabled:text-slate-400 cursor-pointer outline-none focus:border-[#33077C]"
+                    className="text-xs font-medium px-2 py-1 border border-slate-200 rounded-lg bg-white text-slate-700 disabled:bg-slate-50 disabled:text-slate-400 cursor-pointer outline-none focus:border-primary"
                   >
                     <option value="mm/yy">mm/yy</option>
                     <option value="dd/mm/yy">dd/mm/yy</option>
@@ -463,7 +463,7 @@ export const ItemSettingsPanel: React.FC<ItemSettingsPanelProps> = ({
                     onChange={(e) =>
                       setField("mfgDateFormat", e.target.value as MfgDateFormat)
                     }
-                    className="text-xs font-medium px-2 py-1 border border-slate-200 rounded-lg bg-white text-slate-700 disabled:bg-slate-50 disabled:text-slate-400 cursor-pointer outline-none focus:border-[#33077C]"
+                    className="text-xs font-medium px-2 py-1 border border-slate-200 rounded-lg bg-white text-slate-700 disabled:bg-slate-50 disabled:text-slate-400 cursor-pointer outline-none focus:border-primary"
                   >
                     <option value="dd/mm/yy">dd/mm/yy</option>
                     <option value="mm/yy">mm/yy</option>
@@ -492,7 +492,7 @@ export const ItemSettingsPanel: React.FC<ItemSettingsPanelProps> = ({
           <button
             type="button"
             onClick={() => setIsAddingCustomField((prev) => !prev)}
-            className="text-xs sm:text-[13px] font-semibold text-[#33077C] hover:underline flex items-center gap-1 cursor-pointer"
+            className="text-xs sm:text-[13px] font-semibold text-primary-text hover:underline flex items-center gap-1 cursor-pointer"
           >
             <span>Add Custom Fields &gt;</span>
           </button>
@@ -512,7 +512,7 @@ export const ItemSettingsPanel: React.FC<ItemSettingsPanelProps> = ({
                 className={`w-full h-9 px-3 rounded-lg border bg-white text-xs font-medium text-slate-800 outline-none ${
                   customFieldError
                     ? "border-rose-400 focus:border-rose-500"
-                    : "border-slate-200 focus:border-[#33077C]"
+                    : "border-slate-200 focus:border-primary"
                 }`}
               />
               {customFieldError && (
@@ -529,7 +529,7 @@ export const ItemSettingsPanel: React.FC<ItemSettingsPanelProps> = ({
                   setNewCustomFieldType(e.target.value as ItemCustomFieldType)
                 }
                 aria-label="Custom field type"
-                className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 outline-none focus:border-[#33077C]"
+                className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 outline-none focus:border-primary"
               >
                 <option value="text">Text</option>
                 <option value="number">Number</option>
@@ -561,7 +561,7 @@ export const ItemSettingsPanel: React.FC<ItemSettingsPanelProps> = ({
               <button
                 type="button"
                 onClick={handleAddCustomField}
-                className="h-8 px-3 rounded-lg bg-[#33077C] hover:bg-[#4309A2] text-white text-xs font-bold cursor-pointer"
+                className="h-8 px-3 rounded-lg bg-primary hover:bg-primary text-white text-xs font-bold cursor-pointer"
               >
                 Save Field
               </button>
@@ -616,7 +616,7 @@ export const ItemSettingsPanel: React.FC<ItemSettingsPanelProps> = ({
                         if (editFieldError) setEditFieldError("");
                       }}
                       placeholder="Field label"
-                      className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-800 outline-none focus:border-[#33077C]"
+                      className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-800 outline-none focus:border-primary"
                     />
                     {editFieldError && (
                       <p className="text-[11px] font-medium text-rose-500">
@@ -629,7 +629,7 @@ export const ItemSettingsPanel: React.FC<ItemSettingsPanelProps> = ({
                         onChange={(e) =>
                           setEditFieldType(e.target.value as ItemCustomFieldType)
                         }
-                        className="h-8 px-2 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 outline-none focus:border-[#33077C]"
+                        className="h-8 px-2 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 outline-none focus:border-primary"
                       >
                         <option value="text">Text</option>
                         <option value="number">Number</option>
@@ -669,7 +669,7 @@ export const ItemSettingsPanel: React.FC<ItemSettingsPanelProps> = ({
                       <button
                         type="button"
                         onClick={() => handleSaveEditCustomField(cf.id)}
-                        className="h-7 px-2.5 rounded-lg bg-[#33077C] text-white text-[11px] font-bold cursor-pointer inline-flex items-center gap-1"
+                        className="h-7 px-2.5 rounded-lg bg-primary text-white text-[11px] font-bold cursor-pointer inline-flex items-center gap-1"
                       >
                         <Check className="w-3 h-3" />
                         Save
@@ -699,7 +699,7 @@ export const ItemSettingsPanel: React.FC<ItemSettingsPanelProps> = ({
                             type="checkbox"
                             checked={Boolean(cf.enabled)}
                             onChange={() => handleToggleCustomFieldEnabled(cf.id)}
-                            className="w-4 h-4 rounded border-slate-300 text-[#33077C] focus:ring-[#33077C] shrink-0"
+                            className="w-4 h-4 rounded border-slate-300 text-primary-text focus:ring-primary shrink-0"
                           />
                           <span className="truncate font-semibold text-slate-800">
                             {cf.name}
@@ -736,7 +736,7 @@ export const ItemSettingsPanel: React.FC<ItemSettingsPanelProps> = ({
                       <button
                         type="button"
                         onClick={() => startEditCustomField(cf)}
-                        className="p-1 rounded-lg text-slate-400 hover:text-[#33077C] hover:bg-purple-50 cursor-pointer"
+                        className="p-1 rounded-lg text-slate-400 hover:text-primary-text hover:bg-purple-50 cursor-pointer"
                         title="Edit custom field"
                       >
                         <Pencil className="w-4 h-4" />

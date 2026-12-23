@@ -44,7 +44,7 @@ export interface HistoryTimelineViewProps {
 }
 
 const TONE: Record<HistoryTone, { dot: string; ring: string; badge: string; text: string }> = {
-  primary: { dot: 'bg-[#33077C]', ring: 'ring-purple-100', badge: 'bg-purple-100 text-purple-700', text: 'text-[#33077C]' },
+  primary: { dot: 'bg-primary', ring: 'ring-purple-100', badge: 'bg-purple-100 text-purple-700', text: 'text-primary-text' },
   success: { dot: 'bg-emerald-500', ring: 'ring-emerald-100', badge: 'bg-emerald-100 text-emerald-700', text: 'text-emerald-600' },
   warning: { dot: 'bg-amber-500', ring: 'ring-amber-100', badge: 'bg-amber-100 text-amber-700', text: 'text-amber-600' },
   danger: { dot: 'bg-rose-500', ring: 'ring-rose-100', badge: 'bg-rose-100 text-rose-700', text: 'text-rose-600' },
@@ -100,7 +100,7 @@ export const HistoryTimelineView: React.FC<HistoryTimelineViewProps> = ({
       {/* Summary */}
       <div className="p-3.5 sm:p-4 bg-purple-50/70 rounded-2xl border border-purple-100 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
         <div className="min-w-0">
-          <div className="text-[11px] font-bold text-[#33077C] uppercase tracking-wider">{eyebrow}</div>
+          <div className="text-[11px] font-bold text-primary-text uppercase tracking-wider">{eyebrow}</div>
           <div className="text-base sm:text-lg font-extrabold text-slate-900 mt-0.5 break-words">{title}</div>
           {subtitle && <div className="text-xs text-slate-600 font-medium mt-0.5 break-words">{subtitle}</div>}
         </div>
@@ -108,7 +108,7 @@ export const HistoryTimelineView: React.FC<HistoryTimelineViewProps> = ({
           {amount && (
             <>
               <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">{amount.label}</div>
-              <div className="text-base sm:text-lg font-extrabold text-[#33077C] mt-0.5">{amount.value}</div>
+              <div className="text-base sm:text-lg font-extrabold text-primary-text mt-0.5">{amount.value}</div>
             </>
           )}
           {badges.length > 0 && (
@@ -143,7 +143,7 @@ export const HistoryTimelineView: React.FC<HistoryTimelineViewProps> = ({
 
         {isLoading ? (
           <div className="py-8 flex flex-col items-center justify-center gap-2 text-slate-500">
-            <Loader2 className="w-6 h-6 animate-spin text-[#33077C]" />
+            <Loader2 className="w-6 h-6 animate-spin text-primary-text" />
             <span className="text-xs font-semibold">Syncing live history…</span>
           </div>
         ) : ordered.length === 0 ? (

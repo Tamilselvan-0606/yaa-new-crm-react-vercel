@@ -1,4 +1,4 @@
-// Types for the AI Copilot API (/api/v1/ai). Blocks are built by the backend from real CRM data.
+// Types for the AI Copilot API (/api/v1/ai). Blocks are built by the backend from real ERP data.
 
 export type AiValueFormat = 'currency' | 'number' | 'percent' | 'text' | 'date';
 

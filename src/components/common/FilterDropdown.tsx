@@ -71,12 +71,12 @@ export function FilterDropdown<T extends string = string>({
         )}
         <span className="flex-1 text-left truncate">{selected?.label ?? placeholder}</span>
         {selected?.count !== undefined && (
-          <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-[#33077C]/10 text-[#33077C] text-[10px] font-bold shrink-0">
+          <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-primary/10 text-primary-text text-[10px] font-bold shrink-0">
             {selected.count}
           </span>
         )}
         <ChevronDown
-          className={`w-4 h-4 text-slate-400 shrink-0 transition-transform duration-150 ${open ? 'rotate-180 text-[#33077C]' : ''}`}
+          className={`w-4 h-4 text-slate-400 shrink-0 transition-transform duration-150 ${open ? 'rotate-180 text-primary-text' : ''}`}
         />
       </button>
 
@@ -98,7 +98,7 @@ export function FilterDropdown<T extends string = string>({
                 }}
                 className={`w-full flex items-center gap-2.5 px-3 py-2 text-xs font-semibold transition-colors text-left cursor-pointer ${
                   isActive
-                    ? 'bg-[#33077C]/10 text-[#33077C]'
+                    ? 'bg-primary/10 text-primary-text'
                     : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                 }`}
                 style={{ borderRadius: '3px' }}
@@ -114,14 +114,14 @@ export function FilterDropdown<T extends string = string>({
                   <span
                     className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
                       isActive
-                        ? 'bg-[#33077C]/10 text-[#33077C]'
+                        ? 'bg-primary/10 text-primary-text'
                         : 'bg-slate-100 text-slate-500'
                     }`}
                   >
                     {option.count}
                   </span>
                 )}
-                {isActive && <Check className="w-4 h-4 shrink-0 text-[#33077C] stroke-[2.5]" />}
+                {isActive && <Check className="w-4 h-4 shrink-0 text-primary-text stroke-[2.5]" />}
               </button>
             );
           })}

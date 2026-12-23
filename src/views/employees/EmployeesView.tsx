@@ -150,7 +150,7 @@ export const EmployeesView: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h2 className="text-base font-bold text-[#33077C]">
+          <h2 className="text-base font-bold text-primary-text">
             Internal Staff & Employee Directory
           </h2>
           <p className="text-xs text-slate-500">
@@ -161,7 +161,7 @@ export const EmployeesView: React.FC = () => {
         {isAdmin && (
           <button
             onClick={openAdd}
-            className="h-11 px-6 bg-[#4309A2] hover:bg-[#e67e00] text-white text-sm font-bold rounded-xl shadow-md shadow-[#4309A2]/30 transition-all flex items-center justify-center gap-2 cursor-pointer hover:scale-[1.02] active:scale-[0.98]"
+            className="h-11 px-6 bg-primary hover:bg-warning text-white text-sm font-bold rounded-xl shadow-md shadow-primary/30 transition-all flex items-center justify-center gap-2 cursor-pointer hover:scale-[1.02] active:scale-[0.98]"
           >
             <Plus className="w-4 h-4" />
             <span>Add Staff Member</span>
@@ -178,7 +178,7 @@ export const EmployeesView: React.FC = () => {
             placeholder="Search staff by name, email, title..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-3 py-1.5 text-xs border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#4309A2] outline-none"
+            className="w-full pl-9 pr-3 py-1.5 text-xs border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary outline-none"
           />
         </div>
 
@@ -209,7 +209,7 @@ export const EmployeesView: React.FC = () => {
                     className="w-12 h-12 rounded-xl object-cover ring-2 ring-purple-100"
                   />
                   <div>
-                    <h4 className="text-sm font-bold text-[#33077C]">{emp.name}</h4>
+                    <h4 className="text-sm font-bold text-primary-text">{emp.name}</h4>
                     <p className="text-xs text-slate-500">{emp.title}</p>
                   </div>
                 </div>
@@ -233,7 +233,7 @@ export const EmployeesView: React.FC = () => {
               <div className="mt-4 p-3 bg-slate-50 rounded-xl border border-slate-200 grid grid-cols-3 text-center">
                 <div>
                   <span className="text-[10px] text-slate-400 block uppercase font-bold">Leads</span>
-                  <span className="text-xs font-black text-[#33077C]">{emp.performanceMetrics?.leadsHandled || 12}</span>
+                  <span className="text-xs font-black text-primary-text">{emp.performanceMetrics?.leadsHandled || 12}</span>
                 </div>
                 <div className="border-x border-slate-200">
                   <span className="text-[10px] text-slate-400 block uppercase font-bold">Tasks Done</span>
@@ -275,7 +275,7 @@ export const EmployeesView: React.FC = () => {
                 type="text"
                 {...register('name')}
                 className={`w-full px-3 py-2 text-xs border rounded-xl outline-none ${
-                  errors.name ? 'border-rose-500 focus:ring-2 focus:ring-rose-500/20' : 'border-slate-300 focus:ring-2 focus:ring-[#4309A2]'
+                  errors.name ? 'border-rose-500 focus:ring-2 focus:ring-rose-500/20' : 'border-slate-300 focus:ring-2 focus:ring-primary'
                 }`}
               />
               <FormError message={errors.name?.message} />
@@ -286,7 +286,7 @@ export const EmployeesView: React.FC = () => {
                 type="email"
                 {...register('email')}
                 className={`w-full px-3 py-2 text-xs border rounded-xl outline-none ${
-                  errors.email ? 'border-rose-500 focus:ring-2 focus:ring-rose-500/20' : 'border-slate-300 focus:ring-2 focus:ring-[#4309A2]'
+                  errors.email ? 'border-rose-500 focus:ring-2 focus:ring-rose-500/20' : 'border-slate-300 focus:ring-2 focus:ring-primary'
                 }`}
               />
               <FormError message={errors.email?.message} />
@@ -300,7 +300,7 @@ export const EmployeesView: React.FC = () => {
                 type="text"
                 {...register('title')}
                 className={`w-full px-3 py-2 text-xs border rounded-xl outline-none ${
-                  errors.title ? 'border-rose-500 focus:ring-2 focus:ring-rose-500/20' : 'border-slate-300 focus:ring-2 focus:ring-[#4309A2]'
+                  errors.title ? 'border-rose-500 focus:ring-2 focus:ring-rose-500/20' : 'border-slate-300 focus:ring-2 focus:ring-primary'
                 }`}
               />
               <FormError message={errors.title?.message} />
@@ -339,7 +339,7 @@ export const EmployeesView: React.FC = () => {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="h-11 px-6 bg-[#33077C] hover:bg-[#432eb5] text-white text-sm font-bold rounded-xl transition-all shadow-sm hover:scale-[1.02] active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
+              className="h-11 px-6 bg-primary hover:bg-primary text-white text-sm font-bold rounded-xl transition-all shadow-sm hover:scale-[1.02] active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
             >
               <span>{isSubmitting ? 'Saving...' : 'Save Staff Member'}</span>
             </button>

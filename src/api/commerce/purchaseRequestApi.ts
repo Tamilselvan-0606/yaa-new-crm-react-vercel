@@ -17,6 +17,9 @@ import {
   UpdatePurchaseRequestStatusPayload,
 } from './purchaseRequestTypes';
 
+import { extractDocumentFirmFields } from './firmApi';
+import { applyFirmIdToPayload, normalizeFirmId, resolveFilterFirmId } from '../../utils/purchaseFirm';
+
 export * from './purchaseRequestTypes';
 
 export const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -94,6 +97,7 @@ export const mapApiPurchaseRequestToUi = (
     supplierAddress: apiPR.supplier?.address || undefined,
     notes: apiPR.notes || '',
     organizationId: apiPR.organizationId,
+    ...extractDocumentFirmFields(apiPR),
     totalEstimatedAmount: apiPR.totalEstimatedAmount ?? totalCalculated,
     rejectionReason: apiPR.rejectionReason || undefined,
     approvedBy: apiPR.approvedBy || undefined,
@@ -119,10 +123,11 @@ export const mapUiToCreatePayload = (
     priority: string;
     status?: string;
     notes?: string;
+    firmId?: string | null;
   },
   items: PurchaseRequestItem[]
 ): CreatePurchaseRequestPayload => {
-  return {
+  const payload: CreatePurchaseRequestPayload = {
     // Only a real supplier id is sent; a name alone is never turned into one.
     supplierId: data.supplierId && UUID_RE.test(data.supplierId) ? data.supplierId : undefined,
     requestNo: data.requestNo?.trim() || undefined,
@@ -144,6 +149,8 @@ export const mapUiToCreatePayload = (
     })),
     notes: data.notes?.trim() || undefined,
   };
+  applyFirmIdToPayload(payload, data.firmId);
+  return payload;
 };
 
 /**
@@ -168,11 +175,19 @@ export const sanitizeCommercePurchaseRequestUpdatePayload = (
     'priority',
     'items',
     'notes',
+    'firmId',
   ];
 
   const sanitized: UpdatePurchaseRequestPayload = {};
 
   allowedKeys.forEach((key) => {
+    if (key === 'firmId') {
+      const normalized = normalizeFirmId(payload.firmId);
+      if (normalized !== undefined) {
+        sanitized.firmId = normalized;
+      }
+      return;
+    }
     if (payload[key] !== undefined && payload[key] !== null) {
       if (key === 'items' && Array.isArray(payload[key])) {
         sanitized.items = payload.items.map((it: any) => ({
@@ -211,6 +226,7 @@ export const mapUiToUpdatePayload = (
   if (req.requiredDate) payload.requiredDate = req.requiredDate;
   if (req.priority) payload.priority = req.priority;
   if (typeof req.notes !== 'undefined') payload.notes = req.notes?.trim() || '';
+  applyFirmIdToPayload(payload, req.firmId);
 
   if (Array.isArray(req.items)) {
     payload.items = req.items.map((it) => ({
@@ -262,6 +278,8 @@ export const commercePurchaseRequestEndpoints = baseApi.injectEndpoints({
           if (params.organization_id) queryParams.organization_id = params.organization_id;
           if (params.sub_organization_id) queryParams.sub_organization_id = params.sub_organization_id;
           if (params.branch_id) queryParams.branch_id = params.branch_id;
+          const fId = resolveFilterFirmId(params.firmId || params.firm_id);
+          if (fId) queryParams.firmId = fId;
         }
         return {
           url: '/commerce/purchase-requests',
@@ -387,6 +405,8 @@ export const commercePurchaseRequestApi = {
       if (params.organization_id) queryParams.organization_id = params.organization_id;
       if (params.sub_organization_id) queryParams.sub_organization_id = params.sub_organization_id;
       if (params.branch_id) queryParams.branch_id = params.branch_id;
+      const fId = resolveFilterFirmId(params.firmId || params.firm_id);
+      if (fId) queryParams.firmId = fId;
     }
 
     const response = await baseClient.get<PurchaseRequestListResponse>(

@@ -52,6 +52,7 @@ import { useForm } from "react-hook-form";
 import { SearchBar } from "../../../components/common/SearchBar";
 import { FilterDropdown } from "../../../components/common/FilterDropdown";
 import { Button } from "../../../components/common/Button";
+import { TaxRateSearchableSelect } from "../../../components/common/paginated-select";
 import { Pagination } from "../../../components/common/Pagination";
 import { exportTableToExcel } from "../../../utils/excelExport";
 import { toast } from "../../../utils/toast";
@@ -97,7 +98,6 @@ import { AddCategoryModal } from "./AddCategoryModal";
 import { AddSubcategoryModal } from "./AddSubcategoryModal";
 import { useItemSettings } from "./ItemSettingsModal";
 import { useSaleTaxConfig } from "../../../hooks/useSaleTaxConfig";
-import { buildProductTaxSelectOptions } from "../../../api/platform/taxSettingsHelpers";
 import { MrpPricingCard } from "./MrpPricingCard";
 import { ItemDynamicSettingsFields } from "./ItemDynamicSettingsFields";
 import {
@@ -391,10 +391,10 @@ const ProductThumbnail: React.FC<ProductThumbnailProps> = ({
   if (!isValid || hasError) {
     return (
       <div
-        className={`${sizeClasses[size]} bg-[#33077C]/10 flex items-center justify-center text-[#33077C] shrink-0 font-bold border border-[#33077C]/10 select-none`}
+        className={`${sizeClasses[size]} bg-primary/10 flex items-center justify-center text-primary-text shrink-0 font-bold border border-primary/10 select-none`}
         title={alt}
       >
-        <Package className={`${iconSizes[size]} text-[#33077C]`} />
+        <Package className={`${iconSizes[size]} text-primary-text`} />
       </div>
     );
   }
@@ -533,7 +533,7 @@ export const CategorySelectField: React.FC<CategorySelectProps> = ({
         onClick={() => setIsOpen(!isOpen)}
         className={`relative w-full h-11 px-4 bg-white rounded-xl border flex items-center justify-between cursor-pointer transition-all ${
           isOpen
-            ? "border-[#4309A2] ring-4 ring-[#4309A2]/10"
+            ? "border-primary ring-4 ring-primary/10"
             : error
               ? "border-rose-400 ring-2 ring-rose-100"
               : value
@@ -559,7 +559,7 @@ export const CategorySelectField: React.FC<CategorySelectProps> = ({
         <div className="absolute left-0 top-full mt-1.5 w-full min-w-0 sm:min-w-[260px] max-w-[calc(100vw-2.5rem)] bg-white rounded-2xl shadow-2xl border border-slate-200 p-2.5 z-50 animate-in fade-in zoom-in-95 duration-100">
           {/* 1. Search Pill Input */}
           <div className="relative mb-2">
-            <div className="flex items-center w-full h-9 px-3 bg-white border border-slate-200 rounded-full focus-within:border-[#33077C] focus-within:ring-2 focus-within:ring-[#33077C]/10 transition-all shadow-2xs">
+            <div className="flex items-center w-full h-9 px-3 bg-white border border-slate-200 rounded-full focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/10 transition-all shadow-2xs">
               <Search className="w-3.5 h-3.5 text-slate-400 shrink-0 mr-2" />
               <input
                 ref={searchInputRef}
@@ -588,9 +588,9 @@ export const CategorySelectField: React.FC<CategorySelectProps> = ({
               setIsOpen(false);
               onOpenAddCategoryModal();
             }}
-            className="w-full px-3 py-2 text-left text-xs font-bold text-[#33077C] hover:bg-[#33077C]/10 rounded-xl flex items-center gap-2 transition-colors cursor-pointer mb-1"
+            className="w-full px-3 py-2 text-left text-xs font-bold text-primary-text hover:bg-primary/10 rounded-xl flex items-center gap-2 transition-colors cursor-pointer mb-1"
           >
-            <Plus className="w-4 h-4 text-[#33077C] stroke-[2.5]" />
+            <Plus className="w-4 h-4 text-primary-text stroke-[2.5]" />
             <span>Add New Category</span>
           </button>
 
@@ -612,7 +612,7 @@ export const CategorySelectField: React.FC<CategorySelectProps> = ({
                     }}
                     className={`w-full px-3 py-2 rounded-xl text-left text-xs font-medium flex items-center gap-2.5 cursor-pointer transition-colors ${
                       isSelected
-                        ? "bg-[#33077C]/10 text-[#33077C] font-bold"
+                        ? "bg-primary/10 text-primary-text font-bold"
                         : "text-slate-700 hover:bg-slate-50"
                     }`}
                   >
@@ -620,8 +620,8 @@ export const CategorySelectField: React.FC<CategorySelectProps> = ({
                     <div
                       className={`w-4 h-4 rounded-[4px] border flex items-center justify-center transition-all shrink-0 ${
                         isSelected
-                          ? "border-[#33077C] bg-[#33077C] text-white"
-                          : "border-slate-400 bg-white hover:border-[#33077C]"
+                          ? "border-primary bg-primary text-white"
+                          : "border-slate-400 bg-white hover:border-primary"
                       }`}
                     >
                       {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
@@ -700,7 +700,7 @@ export const UnitSelectField: React.FC<UnitSelectProps> = ({
         }}
         className={`relative w-full h-11 px-4 bg-white rounded-xl border flex items-center justify-between cursor-pointer transition-all ${
           isOpen
-            ? "border-[#4309A2] ring-4 ring-[#4309A2]/10"
+            ? "border-primary ring-4 ring-primary/10"
             : error
               ? "border-rose-400 ring-2 ring-rose-100"
               : selected
@@ -721,7 +721,7 @@ export const UnitSelectField: React.FC<UnitSelectProps> = ({
       {isOpen && (
         <div className="absolute left-0 top-full mt-1.5 w-full min-w-0 sm:min-w-[260px] max-w-[calc(100vw-2.5rem)] bg-white rounded-2xl shadow-2xl border border-slate-200 p-2.5 z-50 animate-in fade-in zoom-in-95 duration-100">
           <div className="relative mb-2">
-            <div className="flex items-center w-full h-9 px-3 bg-white border border-slate-200 rounded-full focus-within:border-[#33077C] focus-within:ring-2 focus-within:ring-[#33077C]/10 transition-all shadow-2xs">
+            <div className="flex items-center w-full h-9 px-3 bg-white border border-slate-200 rounded-full focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/10 transition-all shadow-2xs">
               <Search className="w-3.5 h-3.5 text-slate-400 shrink-0 mr-2" />
               <input
                 ref={searchInputRef}
@@ -749,9 +749,9 @@ export const UnitSelectField: React.FC<UnitSelectProps> = ({
               setIsOpen(false);
               onOpenAddUnit();
             }}
-            className="w-full px-3 py-2 text-left text-xs font-bold text-[#33077C] hover:bg-[#33077C]/10 rounded-xl flex items-center gap-2 transition-colors cursor-pointer mb-1"
+            className="w-full px-3 py-2 text-left text-xs font-bold text-primary-text hover:bg-primary/10 rounded-xl flex items-center gap-2 transition-colors cursor-pointer mb-1"
           >
-            <Plus className="w-4 h-4 text-[#33077C] stroke-[2.5]" />
+            <Plus className="w-4 h-4 text-primary-text stroke-[2.5]" />
             <span>Add New Unit</span>
           </button>
 
@@ -772,15 +772,15 @@ export const UnitSelectField: React.FC<UnitSelectProps> = ({
                     }}
                     className={`w-full px-3 py-2 rounded-xl text-left text-xs font-medium flex items-center gap-2.5 cursor-pointer transition-colors ${
                       isSelected
-                        ? "bg-[#33077C]/10 text-[#33077C] font-bold"
+                        ? "bg-primary/10 text-primary-text font-bold"
                         : "text-slate-700 hover:bg-slate-50"
                     }`}
                   >
                     <div
                       className={`w-4 h-4 rounded-[4px] border flex items-center justify-center transition-all shrink-0 ${
                         isSelected
-                          ? "border-[#33077C] bg-[#33077C] text-white"
-                          : "border-slate-400 bg-white hover:border-[#33077C]"
+                          ? "border-primary bg-primary text-white"
+                          : "border-slate-400 bg-white hover:border-primary"
                       }`}
                     >
                       {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
@@ -860,7 +860,7 @@ export const SubcategorySelectField: React.FC<SubcategorySelectProps> = ({
         onClick={() => setIsOpen(!isOpen)}
         className={`relative w-full h-11 px-4 bg-white rounded-xl border flex items-center justify-between cursor-pointer transition-all ${
           isOpen
-            ? "border-[#4309A2] ring-4 ring-[#4309A2]/10"
+            ? "border-primary ring-4 ring-primary/10"
             : error
               ? "border-rose-400 ring-2 ring-rose-100"
               : value
@@ -901,7 +901,7 @@ export const SubcategorySelectField: React.FC<SubcategorySelectProps> = ({
         <div className="absolute left-0 top-full mt-1.5 w-full min-w-0 sm:min-w-[260px] max-w-[calc(100vw-2.5rem)] bg-white rounded-2xl shadow-2xl border border-slate-200 p-2.5 z-50 animate-in fade-in zoom-in-95 duration-100">
           {/* 1. Search Pill Input */}
           <div className="relative mb-2">
-            <div className="flex items-center w-full h-9 px-3 bg-white border border-slate-200 rounded-full focus-within:border-[#33077C] focus-within:ring-2 focus-within:ring-[#33077C]/10 transition-all shadow-2xs">
+            <div className="flex items-center w-full h-9 px-3 bg-white border border-slate-200 rounded-full focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/10 transition-all shadow-2xs">
               <Search className="w-3.5 h-3.5 text-slate-400 shrink-0 mr-2" />
               <input
                 ref={searchInputRef}
@@ -930,9 +930,9 @@ export const SubcategorySelectField: React.FC<SubcategorySelectProps> = ({
               setIsOpen(false);
               onOpenAddSubcategoryModal();
             }}
-            className="w-full px-3 py-2 text-left text-xs font-bold text-[#33077C] hover:bg-[#33077C]/10 rounded-xl flex items-center gap-2 transition-colors cursor-pointer mb-1"
+            className="w-full px-3 py-2 text-left text-xs font-bold text-primary-text hover:bg-primary/10 rounded-xl flex items-center gap-2 transition-colors cursor-pointer mb-1"
           >
-            <Plus className="w-4 h-4 text-[#33077C] stroke-[2.5]" />
+            <Plus className="w-4 h-4 text-primary-text stroke-[2.5]" />
             <span>Add New Subcategory</span>
           </button>
 
@@ -956,7 +956,7 @@ export const SubcategorySelectField: React.FC<SubcategorySelectProps> = ({
                     }}
                     className={`w-full px-3 py-2 rounded-xl text-left text-xs font-medium flex items-center gap-2.5 cursor-pointer transition-colors ${
                       isSelected
-                        ? "bg-[#33077C]/10 text-[#33077C] font-bold"
+                        ? "bg-primary/10 text-primary-text font-bold"
                         : "text-slate-700 hover:bg-slate-50"
                     }`}
                   >
@@ -964,8 +964,8 @@ export const SubcategorySelectField: React.FC<SubcategorySelectProps> = ({
                     <div
                       className={`w-4 h-4 rounded-[4px] border flex items-center justify-center transition-all shrink-0 ${
                         isSelected
-                          ? "border-[#33077C] bg-[#33077C] text-white"
-                          : "border-slate-400 bg-white hover:border-[#33077C]"
+                          ? "border-primary bg-primary text-white"
+                          : "border-slate-400 bg-white hover:border-primary"
                       }`}
                     >
                       {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
@@ -1702,10 +1702,8 @@ export const InventoryProductsView: React.FC = () => {
     useState(false);
   const [rawItemSettings] = useItemSettings();
   const {
-    taxRates,
     enableGst,
     enableHsnSac,
-    isLoaded: isTaxConfigLoaded,
   } = useSaleTaxConfig();
   const itemSettings = useMemo(
     () => ({
@@ -3591,7 +3589,7 @@ export const InventoryProductsView: React.FC = () => {
     exportTableToExcel({
       filename: `Inventory_Products_Report_${new Date().toISOString().split("T")[0]}`,
       sheetName: "Products",
-      title: "YAA CREATIONS CRM - PRODUCTS INVENTORY",
+      title: "YAA CREATIONS ERP - PRODUCTS INVENTORY",
       subtitle: `Total Items: ${filteredProducts.length} | Generated: ${new Date().toLocaleDateString("en-GB")}`,
       columns: [
         { header: "#", key: "sNo", align: "center", width: 8 },
@@ -3650,7 +3648,7 @@ export const InventoryProductsView: React.FC = () => {
       {/* 1. Header Overview Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
         <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-[#33077C]/10 text-[#33077C] flex items-center justify-center font-bold shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary-text flex items-center justify-center font-bold shrink-0">
             <Package className="w-5 h-5" />
           </div>
           <div>
@@ -3664,7 +3662,7 @@ export const InventoryProductsView: React.FC = () => {
         </div>
 
         <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-[#33077C]/10 text-[#33077C] flex items-center justify-center font-bold shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary-text flex items-center justify-center font-bold shrink-0">
             <Boxes className="w-5 h-5" />
           </div>
           <div>
@@ -3692,7 +3690,7 @@ export const InventoryProductsView: React.FC = () => {
         </div>
 
         <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-[#33077C]/10 text-[#33077C] flex items-center justify-center font-bold shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary-text flex items-center justify-center font-bold shrink-0">
             <IndianRupee className="w-5 h-5" />
           </div>
           <div>
@@ -3710,16 +3708,13 @@ export const InventoryProductsView: React.FC = () => {
       <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-[220px] flex-1">
           <div className="flex items-center gap-2.5 flex-wrap">
-            <div className="w-8 h-8 rounded-lg bg-[#33077C]/10 text-[#33077C] flex items-center justify-center font-bold shrink-0">
+            <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary-text flex items-center justify-center font-bold shrink-0">
               <Package className="w-4.5 h-4.5" />
             </div>
             <div className="flex items-center gap-2 flex-wrap">
               <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
                 Products
               </h1>
-              <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-purple-50 text-[#33077C] border border-purple-200">
-                {totalCount} total
-              </span>
             </div>
           </div>
           <p className="text-xs sm:text-sm text-slate-500 font-medium mt-1">
@@ -3746,7 +3741,7 @@ export const InventoryProductsView: React.FC = () => {
             disabled={!itemSettings.enableItem}
             className="flex-1 sm:flex-initial justify-center"
             onClick={() => setIsBulkUploadOpen(true)}
-            icon={<Upload className="w-4 h-4 text-[#33077C]" />}
+            icon={<Upload className="w-4 h-4 text-primary-text" />}
           >
             Bulk Upload
           </Button>
@@ -3756,7 +3751,7 @@ export const InventoryProductsView: React.FC = () => {
             ref={bulkMenuRef}
             className="relative inline-flex flex-1 sm:flex-initial shrink-0"
           >
-            <div className="inline-flex w-full sm:w-auto rounded-xl shadow-md hover:shadow-lg shadow-[#33077C]/20 bg-[#33077C] hover:bg-[#432eb5] text-white transition-all active:scale-[0.98]">
+            <div className="inline-flex w-full sm:w-auto rounded-xl shadow-md hover:shadow-lg shadow-primary/20 bg-primary hover:bg-primary text-white transition-all active:scale-[0.98]">
               {/* Left Button: + Add Item */}
               <button
                 type="button"
@@ -3792,7 +3787,7 @@ export const InventoryProductsView: React.FC = () => {
                   type="button"
                   onClick={handleBulkInactive}
                   disabled={isBulkStatusLoading}
-                  className="w-full px-3 py-2.5 text-left text-xs sm:text-[13px] font-semibold text-slate-700 hover:bg-purple-50/60 hover:text-[#33077C] rounded-xl flex items-center gap-2.5 cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="w-full px-3 py-2.5 text-left text-xs sm:text-[13px] font-semibold text-slate-700 hover:bg-purple-50/60 hover:text-primary-text rounded-xl flex items-center gap-2.5 cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {isBulkStatusLoading ? (
                     <Loader2 className="w-4 h-4 animate-spin text-slate-500" />
@@ -3807,7 +3802,7 @@ export const InventoryProductsView: React.FC = () => {
                   type="button"
                   onClick={handleBulkActive}
                   disabled={isBulkStatusLoading}
-                  className="w-full px-3 py-2.5 text-left text-xs sm:text-[13px] font-semibold text-slate-700 hover:bg-purple-50/60 hover:text-[#33077C] rounded-xl flex items-center gap-2.5 cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="w-full px-3 py-2.5 text-left text-xs sm:text-[13px] font-semibold text-slate-700 hover:bg-purple-50/60 hover:text-primary-text rounded-xl flex items-center gap-2.5 cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {isBulkStatusLoading ? (
                     <Loader2 className="w-4 h-4 animate-spin text-emerald-600" />
@@ -3824,7 +3819,7 @@ export const InventoryProductsView: React.FC = () => {
                     setIsBulkMenuOpen(false);
                     setIsBulkUploadOpen(true);
                   }}
-                  className="w-full px-3 py-2.5 text-left text-xs sm:text-[13px] font-semibold text-slate-700 hover:bg-purple-50/60 hover:text-[#33077C] rounded-xl flex items-center gap-2.5 cursor-pointer transition-colors"
+                  className="w-full px-3 py-2.5 text-left text-xs sm:text-[13px] font-semibold text-slate-700 hover:bg-purple-50/60 hover:text-primary-text rounded-xl flex items-center gap-2.5 cursor-pointer transition-colors"
                 >
                   <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
                   <span>Bulk Upload Items</span>
@@ -3834,9 +3829,9 @@ export const InventoryProductsView: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleOpenBulkUpdateModal}
-                  className="w-full px-3 py-2.5 text-left text-xs sm:text-[13px] font-semibold text-slate-700 hover:bg-purple-50/60 hover:text-[#33077C] rounded-xl flex items-center gap-2.5 cursor-pointer transition-colors"
+                  className="w-full px-3 py-2.5 text-left text-xs sm:text-[13px] font-semibold text-slate-700 hover:bg-purple-50/60 hover:text-primary-text rounded-xl flex items-center gap-2.5 cursor-pointer transition-colors"
                 >
-                  <SlidersHorizontal className="w-4 h-4 text-[#33077C]" />
+                  <SlidersHorizontal className="w-4 h-4 text-primary-text" />
                   <span>Bulk Update Items</span>
                 </button>
               </div>
@@ -3938,13 +3933,13 @@ export const InventoryProductsView: React.FC = () => {
         rightSlot={
           <div className="flex items-center gap-3 pr-1">
             {selectedIds.length > 0 && (
-              <span className="text-xs bg-[#33077C]/10 text-[#33077C] font-bold px-2.5 py-1 rounded-lg border border-[#33077C]/20">
+              <span className="text-xs bg-primary/10 text-primary-text font-bold px-2.5 py-1 rounded-lg border border-primary/20">
                 {selectedIds.length} Selected
               </span>
             )}
             <span className="text-xs font-semibold text-slate-500">
               Total Items :{" "}
-              <span className="text-[#33077C] font-bold">{totalCount}</span>
+              <span className="text-primary-text font-bold">{totalCount}</span>
             </span>
           </div>
         }
@@ -3961,7 +3956,7 @@ export const InventoryProductsView: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate("/settings?tab=item_settings")}
-            className="px-3 py-1.5 rounded-lg bg-[#33077C] text-white text-xs font-bold cursor-pointer hover:bg-[#4309A2]"
+            className="px-3 py-1.5 rounded-lg bg-primary text-white text-xs font-bold cursor-pointer hover:bg-primary"
           >
             Open Item Settings
           </button>
@@ -4023,7 +4018,7 @@ export const InventoryProductsView: React.FC = () => {
                         className="py-16 text-center text-slate-400 font-medium"
                       >
                         <div className="flex flex-col items-center justify-center gap-2">
-                          <Loader2 className="w-7 h-7 text-[#33077C] animate-spin" />
+                          <Loader2 className="w-7 h-7 text-primary-text animate-spin" />
                           <span className="text-xs text-slate-500 font-semibold">
                             Loading products &amp; services...
                           </span>
@@ -4083,7 +4078,7 @@ export const InventoryProductsView: React.FC = () => {
                           {/* ITEM CODE */}
                           <td className="py-4 px-5 font-semibold text-slate-800 border-r border-slate-200 whitespace-nowrap">
                             <div className="flex items-center gap-1.5">
-                              <span className="font-bold text-[#33077C]">
+                              <span className="font-bold text-primary-text">
                                 {item.productCode}
                               </span>
                               {itemSettings.hsnSacCode && item.hsnCode && (
@@ -4122,7 +4117,7 @@ export const InventoryProductsView: React.FC = () => {
                                   {itemSettings.stockMaintenance &&
                                     itemSettings.batchNoEnabled &&
                                     item.isBatchTracking && (
-                                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-purple-50 text-[#33077C] border border-purple-200">
+                                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-purple-50 text-primary-text border border-purple-200">
                                         <Tag className="w-2.5 h-2.5" />
                                         Batch Tracked
                                         {item.batchNo
@@ -4146,7 +4141,7 @@ export const InventoryProductsView: React.FC = () => {
                           {itemSettings.itemCategory && (
                             <td className="py-4 px-5 font-medium text-slate-700 border-r border-slate-200">
                               {item.subcategory ? (
-                                <span className="px-2.5 py-1 rounded-md bg-purple-50/60 text-[#33077C] font-semibold text-xs border border-purple-200/60 inline-block">
+                                <span className="px-2.5 py-1 rounded-md bg-purple-50/60 text-primary-text font-semibold text-xs border border-purple-200/60 inline-block">
                                   {item.subcategory}
                                 </span>
                               ) : (
@@ -4159,7 +4154,7 @@ export const InventoryProductsView: React.FC = () => {
 
                           {/* SALE PRICE */}
                           <td className="py-4 px-5 font-bold text-slate-800 border-r border-slate-200 text-right whitespace-nowrap">
-                            <div className="text-[#33077C] font-black">
+                            <div className="text-primary-text font-black">
                               ₹{Number(item.salePrice).toLocaleString("en-IN")}
                             </div>
                             {itemSettings.mrpEnabled && mrpMeta?.mrp && (
@@ -4323,7 +4318,7 @@ export const InventoryProductsView: React.FC = () => {
       {/* ========================================================================= */}
       {isModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-6 bg-slate-950/60 backdrop-blur-xs animate-in fade-in duration-150 overflow-y-auto"
+          className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-6 bg-overlay backdrop-blur-xs animate-in fade-in duration-150 overflow-y-auto"
           onClick={(e) => {
             if (e.target === e.currentTarget) setIsModalOpen(false);
           }}
@@ -4338,10 +4333,10 @@ export const InventoryProductsView: React.FC = () => {
             )}
             className="relative w-full max-w-5xl bg-white rounded-xl sm:rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[94dvh] my-auto"
           >
-            {/* Modal Header - Matches CRM Standard */}
+            {/* Modal Header - Matches ERP Standard */}
             <div
               className="flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4.5 text-white shrink-0"
-              style={{ background: "#33077C" }}
+              style={{ background: "var(--primary)" }}
             >
               <div className="flex items-center gap-3 min-w-0">
                 <button
@@ -4381,7 +4376,7 @@ export const InventoryProductsView: React.FC = () => {
             </div>
 
             {/* Modal Body Scroll Area */}
-            <div className="overflow-y-auto p-3.5 sm:p-6 space-y-5 sm:space-y-6 flex-1 min-w-0 bg-[#fafbfc]">
+            <div className="overflow-y-auto p-3.5 sm:p-6 space-y-5 sm:space-y-6 flex-1 min-w-0 bg-paper">
               {/* Row 1: Category, Subcategory, Item Name, Item Code */}
               <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-start">
                 {/* 1.1 Category Select Component (First Field) */}
@@ -4632,8 +4627,8 @@ export const InventoryProductsView: React.FC = () => {
                         className="hidden"
                       />
                       {isUploadingImage ? (
-                        <div className="w-full h-11 px-3 bg-[#33077C]/5 border border-[#33077C]/20 rounded-xl flex items-center justify-center gap-2 text-xs font-bold text-[#33077C]">
-                          <Loader2 className="w-4 h-4 animate-spin text-[#33077C]" />
+                        <div className="w-full h-11 px-3 bg-primary/5 border border-primary/20 rounded-xl flex items-center justify-center gap-2 text-xs font-bold text-primary-text">
+                          <Loader2 className="w-4 h-4 animate-spin text-primary-text" />
                           <span>Processing image...</span>
                         </div>
                       ) : itemImageState || formData.itemImage ? (
@@ -4649,7 +4644,7 @@ export const InventoryProductsView: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => fileInputRef.current?.click()}
-                            className="text-xs text-[#33077C] hover:underline font-bold cursor-pointer"
+                            className="text-xs text-primary-text hover:underline font-bold cursor-pointer"
                           >
                             Change Image
                           </button>
@@ -4676,9 +4671,9 @@ export const InventoryProductsView: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => fileInputRef.current?.click()}
-                          className="w-full h-11 px-3 bg-white hover:bg-[#33077C]/5 border border-slate-300 hover:border-[#33077C]/40 text-[#33077C] rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer shadow-2xs flex items-center justify-center gap-2"
+                          className="w-full h-11 px-3 bg-white hover:bg-primary/5 border border-slate-300 hover:border-primary/40 text-primary-text rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer shadow-2xs flex items-center justify-center gap-2"
                         >
-                          <ImageIcon className="w-4 h-4 text-[#33077C]" />
+                          <ImageIcon className="w-4 h-4 text-primary-text" />
                           <span>Add Item Image</span>
                         </button>
                       )}
@@ -4752,7 +4747,7 @@ export const InventoryProductsView: React.FC = () => {
                             className={`relative flex items-center h-11 bg-white rounded-xl transition-all ${
                               errors.salePrice
                                 ? "border border-rose-400 focus-within:border-rose-500 focus-within:ring-4 focus-within:ring-rose-500/10"
-                                : "border border-slate-200 hover:border-slate-300 focus-within:border-[#4309A2] focus-within:ring-4 focus-within:ring-[#4309A2]/10"
+                                : "border border-slate-200 hover:border-slate-300 focus-within:border-primary focus-within:ring-4 focus-within:ring-primary/10"
                             }`}
                           >
                             <input
@@ -4822,7 +4817,7 @@ export const InventoryProductsView: React.FC = () => {
                               className={`relative flex items-center h-11 bg-white rounded-xl transition-all ${
                                 errors.discountValue
                                   ? "border border-rose-400 focus-within:border-rose-500 focus-within:ring-4 focus-within:ring-rose-500/10"
-                                  : "border border-slate-200 hover:border-slate-300 focus-within:border-[#4309A2] focus-within:ring-4 focus-within:ring-[#4309A2]/10"
+                                  : "border border-slate-200 hover:border-slate-300 focus-within:border-primary focus-within:ring-4 focus-within:ring-primary/10"
                               }`}
                             >
                               <input
@@ -4896,9 +4891,9 @@ export const InventoryProductsView: React.FC = () => {
                               <button
                                 type="button"
                                 onClick={() => setValue("hasWholesale", true)}
-                                className="text-xs font-bold text-[#33077C] hover:text-[#4309A2] flex items-center gap-1 transition-colors cursor-pointer"
+                                className="text-xs font-bold text-primary-text hover:text-primary-text flex items-center gap-1 transition-colors cursor-pointer"
                               >
-                                <Plus className="w-3.5 h-3.5 text-[#33077C]" />
+                                <Plus className="w-3.5 h-3.5 text-primary-text" />
                                 <span>Add Wholesale Price</span>
                               </button>
                             )}
@@ -4913,7 +4908,7 @@ export const InventoryProductsView: React.FC = () => {
                                   className={`relative flex items-center h-11 bg-white rounded-xl transition-all ${
                                     errors.wholesalePrice
                                       ? "border border-rose-400 focus-within:border-rose-500 focus-within:ring-4 focus-within:ring-rose-500/10"
-                                      : "border border-slate-200 hover:border-slate-300 focus-within:border-[#4309A2] focus-within:ring-4 focus-within:ring-[#4309A2]/10"
+                                      : "border border-slate-200 hover:border-slate-300 focus-within:border-primary focus-within:ring-4 focus-within:ring-primary/10"
                                   }`}
                                 >
                                   <input
@@ -4973,7 +4968,7 @@ export const InventoryProductsView: React.FC = () => {
                                   className={`relative flex items-center h-11 bg-white rounded-xl pr-3 transition-all ${
                                     errors.minWholesaleQty
                                       ? "border border-rose-400 focus-within:border-rose-500 focus-within:ring-4 focus-within:ring-rose-500/10"
-                                      : "border border-slate-200 hover:border-slate-300 focus-within:border-[#4309A2] focus-within:ring-4 focus-within:ring-[#4309A2]/10"
+                                      : "border border-slate-200 hover:border-slate-300 focus-within:border-primary focus-within:ring-4 focus-within:ring-primary/10"
                                   }`}
                                 >
                                   <input
@@ -5001,7 +4996,7 @@ export const InventoryProductsView: React.FC = () => {
                                   />
                                   <div
                                     title="Minimum order quantity for wholesale pricing to apply"
-                                    className="text-slate-400 hover:text-[#33077C] cursor-help"
+                                    className="text-slate-400 hover:text-primary-text cursor-help"
                                   >
                                     <Info className="w-4 h-4" />
                                   </div>
@@ -5035,7 +5030,7 @@ export const InventoryProductsView: React.FC = () => {
                           className={`relative flex items-center h-11 bg-white rounded-xl transition-all ${
                             errors.purchasePrice
                               ? "border border-rose-400 focus-within:border-rose-500 focus-within:ring-4 focus-within:ring-rose-500/10"
-                              : "border border-slate-200 hover:border-slate-300 focus-within:border-[#4309A2] focus-within:ring-4 focus-within:ring-[#4309A2]/10"
+                              : "border border-slate-200 hover:border-slate-300 focus-within:border-primary focus-within:ring-4 focus-within:ring-primary/10"
                           }`}
                         >
                           <input
@@ -5108,7 +5103,8 @@ export const InventoryProductsView: React.FC = () => {
                         }`}
                       >
                         <div>
-                          <FormLabel
+                          <TaxRateSearchableSelect
+                            label="Taxes"
                             required={
                               formData.salePriceTaxType === "Included" ||
                               formData.purchasePriceTaxType === "Included" ||
@@ -5116,33 +5112,16 @@ export const InventoryProductsView: React.FC = () => {
                                 Boolean(formData.hasWholesale) &&
                                 formData.wholesaleTaxType === "Included")
                             }
-                          >
-                            Taxes
-                          </FormLabel>
-                          <select
-                            value={formData.taxRate || "None"}
-                            onChange={(e) => {
-                              setValue("taxRate", e.target.value, {
+                            error={Boolean(errors.taxRate?.message)}
+                            value={formData.taxRate || ""}
+                            onChange={(val) => {
+                              setValue("taxRate", val || "None", {
                                 shouldDirty: true,
                               });
                               if (errors.taxRate) clearErrors("taxRate");
                             }}
-                            className={
-                              errors.taxRate
-                                ? FORM_SELECT_ERROR_CLS
-                                : FORM_SELECT_CLS
-                            }
-                          >
-                            {buildProductTaxSelectOptions(
-                              taxRates,
-                              formData.taxRate,
-                              !isTaxConfigLoaded,
-                            ).map((tax) => (
-                              <option key={tax.value} value={tax.value}>
-                                {tax.label}
-                              </option>
-                            ))}
-                          </select>
+                            placeholder="Select or search tax rate..."
+                          />
                           <FormError
                             message={errors.taxRate?.message}
                             showIcon
@@ -5315,7 +5294,7 @@ export const InventoryProductsView: React.FC = () => {
               </div>
             )}
 
-            {/* Modal Footer Bar - Matches CRM Standard */}
+            {/* Modal Footer Bar - Matches ERP Standard */}
             <div className="px-4 sm:px-6 py-3.5 sm:py-4 bg-white border-t border-slate-100 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 sm:gap-3 shrink-0">
               <button
                 type="button"
@@ -5329,7 +5308,7 @@ export const InventoryProductsView: React.FC = () => {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full sm:w-auto h-10 px-5 rounded-xl bg-[#33077C] hover:bg-[#4309A2] text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
+                className="w-full sm:w-auto h-10 px-5 rounded-xl bg-primary hover:bg-primary text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
               >
                 {isSubmitting ? (
                   <>
@@ -5349,20 +5328,20 @@ export const InventoryProductsView: React.FC = () => {
       )}
 
       {/* ========================================================================= */}
-      {/* 7. SELECT UNIT MODAL (CRM Standard Theme)                                  */}
+      {/* 7. SELECT UNIT MODAL (ERP Standard Theme)                                  */}
       {/* ========================================================================= */}
       {isUnitModalOpen && (
         <div
-          className="fixed inset-0 z-60 flex items-center justify-center p-2.5 sm:p-4 bg-slate-950/60 backdrop-blur-xs animate-in fade-in duration-100"
+          className="fixed inset-0 z-60 flex items-center justify-center p-2.5 sm:p-4 bg-overlay backdrop-blur-xs animate-in fade-in duration-100"
           onClick={(e) => {
             if (e.target === e.currentTarget) setIsUnitModalOpen(false);
           }}
         >
           <div className="relative w-full max-w-xl bg-white rounded-xl sm:rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92dvh] animate-in zoom-in-95 duration-100 my-auto">
-            {/* Modal Header - Matches CRM Standard */}
+            {/* Modal Header - Matches ERP Standard */}
             <div
               className="flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4.5 text-white shrink-0"
-              style={{ background: "#33077C" }}
+              style={{ background: "var(--primary)" }}
             >
               <div className="flex items-center gap-3 min-w-0">
                 <button
@@ -5395,13 +5374,13 @@ export const InventoryProductsView: React.FC = () => {
               </button>
             </div>
 
-            {/* Modal Body - CRM Card Layout */}
-            <div className="p-4 sm:p-6 space-y-5 bg-[#fafbfc] flex-1 overflow-y-auto">
+            {/* Modal Body - ERP Card Layout */}
+            <div className="p-4 sm:p-6 space-y-5 bg-paper flex-1 overflow-y-auto">
               {/* Card 2: Add Custom Unit Manually */}
               <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs space-y-3.5">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-[#33077C]" />
+                    <Sparkles className="w-4 h-4 text-primary-text" />
                     <span className="text-xs font-bold text-slate-800 uppercase tracking-wider">
                       Add Custom Unit Manually
                     </span>
@@ -5427,7 +5406,7 @@ export const InventoryProductsView: React.FC = () => {
                       className={`w-full h-11 px-4 bg-white border rounded-xl text-xs sm:text-sm font-medium text-slate-800 placeholder:text-slate-400 outline-none focus:ring-4 transition-all shadow-2xs ${
                         unitModalAttempted && !newUnitFullName.trim()
                           ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/10"
-                          : "border-slate-300 hover:border-slate-400 focus:border-[#4309A2] focus:ring-[#4309A2]/10"
+                          : "border-slate-300 hover:border-slate-400 focus:border-primary focus:ring-primary/10"
                       }`}
                     />
                     <FormError
@@ -5452,7 +5431,7 @@ export const InventoryProductsView: React.FC = () => {
                           await handleAddNewCustomUnit();
                         }
                       }}
-                      className="w-full h-11 px-3.5 bg-white border border-slate-300 hover:border-slate-400 rounded-xl text-xs sm:text-sm font-medium text-slate-800 placeholder:text-slate-400 outline-none focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10 transition-all shadow-2xs uppercase"
+                      className="w-full h-11 px-3.5 bg-white border border-slate-300 hover:border-slate-400 rounded-xl text-xs sm:text-sm font-medium text-slate-800 placeholder:text-slate-400 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all shadow-2xs uppercase"
                     />
                   </div>
 
@@ -5461,7 +5440,7 @@ export const InventoryProductsView: React.FC = () => {
                       type="button"
                       disabled={isCreatingUnit}
                       onClick={() => handleAddNewCustomUnit()}
-                      className="w-full h-11 px-3 bg-[#33077C] hover:bg-[#4309A2] text-white rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1 shrink-0 transition-all cursor-pointer shadow-xs active:scale-95 disabled:opacity-50"
+                      className="w-full h-11 px-3 bg-primary hover:bg-primary text-white rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1 shrink-0 transition-all cursor-pointer shadow-xs active:scale-95 disabled:opacity-50"
                       title="Add Unit"
                     >
                       {isCreatingUnit ? (
@@ -5484,7 +5463,7 @@ export const InventoryProductsView: React.FC = () => {
                         Available Units ({allAvailableUnits.length}):
                       </p>
                       {isLoadingUnits && (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin text-[#33077C]" />
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-primary-text" />
                       )}
                     </div>
                     <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto p-0.5">
@@ -5498,7 +5477,7 @@ export const InventoryProductsView: React.FC = () => {
                             key={u.id}
                             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
                               isCurrentBase
-                                ? "bg-purple-100 text-[#33077C] border-purple-300 ring-2 ring-[#33077C]/20 font-bold"
+                                ? "bg-purple-100 text-primary-text border-purple-300 ring-2 ring-primary/20 font-bold"
                                 : isCurrentSec
                                   ? "bg-indigo-50 text-indigo-700 border-indigo-200 font-semibold"
                                   : "bg-slate-100/80 text-slate-700 border-slate-200 hover:bg-slate-200 cursor-pointer"
@@ -5540,7 +5519,7 @@ export const InventoryProductsView: React.FC = () => {
               </div>
             </div>
 
-            {/* Modal Footer - Matches CRM Standard */}
+            {/* Modal Footer - Matches ERP Standard */}
             <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-t border-slate-100 bg-white flex items-center justify-end gap-3 shrink-0">
               <button
                 type="button"
@@ -5633,7 +5612,7 @@ export const InventoryProductsView: React.FC = () => {
                   setIsUnitModalOpen(false);
                   toast.success(`Unit set to ${finalUnit}`);
                 }}
-                className="h-10 px-5 rounded-xl bg-[#33077C] hover:bg-[#4309A2] text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center gap-2 disabled:opacity-60"
+                className="h-10 px-5 rounded-xl bg-primary hover:bg-primary text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center gap-2 disabled:opacity-60"
               >
                 {isCreatingUnit ? (
                   <Loader2 className="w-4 h-4 animate-spin text-white" />
@@ -5652,13 +5631,13 @@ export const InventoryProductsView: React.FC = () => {
       {/* ========================================================================= */}
       {isBulkUnitModalOpen && (
         <div
-          className="fixed inset-0 z-60 flex items-center justify-center p-2.5 sm:p-4 bg-slate-950/60 backdrop-blur-xs animate-in fade-in duration-100"
+          className="fixed inset-0 z-60 flex items-center justify-center p-2.5 sm:p-4 bg-overlay backdrop-blur-xs animate-in fade-in duration-100"
           onClick={(e) => {
             if (e.target === e.currentTarget) setIsBulkUnitModalOpen(false);
           }}
         >
           <div className="relative w-full max-w-md bg-white rounded-xl sm:rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90dvh]">
-            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 bg-[#33077C] text-white">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 bg-primary text-white">
               <h3 className="text-base font-bold text-white">
                 Assign Units in Bulk
               </h3>
@@ -5689,7 +5668,7 @@ export const InventoryProductsView: React.FC = () => {
                 <select
                   value={selectedBulkUnit}
                   onChange={(e) => setSelectedBulkUnit(e.target.value)}
-                  className="w-full h-11 px-4 bg-white border border-slate-300 rounded-xl text-xs sm:text-sm font-medium outline-none focus:border-[#33077C]"
+                  className="w-full h-11 px-4 bg-white border border-slate-300 rounded-xl text-xs sm:text-sm font-medium outline-none focus:border-primary"
                 >
                   {allAvailableUnits.length === 0 ? (
                     <option value="PCS">PCS - Pieces</option>
@@ -5714,7 +5693,7 @@ export const InventoryProductsView: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleBulkAssignUnitsSubmit}
-                  className="h-9 px-5 rounded-xl bg-[#33077C] hover:bg-[#4309A2] text-white text-xs font-bold shadow-xs"
+                  className="h-9 px-5 rounded-xl bg-primary hover:bg-primary text-white text-xs font-bold shadow-xs"
                 >
                   Apply Unit
                 </button>
@@ -5729,7 +5708,7 @@ export const InventoryProductsView: React.FC = () => {
       {/* ========================================================================= */}
       {isBulkUpdateModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-950/70 backdrop-blur-xs animate-in fade-in duration-150 overflow-hidden"
+          className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-overlay backdrop-blur-xs animate-in fade-in duration-150 overflow-hidden"
           onClick={(e) => {
             if (e.target === e.currentTarget) setIsBulkUpdateModalOpen(false);
           }}
@@ -5742,10 +5721,10 @@ export const InventoryProductsView: React.FC = () => {
             }}
             className="relative w-full max-w-7xl h-[93dvh] bg-white rounded-xl sm:rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden"
           >
-            {/* 10.1 Top Header Bar - Matches CRM Standard #33077C Theme */}
+            {/* 10.1 Top Header Bar - Matches ERP Standard #33077C Theme */}
             <div
               className="flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4 text-white shrink-0"
-              style={{ background: "#33077C" }}
+              style={{ background: "var(--primary)" }}
             >
               <div className="flex items-center gap-3 min-w-0">
                 <button
@@ -5789,11 +5768,11 @@ export const InventoryProductsView: React.FC = () => {
                   placeholder="Search by item name / HSN Code"
                   value={bulkSearch}
                   onChange={(e) => setBulkSearch(e.target.value)}
-                  className="w-full md:w-72 h-9.5 pl-9 pr-3 bg-white border border-slate-300 hover:border-slate-400 focus:border-[#33077C] focus:ring-2 focus:ring-[#33077C]/15 rounded-xl text-xs sm:text-[13px] font-medium text-slate-800 placeholder:text-slate-400 outline-none transition-all shadow-2xs"
+                  className="w-full md:w-72 h-9.5 pl-9 pr-3 bg-white border border-slate-300 hover:border-slate-400 focus:border-primary focus:ring-2 focus:ring-primary/15 rounded-xl text-xs sm:text-[13px] font-medium text-slate-800 placeholder:text-slate-400 outline-none transition-all shadow-2xs"
                 />
               </div>
 
-              {/* Center: Tabs styled with CRM brand theme */}
+              {/* Center: Tabs styled with ERP brand theme */}
               <div className="flex items-center gap-1 sm:gap-1.5 bg-slate-100/80 p-1 rounded-xl border border-slate-200/60 overflow-x-auto max-w-full">
                 {(["Pricing", "Stock", "Item Information"] as const).map(
                   (tab) => (
@@ -5803,7 +5782,7 @@ export const InventoryProductsView: React.FC = () => {
                       onClick={() => setBulkTab(tab)}
                       className={`px-3 sm:px-4 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                         bulkTab === tab
-                          ? "bg-[#33077C] text-white shadow-xs"
+                          ? "bg-primary text-white shadow-xs"
                           : "text-slate-600 hover:text-slate-900 hover:bg-white/60"
                       }`}
                     >
@@ -5815,8 +5794,8 @@ export const InventoryProductsView: React.FC = () => {
 
               {/* Right: Selected items counter badge (Update Tax Slab removed) */}
               <div className="flex items-center gap-2">
-                <span className="px-3 py-1 rounded-full text-xs font-bold bg-purple-50 text-[#33077C] border border-purple-200 flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#33077C]"></span>
+                <span className="px-3 py-1 rounded-full text-xs font-bold bg-purple-50 text-primary-text border border-purple-200 flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-primary"></span>
                   <span>{bulkSelectedIds.length} items selected</span>
                 </span>
               </div>
@@ -5850,24 +5829,24 @@ export const InventoryProductsView: React.FC = () => {
             <div className="flex-1 overflow-auto bg-white">
               <table className="w-full text-left border-collapse border border-slate-200 min-w-[1100px]">
                 <thead>
-                  <tr className="bg-[#33077C] text-[11px] sm:text-[12px] font-bold text-white tracking-wider uppercase border-b border-[#33077C]">
+                  <tr className="bg-primary text-[11px] sm:text-[12px] font-bold text-white tracking-wider uppercase border-b border-primary">
                     {/* Checkbox */}
-                    <th className="py-3.5 px-3 w-10 text-center border border-[#33077C]/30 bg-[#33077C] text-white">
+                    <th className="py-3.5 px-3 w-10 text-center border border-primary/30 bg-primary text-white">
                       <input
                         type="checkbox"
                         checked={isAllBulkSelected}
                         onChange={handleToggleBulkSelectAll}
-                        className="w-4 h-4 rounded text-[#33077C] focus:ring-[#33077C] cursor-pointer"
+                        className="w-4 h-4 rounded text-primary-text focus:ring-primary cursor-pointer"
                       />
                     </th>
 
                     {/* # Index */}
-                    <th className="py-3.5 px-3 w-12 text-center border border-[#33077C]/30 bg-[#33077C] text-white whitespace-nowrap">
+                    <th className="py-3.5 px-3 w-12 text-center border border-primary/30 bg-primary text-white whitespace-nowrap">
                       #
                     </th>
 
                     {/* Common Header 1: ITEM NAME */}
-                    <th className="py-3.5 px-4 border border-[#33077C]/30 bg-[#33077C] text-white whitespace-nowrap">
+                    <th className="py-3.5 px-4 border border-primary/30 bg-primary text-white whitespace-nowrap">
                       <div className="flex items-center justify-between gap-1">
                         <span>ITEM NAME*</span>
                         <Filter className="w-3 h-3 text-white/60 hover:text-white" />
@@ -5875,7 +5854,7 @@ export const InventoryProductsView: React.FC = () => {
                     </th>
 
                     {/* Common Header 2: CATEGORY */}
-                    <th className="py-3.5 px-4 border border-[#33077C]/30 bg-[#33077C] text-white whitespace-nowrap">
+                    <th className="py-3.5 px-4 border border-primary/30 bg-primary text-white whitespace-nowrap">
                       <div className="flex items-center justify-between gap-1">
                         <span>CATEGORY</span>
                         <Filter className="w-3 h-3 text-white/60 hover:text-white" />
@@ -5883,7 +5862,7 @@ export const InventoryProductsView: React.FC = () => {
                     </th>
 
                     {/* Common Header 3: ITEM HSN */}
-                    <th className="py-3.5 px-4 border border-[#33077C]/30 bg-[#33077C] text-white whitespace-nowrap">
+                    <th className="py-3.5 px-4 border border-primary/30 bg-primary text-white whitespace-nowrap">
                       <div className="flex items-center justify-between gap-1">
                         <span>ITEM HSN</span>
                         <Filter className="w-3 h-3 text-white/60 hover:text-white" />
@@ -5893,43 +5872,43 @@ export const InventoryProductsView: React.FC = () => {
                     {/* ================= PRICING TAB COLUMNS ================= */}
                     {bulkTab === "Pricing" && (
                       <>
-                        <th className="py-3.5 px-4 border border-[#33077C]/30 bg-[#33077C] text-white whitespace-nowrap">
+                        <th className="py-3.5 px-4 border border-primary/30 bg-primary text-white whitespace-nowrap">
                           <div className="flex items-center justify-between gap-1">
                             <span>PURCHASE PRICE</span>
                             <Filter className="w-3 h-3 text-white/60 hover:text-white" />
                           </div>
                         </th>
-                        <th className="py-3.5 px-4 border border-[#33077C]/30 bg-[#33077C] text-white whitespace-nowrap">
+                        <th className="py-3.5 px-4 border border-primary/30 bg-primary text-white whitespace-nowrap">
                           <div className="flex items-center justify-between gap-1">
                             <span>TAX TYPE</span>
                             <Filter className="w-3 h-3 text-white/60 hover:text-white" />
                           </div>
                         </th>
-                        <th className="py-3.5 px-4 border border-[#33077C]/30 bg-[#33077C] text-white whitespace-nowrap">
+                        <th className="py-3.5 px-4 border border-primary/30 bg-primary text-white whitespace-nowrap">
                           <div className="flex items-center justify-between gap-1">
                             <span>SALE PRICE</span>
                             <Filter className="w-3 h-3 text-white/60 hover:text-white" />
                           </div>
                         </th>
-                        <th className="py-3.5 px-4 border border-[#33077C]/30 bg-[#33077C] text-white whitespace-nowrap">
+                        <th className="py-3.5 px-4 border border-primary/30 bg-primary text-white whitespace-nowrap">
                           <div className="flex items-center justify-between gap-1">
                             <span>TAX TYPE</span>
                             <Filter className="w-3 h-3 text-white/60 hover:text-white" />
                           </div>
                         </th>
-                        <th className="py-3.5 px-4 border border-[#33077C]/30 bg-[#33077C] text-white whitespace-nowrap">
+                        <th className="py-3.5 px-4 border border-primary/30 bg-primary text-white whitespace-nowrap">
                           <div className="flex items-center justify-between gap-1">
                             <span>DISCOUNT ON SALE</span>
                             <Filter className="w-3 h-3 text-white/60 hover:text-white" />
                           </div>
                         </th>
-                        <th className="py-3.5 px-4 border border-[#33077C]/30 bg-[#33077C] text-white whitespace-nowrap">
+                        <th className="py-3.5 px-4 border border-primary/30 bg-primary text-white whitespace-nowrap">
                           <div className="flex items-center justify-between gap-1">
                             <span>DISCOUNT TYPE</span>
                             <Filter className="w-3 h-3 text-white/60 hover:text-white" />
                           </div>
                         </th>
-                        <th className="py-3.5 px-4 border border-[#33077C]/30 bg-[#33077C] text-white whitespace-nowrap">
+                        <th className="py-3.5 px-4 border border-primary/30 bg-primary text-white whitespace-nowrap">
                           <div className="flex items-center justify-between gap-1">
                             <span>TAX RATE</span>
                             <Filter className="w-3 h-3 text-white/60 hover:text-white" />
@@ -5941,31 +5920,31 @@ export const InventoryProductsView: React.FC = () => {
                     {/* ================= STOCK TAB COLUMNS ================= */}
                     {bulkTab === "Stock" && (
                       <>
-                        <th className="py-3.5 px-4 border border-[#33077C]/30 bg-[#33077C] text-white whitespace-nowrap">
+                        <th className="py-3.5 px-4 border border-primary/30 bg-primary text-white whitespace-nowrap">
                           <div className="flex items-center justify-between gap-1">
                             <span>OPENING QUANTITY</span>
                             <Filter className="w-3 h-3 text-white/60 hover:text-white" />
                           </div>
                         </th>
-                        <th className="py-3.5 px-4 border border-[#33077C]/30 bg-[#33077C] text-white whitespace-nowrap">
+                        <th className="py-3.5 px-4 border border-primary/30 bg-primary text-white whitespace-nowrap">
                           <div className="flex items-center justify-between gap-1">
                             <span>AT PRICE</span>
                             <Filter className="w-3 h-3 text-white/60 hover:text-white" />
                           </div>
                         </th>
-                        <th className="py-3.5 px-4 border border-[#33077C]/30 bg-[#33077C] text-white whitespace-nowrap">
+                        <th className="py-3.5 px-4 border border-primary/30 bg-primary text-white whitespace-nowrap">
                           <div className="flex items-center justify-between gap-1">
                             <span>AS OF DATE</span>
                             <Filter className="w-3 h-3 text-white/60 hover:text-white" />
                           </div>
                         </th>
-                        <th className="py-3.5 px-4 border border-[#33077C]/30 bg-[#33077C] text-white whitespace-nowrap">
+                        <th className="py-3.5 px-4 border border-primary/30 bg-primary text-white whitespace-nowrap">
                           <div className="flex items-center justify-between gap-1">
                             <span>MIN STOCK TO MAINTAIN</span>
                             <Filter className="w-3 h-3 text-white/60 hover:text-white" />
                           </div>
                         </th>
-                        <th className="py-3.5 px-4 border border-[#33077C]/30 bg-[#33077C] text-white whitespace-nowrap">
+                        <th className="py-3.5 px-4 border border-primary/30 bg-primary text-white whitespace-nowrap">
                           <div className="flex items-center justify-between gap-1">
                             <span>LOCATION</span>
                             <Filter className="w-3 h-3 text-white/60 hover:text-white" />
@@ -5977,19 +5956,19 @@ export const InventoryProductsView: React.FC = () => {
                     {/* ================= ITEM INFO TAB COLUMNS (NO TYPE COLUMN) ================= */}
                     {bulkTab === "Item Information" && (
                       <>
-                        <th className="py-3.5 px-4 border border-[#33077C]/30 bg-[#33077C] text-white whitespace-nowrap">
+                        <th className="py-3.5 px-4 border border-primary/30 bg-primary text-white whitespace-nowrap">
                           <div className="flex items-center justify-between gap-1">
                             <span>ITEM CODE</span>
                             <Filter className="w-3 h-3 text-white/60 hover:text-white" />
                           </div>
                         </th>
-                        <th className="py-3.5 px-4 border border-[#33077C]/30 bg-[#33077C] text-white whitespace-nowrap">
+                        <th className="py-3.5 px-4 border border-primary/30 bg-primary text-white whitespace-nowrap">
                           <div className="flex items-center justify-between gap-1">
                             <span>UNIT</span>
                             <Filter className="w-3 h-3 text-white/60 hover:text-white" />
                           </div>
                         </th>
-                        <th className="py-3.5 px-4 border border-[#33077C]/30 bg-[#33077C] text-white whitespace-nowrap">
+                        <th className="py-3.5 px-4 border border-primary/30 bg-primary text-white whitespace-nowrap">
                           <div className="flex items-center justify-between gap-1">
                             <span>STATUS</span>
                             <Filter className="w-3 h-3 text-white/60 hover:text-white" />
@@ -6029,7 +6008,7 @@ export const InventoryProductsView: React.FC = () => {
                               onChange={() =>
                                 handleToggleBulkSelectRow(item.id)
                               }
-                              className="w-4 h-4 rounded text-[#33077C] focus:ring-[#33077C] cursor-pointer"
+                              className="w-4 h-4 rounded text-primary-text focus:ring-primary cursor-pointer"
                             />
                           </td>
 
@@ -6050,7 +6029,7 @@ export const InventoryProductsView: React.FC = () => {
                                   e.target.value,
                                 )
                               }
-                              className="w-full h-8 px-2 bg-transparent hover:bg-slate-50 focus:bg-white border border-slate-200 hover:border-slate-300 focus:border-[#33077C] rounded-lg font-semibold text-slate-800 outline-none transition-all"
+                              className="w-full h-8 px-2 bg-transparent hover:bg-slate-50 focus:bg-white border border-slate-200 hover:border-slate-300 focus:border-primary rounded-lg font-semibold text-slate-800 outline-none transition-all"
                             />
                           </td>
 
@@ -6065,7 +6044,7 @@ export const InventoryProductsView: React.FC = () => {
                                   e.target.value,
                                 )
                               }
-                              className="w-full h-8 px-2 bg-transparent hover:bg-slate-50 focus:bg-white border border-slate-200 hover:border-slate-300 focus:border-[#33077C] rounded-lg text-slate-700 outline-none cursor-pointer transition-all"
+                              className="w-full h-8 px-2 bg-transparent hover:bg-slate-50 focus:bg-white border border-slate-200 hover:border-slate-300 focus:border-primary rounded-lg text-slate-700 outline-none cursor-pointer transition-all"
                             >
                               <option value="---">---</option>
                               {categories.map((cat) => (
@@ -6088,7 +6067,7 @@ export const InventoryProductsView: React.FC = () => {
                                   e.target.value,
                                 )
                               }
-                              className="w-full h-8 px-2 bg-transparent hover:bg-slate-50 focus:bg-white border border-slate-200 hover:border-slate-300 focus:border-[#33077C] rounded-lg text-slate-700 outline-none transition-all"
+                              className="w-full h-8 px-2 bg-transparent hover:bg-slate-50 focus:bg-white border border-slate-200 hover:border-slate-300 focus:border-primary rounded-lg text-slate-700 outline-none transition-all"
                             />
                           </td>
 
@@ -6113,7 +6092,7 @@ export const InventoryProductsView: React.FC = () => {
                                         Number(e.target.value),
                                       )
                                     }
-                                    className="w-24 h-8 px-1.5 bg-transparent hover:bg-slate-50 focus:bg-white border border-slate-200 hover:border-slate-300 focus:border-[#33077C] rounded-lg font-medium text-slate-800 outline-none transition-all"
+                                    className="w-24 h-8 px-1.5 bg-transparent hover:bg-slate-50 focus:bg-white border border-slate-200 hover:border-slate-300 focus:border-primary rounded-lg font-medium text-slate-800 outline-none transition-all"
                                   />
                                 </div>
                               </td>
@@ -6131,7 +6110,7 @@ export const InventoryProductsView: React.FC = () => {
                                       e.target.value,
                                     )
                                   }
-                                  className="w-full h-8 px-2 bg-transparent hover:bg-slate-50 focus:bg-white border border-slate-200 hover:border-slate-300 focus:border-[#33077C] rounded-lg text-slate-700 outline-none cursor-pointer transition-all"
+                                  className="w-full h-8 px-2 bg-transparent hover:bg-slate-50 focus:bg-white border border-slate-200 hover:border-slate-300 focus:border-primary rounded-lg text-slate-700 outline-none cursor-pointer transition-all"
                                 >
                                   <option value="Excluded">Without Tax</option>
                                   <option value="Included">With Tax</option>
@@ -6156,7 +6135,7 @@ export const InventoryProductsView: React.FC = () => {
                                         Number(e.target.value),
                                       )
                                     }
-                                    className="w-24 h-8 px-1.5 bg-transparent hover:bg-slate-50 focus:bg-white border border-slate-200 hover:border-slate-300 focus:border-[#33077C] rounded-lg font-bold text-slate-800 outline-none transition-all"
+                                    className="w-24 h-8 px-1.5 bg-transparent hover:bg-slate-50 focus:bg-white border border-slate-200 hover:border-slate-300 focus:border-primary rounded-lg font-bold text-slate-800 outline-none transition-all"
                                   />
                                 </div>
                               </td>
@@ -6172,7 +6151,7 @@ export const InventoryProductsView: React.FC = () => {
                                       e.target.value,
                                     )
                                   }
-                                  className="w-full h-8 px-2 bg-transparent hover:bg-slate-50 focus:bg-white border border-slate-200 hover:border-slate-300 focus:border-[#33077C] rounded-lg text-slate-700 outline-none cursor-pointer transition-all"
+                                  className="w-full h-8 px-2 bg-transparent hover:bg-slate-50 focus:bg-white border border-slate-200 hover:border-slate-300 focus:border-primary rounded-lg text-slate-700 outline-none cursor-pointer transition-all"
                                 >
                                   <option value="Excluded">Without Tax</option>
                                   <option value="Included">With Tax</option>
@@ -6199,7 +6178,7 @@ export const InventoryProductsView: React.FC = () => {
                                     bulkRowErrors[item.id]?.field ===
                                     "discountValue"
                                       ? "border-rose-500 bg-rose-50 text-rose-700 ring-2 ring-rose-500/20 font-bold"
-                                      : "border-slate-200 hover:border-slate-300 focus:border-[#33077C]"
+                                      : "border-slate-200 hover:border-slate-300 focus:border-primary"
                                   }`}
                                   title={bulkRowErrors[item.id]?.message || ""}
                                 />
@@ -6225,7 +6204,7 @@ export const InventoryProductsView: React.FC = () => {
                                       e.target.value,
                                     )
                                   }
-                                  className="w-full h-8 px-2 bg-transparent hover:bg-slate-50 focus:bg-white border border-slate-200 hover:border-slate-300 focus:border-[#33077C] rounded-lg text-slate-700 outline-none cursor-pointer transition-all"
+                                  className="w-full h-8 px-2 bg-transparent hover:bg-slate-50 focus:bg-white border border-slate-200 hover:border-slate-300 focus:border-primary rounded-lg text-slate-700 outline-none cursor-pointer transition-all"
                                 >
                                   <option value="Percentage">Percentage</option>
                                   <option value="Amount">Amount</option>
@@ -6236,36 +6215,20 @@ export const InventoryProductsView: React.FC = () => {
                               <td
                                 className={`py-2.5 px-3 border-r border-slate-200 ${bulkRowErrors[item.id]?.field === "taxRate" ? "bg-rose-50/50" : ""}`}
                               >
-                                <select
-                                  value={item.taxRate || "None"}
-                                  onChange={(e) =>
+                                <TaxRateSearchableSelect
+                                  size="sm"
+                                  error={bulkRowErrors[item.id]?.field === "taxRate"}
+                                  value={item.taxRate || ""}
+                                  onChange={(val) =>
                                     handleBulkItemChange(
                                       item.id,
                                       "taxRate",
-                                      e.target.value,
+                                      val || "None",
                                     )
                                   }
-                                  title={
-                                    bulkRowErrors[item.id]?.field === "taxRate"
-                                      ? bulkRowErrors[item.id].message
-                                      : ""
-                                  }
-                                  className={`w-full h-8 px-2 bg-transparent hover:bg-slate-50 focus:bg-white border rounded-lg text-slate-700 outline-none cursor-pointer transition-all ${
-                                    bulkRowErrors[item.id]?.field === "taxRate"
-                                      ? "border-rose-500 bg-rose-50 text-rose-700 ring-2 ring-rose-500/20 font-bold"
-                                      : "border-slate-200 hover:border-slate-300 focus:border-[#33077C]"
-                                  }`}
-                                >
-                                  {buildProductTaxSelectOptions(
-                                    taxRates,
-                                    item.taxRate,
-                                    !isTaxConfigLoaded,
-                                  ).map((t) => (
-                                    <option key={t.value} value={t.value}>
-                                      {t.label}
-                                    </option>
-                                  ))}
-                                </select>
+                                  placeholder="Select Tax Rate"
+                                  triggerClassName="!h-8 !px-2 !rounded-lg text-xs"
+                                />
                                 {bulkRowErrors[item.id]?.field === "taxRate" && (
                                   <span
                                     className="text-[10px] text-rose-600 font-bold block truncate max-w-[140px] mt-0.5"
@@ -6300,7 +6263,7 @@ export const InventoryProductsView: React.FC = () => {
                                       Number(e.target.value),
                                     )
                                   }
-                                  className="w-24 h-8 px-2 bg-transparent hover:bg-slate-50 focus:bg-white border border-slate-200 hover:border-slate-300 focus:border-[#33077C] rounded-lg font-bold text-slate-800 outline-none transition-all"
+                                  className="w-24 h-8 px-2 bg-transparent hover:bg-slate-50 focus:bg-white border border-slate-200 hover:border-slate-300 focus:border-primary rounded-lg font-bold text-slate-800 outline-none transition-all"
                                 />
                               </td>
 
@@ -6322,7 +6285,7 @@ export const InventoryProductsView: React.FC = () => {
                                         Number(e.target.value),
                                       )
                                     }
-                                    className="w-24 h-8 px-1.5 bg-transparent hover:bg-slate-50 focus:bg-white border border-slate-200 hover:border-slate-300 focus:border-[#33077C] rounded-lg text-slate-800 outline-none transition-all"
+                                    className="w-24 h-8 px-1.5 bg-transparent hover:bg-slate-50 focus:bg-white border border-slate-200 hover:border-slate-300 focus:border-primary rounded-lg text-slate-800 outline-none transition-all"
                                   />
                                 </div>
                               </td>
@@ -6357,7 +6320,7 @@ export const InventoryProductsView: React.FC = () => {
                                       Number(e.target.value),
                                     )
                                   }
-                                  className="w-24 h-8 px-2 bg-transparent hover:bg-slate-50 focus:bg-white border border-slate-200 hover:border-slate-300 focus:border-[#33077C] rounded-lg text-slate-800 outline-none transition-all"
+                                  className="w-24 h-8 px-2 bg-transparent hover:bg-slate-50 focus:bg-white border border-slate-200 hover:border-slate-300 focus:border-primary rounded-lg text-slate-800 outline-none transition-all"
                                 />
                               </td>
 
@@ -6374,7 +6337,7 @@ export const InventoryProductsView: React.FC = () => {
                                     )
                                   }
                                   placeholder="e.g. Rack A"
-                                  className="w-full h-8 px-2 bg-transparent hover:bg-slate-50 focus:bg-white border border-slate-200 hover:border-slate-300 focus:border-[#33077C] rounded-lg text-slate-700 outline-none transition-all"
+                                  className="w-full h-8 px-2 bg-transparent hover:bg-slate-50 focus:bg-white border border-slate-200 hover:border-slate-300 focus:border-primary rounded-lg text-slate-700 outline-none transition-all"
                                 />
                               </td>
                             </>
@@ -6395,7 +6358,7 @@ export const InventoryProductsView: React.FC = () => {
                                       e.target.value,
                                     )
                                   }
-                                  className="w-28 h-8 px-2 bg-transparent hover:bg-slate-50 focus:bg-white border border-slate-200 hover:border-slate-300 focus:border-[#33077C] rounded-lg text-slate-800 outline-none transition-all"
+                                  className="w-28 h-8 px-2 bg-transparent hover:bg-slate-50 focus:bg-white border border-slate-200 hover:border-slate-300 focus:border-primary rounded-lg text-slate-800 outline-none transition-all"
                                 />
                               </td>
 
@@ -6410,7 +6373,7 @@ export const InventoryProductsView: React.FC = () => {
                                       e.target.value,
                                     )
                                   }
-                                  className="w-24 h-8 px-2 bg-transparent hover:bg-slate-50 focus:bg-white border border-slate-200 hover:border-slate-300 focus:border-[#33077C] rounded-lg text-slate-700 outline-none cursor-pointer transition-all"
+                                  className="w-24 h-8 px-2 bg-transparent hover:bg-slate-50 focus:bg-white border border-slate-200 hover:border-slate-300 focus:border-primary rounded-lg text-slate-700 outline-none cursor-pointer transition-all"
                                 >
                                   {allAvailableUnits.length === 0 ? (
                                     <option value={item.unit || "PCS"}>
@@ -6440,7 +6403,7 @@ export const InventoryProductsView: React.FC = () => {
                                       e.target.value as any,
                                     )
                                   }
-                                  className="w-24 h-8 px-2 bg-transparent hover:bg-slate-50 focus:bg-white border border-slate-200 hover:border-slate-300 focus:border-[#33077C] rounded-lg text-slate-700 outline-none cursor-pointer transition-all font-semibold"
+                                  className="w-24 h-8 px-2 bg-transparent hover:bg-slate-50 focus:bg-white border border-slate-200 hover:border-slate-300 focus:border-primary rounded-lg text-slate-700 outline-none cursor-pointer transition-all font-semibold"
                                 >
                                   <option value="Active">Active</option>
                                   <option value="Inactive">Inactive</option>
@@ -6456,7 +6419,7 @@ export const InventoryProductsView: React.FC = () => {
               </table>
             </div>
 
-            {/* 10.4 Bottom Action Footer Bar - Matches CRM Standard */}
+            {/* 10.4 Bottom Action Footer Bar - Matches ERP Standard */}
             <div className="px-4 sm:px-6 py-3.5 sm:py-4 bg-white border-t border-slate-200 flex items-center justify-end gap-2.5 sm:gap-3 shrink-0">
               <button
                 type="button"
@@ -6470,7 +6433,7 @@ export const InventoryProductsView: React.FC = () => {
               <button
                 type="submit"
                 disabled={isSavingBulkUpdate}
-                className="h-10 px-6 rounded-xl bg-[#33077C] hover:bg-[#4309A2] text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
+                className="h-10 px-6 rounded-xl bg-primary hover:bg-primary text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 {isSavingBulkUpdate ? (
                   <>
@@ -6492,7 +6455,7 @@ export const InventoryProductsView: React.FC = () => {
       {/* 8. Product Details Modal (GET /commerce/products/:id) */}
       {isDetailModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-6 bg-slate-950/60 backdrop-blur-xs animate-in fade-in duration-100 overflow-y-auto"
+          className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-6 bg-overlay backdrop-blur-xs animate-in fade-in duration-100 overflow-y-auto"
           onClick={(e) => {
             if (e.target === e.currentTarget) setIsDetailModalOpen(false);
           }}
@@ -6501,7 +6464,7 @@ export const InventoryProductsView: React.FC = () => {
             {/* Header */}
             <div
               className="flex items-center gap-2 sm:gap-3 px-4 sm:px-6 py-3 sm:py-4.5 text-white shrink-0"
-              style={{ background: "#33077C" }}
+              style={{ background: "var(--primary)" }}
             >
               <button
                 type="button"
@@ -6522,10 +6485,10 @@ export const InventoryProductsView: React.FC = () => {
             </div>
 
             {/* Body */}
-            <div className="p-4 sm:p-6 space-y-4 overflow-y-auto flex-1 text-xs sm:text-[13px] bg-[#fafbfc]">
+            <div className="p-4 sm:p-6 space-y-4 overflow-y-auto flex-1 text-xs sm:text-[13px] bg-paper">
               {isLoadingDetail ? (
                 <div className="py-12 flex flex-col items-center justify-center gap-2">
-                  <Loader2 className="w-8 h-8 text-[#33077C] animate-spin" />
+                  <Loader2 className="w-8 h-8 text-primary-text animate-spin" />
                   <span className="text-xs font-semibold text-slate-500">
                     Fetching item details...
                   </span>
@@ -6551,13 +6514,13 @@ export const InventoryProductsView: React.FC = () => {
                     />
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap mb-1">
-                        <span className="font-bold text-[#33077C] text-xs">
+                        <span className="font-bold text-primary-text text-xs">
                           {selectedProductDetail.productCode}
                         </span>
                         <span
                           className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                             selectedProductDetail.itemType === "Product"
-                              ? "bg-[#33077C]/10 text-[#33077C]"
+                              ? "bg-primary/10 text-primary-text"
                               : "bg-purple-100 text-purple-800"
                           }`}
                         >
@@ -6616,7 +6579,7 @@ export const InventoryProductsView: React.FC = () => {
                       <span className="text-[11px] text-slate-400 block mb-0.5">
                         Sale Price
                       </span>
-                      <span className="text-sm font-black text-[#33077C]">
+                      <span className="text-sm font-black text-primary-text">
                         ₹
                         {Number(selectedProductDetail.salePrice).toLocaleString(
                           "en-IN",
@@ -6689,7 +6652,7 @@ export const InventoryProductsView: React.FC = () => {
                   {selectedProductDetail.hasWholesale && (
                     <div className="p-3 bg-purple-50/50 rounded-xl border border-purple-100 flex items-center justify-between text-xs">
                       <div>
-                        <span className="text-[11px] font-bold text-[#33077C] block">
+                        <span className="text-[11px] font-bold text-primary-text block">
                           Wholesale Pricing
                         </span>
                         <span className="text-slate-600">
@@ -6701,7 +6664,7 @@ export const InventoryProductsView: React.FC = () => {
                         </span>
                       </div>
                       <div className="text-right">
-                        <span className="text-sm font-black text-[#33077C]">
+                        <span className="text-sm font-black text-primary-text">
                           ₹
                           {Number(
                             selectedProductDetail.wholesalePrice,
@@ -6734,7 +6697,7 @@ export const InventoryProductsView: React.FC = () => {
                                 className="p-2.5 rounded-lg bg-white border border-slate-200 flex items-center justify-between text-xs"
                               >
                                 <div>
-                                  <span className="font-bold text-[#33077C]">
+                                  <span className="font-bold text-primary-text">
                                     {b.batchNo}
                                   </span>
                                   <span className="text-slate-500 text-[11px] block">

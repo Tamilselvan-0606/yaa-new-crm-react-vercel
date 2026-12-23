@@ -2697,6 +2697,8 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
       companyGstin: docProfile.companyGstin,
       companyPhone: docProfile.companyPhone,
       companyEmail: docProfile.companyEmail,
+      companyLogo: docProfile.logo || undefined,
+      companySignature: docProfile.signature || undefined,
       partyTitle: "Bill To (Customer Details)",
       partyName: order.partyName,
       partyCompany: order.customerCompany,
@@ -3052,7 +3054,7 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
                   onClick={() => setActiveTabId(tab.id)}
                   className={`group relative flex items-center gap-2.5 px-4 py-2 rounded-t-xl text-xs font-semibold cursor-pointer transition-all border ${
                     isActive
-                      ? "bg-white text-[#33077C] border-slate-200 border-b-white shadow-xs font-bold ring-1 ring-[#33077C]/10"
+                      ? "bg-white text-primary-text border-slate-200 border-b-white shadow-xs font-bold ring-1 ring-primary/10"
                       : "bg-slate-100/80 text-slate-600 hover:bg-slate-200/70 border-transparent"
                   }`}
                 >
@@ -3073,7 +3075,7 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
             <button
               type="button"
               onClick={handleAddNewTab}
-              className="w-7 h-7 rounded-full bg-[#33077C] hover:bg-[#4309A2] text-white flex items-center justify-center shadow-xs transition-transform active:scale-95 cursor-pointer ml-1"
+              className="w-7 h-7 rounded-full bg-primary hover:bg-primary text-white flex items-center justify-center shadow-xs transition-transform active:scale-95 cursor-pointer ml-1"
               title="Add New Sale Order Tab"
             >
               <Plus className="w-4 h-4 stroke-[3]" />
@@ -3084,7 +3086,7 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
         {/* 2. FORM HEADER / TITLE */}
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#33077C]/10 text-[#33077C] flex items-center justify-center font-bold shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary-text flex items-center justify-center font-bold shrink-0">
               <ShoppingCart className="w-5 h-5 stroke-[2.2]" />
             </div>
             <div>
@@ -3095,7 +3097,7 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
                 {activeTab.editingOrder ? (
                   <>
                     <span>Edit Sale Order</span>
-                    <span className="font-extrabold text-[#33077C] font-mono text-xs sm:text-[13px] bg-purple-50 px-2 py-0.5 rounded-md border border-purple-200/80 shadow-2xs">
+                    <span className="font-extrabold text-primary-text font-mono text-xs sm:text-[13px] bg-purple-50 px-2 py-0.5 rounded-md border border-purple-200/80 shadow-2xs">
                       {activeTab.editingOrder.orderNo}
                     </span>
                   </>
@@ -3109,7 +3111,7 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
           <button
             type="button"
             onClick={() => navigate('/settings?tab=transaction')}
-            className="p-2 text-slate-500 hover:text-[#33077C] hover:bg-purple-50 rounded-xl transition-all cursor-pointer active:scale-95 shrink-0"
+            className="p-2 text-slate-500 hover:text-primary-text hover:bg-purple-50 rounded-xl transition-all cursor-pointer active:scale-95 shrink-0"
             title="Transaction Settings"
           >
             <Settings className="w-5 h-5 stroke-[2]" />
@@ -3257,7 +3259,7 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
                   <span className="font-bold text-slate-700 w-24 sm:w-auto text-right">
                     Sale Order S.No.
                   </span>
-                  <div className="w-40 sm:w-48 h-9 px-3 bg-purple-50/70 border border-purple-200/90 rounded-lg flex items-center justify-between text-xs sm:text-[13px] font-extrabold text-[#33077C] font-mono shadow-2xs">
+                  <div className="w-40 sm:w-48 h-9 px-3 bg-purple-50/70 border border-purple-200/90 rounded-lg flex items-center justify-between text-xs sm:text-[13px] font-extrabold text-primary-text font-mono shadow-2xs">
                     <span>
                       {activeTab.editingOrder
                         ? activeTab.editingOrder.orderNo ||
@@ -3330,7 +3332,7 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
                           gstType: determineGstType(e.target.value),
                         }))
                       }
-                      className="w-40 sm:w-48 h-9 px-2.5 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#33077C] rounded-lg text-xs font-semibold text-slate-800 outline-none cursor-pointer transition-colors"
+                      className="w-40 sm:w-48 h-9 px-2.5 bg-white border border-slate-200 hover:border-slate-300 focus:border-primary rounded-lg text-xs font-semibold text-slate-800 outline-none cursor-pointer transition-colors"
                     >
                       {STATE_OPTIONS.map((st) => (
                         <option key={st} value={st}>
@@ -3406,8 +3408,8 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
                     onClick={() => setShowTermsSection(!showTermsSection)}
                     className={`px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-2 transition-all cursor-pointer ${
                       showTermsSection
-                        ? "bg-purple-50 text-[#33077C] border-purple-300 ring-2 ring-purple-100"
-                        : "bg-white text-slate-600 hover:text-[#33077C] hover:bg-purple-50/50 border-slate-200"
+                        ? "bg-purple-50 text-primary-text border-purple-300 ring-2 ring-purple-100"
+                        : "bg-white text-slate-600 hover:text-primary-text hover:bg-purple-50/50 border-slate-200"
                     }`}
                   >
                     <AlignLeft className="w-3.5 h-3.5" />
@@ -3421,8 +3423,8 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
                     }
                     className={`px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-2 transition-all cursor-pointer ${
                       showDescriptionSection
-                        ? "bg-purple-50 text-[#33077C] border-purple-300 ring-2 ring-purple-100"
-                        : "bg-white text-slate-600 hover:text-[#33077C] hover:bg-purple-50/50 border-slate-200"
+                        ? "bg-purple-50 text-primary-text border-purple-300 ring-2 ring-purple-100"
+                        : "bg-white text-slate-600 hover:text-primary-text hover:bg-purple-50/50 border-slate-200"
                     }`}
                   >
                     <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
@@ -3434,8 +3436,8 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
                     onClick={() => setShowImageSection(!showImageSection)}
                     className={`px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-2 transition-all cursor-pointer ${
                       showImageSection
-                        ? "bg-purple-50 text-[#33077C] border-purple-300 ring-2 ring-purple-100"
-                        : "bg-white text-slate-600 hover:text-[#33077C] hover:bg-purple-50/50 border-slate-200"
+                        ? "bg-purple-50 text-primary-text border-purple-300 ring-2 ring-purple-100"
+                        : "bg-white text-slate-600 hover:text-primary-text hover:bg-purple-50/50 border-slate-200"
                     }`}
                   >
                     <ImageIcon className="w-3.5 h-3.5" />
@@ -3447,8 +3449,8 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
                     onClick={() => setShowDocumentSection(!showDocumentSection)}
                     className={`px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-2 transition-all cursor-pointer ${
                       showDocumentSection
-                        ? "bg-purple-50 text-[#33077C] border-purple-300 ring-2 ring-purple-100"
-                        : "bg-white text-slate-600 hover:text-[#33077C] hover:bg-purple-50/50 border-slate-200"
+                        ? "bg-purple-50 text-primary-text border-purple-300 ring-2 ring-purple-100"
+                        : "bg-white text-slate-600 hover:text-primary-text hover:bg-purple-50/50 border-slate-200"
                     }`}
                   >
                     <Paperclip className="w-3.5 h-3.5" />
@@ -3472,7 +3474,7 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
                         }))
                       }
                       placeholder="Enter sale order terms and conditions..."
-                      className="w-full p-2.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-800 outline-none focus:border-[#33077C]"
+                      className="w-full p-2.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-800 outline-none focus:border-primary"
                     />
                   </div>
                 )}
@@ -3492,7 +3494,7 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
                         }))
                       }
                       placeholder="Add custom notes or delivery remarks for this sale order..."
-                      className="w-full p-2.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-800 outline-none focus:border-[#33077C]"
+                      className="w-full p-2.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-800 outline-none focus:border-primary"
                     />
                   </div>
                 )}
@@ -3511,8 +3513,8 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
                       Attach Document / PDF
                     </label>
                     <div className="flex items-center gap-3">
-                      <label className="px-3 py-1.5 bg-white border border-slate-200 hover:border-[#33077C] rounded-lg font-semibold text-slate-700 cursor-pointer flex items-center gap-1.5 transition-colors">
-                        <FileUp className="w-3.5 h-3.5 text-[#33077C]" />
+                      <label className="px-3 py-1.5 bg-white border border-slate-200 hover:border-primary rounded-lg font-semibold text-slate-700 cursor-pointer flex items-center gap-1.5 transition-colors">
+                        <FileUp className="w-3.5 h-3.5 text-primary-text" />
                         <span>Choose Document</span>
                         <input
                           type="file"
@@ -3562,7 +3564,7 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
               </div>
             </div>
 
-            {/* 6. BOTTOM ACTION FOOTER (CRM THEME) */}
+            {/* 6. BOTTOM ACTION FOOTER (ERP THEME) */}
             <div className="flex items-center justify-end gap-3 pt-6 mt-8 border-t border-slate-200">
               <div className="flex items-center gap-3">
                 {/* Cancel / Back Button */}
@@ -3575,7 +3577,7 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
                   Cancel
                 </Button>
 
-                {/* Save Button (CRM Primary Theme #33077C) */}
+                {/* Save Button (ERP Primary Theme #33077C) */}
                 <Button
                   variant="primary"
                   size="md"
@@ -3690,7 +3692,7 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
     exportTableToExcel({
       filename: `Sale_Orders_Report_${new Date().toISOString().split("T")[0]}`,
       sheetName: "Sale Orders",
-      title: "YAA CREATIONS CRM - SALES ORDER REPORT",
+      title: "YAA CREATIONS ERP - SALES ORDER REPORT",
       subtitle: `Filter: ${appliedPeriod} | Total Orders: ${rows.length} | Generated: ${new Date().toLocaleDateString("en-GB")}`,
       columns: [
         {
@@ -3822,14 +3824,14 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
     });
 
   // =========================================================================
-  // VIEW MODE: LIST (Transactions Table View - Royal Purple CRM Theme)
+  // VIEW MODE: LIST (Transactions Table View - Royal Purple ERP Theme)
   // =========================================================================
   return (
     <div className="space-y-5 pb-16 font-sans">
-      {/* 1. TOP HEADER CARD (CRM BRAND THEME) */}
+      {/* 1. TOP HEADER CARD (ERP BRAND THEME) */}
       <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-[220px] flex-1">
-          <div className="w-8 h-8 rounded-lg bg-[#33077C]/10 text-[#33077C] flex items-center justify-center font-bold shrink-0">
+          <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary-text flex items-center justify-center font-bold shrink-0">
             <ShoppingBag className="w-4 h-4" />
           </div>
           <div>
@@ -3837,10 +3839,6 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
               <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
                 Sales Order
               </h1>
-              <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-purple-50 text-[#33077C] border border-purple-200">
-                {totalApiRecords > 0 ? totalApiRecords : saleOrders.length}{" "}
-                total
-              </span>
             </div>
             <p className="text-xs sm:text-sm text-slate-500 font-medium mt-1">
               Track confirmed customer sale orders, due dates, advance payments,
@@ -3876,7 +3874,7 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
             size="md"
             icon={<Plus className="w-4 h-4 text-white stroke-[2.5]" />}
             onClick={handleOpenCreateForm}
-            className="bg-[#33077C] hover:bg-[#280563] text-white shadow-sm hover:shadow transition-all"
+            className="bg-primary hover:bg-ink text-white shadow-sm hover:shadow transition-all"
           >
             Add Sale Order
           </Button>
@@ -3901,7 +3899,7 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
               {cardMetrics.totalCount} orders recorded
             </div>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-purple-50 text-[#33077C] flex items-center justify-center font-bold shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-purple-50 text-primary-text flex items-center justify-center font-bold shrink-0">
             <ShoppingBag className="w-5 h-5" />
           </div>
         </div>
@@ -4043,7 +4041,7 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
             </Button>
             <span className="text-xs font-semibold text-slate-500 shrink-0">
               Total Orders :{" "}
-              <span className="text-[#33077C] font-bold">
+              <span className="text-primary-text font-bold">
                 {totalApiRecords || filteredOrders.length}
               </span>
             </span>
@@ -4055,14 +4053,14 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
         {isApiLoading ? (
           <div className="py-20 flex flex-col items-center justify-center gap-3 text-slate-500">
-            <Loader2 className="w-8 h-8 animate-spin text-[#33077C]" />
+            <Loader2 className="w-8 h-8 animate-spin text-primary-text" />
             <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
               Loading live sales orders...
             </span>
           </div>
         ) : filteredOrders.length === 0 ? (
           <div className="py-20 px-4 flex flex-col items-center justify-center text-center space-y-4">
-            <div className="w-20 h-20 rounded-3xl bg-purple-50/80 border border-purple-100 flex items-center justify-center text-[#33077C] shadow-xs">
+            <div className="w-20 h-20 rounded-3xl bg-purple-50/80 border border-purple-100 flex items-center justify-center text-primary-text shadow-xs">
               <ShoppingBag className="w-10 h-10 stroke-[1.5]" />
             </div>
             <div>
@@ -4077,7 +4075,7 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
             <button
               type="button"
               onClick={handleOpenCreateForm}
-              className="h-10 px-6 rounded-xl bg-[#33077C] hover:bg-[#4309A2] text-white text-xs sm:text-sm font-bold shadow-md shadow-[#33077C]/20 hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0"
+              className="h-10 px-6 rounded-xl bg-primary hover:bg-primary text-white text-xs sm:text-sm font-bold shadow-md shadow-primary/20 hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0"
             >
               <Plus className="w-4 h-4 stroke-[2.5]" />
               <span>Add Sale Order</span>
@@ -4191,14 +4189,14 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
                               {item.partyName}
                             </span>
                             {resolvedCustomerCode && (
-                              <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-purple-50 text-[#33077C] border border-purple-200/80">
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-purple-50 text-primary-text border border-purple-200/80">
                                 {resolvedCustomerCode}
                               </span>
                             )}
                           </div>
                           {item.customerPhone && (
                             <div>
-                              <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-800 text-[11px] font-semibold font-mono tracking-tight"><Phone className="w-3 h-3 text-[#33077C] shrink-0" />{item.customerPhone}</span>
+                              <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-800 text-[11px] font-semibold font-mono tracking-tight"><Phone className="w-3 h-3 text-primary-text shrink-0" />{item.customerPhone}</span>
                             </div>
                           )}
                         </td>
@@ -4328,7 +4326,7 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
                                         setDropdownPos(null);
                                       }
                                     }}
-                                    className="order-convert-btn text-xs sm:text-[13px] font-semibold text-[#2563EB] hover:text-[#1D4ED8] bg-transparent hover:bg-blue-50/60 flex items-center justify-center gap-1 px-1.5 py-1 rounded transition-colors cursor-pointer select-none"
+                                    className="order-convert-btn text-xs sm:text-[13px] font-semibold text-info hover:text-info bg-transparent hover:bg-blue-50/60 flex items-center justify-center gap-1 px-1.5 py-1 rounded transition-colors cursor-pointer select-none"
                                     title="Convert to next sales stage"
                                   >
                                     <span>Convert</span>
@@ -4357,7 +4355,7 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
                                               item,
                                             );
                                           }}
-                                          className="w-full text-left px-3 py-2 text-[13px] font-bold text-slate-700 hover:bg-purple-50 hover:text-[#33077C] transition-colors cursor-pointer flex items-center gap-3"
+                                          className="w-full text-left px-3 py-2 text-[13px] font-bold text-slate-700 hover:bg-purple-50 hover:text-primary-text transition-colors cursor-pointer flex items-center gap-3"
                                         >
                                           <ActionIconBadge variant="challan" />
                                           <span>
@@ -4373,7 +4371,7 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
                                             setConvertDropdownPos(null);
                                             handleConvertExistingToSale(item);
                                           }}
-                                          className="w-full text-left px-3 py-2 text-[13px] font-bold text-slate-700 hover:bg-purple-50 hover:text-[#33077C] transition-colors cursor-pointer flex items-center gap-3"
+                                          className="w-full text-left px-3 py-2 text-[13px] font-bold text-slate-700 hover:bg-purple-50 hover:text-primary-text transition-colors cursor-pointer flex items-center gap-3"
                                         >
                                           <ActionIconBadge variant="invoice" />
                                           <span>Convert to Sale Invoice</span>
@@ -4479,7 +4477,7 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
                 ).profile;
                 return (
                   <div>
-                    <h2 className="text-2xl font-black text-[#33077C]">
+                    <h2 className="text-2xl font-black text-primary-text">
                       {previewProfile.companyName}
                     </h2>
                     <p className="text-xs text-slate-500 mt-1">
@@ -4493,7 +4491,7 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
                 );
               })()}
               <div className="text-right">
-                <span className="inline-block px-3 py-1 rounded-lg bg-purple-100 text-[#33077C] font-black text-xs uppercase tracking-wider mb-2">
+                <span className="inline-block px-3 py-1 rounded-lg bg-purple-100 text-primary-text font-black text-xs uppercase tracking-wider mb-2">
                   SALE ORDER
                 </span>
                 <p className="text-sm font-bold text-slate-900">
@@ -4556,7 +4554,7 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
 
             <div className="overflow-x-auto rounded-xl border border-slate-200">
               <table className="w-full min-w-[560px] text-xs text-left">
-                <thead className="bg-[#33077C] text-white font-bold uppercase text-[11px] tracking-wider">
+                <thead className="bg-primary text-white font-bold uppercase text-[11px] tracking-wider">
                   <tr>
                     <th className="p-2.5 text-white">#</th>
                     <th className="p-2.5 text-white">Item &amp; Description</th>
@@ -4581,7 +4579,7 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
                             </span>
                           )}
                       </td>
-                      <td className="p-2.5 text-center font-mono font-bold text-[#33077C]">
+                      <td className="p-2.5 text-center font-mono font-bold text-primary-text">
                         {it.batch || "—"}
                       </td>
                       <td className="p-2.5 text-center">
@@ -4670,7 +4668,7 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
                     </span>
                   </div>
                 )}
-                <div className="flex justify-between text-sm font-black text-[#33077C] pt-2 border-t border-slate-200">
+                <div className="flex justify-between text-sm font-black text-primary-text pt-2 border-t border-slate-200">
                   <span>Grand Total:</span>
                   <span>
                     ₹
@@ -4712,7 +4710,7 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
                 type="button"
                 disabled={isDownloadingPdf}
                 onClick={() => handleDownloadSaleOrder(previewOrder)}
-                className="h-10 px-5 rounded-xl bg-[#33077C] hover:bg-[#4309A2] text-white text-xs font-bold flex items-center gap-2 shadow-md cursor-pointer whitespace-nowrap justify-center"
+                className="h-10 px-5 rounded-xl bg-primary hover:bg-primary text-white text-xs font-bold flex items-center gap-2 shadow-md cursor-pointer whitespace-nowrap justify-center"
               >
                 <Download className="w-4 h-4" />
                 <span>Download Order</span>
@@ -4843,7 +4841,7 @@ export const SaleOrderView: React.FC<SaleOrderViewProps> = ({
               <button
                 type="button"
                 onClick={() => setStockConvertIssue(null)}
-                className="px-4 py-2 rounded-xl bg-[#33077C] text-white font-bold hover:bg-[#4309A2]"
+                className="px-4 py-2 rounded-xl bg-primary text-white font-bold hover:bg-primary"
               >
                 Close
               </button>

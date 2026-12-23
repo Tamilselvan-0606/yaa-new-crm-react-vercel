@@ -1,7 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  DEFAULT_FALLBACK_GST_RATES,
   normalizeTaxSettingsData,
   normalizeTaxRateSlabs,
   buildTransactionGstRateOptions,
@@ -129,60 +128,58 @@ describe('Sale Management Tax Settings & Slabs Integration (GET /settings/taxes)
     assert.equal(flatPayload.compliance.enablePlaceOfSupply, false);
   });
 
-  it('filters inactive slabs, deduplicates matching rates, and sorts ascending', () => {
+  it('filters inactive slabs, keeps all active API records by id, and sorts ascending', () => {
     const slabs = normalizeTaxRateSlabs(liveApiPayload.taxRates);
+    assert.equal(slabs.length, 9);
     assert.deepEqual(
       slabs.map((s) => s.rate),
-      [0.25, 3, 5, 12, 18, 28],
+      [0.25, 3, 3, 5, 12, 12, 18, 18, 28],
     );
-    const slab18 = slabs.find((s) => s.rate === 18);
-    assert.equal(slab18?.id, '1897477b-f359-40cd-a591-46a6cd4e90bb');
+    assert.equal(slabs.some((s) => s.id === 'inactive-40'), false);
   });
 
-  it('builds transaction GST rate options from API slabs and keeps 0% plus legacy values', () => {
+  it('builds transaction GST rate options strictly from API slabs plus legacy (>0%) preservation', () => {
     const slabs = normalizeTaxRateSlabs(liveApiPayload.taxRates);
     const opts = buildTransactionGstRateOptions(slabs, 40);
     assert.deepEqual(
       opts.map((o) => o.value),
-      ['0', '0.25', '3', '5', '12', '18', '28', '40'],
+      ['0.25', '3', '5', '12', '18', '28', '40'],
     );
     assert.equal(opts.find((o) => o.value === '40')?.label, '40% (old slab)');
 
-    const fallbackOpts = buildTransactionGstRateOptions([], 0);
-    assert.deepEqual(
-      fallbackOpts.map((o) => Number(o.value)),
-      [...DEFAULT_FALLBACK_GST_RATES],
-    );
+    const emptyOpts = buildTransactionGstRateOptions([], 0);
+    assert.deepEqual(emptyOpts, []);
   });
 
-  it('builds product tax options with None, Exempted, 0%, API slabs + split subLabel, and legacy preservation', () => {
+  it('builds product tax options strictly from all active API slabs with full details and legacy preservation', () => {
     const slabs = normalizeTaxRateSlabs(liveApiPayload.taxRates);
     const opts = buildProductTaxSelectOptions(slabs, 'GST @ 40%');
 
     assert.deepEqual(
       opts.map((o) => o.value),
       [
-        'None',
-        'Exempted',
-        'GST @ 0%',
         'GST @ 0.25%',
+        'GST @ 3%',
         'GST @ 3%',
         'GST @ 5%',
         'GST @ 12%',
+        'GST @ 12%',
+        'GST @ 18%',
         'GST @ 18%',
         'GST @ 28%',
         'GST @ 40%',
       ],
     );
-    assert.equal(
-      opts.find((o) => o.value === 'GST @ 18%')?.subLabel,
-      'IGST@18%, CGST@9%, SGST@9%',
-    );
-    assert.equal(opts.find((o) => o.value === 'GST @ 18%')?.label, 'GST 18%');
+    const slab18 = opts.find((o) => o.value === 'GST @ 18%');
+    assert.equal(slab18?.id, '1897477b-f359-40cd-a591-46a6cd4e90bb');
+    assert.equal(slab18?.label, 'GST 18%');
+    assert.equal(slab18?.subLabel, 'IGST@18%, CGST@9%, SGST@9%');
+    assert.equal(slab18?.badge, 'Default');
     assert.equal(opts.find((o) => o.value === 'GST @ 40%')?.label, 'GST @ 40% (old slab)');
+    assert.equal(opts.some((o) => o.value === 'None'), false);
   });
 
-  it('merges /settings/tax-rates over /settings/taxes and omits fallback slabs once loaded', () => {
+  it('prefers /settings/tax-rates over /settings/taxes and omits hardcoded slabs when empty', () => {
     const merged = normalizeTaxSettingsData(liveApiPayload, [
       {
         id: 'custom-14',
@@ -191,13 +188,17 @@ describe('Sale Management Tax Settings & Slabs Integration (GET /settings/taxes)
         isDefault: false,
         active: true,
       },
+      {
+        id: 'gst-18',
+        name: 'GST 18%',
+        rate: 18,
+        isDefault: true,
+        active: true,
+      },
     ]);
-    assert.deepEqual(merged.numericRates, [0.25, 3, 5, 12, 14, 18, 28]);
+    assert.deepEqual(merged.numericRates, [14, 18]);
 
-    const txOptsEmptyLoaded = buildTransactionGstRateOptions([], 0, false);
-    assert.deepEqual(
-      txOptsEmptyLoaded.map((o) => o.value),
-      ['0'],
-    );
+    const txOptsEmpty = buildTransactionGstRateOptions([], 0);
+    assert.deepEqual(txOptsEmpty, []);
   });
 });

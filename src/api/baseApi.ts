@@ -12,12 +12,13 @@ import {
   getStoredToken,
   USER_ID_STORAGE_KEY,
   getStoredOrganizationId,
+  notifyIfModuleNotInPlan,
 } from './config';
 import { canRefreshAfter, refreshAccessToken, retryWithRefreshedToken } from './tokenRefresh';
 import { ALL_TAG_TYPES } from '../store/api/tagTypes';
 
 /**
- * Base Axios Client for CRM API integration
+ * Base Axios Client for ERP API integration
  * Automatically attaches JWT Bearer token and credentials for cookies
  */
 export const baseClient: AxiosInstance = axios.create({
@@ -67,6 +68,7 @@ baseClient.interceptors.response.use(
     }
 
     const data = error.response?.data;
+    notifyIfModuleNotInPlan(error.response?.status, data);
     let message = 'An unexpected error occurred';
 
     if (data?.error?.message) {
@@ -152,7 +154,10 @@ const dynamicBaseQuery: BaseQueryFn<
   }
 
   // Decimal columns arrive as { s, e, d } objects: convert them to numbers for every RTK Query endpoint.
-  if (result.error) return result;
+  if (result.error) {
+    notifyIfModuleNotInPlan(result.error.status, result.error.data);
+    return result;
+  }
   return { data: normalizeDecimals(result.data), meta: result.meta };
 };
 

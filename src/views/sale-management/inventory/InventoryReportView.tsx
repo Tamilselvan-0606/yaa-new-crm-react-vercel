@@ -65,7 +65,7 @@ const getRangeDates = (range: string) => {
 
 // Data for Category Share (Donut Chart)
 const CATEGORY_SHARE_DATA = [
-  { name: 'Electronics & Hardware', value: 38, count: 1240, color: '#33077C' },
+  { name: 'Electronics & Hardware', value: 38, count: 1240, color: 'var(--primary)' },
   { name: 'Apparel & Fashion', value: 27, count: 880, color: '#7C3AED' },
   { name: 'Home & Office Supplies', value: 20, count: 650, color: '#06B6D4' },
   { name: 'Industrial Equipment', value: 15, count: 490, color: '#10B981' },
@@ -227,7 +227,7 @@ export const InventoryReportView: React.FC = () => {
         share: '100%',
       },
       orientation: 'landscape' as const,
-      footerNote: 'Generated from YAA CRM Inventory Management System • Read-only Analytics Report',
+      footerNote: 'Generated from YAA ERP Inventory Management System • Read-only Analytics Report',
     };
   };
 
@@ -256,7 +256,7 @@ export const InventoryReportView: React.FC = () => {
       <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-[#33077C]/10 text-[#33077C] flex items-center justify-center font-bold shrink-0">
+            <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary-text flex items-center justify-center font-bold shrink-0">
               <FileSpreadsheet className="w-4.5 h-4.5" />
             </div>
             <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
@@ -325,7 +325,7 @@ export const InventoryReportView: React.FC = () => {
               <span>+12.4% vs last month</span>
             </div>
           </div>
-          <div className="w-12 h-12 rounded-2xl bg-purple-50 flex items-center justify-center text-[#33077C] shrink-0">
+          <div className="w-12 h-12 rounded-2xl bg-purple-50 flex items-center justify-center text-primary-text shrink-0">
             <Boxes className="w-6 h-6" />
           </div>
         </div>
@@ -393,7 +393,7 @@ export const InventoryReportView: React.FC = () => {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 pb-4 border-b border-slate-100">
               <div>
                 <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                  <div className="w-2.5 h-2.5 rounded-full bg-[#33077C]" />
+                  <div className="w-2.5 h-2.5 rounded-full bg-primary" />
                   Stock Flow Dynamics
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
@@ -402,11 +402,11 @@ export const InventoryReportView: React.FC = () => {
               </div>
               <div className="flex items-center gap-4 self-end sm:self-auto text-xs">
                 <div className="flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-sm bg-[#33077C]" />
+                  <span className="w-2.5 h-2.5 rounded-sm bg-primary" />
                   <span className="font-semibold text-slate-700">Available</span>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-sm bg-[#7C3AED]" />
+                  <span className="w-2.5 h-2.5 rounded-sm bg-primary" />
                   <span className="font-semibold text-slate-700">Stock In</span>
                 </div>
                 <div className="flex items-center gap-1.5">
@@ -434,7 +434,7 @@ export const InventoryReportView: React.FC = () => {
                 >
                   <defs>
                     <linearGradient id="barAvailableGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#33077C" />
+                      <stop offset="0%" stopColor="var(--primary)" />
                       <stop offset="100%" stopColor="#4c1d95" />
                     </linearGradient>
                     <linearGradient id="barInGrad" x1="0" y1="0" x2="0" y2="1">
@@ -507,7 +507,7 @@ export const InventoryReportView: React.FC = () => {
             <div className="flex items-center justify-between mb-4 pb-4 border-b border-slate-100">
               <div>
                 <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                  <div className="w-2.5 h-2.5 rounded-full bg-[#7C3AED]" />
+                  <div className="w-2.5 h-2.5 rounded-full bg-primary" />
                   Category Allocation
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
@@ -551,7 +551,7 @@ export const InventoryReportView: React.FC = () => {
               {/* Inner Center Label */}
               <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
                 <span className="text-xs font-semibold text-slate-400">Total</span>
-                <span className="text-lg font-extrabold text-[#33077C]">3,260</span>
+                <span className="text-lg font-extrabold text-primary-text">3,260</span>
                 <span className="text-[10px] text-slate-400 font-medium">Units</span>
               </div>
             </div>
@@ -655,7 +655,7 @@ export const InventoryReportView: React.FC = () => {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 pb-4 border-b border-slate-100">
               <div>
                 <div className="flex items-center gap-2">
-                  <div className="w-2.5 h-2.5 rounded-full bg-[#33077C]" />
+                  <div className="w-2.5 h-2.5 rounded-full bg-primary" />
                   <h3 className="text-base font-bold text-slate-900">
                     Inventory Valuation Trajectory
                   </h3>
@@ -675,7 +675,7 @@ export const InventoryReportView: React.FC = () => {
                     onClick={() => setTimeRange(range)}
                     className={`px-3 py-1 rounded-lg font-semibold transition-all cursor-pointer ${
                       timeRange === range
-                        ? 'bg-white text-[#33077C] shadow-xs'
+                        ? 'bg-white text-primary-text shadow-xs'
                         : 'text-slate-500 hover:text-slate-800'
                     }`}
                   >
@@ -691,8 +691,8 @@ export const InventoryReportView: React.FC = () => {
                   <defs>
                     <linearGradient id="colorValuation" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="0%" stopColor="#7C3AED" stopOpacity={0.4} />
-                      <stop offset="50%" stopColor="#33077C" stopOpacity={0.15} />
-                      <stop offset="100%" stopColor="#33077C" stopOpacity={0.0} />
+                      <stop offset="50%" stopColor="var(--primary)" stopOpacity={0.15} />
+                      <stop offset="100%" stopColor="var(--primary)" stopOpacity={0.0} />
                     </linearGradient>
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
@@ -731,7 +731,7 @@ export const InventoryReportView: React.FC = () => {
                     stroke="#7C3AED"
                     strokeWidth={3.5}
                     dot={{ fill: '#ffffff', stroke: '#7C3AED', strokeWidth: 2.5, r: 4.5 }}
-                    activeDot={{ fill: '#33077C', stroke: '#ffffff', strokeWidth: 3, r: 7 }}
+                    activeDot={{ fill: 'var(--primary)', stroke: '#ffffff', strokeWidth: 3, r: 7 }}
                     fillOpacity={1}
                     fill="url(#colorValuation)"
                   />
@@ -757,7 +757,7 @@ export const InventoryReportView: React.FC = () => {
                   Capital investment by product line
                 </p>
               </div>
-              <span className="text-xs font-semibold text-slate-500 bg-purple-50 text-[#33077C] px-2.5 py-1 rounded-lg">
+              <span className="text-xs font-semibold text-slate-500 bg-purple-50 text-primary-text px-2.5 py-1 rounded-lg">
                 Top 5
               </span>
             </div>
@@ -772,7 +772,7 @@ export const InventoryReportView: React.FC = () => {
                   <defs>
                     <linearGradient id="horizontalBarGrad" x1="0" y1="0" x2="1" y2="0">
                       <stop offset="0%" stopColor="#8b5cf6" />
-                      <stop offset="100%" stopColor="#33077C" />
+                      <stop offset="100%" stopColor="var(--primary)" />
                     </linearGradient>
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" horizontal={false} />
@@ -837,7 +837,7 @@ export const InventoryReportView: React.FC = () => {
               </div>
               <div className="flex items-center gap-3 text-xs">
                 <div className="flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-sm bg-[#33077C]" />
+                  <span className="w-2.5 h-2.5 rounded-sm bg-primary" />
                   <span className="font-semibold text-slate-700">Revenue</span>
                 </div>
                 <div className="flex items-center gap-1.5">
@@ -861,7 +861,7 @@ export const InventoryReportView: React.FC = () => {
                   <defs>
                     <linearGradient id="revenueBarGrad" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="0%" stopColor="#7C3AED" />
-                      <stop offset="100%" stopColor="#33077C" />
+                      <stop offset="100%" stopColor="var(--primary)" />
                     </linearGradient>
                     <linearGradient id="profitBarGrad" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="0%" stopColor="#10b981" />

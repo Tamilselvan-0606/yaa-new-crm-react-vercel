@@ -422,14 +422,14 @@ export const SalesRepSearchableSelect: React.FC<SalesRepSearchableSelectProps> =
           disabled
             ? "bg-slate-100/70 border-slate-200 text-slate-400 cursor-not-allowed"
             : isOpen
-            ? "bg-white border-[#33077C] ring-2 ring-[#33077C]/10 text-slate-900 cursor-pointer"
+            ? "bg-white border-primary ring-2 ring-primary/10 text-slate-900 cursor-pointer"
             : "bg-white hover:bg-slate-50/80 border-slate-200 hover:border-slate-300 text-slate-900 cursor-pointer"
         }`}
       >
         <div className="flex items-center gap-2 min-w-0 flex-1 truncate">
           <UserCheck
             className={`w-4 h-4 shrink-0 ${
-              selectedRep ? "text-[#33077C]" : "text-slate-400"
+              selectedRep ? "text-primary-text" : "text-slate-400"
             }`}
           />
           {selectedRep ? (
@@ -438,7 +438,7 @@ export const SalesRepSearchableSelect: React.FC<SalesRepSearchableSelectProps> =
                 {selectedRep.name}
               </span>
               {selectedRep.designation && (
-                <span className="text-[10px] px-1.5 py-0.5 rounded bg-purple-50 text-[#33077C] font-semibold shrink-0">
+                <span className="text-[10px] px-1.5 py-0.5 rounded bg-purple-50 text-primary-text font-semibold shrink-0">
                   {selectedRep.designation}
                 </span>
               )}
@@ -468,7 +468,7 @@ export const SalesRepSearchableSelect: React.FC<SalesRepSearchableSelectProps> =
           )}
           <ChevronDown
             className={`w-4 h-4 text-slate-400 transition-transform duration-200 ${
-              isOpen ? "rotate-180 text-[#33077C]" : ""
+              isOpen ? "rotate-180 text-primary-text" : ""
             }`}
           />
         </div>
@@ -487,7 +487,7 @@ export const SalesRepSearchableSelect: React.FC<SalesRepSearchableSelectProps> =
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search by name or phone..."
-                className="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-[#4309A2] focus:ring-2 focus:ring-[#4309A2]/15 text-slate-900 placeholder-slate-400"
+                className="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 text-slate-900 placeholder-slate-400"
               />
               {searchQuery && (
                 <button
@@ -506,7 +506,7 @@ export const SalesRepSearchableSelect: React.FC<SalesRepSearchableSelectProps> =
             <button
               type="button"
               onClick={() => handleOpenAddModal(searchQuery)}
-              className="w-full py-1.5 px-2.5 rounded-xl bg-purple-50 hover:bg-purple-100/80 text-[#33077C] font-bold text-xs flex items-center justify-center gap-1.5 transition-colors border border-purple-200/80 cursor-pointer"
+              className="w-full py-1.5 px-2.5 rounded-xl bg-purple-50 hover:bg-purple-100/80 text-primary-text font-bold text-xs flex items-center justify-center gap-1.5 transition-colors border border-purple-200/80 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Add New Sales Representative</span>
@@ -523,21 +523,21 @@ export const SalesRepSearchableSelect: React.FC<SalesRepSearchableSelectProps> =
               onClick={() => handleSelectRep(null)}
               className={`w-full px-2.5 py-2 rounded-xl flex items-center justify-between text-xs transition-colors cursor-pointer ${
                 !value
-                  ? "bg-purple-50 text-[#33077C] font-bold"
+                  ? "bg-purple-50 text-primary-text font-bold"
                   : "hover:bg-slate-50 text-slate-600"
               }`}
             >
               <div className="flex items-center gap-2">
                 <span className="text-slate-400 italic">None / Unassigned</span>
               </div>
-              {!value && <Check className="w-4 h-4 text-[#33077C]" />}
+              {!value && <Check className="w-4 h-4 text-primary-text" />}
             </div>
 
             {/* Rep Items */}
             {paginatedReps.length === 0 ? (
               <div className="py-6 px-3 text-center text-slate-400">
                 {isFetchingReps ? (
-                  <div className="flex items-center justify-center gap-2 text-[#33077C] text-xs">
+                  <div className="flex items-center justify-center gap-2 text-primary-text text-xs">
                     <Loader2 className="w-4 h-4 animate-spin" />
                     <span>Loading representatives...</span>
                   </div>
@@ -553,7 +553,7 @@ export const SalesRepSearchableSelect: React.FC<SalesRepSearchableSelectProps> =
                       <button
                         type="button"
                         onClick={() => handleOpenAddModal(searchQuery)}
-                        className="mt-2.5 inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-[#33077C] text-white text-[11px] font-bold hover:bg-[#4309A2] transition-colors"
+                        className="mt-2.5 inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-primary text-white text-[11px] font-bold hover:bg-primary transition-colors"
                       >
                         <Plus className="w-3 h-3" />
                         <span>Add "{searchQuery.trim()}"</span>
@@ -571,12 +571,12 @@ export const SalesRepSearchableSelect: React.FC<SalesRepSearchableSelectProps> =
                     onClick={() => handleSelectRep(rep)}
                     className={`w-full px-2.5 py-2 rounded-xl flex items-center justify-between gap-3 text-xs transition-colors cursor-pointer ${
                       isSelected
-                        ? "bg-purple-50 text-[#33077C] font-semibold"
+                        ? "bg-purple-50 text-primary-text font-semibold"
                         : "hover:bg-slate-50/80 text-slate-800"
                     }`}
                   >
                     <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                      <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-purple-100 to-indigo-50 text-[#33077C] font-bold text-xs flex items-center justify-center shrink-0 border border-purple-200/60">
+                      <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-purple-100 to-indigo-50 text-primary-text font-bold text-xs flex items-center justify-center shrink-0 border border-purple-200/60">
                         {rep.name ? rep.name.slice(0, 2).toUpperCase() : "SR"}
                       </div>
                       <div className="min-w-0 flex-1">
@@ -607,7 +607,7 @@ export const SalesRepSearchableSelect: React.FC<SalesRepSearchableSelectProps> =
                     </div>
 
                     {isSelected && (
-                      <Check className="w-4 h-4 text-[#33077C] shrink-0" />
+                      <Check className="w-4 h-4 text-primary-text shrink-0" />
                     )}
                   </div>
                 );
@@ -617,7 +617,7 @@ export const SalesRepSearchableSelect: React.FC<SalesRepSearchableSelectProps> =
             {/* Loading More Indicator */}
             {isLoadingMore && (
               <div className="py-2 px-3 text-center flex items-center justify-center gap-2 text-slate-500 font-semibold text-[11px] bg-slate-50/70 rounded-lg">
-                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#33077C]" />
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-primary-text" />
                 <span>Loading more...</span>
               </div>
             )}
@@ -726,7 +726,7 @@ export const SalesRepSearchableSelect: React.FC<SalesRepSearchableSelectProps> =
               <button
                 type="submit"
                 disabled={isSubmittingRep}
-                className="h-10 px-5 rounded-xl bg-[#33077C] hover:bg-[#4309A2] text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center gap-2 disabled:opacity-60"
+                className="h-10 px-5 rounded-xl bg-primary hover:bg-primary text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center gap-2 disabled:opacity-60"
               >
                 {isSubmittingRep ? (
                   <Loader2 className="w-4 h-4 animate-spin" />

@@ -107,7 +107,7 @@ export const InvoiceDetailsSection: React.FC<InvoiceDetailsSectionProps> = ({
           }}
           required
           placeholder="Customer Name"
-          className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10 transition-all"
+          className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all"
         />
       </div>
 
@@ -125,7 +125,7 @@ export const InvoiceDetailsSection: React.FC<InvoiceDetailsSectionProps> = ({
           }
           readOnly
           placeholder="Auto-generated on save"
-          className="w-full h-11 px-4 bg-purple-50/70 border border-purple-200/90 rounded-xl text-xs sm:text-[13px] font-bold text-[#33077C] font-mono outline-none cursor-default"
+          className="w-full h-11 px-4 bg-purple-50/70 border border-purple-200/90 rounded-xl text-xs sm:text-[13px] font-bold text-primary-text font-mono outline-none cursor-default"
         />
       </div>
 
@@ -209,7 +209,7 @@ export const InvoiceDetailsSection: React.FC<InvoiceDetailsSectionProps> = ({
               customerEmail: e.target.value,
             }))
           }
-          className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10 transition-all"
+          className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all"
         />
       </div>
 
@@ -227,7 +227,7 @@ export const InvoiceDetailsSection: React.FC<InvoiceDetailsSectionProps> = ({
               customerPhone: e.target.value,
             }))
           }
-          className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10 transition-all"
+          className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all"
         />
       </div>
 
@@ -246,7 +246,7 @@ export const InvoiceDetailsSection: React.FC<InvoiceDetailsSectionProps> = ({
               shippingAddress: e.target.value,
             }))
           }
-          className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10 transition-all"
+          className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all"
         />
       </div>
 
@@ -260,7 +260,7 @@ export const InvoiceDetailsSection: React.FC<InvoiceDetailsSectionProps> = ({
               </span>
               <span className="font-mono font-bold">
                 ₹
-                {selectedCustomerFinancials.creditLimit.toLocaleString()}
+                {selectedCustomerFinancials.creditLimit.toLocaleString("en-IN")}
               </span>
             </div>
             <div className="flex items-center gap-1.5 text-slate-700 dark:text-slate-200">
@@ -271,7 +271,7 @@ export const InvoiceDetailsSection: React.FC<InvoiceDetailsSectionProps> = ({
                 className={`font-mono font-bold ${selectedCustomerFinancials.outstandingAmount > 0 ? "text-amber-600" : "text-slate-700"}`}
               >
                 ₹
-                {selectedCustomerFinancials.outstandingAmount.toLocaleString()}
+                {selectedCustomerFinancials.outstandingAmount.toLocaleString("en-IN")}
               </span>
             </div>
             <div className="flex items-center gap-1.5 text-slate-700 dark:text-slate-200">
@@ -280,7 +280,7 @@ export const InvoiceDetailsSection: React.FC<InvoiceDetailsSectionProps> = ({
               </span>
               <span className="font-mono font-bold text-emerald-600">
                 ₹
-                {selectedCustomerFinancials.availableCredit.toLocaleString()}
+                {selectedCustomerFinancials.availableCredit.toLocaleString("en-IN")}
               </span>
             </div>
           </div>
@@ -320,7 +320,7 @@ export const InvoiceDetailsSection: React.FC<InvoiceDetailsSectionProps> = ({
               notes: e.target.value,
             }))
           }
-          className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:border-[#4309A2] focus:ring-4 focus:ring-[#4309A2]/10 transition-all"
+          className="w-full h-11 px-4 bg-white border border-slate-200 hover:border-slate-300 rounded-xl text-xs sm:text-[13px] font-medium text-slate-700 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all"
         />
       </div>
     </div>

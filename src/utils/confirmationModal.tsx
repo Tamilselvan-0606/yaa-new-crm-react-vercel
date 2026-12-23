@@ -95,11 +95,11 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
       ? "bg-rose-600 hover:bg-rose-700"
       : type === "Suspend"
         ? "bg-amber-600 hover:bg-amber-700"
-        : "bg-slate-600 hover:bg-slate-700";
+        : "bg-slate-600 hover:bg-ink-raised";
 
   return (
     <div
-      className="fixed inset-0 z-[10000] flex items-center justify-center p-3 sm:p-4 bg-slate-950/60 backdrop-blur-xs animate-in fade-in duration-150 overflow-y-auto"
+      className="fixed inset-0 z-[10000] flex items-center justify-center p-3 sm:p-4 bg-overlay backdrop-blur-xs animate-in fade-in duration-150 overflow-y-auto"
       onClick={() => {
         if (!isLoading) onClose();
       }}
